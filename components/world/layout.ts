@@ -53,6 +53,7 @@ export const EXHIBITS = {
 export type Place = { id: string; label: string; position: [number, number]; yaw: number; description?: string };
 /** Quick-travel spots. yaw is the camera heading in radians (0 = looking north). */
 export const PLACES: Place[] = [
+  { id: "clock", label: "Clock tower · live local time", position: [42, 40], yaw: 0 },
   { id: "entrance", label: "Museum entrance", position: [0, 60], yaw: 0 },
   { id: "museum", label: "Museum interior", position: [0, -8.5], yaw: 0, description: "Project frames, artifacts and the Van Gogh" },
   { id: "plaza", label: "Fountain plaza", position: [11, 43], yaw: 0.7, description: "Three-tier fountain in front of the museum" },
@@ -139,6 +140,8 @@ export const LANDMARKS = {
 } as const;
 
 export const OBSTACLES: Box[] = [
+  box(-19, -30, 4.4, 1.5), box(19, -30, 4.4, 1.5), // gallery benches
+  box(42, 30, 5.6, 5.6), // clock tower
   // Podium edges (enter by the front steps only).
   box(0, -46.5, 73, 1), box(-36.5, -22, 1, 49), box(36.5, -22, 1, 49), box(-25.75, 2.4, 21.5, 0.8), box(25.75, 2.4, 21.5, 0.8),
   // Hall walls, with the door gap in the glass front.
@@ -171,6 +174,8 @@ export const OBSTACLES: Box[] = [
 ];
 
 export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [
+  ...[-1, 1].flatMap(side => [0, 1, 2].map(i => ({ x: side * (18 + i * 12) + 3, z: 234 - i * 4, radius: .65 }))),
+  ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].flatMap(([x, z]) => [{ x, z, radius: 1 }, { x: x + 7, z: z - 9, radius: .8 }]),
   { x: POND.x, z: POND.z, radius: POND.radius + 0.5 },
 ];
 
@@ -195,7 +200,7 @@ export function resolvePosition(x: number, z: number, radius = 0.45): [number, n
     const distance = Math.hypot(dx, dz);
     if (distance < c.radius + radius) {
       const scale = (c.radius + radius) / (distance || 1);
-      x = c.x + dx * scale;
+      x = c.x + (distance ? dx * scale : c.radius + radius);
       z = c.z + dz * scale;
     }
   }

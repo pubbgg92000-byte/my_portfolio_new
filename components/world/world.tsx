@@ -7,6 +7,7 @@ import dynamic from "next/dynamic";
 import { Component, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { profile, profileEmailUrl } from "@/content/profile";
 import { City } from "./city";
+import { Climate, calendarSeason, daylight, skyColor, type Season, type Weather } from "./climate";
 import { Directory } from "./directory";
 import { Guide } from "./guide";
 import { PLACES } from "./layout";
@@ -14,8 +15,8 @@ import { Museum } from "./museum";
 import { DetailPanel } from "./detail-panel";
 import { TOUR, setTourStep } from "./tour";
 import { INTERACTABLES, type WorldPanel } from "./places";
-import { Player, type PlayerBridge } from "./player";
-import { SUN, Terrain } from "./terrain";
+import { Player, type PlayerBridge, type CameraMode } from "./player";
+import { Terrain } from "./terrain";
 import { SkyLife, Traffic } from "./traffic";
 import styles from "./world.module.css";
 
@@ -43,7 +44,11 @@ class Boundary extends Component<{ children: ReactNode; fallback: ReactNode }, {
 type Panel = "directory" | "credits" | "ticket" | "places" | "models" | "detail" | null;
 type Credit = { file: string; title: string; author: string; source: string; license: string };
 
-function Scene({ bridge, onTicket, entered, onReady }: { bridge: React.RefObject<PlayerBridge>; onTicket: () => void; entered: boolean; onReady: () => void }) {
+function Scene({ bridge, onTicket, entered, onReady, time, season, weather, wind, cameraMode }: { bridge: React.RefObject<PlayerBridge>; onTicket: () => void; entered: boolean; onReady: () => void; time: Date; season: Season; weather: Weather; wind: number; cameraMode: CameraMode }) {
+  const hour = time.getHours() + time.getMinutes() / 60 + time.getSeconds() / 3600;
+  const light = daylight(hour);
+  const night = light < .08;
+  const sky = skyColor(hour);
   const [dpr, setDpr] = useState(1.25);
   const setDprValue = useThree(state => state.setDpr);
   const signaled = useRef(false);
@@ -53,10 +58,11 @@ function Scene({ bridge, onTicket, entered, onReady }: { bridge: React.RefObject
     <>
       <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.25)} />
       <AdaptiveDpr pixelated={false} />
-      <fog attach="fog" args={["#cfe0ea", 160, 820]} />
-      <hemisphereLight args={["#e4f2ff", "#6f8a52", 1.25]} />
+      <color attach="background" args={[sky]} />
+      <fog attach="fog" args={[sky, weather === "rain" ? 80 : 160, weather === "rain" ? 400 : 820]} />
+      <hemisphereLight args={["#e4f2ff", "#6f8a52", .35 + light * .9]} />
       <directionalLight
-        position={SUN} intensity={2.4} castShadow={dpr > 1}
+        position={[Math.cos((hour - 6) / 12 * Math.PI) * 160, 20 + light * 160, 90]} intensity={.2 + light * (weather === "clear" ? 2.2 : 1.1)} castShadow={dpr > 1}
         shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004}
         shadow-camera-left={-70} shadow-camera-right={70} shadow-camera-top={70} shadow-camera-bottom={-70} shadow-camera-far={500}
       />
@@ -67,10 +73,12 @@ function Scene({ bridge, onTicket, entered, onReady }: { bridge: React.RefObject
         <Lightformer form="rect" intensity={1.2} color="#dfefff" position={[-40, 10, -20]} scale={[60, 10, 1]} target={[0, 0, 0]} />
         <mesh position-y={-30} rotation-x={-Math.PI / 2} scale={200}><planeGeometry /><meshBasicMaterial color="#7d9a5d" /></mesh>
       </Environment>
-      <Terrain />
+      <Terrain night season={season} />
+      <Climate time={time} season={season} weather={weather} wind={wind} />
+      {night && <pointLight position={[0, 10, -10]} intensity={150} distance={90} color="#ffda9b" />}
       <Museum onTicket={onTicket} />
       <Guide />
-      <Player bridge={bridge} />
+      <Player bridge={bridge} mode={cameraMode} />
       <NearbyPrompt />
       {entered && <>
         <Stage delay={300}><City /></Stage>
@@ -174,6 +182,13 @@ function NearbyPrompt() {
 }
 
 export function PortfolioWorld({ forceFallback = false }: { forceFallback?: boolean }) {
+  const [cameraMode, setCameraMode] = useState<CameraMode>("first");
+  const [time, setTime] = useState(() => new Date());
+  const [seasonChoice, setSeasonChoice] = useState<Season | "auto">("auto");
+  const [weather, setWeather] = useState<Weather>("cloudy");
+  const [wind, setWind] = useState(1);
+  const season = seasonChoice === "auto" ? calendarSeason(time) : seasonChoice;
+  useEffect(() => { const timer = window.setInterval(() => setTime(new Date()), 1000); return () => window.clearInterval(timer); }, []);
   const bridge = useRef<PlayerBridge>({ move: { forward: 0, strafe: 0, turn: 0 }, travel: null, enabled: false });
   const [entered, setEntered] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
@@ -226,6 +241,7 @@ export function PortfolioWorld({ forceFallback = false }: { forceFallback?: bool
 
   const [tourStep, setStep] = useState<number | null>(null);
   const goToStep = (step: number | null) => {
+    setCameraMode("first");
     setStep(step);
     setTourStep(step);
     setPanel(null);
@@ -243,6 +259,7 @@ export function PortfolioWorld({ forceFallback = false }: { forceFallback?: bool
   if (forceFallback || failed || reduced) return <main className={styles.fallback}><Directory standalone /></main>;
 
   const travel = (id: string) => {
+    setCameraMode("first");
     bridge.current.travel = PLACES.find((p) => p.id === id) ?? null;
     setEntered(true);
     setPanel(null);
@@ -258,13 +275,21 @@ export function PortfolioWorld({ forceFallback = false }: { forceFallback?: bool
           onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true })}
           aria-label="Interactive 3D island city with Arvind's portfolio museum"
         >
-          <Suspense fallback={null}><Scene bridge={bridge} entered={entered} onReady={() => setReady(true)} onTicket={() => setPanel("ticket")} /></Suspense>
+          <Suspense fallback={null}><Scene cameraMode={cameraMode} time={time} season={season} weather={weather} wind={wind} bridge={bridge} entered={entered} onReady={() => setReady(true)} onTicket={() => setPanel("ticket")} /></Suspense>
         </Canvas>
       </Boundary>
 
       <header className={styles.hud}>
-        <span className={styles.brand}>ARVIND M <small>PORTFOLIO WORLD</small></span>
+        <span className={styles.brand}>ARVIND M <small>PORTFOLIO WORLD · <time suppressHydrationWarning>{time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></small></span>
         <nav aria-label="World menu">
+          <select aria-label="Camera view" value={cameraMode} onChange={e => { setCameraMode(e.target.value as CameraMode); setEntered(true); bridge.current.inputRevision = (bridge.current.inputRevision ?? 0) + 1; }}><option value="first">First person</option><option value="third">Third person</option><option value="aerial">Free aerial · orbit / zoom</option></select>
+          <details className={styles.climate}><summary>Environment · <time suppressHydrationWarning>{time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></summary>
+            <div><small>Local device time · simulated weather</small>
+              <label>Season<select value={seasonChoice} onChange={e => setSeasonChoice(e.target.value as Season | "auto")}><option value="auto">Calendar (Northern Hemisphere)</option>{["spring", "summer", "autumn", "winter"].map(value => <option key={value}>{value}</option>)}</select></label>
+              <label>Weather<select value={weather} onChange={e => setWeather(e.target.value as Weather)}>{["clear", "cloudy", "rain", "snow"].map(value => <option key={value}>{value}</option>)}</select></label>
+              <label>Wind<input aria-label="Wind strength" type="range" min="0" max="3" step=".1" value={wind} onChange={e => setWind(Number(e.target.value))} /></label>
+            </div>
+          </details>
           <button type="button" onClick={() => goToStep(tourStep === null ? 0 : null)}>{tourStep === null ? "Tour with ARIA" : "End tour"}</button>
           <button type="button" aria-expanded={panel === "places"} onClick={() => setPanel(panel === "places" ? null : "places")}>Places</button>
           <button type="button" onClick={() => setPanel("ticket")}>Art ticket</button>
@@ -288,7 +313,7 @@ export function PortfolioWorld({ forceFallback = false }: { forceFallback?: bool
             {panel === "directory" ? <Directory /> : null}
             {panel === "credits" ? <Credits /> : null}
             {panel === "ticket" ? <Ticket onTravel={() => travel("entrance")} /> : null}
-            {panel === "models" ? <ModelLibrary onTravel={travel} /> : null}
+            {panel === "models" ? <ModelLibrary onTravel={travel} onClose={() => setPanel(null)} /> : null}
             {panel === "detail" && detail ? <DetailPanel detail={detail} /> : null}
           </div>
         </div>
@@ -300,7 +325,7 @@ export function PortfolioWorld({ forceFallback = false }: { forceFallback?: bool
         <section className={styles.tour} aria-live="polite" aria-label="Guided tour">
           <small>ARIA · STOP {tourStep + 1} OF {TOUR.length}</small>
           <h2>{TOUR[tourStep].title}</h2>
-          <p>{TOUR[tourStep].text}</p>
+          <details><summary>About this stop</summary><p>{TOUR[tourStep].text}</p></details>
           <div>
             <button type="button" className={styles.ghost} onClick={() => goToStep(tourStep - 1)} disabled={tourStep === 0}>Back</button>
             {TOUR[tourStep].panel ? <button type="button" className={styles.ghost} onClick={() => { setDetail(TOUR[tourStep].panel!); setPanel("detail"); }}>Open details</button> : null}

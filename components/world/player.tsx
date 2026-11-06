@@ -1,10 +1,15 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { Model } from "./model";
 import { MathUtils, Vector3 } from "three";
 import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition } from "./layout";
 import { movementDelta } from "./motion";
+import { OrbitControls } from "@react-three/drei";
+import { type Group } from "three";
+
+export type CameraMode = "first" | "third" | "aerial";
 
 export type MoveInput = { forward: number; strafe: number; turn: number };
 /** Shared between the HUD (touch pad, quick travel) and the in-canvas player. */
@@ -20,8 +25,11 @@ const KEYS: Record<string, keyof MoveInput | "run"> = {
 const SIGN: Record<string, number> = { KeyW: 1, ArrowUp: 1, KeyS: -1, ArrowDown: -1, KeyA: -1, KeyD: 1, ArrowLeft: 1, ArrowRight: -1 };
 
 /** First-person visitor: WASD / arrows to walk, drag to look, Shift to run. */
-export function Player({ bridge }: { bridge: React.RefObject<PlayerBridge> }) {
+export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<PlayerBridge>; mode?: CameraMode }) {
   const { camera, gl } = useThree();
+  const avatar = useRef<Group>(null);
+  const [walking, setWalking] = useState(false);
+  useEffect(() => { if (mode === "aerial") { camera.position.set(170, 220, 260); camera.lookAt(0, 0, 0); } }, [mode, camera]);
   // `/3d?place=coast` opens the world at that spot (shareable links).
   const [start] = useState(() => {
     const id = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("place");
@@ -40,7 +48,7 @@ export function Player({ bridge }: { bridge: React.RefObject<PlayerBridge> }) {
   useEffect(() => {
     const isField = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.("input,textarea,select,[contenteditable]");
     const down = (event: KeyboardEvent) => {
-      if (!bridge.current.enabled || isField(event.target) || !(event.code in KEYS)) return;
+      if (mode === "aerial" || !bridge.current.enabled || isField(event.target) || !(event.code in KEYS)) return;
       if (event.code.startsWith("Arrow")) event.preventDefault();
       pressed.current.add(event.code);
     };
@@ -51,7 +59,7 @@ export function Player({ bridge }: { bridge: React.RefObject<PlayerBridge> }) {
     let last = [0, 0];
     const element = gl.domElement;
     const pointerDown = (event: PointerEvent) => {
-      if (!bridge.current.enabled) return;
+      if (mode === "aerial" || !bridge.current.enabled) return;
       dragging = true; panning = event.button === 1 || event.button === 2 || event.shiftKey;
       last = [event.clientX, event.clientY];
       element.setPointerCapture(event.pointerId);
@@ -73,7 +81,7 @@ export function Player({ bridge }: { bridge: React.RefObject<PlayerBridge> }) {
     };
     const pointerUp = () => { dragging = false; };
     const wheel = (event: WheelEvent) => {
-      if (!bridge.current.enabled) return;
+      if (mode === "aerial" || !bridge.current.enabled) return;
       event.preventDefault();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
       mouseMove.current.forward -= MathUtils.clamp(event.deltaY * unit * .012, -3, 3);
@@ -102,9 +110,10 @@ export function Player({ bridge }: { bridge: React.RefObject<PlayerBridge> }) {
       window.removeEventListener("pointerup", pointerUp);
       window.removeEventListener("pointercancel", clear);
     };
-  }, [bridge, gl]);
+  }, [bridge, gl, mode]);
 
   useFrame((_, rawDelta) => {
+    if (mode === "aerial") return;
     const delta = Math.min(rawDelta, 0.05);
     const state = bridge.current;
     if (revision.current !== state.inputRevision) {
@@ -160,6 +169,8 @@ export function Player({ bridge }: { bridge: React.RefObject<PlayerBridge> }) {
       if (pending) { mouse.forward *= (pending - amount) / pending; mouse.strafe *= (pending - amount) / pending; }
       const [x, z] = resolvePosition(position.current.x + dx + pan.x, position.current.z + dz + pan.z);
       const moving = Math.abs(forward) + Math.abs(strafe) > 0;
+      const isMoving = moving || pending > .01;
+      if (walking !== isMoving) setWalking(isMoving);
       bob.current = moving ? bob.current + delta * 9 : bob.current * 0.9;
       // Ease toward the surface height so steps and the podium feel like walking, not teleporting.
       floor.current = MathUtils.damp(floor.current, groundHeight(x, z), 12, delta);
@@ -167,7 +178,24 @@ export function Player({ bridge }: { bridge: React.RefObject<PlayerBridge> }) {
     }
     camera.position.copy(position.current);
     camera.rotation.set(pitch.current, yaw.current, 0, "YXZ");
+    if (avatar.current) {
+      avatar.current.position.set(position.current.x, floor.current, position.current.z);
+      avatar.current.rotation.y = yaw.current + Math.PI;
+      avatar.current.visible = mode === "third" && !insideHall(position.current.x, position.current.z);
+    }
+    if (mode === "third" && !insideHall(position.current.x, position.current.z)) {
+      const backX = position.current.x + Math.sin(yaw.current) * 5;
+      const backZ = position.current.z + Math.cos(yaw.current) * 5;
+      const [safeX, safeZ] = resolvePosition(backX, backZ, .7);
+      camera.position.set(safeX, position.current.y + 2.2, safeZ);
+      camera.lookAt(position.current.x, position.current.y, position.current.z);
+    }
   });
 
-  return null;
+  return <>
+    {mode === "aerial" && <OrbitControls makeDefault enabled={bridge.current.enabled} target={[0, 0, 0]} minDistance={30} maxDistance={650} maxPolarAngle={Math.PI / 2 - .05} />}
+    <group ref={avatar} visible={false}>
+      <Suspense fallback={null}><Model name="jyn-erso" height={1.72} gait={{ speed: walking ? 1.2 : 0, phase: 0 }} shadows /></Suspense>
+    </group>
+  </>;
 }

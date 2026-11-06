@@ -76,8 +76,8 @@ export function Guide() {
       onClick={(event) => { event.stopPropagation(); if (!touring) window.dispatchEvent(new CustomEvent("world:tour-start")); }}
       onPointerOver={() => { document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { document.body.style.cursor = ""; }}>
-      <Suspense fallback={null}><Model name="robot" height={1.6} animation={pose} timeScale={pose === "Walking" ? 1.4 : 1} shadows /></Suspense>
-      <Html position={[0, 2.25, 0]} center distanceFactor={9} zIndexRange={[5, 0]}>
+      <Suspense fallback={null}><Model name="biped-robot" height={1.3} timeScale={pose === "Walking" ? 1.4 : 1} shadows /></Suspense>
+      <Html position={[0, 1.4, 0]} center distanceFactor={5} zIndexRange={[5, 0]}>
         <span className={styles.guideTag}>{touring ? "ARIA · FOLLOW ME" : "ARIA · CLICK FOR A TOUR"}</span>
       </Html>
     </group>

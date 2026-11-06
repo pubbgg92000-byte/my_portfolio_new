@@ -77,7 +77,36 @@ function Walker({ name, index }: { name: ModelName; index: number }) {
 
 function Visitors() {
   return <>
-    {WALKERS.map((name, index) => <Suspense key={name} fallback={null}><Walker name={name} index={index} /></Suspense>)}
+    {Array.from({ length: 8 }, (_, index) => <Suspense key={index} fallback={null}><Walker name={WALKERS[index % WALKERS.length]} index={index} /></Suspense>)}
+  </>;
+}
+
+type WildlifeRouteProps = { name: ModelName; points: [number, number][]; speed: number; height: number; phase?: number; facing?: number };
+
+/** Ground animals follow calm closed loops and turn smoothly instead of standing like props. */
+function WildlifeRoute({ name, points, speed, height, phase = 0, facing = 0 }: WildlifeRouteProps) {
+  const root = useRef<Group>(null);
+  const route = useMemo(() => new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, .04, z)), true, "centripetal"), [points]);
+  const total = useMemo(() => route.getLength(), [route]);
+  const point = useMemo(() => new Vector3(), []);
+  const tangent = useMemo(() => new Vector3(), []);
+  useFrame(({ clock }) => {
+    if (!root.current) return;
+    const t = (phase + clock.elapsedTime * speed / total) % 1;
+    route.getPointAt(t, point);
+    route.getTangentAt(t, tangent);
+    root.current.position.copy(point);
+    root.current.rotation.y = facingAlong(tangent.x, tangent.z, facing);
+  });
+  return <group ref={root}><Model name={name} height={height} timeScale={.8} shadows /></group>;
+}
+
+function Wildlife() {
+  const rhinoPath = useMemo(() => [[-91, -1], [-70, 2], [-53, -13], [-54, -39], [-76, -48], [-98, -35]] as [number, number][], []);
+  const creaturePath = useMemo(() => [[-91, 50], [-83, 68], [-67, 72], [-58, 56], [-69, 43]] as [number, number][], []);
+  return <>
+    <Near x={POND.x} z={POND.z} radius={90}><WildlifeRoute name="rhino" height={1.7} speed={1.15} points={rhinoPath} /></Near>
+    <Near x={-76} z={57} radius={85}><WildlifeRoute name="bird-monster" height={2.25} speed={.72} phase={.45} points={creaturePath} /></Near>
   </>;
 }
 
@@ -149,6 +178,8 @@ function Exhibits() {
         <Model name="museum" length={16} position={[62, 0.02, -86]} rotation-y={0.3 + Math.PI} />
         <Plinth x={87} z={-85} width={14} depth={13} label="LOFT STUDY" />
         <Model name="loft-16" length={12} position={[87, 0.4, -85]} rotation-y={-0.4} />
+        <Model name="loft-15" length={11} position={[104, 0.05, -72]} rotation-y={.45} />
+        <Model name="art-poplars" height={8} position={[48, 0.02, -77]} rotation-y={-.25} />
       </Near>
     </>
   );
@@ -158,6 +189,7 @@ export function City() {
   return (
     <group>
       <Buildings />
+      <StreetFurniture />
       <StreetLamps />
       <NatureDetails />
       <Exhibits />
@@ -178,17 +210,22 @@ export function City() {
       </Near>
       <Near x={62} z={-22} radius={85}><Pavilion /></Near>
       <Visitors />
+      <Wildlife />
       <Suspense fallback={null}><PatrolSweeper /></Suspense>
       <Near x={-24} z={34} radius={50}><Model name="food-stand" length={7} position={[-24, 0.06, 34]} rotation-y={0.9} /></Near>
       <Near x={24} z={18} radius={45}><Model name="supercar" length={4.8} animation={false} position={[24, 0.06, 18]} rotation-y={-0.7} shadows /></Near>
-      <Near x={POND.x} z={POND.z} radius={65}>
-        <Model name="rhino" height={1.7} position={[POND.x + 4, 0.04, POND.z + POND.radius + 7]} rotation-y={1.2} shadows />
-      </Near>
-      <Near x={0} z={-205} radius={200}>
-        <Model name="turbine" height={34} position={[-60, 0, -200]} rotation-y={0.3} />
-        <Model name="turbine" height={34} position={[-10, 0, -214]} rotation-y={0.2} />
-        <Model name="turbine" height={34} position={[45, 0, -206]} rotation-y={0.1} />
-      </Near>
     </group>
   );
+}
+
+function StreetFurniture() {
+  return <>{[-1, 1].map(side => [72, 88, 138, 160, 182, 204, 244].map(z => <Near key={`${side}-${z}`} x={side * 12} z={z} radius={80}>
+    <group position={[side * 12, 0, z]} rotation-y={side * Math.PI / 2}>
+      {[0, .25, .5].map(v => <mesh key={v} position={[0, .55, v]} castShadow><boxGeometry args={[2.6, .12, .2]} /><meshStandardMaterial color="#a66d42" /></mesh>)}
+      {[.95, 1.2].map(v => <mesh key={v} position={[0, v, .55]} castShadow><boxGeometry args={[2.6, .18, .12]} /><meshStandardMaterial color="#a66d42" /></mesh>)}
+      {[-1, 1].map(x => <mesh key={x} position={[x, .6, .3]}><boxGeometry args={[.12, 1.2, .5]} /><meshStandardMaterial color="#293e42" /></mesh>)}
+      <mesh position={[4, .35, 0]}><boxGeometry args={[3, .7, 1.8]} /><meshStandardMaterial color="#e1d6c2" /></mesh>
+      <mesh position={[4, .95, 0]} castShadow><boxGeometry args={[2.8, .8, 1.6]} /><meshStandardMaterial color="#527b43" /></mesh>
+    </group>
+  </Near>))}</>;
 }

@@ -22,7 +22,7 @@ class PreviewBoundary extends Component<{ children: ReactNode }, { failed: boole
   render() { return this.state.failed ? <p className={styles.modelError}>This model couldn’t load. Select another model to continue.</p> : this.props.children; }
 }
 
-export function ModelLibrary({ onTravel }: { onTravel: (place: string) => void }) {
+export function ModelLibrary({ onTravel, onClose }: { onTravel: (place: string) => void; onClose?: () => void }) {
   const [selected, setSelected] = useState<ModelName>("tree");
   const [query, setQuery] = useState("");
   const [paused, setPaused] = useState(false);
@@ -35,6 +35,7 @@ export function ModelLibrary({ onTravel }: { onTravel: (place: string) => void }
     return () => document.removeEventListener("visibilitychange", sync);
   }, []);
   return <section className={styles.modelLibrary} aria-labelledby="model-library-title">
+    {onClose && <button type="button" onClick={onClose} className={styles.modelExit}>✕ Close models · Back to world</button>}
     <header><p>YOUR DOWNLOADED COLLECTION</p><h2 id="model-library-title">{entries.length} models to explore</h2><span>Select any model to see it up close. Drag to rotate, scroll to zoom, right-drag to pan.</span></header>
     <div className={styles.modelLayout}>
       <aside><label htmlFor="model-search">Find a model</label><input id="model-search" type="search" placeholder="Trees, birds, cars, buildings…" value={query} onChange={event => setQuery(event.target.value)} /><div className={styles.modelList}>

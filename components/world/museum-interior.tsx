@@ -2,14 +2,15 @@
 
 import { useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef } from "react";
-import { type Group, MathUtils, SRGBColorSpace } from "three";
+import { Suspense, useLayoutEffect, useMemo, useRef } from "react";
+import { type Group, type InstancedMesh, Object3D, Color, MathUtils, SRGBColorSpace } from "three";
 import { projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
 import { EXHIBITS, HALL } from "./layout";
 import { Model, type ModelName, Near } from "./model";
 import { clickToOpen, openWorldPanel } from "./places";
 import { textTexture } from "./textures";
+import { Surface } from "./surface";
 
 const WALL = "#f4f0e8";
 const BRONZE = "#2f3a40";
@@ -58,23 +59,67 @@ function HallShell() {
   const sideGlassWidth = WIDTH / 2 - HALL.door;
   return (
     <group>
-      <mesh position={[0, FLOOR + 0.01, MID_Z]} rotation-x={-Math.PI / 2} receiveShadow><planeGeometry args={[WIDTH, DEPTH]} /><meshStandardMaterial color="#e8e1d3" roughness={0.25} metalness={0.05} /></mesh>
-      <mesh position={[0, FLOOR + HEIGHT / 2, HALL.minZ + 0.3]} castShadow receiveShadow><boxGeometry args={[WIDTH, HEIGHT, 0.6]} /><meshStandardMaterial color={WALL} /></mesh>
+      <GalleryFloor />
+      <mesh position={[0, FLOOR + HEIGHT / 2, HALL.minZ + 0.3]} castShadow receiveShadow><boxGeometry args={[WIDTH, HEIGHT, 0.6]} /><Surface asset="plastered_wall" repeat={[12, 4]} /></mesh>
       {[HALL.minX + 0.3, HALL.maxX - 0.3].map((x) => (
-        <mesh key={x} position={[x, FLOOR + HEIGHT / 2, MID_Z]} castShadow receiveShadow><boxGeometry args={[0.6, HEIGHT, DEPTH]} /><meshStandardMaterial color={WALL} /></mesh>
+        <mesh key={x} position={[x, FLOOR + HEIGHT / 2, MID_Z]} castShadow receiveShadow><boxGeometry args={[0.6, HEIGHT, DEPTH]} /><Surface asset="plastered_wall" repeat={[7, 4]} /></mesh>
       ))}
       <mesh position={[0, FLOOR + HEIGHT - 0.25, MID_Z]}><boxGeometry args={[WIDTH, 0.5, DEPTH]} /><meshStandardMaterial color={WALL} /></mesh>
       {[-10, 0, 10].map((z) => (
         <mesh key={z} position={[0, FLOOR + HEIGHT - 0.52, MID_Z + z]} rotation-x={Math.PI / 2}><planeGeometry args={[WIDTH - 10, 3]} /><meshBasicMaterial color="#fff8e8" toneMapped={false} /></mesh>
       ))}
       {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * (HALL.door + sideGlassWidth / 2), FLOOR + HEIGHT / 2, HALL.maxZ]}><boxGeometry args={[sideGlassWidth, HEIGHT, 0.1]} />{glass}</mesh>
+        <mesh key={side} position={[side * (HALL.door + sideGlassWidth / 2), FLOOR + HEIGHT / 2, HALL.maxZ]}><boxGeometry args={[sideGlassWidth, HEIGHT, .3]} /><Surface asset="plastered_wall" repeat={[6, 4]} /></mesh>
       ))}
       <mesh position={[0, FLOOR + 7 + (HEIGHT - 7) / 2, HALL.maxZ]}><boxGeometry args={[HALL.door * 2, HEIGHT - 7, 0.1]} />{glass}</mesh>
       <pointLight position={[0, FLOOR + 12, MID_Z]} intensity={900} distance={0} decay={2} color="#fff4e0" />
       <SlidingDoors />
+      <GalleryJoinery />
     </group>
   );
+}
+
+/** Real bevel-free stone slabs with narrow grout; a contrasting central route leads to the art. */
+function GalleryFloor() {
+  const tiles = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    if (!tiles.current) return;
+    const dummy = new Object3D();
+    const color = new Color();
+    for (let row = 0; row < 18; row++) for (let col = 0; col < 32; col++) {
+      const x = HALL.minX + 1 + col * 2;
+      const z = HALL.minZ + 1 + row * 2;
+      dummy.position.set(x, FLOOR + .025, z); dummy.updateMatrix();
+      const index = row * 32 + col;
+      tiles.current.setMatrixAt(index, dummy.matrix);
+      const path = Math.abs(x) < 4 || row === 3 || row === 14;
+      tiles.current.setColorAt(index, color.set(path ? "#a8b3ad" : (row + col) % 3 === 0 ? "#ded7c9" : "#e8e2d6"));
+    }
+    tiles.current.instanceMatrix.needsUpdate = true;
+    if (tiles.current.instanceColor) tiles.current.instanceColor.needsUpdate = true;
+  }, []);
+  return <>
+    <mesh position={[0, FLOOR, MID_Z]} rotation-x={-Math.PI / 2}><planeGeometry args={[WIDTH, DEPTH]} /><meshStandardMaterial color="#a69f91" roughness={.9} /></mesh>
+    <instancedMesh ref={tiles} args={[undefined, undefined, 576]} receiveShadow><boxGeometry args={[1.975, .04, 1.975]} /><Surface /></instancedMesh>
+  </>;
+}
+
+function GalleryJoinery() {
+  return <group>
+    {[-1, 1].map(side => <group key={side}>
+      {/* Solid stone skirting and timber rails give the walls a material scale. */}
+      <mesh position={[side * 31.55, FLOOR + .28, MID_Z]}><boxGeometry args={[.25, .56, DEPTH - 1]} /><meshStandardMaterial color="#b8ad97" roughness={.9} /></mesh>
+      <mesh position={[side * 31.5, FLOOR + 8, MID_Z]}><boxGeometry args={[.2, .12, DEPTH - 1]} /><meshStandardMaterial color="#8e734d" roughness={.65} /></mesh>
+      {[-38, -30, -22, -14].map(z => <mesh key={z} position={[side * 31.45, FLOOR + 4.2, z]}><boxGeometry args={[.22, 7.5, .16]} /><meshStandardMaterial color="#d8cfbd" roughness={.85} /></mesh>)}
+      <group position={[side * 19, FLOOR, -30]}>
+        <mesh position-y={.52} castShadow><boxGeometry args={[4.2, .2, 1.25]} /><Surface asset="wood_planks" repeat={[2, 1]} /></mesh>
+        <mesh position={[0, 1.05, -.52]} castShadow><boxGeometry args={[4.2, .8, .16]} /><Surface asset="wood_planks" repeat={[2, 1]} /></mesh>
+        {[-1.6, 1.6].map(x => <mesh key={x} position={[x, .25, 0]}><boxGeometry args={[.2, .5, 1]} /><meshStandardMaterial color="#354747" metalness={.4} /></mesh>)}
+      </group>
+    </group>)}
+    {/* Mullions make the entrance read as framed architectural glass. */}
+    {[-28, -21, -14, -7, 7, 14, 21, 28].map(x => <mesh key={x} position={[x, FLOOR + 9, HALL.maxZ - .12]}><boxGeometry args={[.12, 18, .22]} /><meshStandardMaterial color="#465954" metalness={.4} roughness={.5} /></mesh>)}
+  </group>;
 }
 
 function FrameImage({ src }: { src: string }) {
@@ -120,7 +165,9 @@ function Vitrine({ x, z, model, label, height, length }: { x: number; z: number;
 function Portrait() {
   const photo = useTexture(profile.portraitUrl);
   photo.colorSpace = SRGBColorSpace;
-  return <mesh position={[-3.6, 0, 0.08]}><planeGeometry args={[3, 3.6]} /><meshBasicMaterial map={photo} toneMapped={false} /></mesh>;
+  const image = photo.image as { width: number; height: number };
+  const ratio = image.width / image.height;
+  return <mesh position={[-3.6, 0, 0.08]}><planeGeometry args={[3, 3 / ratio]} /><meshBasicMaterial map={photo} toneMapped={false} /></mesh>;
 }
 
 function BackWall() {

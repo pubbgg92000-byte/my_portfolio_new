@@ -1,12 +1,13 @@
 "use client";
 
-import { Sky } from "@react-three/drei";
+import { Sky, useTexture } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { type InstancedMesh, MathUtils, Object3D, type Texture, type Mesh, type MeshStandardMaterial } from "three";
+import { type InstancedMesh, MathUtils, Object3D, RepeatWrapping, SRGBColorSpace, type Texture, type Mesh, type MeshStandardMaterial } from "three";
 import { Model, Near } from "./model";
 import { AVENUE, BEACH_RADIUS, ISLAND_RADIUS, PIER, PLAZA, POND, RING, random, ringCurve } from "./layout";
 import { pavingTexture, rippleTexture } from "./textures";
+import { CIRCLE_OBSTACLES } from "./layout";
 
 export const SUN: [number, number, number] = [120, 160, 90];
 
@@ -92,12 +93,53 @@ function RoadDividers() {
   const edge = RING.roadWidth / 2 - 0.45;
   return (
     <>
-      <RingStrip offset={0} width={0.9} height={0.32} y={0.1} color="#c9c4b8" />
-      <RingStrip offset={0} width={0.22} height={0.03} y={0.42} color="#f2c230" emissive="#f2a900" />
+      <RingStrip offset={0} width={1.15} height={0.34} y={0.1} color="#ddd7ca" />
+      <RingStrip offset={0} width={0.26} height={0.04} y={0.44} color="#f2c230" emissive="#f2a900" />
+      <RingStrip offset={2.9} width={0.12} height={0.025} y={0.12} color="#f4d35e" gaps={false} />
+      <RingStrip offset={-2.9} width={0.12} height={0.025} y={0.12} color="#f4d35e" gaps={false} />
       <RingStrip offset={edge} width={0.2} height={0.02} y={0.11} color="#f3efe2" />
       <RingStrip offset={-edge} width={0.2} height={0.02} y={0.11} color="#f3efe2" />
     </>
   );
+}
+
+/** Alternating safety blocks and luminous reflectors make the central reservation legible at speed. */
+function MedianFurniture() {
+  const pieces = useMemo(() => {
+    const points = ringCurve(0).getSpacedPoints(76);
+    return points.slice(0, -1).map((point, i) => {
+      const next = points[(i + 1) % (points.length - 1)];
+      return { x: point.x, z: point.z, angle: Math.atan2(next.x - point.x, next.z - point.z), orange: i % 2 === 0 };
+    }).filter(point => !(Math.abs(point.x) < AVENUE.width / 2 + 4 && point.z > 0));
+  }, []);
+  return <group>{pieces.map((piece, i) => (
+    <group key={i} position={[piece.x, .62, piece.z]} rotation-y={piece.angle}>
+      <mesh castShadow><boxGeometry args={[.78, .42, 2.5]} /><meshStandardMaterial color={piece.orange ? "#e9862e" : "#f2eee4"} roughness={.72} /></mesh>
+      <mesh position={[0, .07, 1.265]}><boxGeometry args={[.22, .13, .035]} /><meshBasicMaterial color="#fff2a6" toneMapped={false} /></mesh>
+      <mesh position={[0, .07, -1.265]}><boxGeometry args={[.22, .13, .035]} /><meshBasicMaterial color="#ff765f" toneMapped={false} /></mesh>
+    </group>
+  ))}</group>;
+}
+
+function AvenueDetails() {
+  const stretches = [[AVENUE.from, RING.halfDepth - RING.roadWidth / 2 - 2], [RING.halfDepth + RING.roadWidth / 2 + 2, AVENUE.to]];
+  return <group>
+    {/* Warm inset paving, substantial kerbs and planting walls soften the long approach. */}
+    {[-1, 1].map(side => <group key={side}>
+      {stretches.map(([from, to]) => <group key={from}>
+        <mesh position={[side * (AVENUE.width / 2 + 1.05), .23, (from + to) / 2]} receiveShadow castShadow><boxGeometry args={[2.1, .34, to - from]} /><meshStandardMaterial color="#d9d0bd" roughness={.92} /></mesh>
+        <mesh position={[side * (AVENUE.width / 2 + 2.35), .42, (from + to) / 2]} receiveShadow castShadow><boxGeometry args={[.5, .72, to - from]} /><meshStandardMaterial color="#f0eadf" roughness={.85} /></mesh>
+      </group>)}
+      {Array.from({ length: 15 }, (_, i) => {
+        const z = AVENUE.from + 7 + i * 11.2;
+        if (Math.abs(z - RING.halfDepth) < RING.roadWidth / 2 + 3) return null;
+        return <group key={i} position={[side * (AVENUE.width / 2 + 2.35), .98, z]}>
+          <mesh castShadow><boxGeometry args={[.64, .45, 1.8]} /><meshStandardMaterial color={i % 2 ? "#d87832" : "#eee8dc"} /></mesh>
+          <mesh position={[0, .1, side * -.92]} rotation-y={side > 0 ? 0 : Math.PI}><planeGeometry args={[.26, .12]} /><meshBasicMaterial color="#fff0a8" toneMapped={false} /></mesh>
+        </group>;
+      })}
+    </group>)}
+  </group>;
 }
 
 function Roads() {
@@ -118,13 +160,8 @@ function Roads() {
       ))}
       <mesh rotation-x={-Math.PI / 2} position={[AVENUE.x, 0.1, (AVENUE.from + AVENUE.to) / 2]}><planeGeometry args={[AVENUE.width, AVENUE.to - AVENUE.from]} />{asphalt}</mesh>
       <RoadDividers />
-      {/* Sidewalk edging along the avenue. */}
-      {[-1, 1].map((side) => (
-        <mesh key={side} position={[side * (AVENUE.width / 2 + 1), 0.12, (AVENUE.from + AVENUE.to) / 2]} receiveShadow>
-          <boxGeometry args={[2, 0.2, AVENUE.to - AVENUE.from]} />
-          <meshStandardMaterial color="#cfc9bb" />
-        </mesh>
-      ))}
+      <MedianFurniture />
+      <AvenueDetails />
     </group>
   );
 }
@@ -152,13 +189,18 @@ function Forest() {
     return list;
   }, []);
   const trunks = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => {
+    const colliders = trees.map(tree => ({ x: tree.x, z: tree.z, radius: .34 * tree.scale }));
+    CIRCLE_OBSTACLES.push(...colliders);
+    return () => { for (const collider of colliders) { const index = CIRCLE_OBSTACLES.indexOf(collider); if (index >= 0) CIRCLE_OBSTACLES.splice(index, 1); } };
+  }, [trees]);
   const crowns = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     if (!trunks.current || !crowns.current) return;
     const dummy = new Object3D();
     trees.forEach((t, i) => {
       dummy.position.set(t.x, 1.6 * t.scale, t.z);
-      dummy.scale.setScalar(t.scale);
+      dummy.scale.setScalar(Math.hypot(t.x, t.z) < 105 ? 0 : t.scale);
       dummy.rotation.set(0, i, 0);
       dummy.updateMatrix();
       trunks.current!.setMatrixAt(i, dummy.matrix);
@@ -171,13 +213,14 @@ function Forest() {
   }, [trees]);
   return (
     <group>
+      {trees.filter(t => Math.hypot(t.x, t.z) < 105).map((t, i) => <Near key={i} x={t.x} z={t.z} radius={75}><Model name="tree" height={6.5 * t.scale} position={[t.x, 0, t.z]} rotation-y={i} animation={false} shadows /></Near>)}
       <instancedMesh ref={trunks} args={[undefined, undefined, trees.length]} castShadow>
         <cylinderGeometry args={[0.22, 0.32, 3.2, 6]} />
         <meshStandardMaterial color="#7a5a3c" roughness={1} />
       </instancedMesh>
       <instancedMesh ref={crowns} args={[undefined, undefined, trees.length]} castShadow>
-        <icosahedronGeometry args={[2.4, 0]} />
-        <meshStandardMaterial color="#5f9447" roughness={0.9} flatShading />
+        <icosahedronGeometry args={[2.4, 2]} />
+        <meshStandardMaterial color="#5f9447" roughness={0.9} />
       </instancedMesh>
     </group>
   );
@@ -214,7 +257,9 @@ function Pier() {
   );
 }
 
-export function Terrain() {
+export function Terrain({ night = false, season = "summer" }: { night?: boolean; season?: "spring" | "summer" | "autumn" | "winter" }) {
+  const groundMaps = useTexture(["/textures/ground/grass-color.webp", "/textures/ground/grass-normal.webp"]);
+  useLayoutEffect(() => { groundMaps.forEach((map, i) => { map.wrapS = map.wrapT = RepeatWrapping; map.repeat.set(90, 90); map.anisotropy = 8; if (i === 0) map.colorSpace = SRGBColorSpace; map.needsUpdate = true; }); }, [groundMaps]);
   const ripples = useMemo(() => {
     const texture = rippleTexture();
     texture.repeat.set(140, 140);
@@ -230,11 +275,11 @@ export function Terrain() {
   useFrame((_, delta) => { pondRipples.offset.x += delta * 0.02; });
   return (
     <group>
-      <Sky sunPosition={SUN} turbidity={4} rayleigh={0.9} mieCoefficient={0.004} mieDirectionalG={0.85} distance={4500} />
+      {!night && <Sky sunPosition={SUN} turbidity={4} rayleigh={0.9} mieCoefficient={0.004} mieDirectionalG={0.85} distance={4500} />}
       <Water ripples={ripples} />
       <Shoreline />
       <mesh rotation-x={-Math.PI / 2} position-y={-0.2} receiveShadow><circleGeometry args={[BEACH_RADIUS + 6, 96]} /><meshStandardMaterial color="#e7d3a1" roughness={1} /></mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={0} receiveShadow><circleGeometry args={[ISLAND_RADIUS, 96]} /><meshStandardMaterial color="#8db866" roughness={1} /></mesh>
+      <mesh rotation-x={-Math.PI / 2} position-y={0} receiveShadow><circleGeometry args={[ISLAND_RADIUS, 96]} /><meshStandardMaterial map={season === "winter" ? undefined : groundMaps[0]} normalMap={groundMaps[1]} normalScale={[.35, .35]} color={{ spring: "#d6e9bf", summer: "#ffffff", autumn: "#ceb981", winter: "#e0e9e7" }[season]} roughness={1} /></mesh>
       <Roads />
       {/* Plaza paving and museum forecourt. */}
       <mesh rotation-x={-Math.PI / 2} position={[PLAZA.x, 0.06, PLAZA.z]} receiveShadow><circleGeometry args={[PLAZA.radius, 64]} /><meshStandardMaterial color="#cfc6b4" map={paving} roughness={0.9} /></mesh>
@@ -244,6 +289,25 @@ export function Terrain() {
       <Forest />
       <Hills />
       <Pier />
+      <BeachFurniture />
     </group>
   );
+}
+
+function BeachFurniture() {
+  return <>{[-1, 1].map(side => [0, 1, 2].map(i => <Near key={`${side}-${i}`} x={side * (18 + i * 12)} z={240 - i * 4} radius={90}>
+    <group position={[side * (18 + i * 12), 0, 240 - i * 4]}>
+      <group rotation-y={.25 * side}>
+        <mesh position={[0, .55, 0]} castShadow><boxGeometry args={[1.2, .15, 2.4]} /><meshStandardMaterial color="#eee0bb" /></mesh>
+        <mesh position={[0, 1.05, -1.25]} rotation-x={-.55} castShadow><boxGeometry args={[1.2, 1.3, .15]} /><meshStandardMaterial color="#477f83" /></mesh>
+        {[-.5, .5].map(x => [-.8, .8].map(z => <mesh key={`${x}-${z}`} position={[x, .25, z]}><boxGeometry args={[.1, .5, .1]} /><meshStandardMaterial color="#926f4b" /></mesh>))}
+      </group>
+      <mesh position={[2, 1.5, 0]}><cylinderGeometry args={[.06, .08, 3, 8]} /><meshStandardMaterial color="#a58050" /></mesh>
+      <mesh position={[2, 3, 0]}><coneGeometry args={[2.1, .7, 12]} /><meshStandardMaterial color={i % 2 ? "#dba860" : "#65a6a1"} /></mesh>
+      <group position={[3, 0, -6]} rotation-z={side * .12}>
+        <mesh position-y={3.3} castShadow><cylinderGeometry args={[.17, .3, 6.6, 9]} /><meshStandardMaterial color="#9e7b50" roughness={1} /></mesh>
+        {Array.from({ length: 7 }, (_, j) => <group key={j} position-y={6.6} rotation-y={j * Math.PI * 2 / 7}><mesh position={[0, -.25, 1.5]} rotation-x={.18} scale={[.48, .12, 2.2]} castShadow><sphereGeometry args={[1, 8, 5]} /><meshStandardMaterial color="#477847" roughness={1} /></mesh></group>)}
+      </group>
+    </group>
+  </Near>))}</>;
 }
