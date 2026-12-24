@@ -8,7 +8,8 @@ import { type Group, type Mesh, type MeshStandardMaterial, SRGBColorSpace } from
 import { experiments, projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
 import { CONTACT_BOOTH, JOURNEY, LIGHTHOUSE, PROJECT_SLOTS, SKILLS } from "./layout";
-import { FRAMES } from "./mansion-derive";
+import { FRAMES, PEDESTALS } from "./mansion-derive";
+import { museumObject, type ObjectKey } from "./mansion-objects";
 import { floorY } from "./mansion-rooms";
 import { Near } from "./model";
 import { textTexture } from "./textures";
@@ -16,6 +17,7 @@ import { textTexture } from "./textures";
 export type WorldPanel =
   | { kind: "project" | "experiment"; slug: string }
   | { kind: "skill" | "journey"; index: number }
+  | { kind: "object"; object: ObjectKey }
   | { kind: "contact" };
 /** In-world clicks open HUD panels through a window event, so scene code needs no React plumbing. */
 export const openWorldPanel = (detail: WorldPanel) => window.dispatchEvent(new CustomEvent<WorldPanel>("world:panel", { detail }));
@@ -29,7 +31,8 @@ const clickable = (open: () => void) => ({
 export const clickToOpen = clickable;
 
 /** Everything in the world with a details panel, used for the "Press E" proximity prompt. */
-export const INTERACTABLES: { upper?: boolean; /** Floor height in metres (prefer this over `upper`). */ floor?: number; x: number; z: number; label: string; panel: WorldPanel }[] = [
+export const INTERACTABLES: { upper?: boolean; /** Floor height in metres (prefer this over `upper`). */ floor?: number; x: number; z: number; label: string; panel: WorldPanel; /** Prompt distance in metres (default 9). */ reach?: number }[] = [
+  ...PEDESTALS.map((p) => ({ floor: p.y, x: p.x, z: p.z, reach: 2.8, label: `Look at ${museumObject(p.object).title.toLowerCase()} · ${museumObject(p.object).theme}`, panel: { kind: "object" as const, object: p.object } })),
   ...PROJECT_SLOTS.flatMap((slot, i) => projects[i] ? [{ floor: 0, x: slot.x, z: slot.z, label: `Read ${projects[i].title} case study`, panel: { kind: "project" as const, slug: projects[i].slug } }] : []),
   ...SKILLS.pillars.map((p, i) => ({ floor: 0, x: p.x, z: p.z, label: `See ${profile.skillGroups[i].title} skills & proof`, panel: { kind: "skill" as const, index: i } })),
   ...JOURNEY.stops.map((x, i) => ({ floor: 0, x, z: JOURNEY.z, label: `Read ${profile.journey[i].period}: ${profile.journey[i].title}`, panel: { kind: "journey" as const, index: i } })),

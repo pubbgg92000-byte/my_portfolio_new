@@ -1,7 +1,8 @@
 /** Merged interior geometry for one mansion room: floor, ceiling, wall faces, mouldings, door and window frames. */
 import { Shape, Path, type BufferGeometry } from "three";
 import { Builder } from "./mansion-build";
-import { emptyFurniture, FRAMES, ANCHORS, PLACED, RAILS, WALLS, ceilingY, centre, type Rail, type WallSeg } from "./mansion-derive";
+import { emptyFurniture, FRAMES, ANCHORS, PEDESTALS, PLACED, RAILS, WALLS, ceilingY, centre, type Rail, type WallSeg } from "./mansion-derive";
+import { PEDESTAL_TOP } from "./mansion-objects";
 import { PROPS, STAIRS, STOREY, THEMES, floorY, type Room, type Stair } from "./mansion-rooms";
 
 const lerpHex = (a: string, b: string, t: number) => {
@@ -167,6 +168,12 @@ export function buildRoomGeometry(r: Room): RoomGeo {
     }
   }
 
+  for (const p of PEDESTALS) if (p.room === r.id) {
+    B.box("trim", p.x, y0 + 0.08, p.z, 0.94, 0.16, 0.94, trim);
+    B.box("marble", p.x, y0 + 0.55, p.z, 0.74, 0.8, 0.74, "#f4f1ea");
+    B.box("gold", p.x, y0 + 0.98, p.z, 0.84, 0.05, 0.84, "#d9b46a");
+    B.box("marble", p.x, y0 + PEDESTAL_TOP - 0.03, p.z, 0.8, 0.06, 0.8, "#fbf8f0");
+  }
   if (r.empty) for (const e of emptyFurniture(r)) {
     if (e.kind === "plinth") {
       B.box("marble", e.x, y0 + 0.55, e.z, 1, 1.1, 1, "#f4f1ea");

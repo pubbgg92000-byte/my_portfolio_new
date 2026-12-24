@@ -12,6 +12,7 @@ import { profile } from "@/content/profile";
 import { projects } from "@/content/projects/projects";
 import { ANCHORS, DOORS, FRAMES, PLACED, mountSet, roomAt, type Frame, type Placed } from "./mansion-derive";
 import { buildExterior, faceInView, splitByFace, TITLE } from "./mansion-exterior-geo";
+import { Pedestals } from "./mansion-pedestals";
 import { buildLabelSheet, labelItemsFor } from "./mansion-labels";
 import { setMansionState } from "./mansion-state";
 import { disposeMansionMaterials, getMansionMaterials, mansionFill } from "./mansion-materials";
@@ -328,6 +329,7 @@ export function Mansion() {
       {stable.map((id) => <RoomLabels key={id} id={id} />)}
       {stable.map((id) => <RoomArt key={id} id={id} />)}
       <Props ids={stable} />
+      <Pedestals ids={stable} />
       <RoomLights ids={stable} />
     </group>
   );

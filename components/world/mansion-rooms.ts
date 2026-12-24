@@ -20,6 +20,9 @@
  *   viewer's right. kinds: project / experiment (slug from content/projects), image (src, title), model, screen,
  *   board (text lines), skill / journey (index from content/profile), contact, resume.
  *
+ * ADD AN OBJECT ON A PEDESTAL
+ *   Describe it in mansion-objects.ts, then add `pedestals: [{ object: "laptop", at: [dx, dz] }]` to a room.
+ *
  * ADD A GLB
  *   1) Put the raw file in assets-src/models/. 2) `node_modules/.bin/gltf-transform optimize in.glb
  *   public/models/mansion/name-v2.glb --compress meshopt --texture-compress webp --texture-size 1024`.
@@ -29,6 +32,7 @@
  */
 import { experiments, projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
+import type { ObjectKey } from "./mansion-objects";
 
 export type Edge = "n" | "s" | "e" | "w";
 export const FLOOR_BASE = 1.5;
@@ -61,6 +65,8 @@ export type Prop = { m: PropKey; at: [number, number]; r?: number; s?: number; y
 export type Room = {
   id: string; name: string; floor: number; bounds: [number, number, number, number];
   theme: Theme; storeys?: number; doors?: Door[]; exhibits?: Exhibit[]; props?: Prop[];
+  /** Objects to inspect, in metres from the room centre. See mansion-objects.ts. */
+  pedestals?: { object: ObjectKey; at: [number, number] }[];
   /** Landing or balcony that sits inside a taller room: no walls of its own. */
   parent?: string; open?: boolean; rails?: Edge[]; empty?: boolean; blurb?: string;
 };
@@ -128,6 +134,7 @@ export const ROOMS: Room[] = [
       { m: "plant", at: [-10.4, 3.6] }, { m: "plant", at: [10.4, 3.6] }, { m: "bust", at: [-4.2, 4.2], y: 1.1 }, { m: "chandelier", at: [0, 0] }] },
   { id: "hall", name: "Grand Hall of Mirrors", floor: 0, storeys: 2, bounds: [-12, -32, 12, -16], theme: "hall",
     doors: [{ to: "rotunda", w: 6, kind: "arch" }, { to: "gallery-w1", w: 3.6, kind: "arch" }, { to: "gallery-e1", w: 3.6, kind: "arch" }],
+    pedestals: [{ object: "laptop", at: [-4.2, 3.4] }, { object: "board", at: [4.2, 3.4] }, { object: "radio", at: [-4.2, -3.8] }, { object: "toolbox", at: [4.2, -3.8] }],
     props: [{ m: "chandelier2", at: [0, -4], y: 5, s: 2.4 }, { m: "chandelier2", at: [0, 4], y: 5, s: 2.4 }, { m: "bust", at: [-9.6, -10.8], y: 1.2 }, { m: "bust", at: [9.6, -10.8], y: 1.2 },
       { m: "sofa", at: [-9.4, -5.6], r: 90 }, { m: "sofa", at: [9.4, -5.6], r: -90 }, { m: "sofa", at: [-9.4, 5.6], r: 90 }, { m: "sofa", at: [9.4, 5.6], r: -90 },
       { m: "plant2", at: [-10.4, -7.2] }, { m: "plant2", at: [10.4, -7.2] }, { m: "plant2", at: [-10.4, 7.2] }, { m: "plant2", at: [10.4, 7.2] }] },
@@ -172,6 +179,7 @@ export const ROOMS: Room[] = [
     props: [{ m: "sofa", at: [0, -1], r: 0 }, { m: "plant", at: [-4.6, 7.4] }, { m: "plant", at: [4.6, 7.4] }] },
   { id: "theatre", name: "Video Theatre", floor: 0, bounds: [24, -24, 48, -6], theme: "theatre",
     doors: [{ to: "dining", at: -8, w: 3 }, { to: "out", edge: "s", at: 10, w: 2.4, kind: "garden" }],
+    pedestals: [{ object: "camera", at: [4, -6] }],
     exhibits: [{ kind: "screen", wall: "e", at: 0, w: 11, h: 6.2, y: 3.6, title: "SHOWREEL", caption: "Project screenshots" }],
     props: [...[-3, 0, 3].flatMap((dz) => [-10, -7, -4, -1].map((dx): Prop => ({ m: "armchair", at: [dx, dz], r: -90, s: 0.9 }))), { m: "plant", at: [-1, -8] }, { m: "plant", at: [-1, 8] }, { m: "lamp", at: [-4, 0] }] },
   { id: "dining", name: "Dining Room", floor: 0, bounds: [24, -36, 48, -24], theme: "dining",
@@ -187,7 +195,7 @@ export const ROOMS: Room[] = [
   { id: "art-salon", name: "Art Salon", floor: 1, bounds: [-12, -16, 12, -6], theme: "salon",
     doors: [{ to: "terrace", w: 3.8, kind: "double" }, { to: "guest-1", w: 2.4 }, { to: "suite-3", w: 2.4 }],
     exhibits: [
-      { kind: "model", glb: "/models/world/art-poplars.glb", wall: "n", at: 0, w: 5.2, h: 4.2, y: 3.0, title: "VINCENT VAN GOGH · TWO POPLARS IN THE ALPILLES, 1889", caption: "3D scan courtesy of the Cleveland Museum of Art (CC0)" },
+      { kind: "model", glb: "/models/world/art-poplars-v2.glb", wall: "n", at: 0, w: 5.2, h: 4.2, y: 3.0, title: "VINCENT VAN GOGH · TWO POPLARS IN THE ALPILLES, 1889", caption: "3D scan courtesy of the Cleveland Museum of Art (CC0)" },
       { kind: "image", src: profile.portraitUrl, title: profile.name.toUpperCase(), caption: `${profile.role} · ${profile.location}`, wall: "n", at: -8.2, w: 2.6, h: 3.4, y: 3.0 },
       { kind: "board", wall: "n", at: 8.2, w: 3.6, h: 3.4, y: 3.0, lines: [["CERTIFICATIONS", 36], ...profile.certifications.slice(0, 6).map((c): [string, number] => [c, 22])] },
     ],
@@ -202,6 +210,7 @@ export const ROOMS: Room[] = [
     props: [{ m: "bed", at: [-2, -3], r: 0 }, { m: "nightstand", at: [-5, -4.6] }, { m: "nightstand", at: [4.2, -4.6] }, { m: "armchair", at: [3.6, 2.4], r: 200 }, { m: "plant", at: [-5, 3.8] }, { m: "lamp", at: [0, 0] }] },
   { id: "timeline", name: "Timeline Corridor", floor: 1, bounds: [-24, -42, -12, -16], theme: "corridor",
     doors: [{ to: "skills", w: 2.4 }],
+    pedestals: [{ object: "compass", at: [1.2, 0] }],
     exhibits: [0, 1, 2, 3].map((i): Exhibit => ({ kind: "journey", index: i, wall: "w", at: -9 + i * 6, w: 4.6, h: 3 })),
     props: [{ m: "sofa", at: [3.2, 0], r: -90 }, { m: "console", at: [4.6, 8.6], r: -90 }, { m: "plant", at: [4.4, -11.6] }, { m: "chandelier", at: [0, -6] }, { m: "chandelier", at: [0, 6] }] },
   { id: "skills", name: "Skills Room", floor: 1, bounds: [-24, -50, -12, -42], theme: "salon",
@@ -217,6 +226,7 @@ export const ROOMS: Room[] = [
     doors: [{ to: "experiments", w: 2.4 }, { to: "empty-e0", w: 2.4 }],
     props: [{ m: "bed", at: [2, -3], r: 0 }, { m: "nightstand", at: [5, -4.6] }, { m: "nightstand", at: [-4.2, -4.6] }, { m: "armchair", at: [-3.6, 2.4], r: 160 }, { m: "plant", at: [5, 3.8] }, { m: "lamp", at: [0, 0] }] },
   { id: "experiments", name: "Experiments Gallery", floor: 1, bounds: [12, -42, 24, -16], theme: "gallery",
+    pedestals: [{ object: "gamepad", at: [-2.4, 6] }],
     exhibits: ["forest-life", "titan-temp-mail", "3d-animal-world", "desktop-organizer", "shoot-asset"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "e", at: -10 + i * 5, w: 4 })),
     props: [{ m: "sofa", at: [-2.8, 0], r: 90 }, { m: "chandelier", at: [0, -6] }, { m: "chandelier", at: [0, 6] }, { m: "plant", at: [-4.6, -11.6] }] },
   { id: "ai-tools", name: "AI Tools Room", floor: 1, bounds: [12, -50, 24, -42], theme: "salon",

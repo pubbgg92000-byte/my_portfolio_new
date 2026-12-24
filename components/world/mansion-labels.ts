@@ -2,7 +2,8 @@
 import { BufferGeometry, CanvasTexture, Float32BufferAttribute, SRGBColorSpace } from "three";
 import { experiments, projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
-import { DOOR_SIGNS, FRAMES, type Frame } from "./mansion-derive";
+import { DOOR_SIGNS, FRAMES, PEDESTALS, type Frame } from "./mansion-derive";
+import { museumObject } from "./mansion-objects";
 import { bodyFont, displayFont } from "./textures";
 
 export type LabelItem = {
@@ -101,6 +102,13 @@ export function labelItemsFor(roomId: string): LabelItem[] {
     const nx = Math.sin(f.rotY), nz = Math.cos(f.rotY);
     const out = f.exhibit.kind === "project" || f.exhibit.kind === "image" || f.exhibit.kind === "painting" || f.exhibit.kind === "model" ? 0.05 : 0.06;
     items.push({ ...card.item, x: f.x + nx * out, y: f.y + card.offY, z: f.z + nz * out, rotY: f.rotY });
+  }
+  // A brass-edged plate on the front and back of every pedestal.
+  for (const p of PEDESTALS) {
+    if (p.room !== roomId) continue;
+    const { title, theme } = museumObject(p.object);
+    for (const side of [1, -1]) items.push({ w: 0.62, h: 0.4, x: p.x, y: p.y + 0.6, z: p.z + side * 0.375, rotY: side > 0 ? 0 : Math.PI,
+      draw: (c, w, h) => lines(c, w, h, GREEN, [[theme.toUpperCase(), 21, CREAM, 700, 1], [title, 15, GOLD, 500]]) });
   }
   return items;
 }

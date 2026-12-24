@@ -293,6 +293,11 @@ for (const r of ROOMS) {
     FURNITURE.push({ floor: r.floor, box: box(x - w / 2, z - d / 2, x + w / 2, z + d / 2) });
   }
 }
+const PEDESTALS = ROOMS.flatMap((r) => (r.pedestals ?? []).map((p) => {
+  const [cx, cz] = centre(r);
+  return { room: r.id, floor: r.floor, object: p.object, x: cx + p.at[0], y: floorY(r.floor), z: cz + p.at[1] };
+}));
+for (const p of PEDESTALS) FURNITURE.push({ floor: p.floor, box: box(p.x - .5, p.z - .5, p.x + .5, p.z + .5) });
 for (const r of ROOMS) if (r.empty) for (const e of emptyFurniture(r)) FURNITURE.push({ floor: r.floor, box: box(e.x - e.w / 2, e.z - e.d / 2, e.x + e.w / 2, e.z + e.d / 2) });
 for (const f of FURNITURE) at(f.floor).push(f.box);
 
@@ -393,7 +398,7 @@ function inside(r: Room, x: number, z: number, pad = 0) {
 const outline = ROOMS.filter((r) => !(r.open && !r.parent) && r.floor === 0).map((r) => r.bounds);
 const MANSION_OUTLINE = ROOMS.filter(isReal).map((r) => ({ id: r.id, name: r.name, floor: r.floor, bounds: r.bounds }));
 
-  return { room, roomById, isReal, covers, centre, ceilingY, WALLS, DOORS, problems, FRAMES, RAILS, PLACED, FURNITURE, COLLIDERS, rampHeight, floorsAt, FOOTPRINT, roomAt, LINKS, mountSet, ANCHORS, DOOR_SIGNS, inside, outline, MANSION_OUTLINE };
+  return { room, roomById, isReal, covers, centre, ceilingY, WALLS, DOORS, problems, FRAMES, RAILS, PLACED, PEDESTALS, FURNITURE, COLLIDERS, rampHeight, floorsAt, FOOTPRINT, roomAt, LINKS, mountSet, ANCHORS, DOOR_SIGNS, inside, outline, MANSION_OUTLINE };
 }
 
 const D = derive(ROOMS_REG, STAIRS_REG);
@@ -409,6 +414,7 @@ export const problems = D.problems;
 export const FRAMES = D.FRAMES;
 export const RAILS = D.RAILS;
 export const PLACED = D.PLACED;
+export const PEDESTALS = D.PEDESTALS;
 export const FURNITURE = D.FURNITURE;
 export const COLLIDERS = D.COLLIDERS;
 export const rampHeight = D.rampHeight;

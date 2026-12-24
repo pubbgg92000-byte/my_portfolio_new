@@ -2,7 +2,9 @@ import Image from "next/image";
 import Link from "next/link";
 import { experiments, projects } from "@/content/projects/projects";
 import { profile, profileEmailUrl } from "@/content/profile";
-import type { WorldPanel } from "./places";
+import { museumObject, type ObjectKey } from "./mansion-objects";
+import { ObjectViewer } from "./object-viewer";
+import { openWorldPanel, type WorldPanel } from "./places";
 import styles from "./world.module.css";
 
 const normalise = (value: string) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -15,7 +17,7 @@ const uses = (technologies: string[], skill: string) => {
   });
 };
 
-const openProject = (slug: string) => window.dispatchEvent(new CustomEvent<WorldPanel>("world:panel", { detail: { kind: "project", slug } }));
+const openProject = (slug: string) => openWorldPanel({ kind: "project", slug });
 
 function ProjectChips({ slugs, empty }: { slugs: string[]; empty: string }) {
   if (!slugs.length) return <span className={styles.muted}>{empty}</span>;
@@ -155,6 +157,36 @@ function Contact() {
   );
 }
 
+function MuseumPiece({ object }: { object: ObjectKey }) {
+  const { title, theme, story, skill, journey, projects: work = [], experiments: tries = [], credit } = museumObject(object);
+  const group = skill === undefined ? null : profile.skillGroups[skill];
+  return (
+    <article className={styles.detail}>
+      <ObjectViewer object={object} />
+      <small>{theme}</small>
+      <h2>{title}</h2>
+      <p className={styles.lead}>{story}</p>
+      {work.length || tries.length ? <>
+        <h3>See the work</h3>
+        <span className={styles.chips}>
+          {work.map((slug) => { const p = projects.find((q) => q.slug === slug); return p ? <button key={slug} type="button" onClick={() => openProject(slug)}>{p.title}</button> : null; })}
+          {tries.map((slug) => { const e = experiments.find((q) => q.slug === slug); return e ? <button key={slug} type="button" onClick={() => openWorldPanel({ kind: "experiment", slug })}>{e.title}</button> : null; })}
+        </span>
+      </> : null}
+      {journey ? <>
+        <h3>The steps</h3>
+        <span className={styles.chips}>{profile.journey.map((step, index) => <button key={step.title} type="button" onClick={() => openWorldPanel({ kind: "journey", index })}>{step.period} · {step.title}</button>)}</span>
+      </> : null}
+      {group ? <>
+        <h3>Skills in this group</h3>
+        <span className={styles.chips}>{group.items.map((item) => <i key={item}>{item}</i>)}</span>
+        <div className={styles.detailLinks}><button type="button" onClick={() => openWorldPanel({ kind: "skill", index: skill! })}>Where each skill is used</button></div>
+      </> : null}
+      <p className={styles.muted}>3D object: <a href={credit.source} target="_blank" rel="noreferrer">{credit.name}</a> by {credit.author}, Poly Haven (CC0).</p>
+    </article>
+  );
+}
+
 /** Detail sheet for anything clicked (or approached and opened with E) in the world. */
 export function DetailPanel({ detail }: { detail: WorldPanel }) {
   switch (detail.kind) {
@@ -162,6 +194,7 @@ export function DetailPanel({ detail }: { detail: WorldPanel }) {
     case "experiment": return <Experiment slug={detail.slug} />;
     case "skill": return <SkillGroup index={detail.index} />;
     case "journey": return <JourneyStep index={detail.index} />;
+    case "object": return <MuseumPiece key={detail.object} object={detail.object} />;
     case "contact": return <Contact />;
   }
 }

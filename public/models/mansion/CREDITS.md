@@ -24,3 +24,10 @@ All models are CC0 1.0 (public domain) from Poly Haven, 1K textures, optimised w
 | Ottoman_01-v2.glb | Ottoman 01 | Caspian Fortune | CC0 | https://polyhaven.com/a/Ottoman_01 |
 | vintage_cabinet_01-v2.glb | Vintage Cabinet 01 | Rico Cilliers | CC0 | https://polyhaven.com/a/vintage_cabinet_01 |
 | modern_ceiling_lamp_01-v2.glb | Modern Ceiling Lamp 01 | James Ray Cock | CC0 | https://polyhaven.com/a/modern_ceiling_lamp_01 |
+| classic_laptop-v1.glb | Classic Laptop | Arrangemonk | CC0 | https://polyhaven.com/a/classic_laptop |
+| circuit_board-v1.glb | Circuit Board | Benny Weimer | CC0 | https://polyhaven.com/a/circuit_board |
+| vintage_radio_transceiver-v1.glb | Vintage Radio Transceiver | Mateusz Sadek | CC0 | https://polyhaven.com/a/vintage_radio_transceiver |
+| metal_toolbox-v1.glb | Metal Toolbox | Mateusz Sadek | CC0 | https://polyhaven.com/a/metal_toolbox |
+| seadogs_compass-v1.glb | Seadogs Compass | Benny Weimer | CC0 | https://polyhaven.com/a/seadogs_compass |
+| gamepad-v1.glb | Gamepad | Josh Dean | CC0 | https://polyhaven.com/a/gamepad |
+| vintage_video_camera-v1.glb | Vintage Video Camera | James Ray Cock, Jenelle van Heerden | CC0 | https://polyhaven.com/a/vintage_video_camera |

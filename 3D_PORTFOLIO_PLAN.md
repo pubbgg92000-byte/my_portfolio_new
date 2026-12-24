@@ -153,6 +153,18 @@ The original source inventory and optimization notes are in Git revision `d7070d
   excludes `/3d`.
 - **Open work.** Theatre footage, a guestbook and an interactive tour test in WebGL.
 
+## Objects on pedestals
+
+Seven objects stand for parts of the work: four in the Grand Hall (frontend, backend, AI tools, automation) and one each
+in the timeline corridor, the experiments gallery and the theatre. Walk up and press E, or click one, to turn it around
+and open the related projects.
+
+- Describe an object in `mansion-objects.ts` and place it with `pedestals` on a room in `mansion-rooms.ts`. The pedestal,
+  its plate, collider, prompt and panel follow from that.
+- `object-viewer.tsx` is a second small canvas. The world stops drawing while a panel is open, so only one is active.
+- Models are CC0 from Poly Haven, credited in `public/models/mansion/CREDITS.md`. Aim for about 6,000 triangles each.
+- `tests/pedestals.spec.ts` checks the placement, files, credits and project links.
+
 ## Phone budget
 
 Aim for under 200,000 triangles per frame on a phone, shadows included. `isPhone()` in `quality.ts` marks a touch

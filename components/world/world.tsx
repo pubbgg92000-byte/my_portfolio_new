@@ -168,6 +168,7 @@ function NearbyPrompt() {
     for (const item of INTERACTABLES) {
       if (Math.abs((item.floor ?? 0) - playerState.y) > 2.5) continue;
       const distance = Math.hypot(playerState.x - item.x, playerState.z - item.z);
+      if (item.reach && distance > item.reach) continue;
       if (distance < bestDistance) { best = item; bestDistance = distance; }
     }
     const key = best?.label ?? null;
