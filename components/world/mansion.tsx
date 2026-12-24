@@ -15,6 +15,7 @@ import { ANCHORS, DOORS, FRAMES, PLACED, SHADES, mountSet, ROOF, roomAt, type Fr
 import { buildExterior, faceInView, splitByFace } from "./mansion-exterior-geo";
 import { insideHall } from "./layout";
 import { Builder } from "./mansion-build";
+import { buildGrounds } from "./gate";
 import { Pedestals } from "./mansion-pedestals";
 import { buildLabelSheet, labelItemsFor } from "./mansion-labels";
 import { roomsDrawn, setMansionState } from "./mansion-state";
@@ -75,7 +76,22 @@ function MergedShell({ ids }: { ids: string[] }) {
 function Exterior() {
   const mats = getMansionMaterials();
   const phone = useMemo(isPhone, []);
-  const parts = useMemo(() => Object.entries(buildExterior(phone)).flatMap(([k, g]) => (phone && k !== "card" ? splitByFace(g) : [{ face: null, geometry: g }]).map((p) => ({ k, ...p }))), [phone]);
+  const parts = useMemo(() => {
+    const grounds = buildGrounds(phone);
+    return Object.entries(buildExterior(phone)).flatMap(([k, g]) => {
+      const list = (phone && k !== "card" ? splitByFace(g) : [{ face: null, geometry: g }]).map((p) => ({ k, ...p }));
+      // The gate and pavilion join the piece of this material that is always drawn.
+      const extra = grounds[k];
+      if (extra) {
+        let host = list.find((p) => !p.face);
+        const all = extra.map((x) => (phone && k !== "card" ? x.toNonIndexed() : x));
+        if (host) all.unshift(host.geometry); else list.push(host = { k, face: null, geometry: all[0] });
+        host.geometry = mergeGeometries(all)!;
+        all.forEach((x) => x.dispose());
+      }
+      return list;
+    });
+  }, [phone]);
   const faces = useRef<Group>(null);
   const cards = useRef<Mesh>(null);
   useDispose(() => { parts.forEach((p) => p.geometry.dispose()); }, [parts]);

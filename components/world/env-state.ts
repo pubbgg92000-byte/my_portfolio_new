@@ -23,7 +23,7 @@ export const envUniforms = {
 const DAY_ZENITH = new Color("#2a6fd0"), DAY_HORIZON = new Color("#a6cdec"), GOLD_ZENITH = new Color("#4c6db0"), GOLD_HORIZON = new Color("#ff9a58");
 const NIGHT_ZENITH = new Color("#0b1634"), NIGHT_HORIZON = new Color("#34457a"), DAY_SUN = new Color("#fff3df"), GOLD_SUN = new Color("#ff9f52");
 const GREY = new Color("#8d99a5"), tmp = new Color();
-const OVERCAST = { clear: 0, cloudy: .5, rain: .85, snow: .75 } as const;
+const OVERCAST = { clear: 0, cloudy: .5, rain: .85, snow: .36 } as const;
 
 /** Fills envState for an hour and weather. Pure maths on preallocated objects. */
 export function computeSky(hour: number, weather: Weather) {

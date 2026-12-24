@@ -1,13 +1,7 @@
-"use client";
-
-import { useMemo } from "react";
-import { CylinderGeometry, TorusGeometry } from "three";
+import { type BufferGeometry, CylinderGeometry, Matrix4, TorusGeometry } from "three";
 import { AVENUE, GATE } from "./layout";
 import { Builder } from "./mansion-build";
-import { getMansionMaterials } from "./mansion-materials";
 import { nameLetters } from "./name-letters";
-import { isPhone } from "./quality";
-import { useDispose } from "./use-dispose";
 
 const STONE = "#efe5cf", STONE2 = "#ddd0b2", IRON = "#1d2a27", GOLD = "#d9b46a";
 
@@ -62,10 +56,28 @@ function buildGate(light: boolean) {
   return B.build();
 }
 
-/** The estate gate across the avenue: stone piers, open iron leaves and the name overhead. */
-export function EstateGate() {
-  const mats = getMansionMaterials();
-  const parts = useMemo(() => Object.entries(buildGate(isPhone())), []);
-  useDispose(() => parts.forEach(([, g]) => g.dispose()), [parts]);
-  return <>{parts.map(([k, g]) => <mesh key={k} geometry={g} material={mats[k] ?? mats.stone} matrixAutoUpdate={false} />)}</>;
+/** Ticket pavilion in the mansion's own stone, with a green dome. */
+function buildPavilion() {
+  const B = new Builder(), stone = "#efe5cf", trim = "#ddd0b2", gold = "#d9b46a";
+  B.box("stone", 0, .1, 0, 4.4, .2, 3.6, trim);
+  B.box("stone", 0, .75, 0, 3.6, 1.1, 2.8, stone, 3); B.box("marble", 0, 1.35, .15, 3.9, .1, 3.3, "#f6f0e2");
+  B.box("stone", 0, 2.1, -1.3, 3.6, 1.6, .2, stone, 3);
+  B.box("card", 0, 2, -1.18, 3.2, 1.2, .02, "#1f5a4d");
+  for (const x of [-1.7, 1.7]) for (const z of [-1.3, 1.3]) { B.column("stone", x, 1.4, z, .15, 1.6, "#fbf5e6", 12, .13); B.box("stone", x, 2.95, z, .42, .14, .42, trim); }
+  B.box("stone", 0, 3.27, 0, 4.2, .5, 3.4, stone, 3); B.box("gold", 0, 3.55, 0, 4.36, .06, 3.56, gold); B.box("stone", 0, 3.66, 0, 4.5, .16, 3.7, trim);
+  B.dome("green", 0, 0, 3.74, 1.5, 1.15, "#2f7565", 20, 6); B.column("gold", 0, 4.85, 0, .07, .5, gold, 8, .02);
+  return B.build();
+}
+
+/** Where the ticket pavilion stands on the plaza (its click target is in museum.tsx). */
+export const PAVILION = { at: [-20, 0, 13] as [number, number, number], turn: .35 };
+
+/** The estate gate and the ticket pavilion by material, ready to merge with the mansion's exterior: they add no draw calls. */
+export function buildGrounds(light: boolean): Record<string, BufferGeometry[]> {
+  const out: Record<string, BufferGeometry[]> = {};
+  const add = (parts: Record<string, BufferGeometry>) => { for (const [k, g] of Object.entries(parts)) (out[k] ??= []).push(g); };
+  add(buildGate(light));
+  const move = new Matrix4().makeRotationY(PAVILION.turn).setPosition(...PAVILION.at);
+  add(Object.fromEntries(Object.entries(buildPavilion()).map(([k, g]) => [k, g.applyMatrix4(move)])));
+  return out;
 }

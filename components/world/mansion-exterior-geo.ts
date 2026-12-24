@@ -28,7 +28,7 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
     const alongX = z0 === z1, len = alongX ? x1 - x0 : z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     B.box("stone", cx, P + .1, cz, alongX ? len : .5, .2, alongX ? .5 : len, STONE, 3);
     B.box("stone", cx, P + 1.02, cz, alongX ? len : .5, .16, alongX ? .5 : len, STONE, 3);
-    const n = Math.floor(len / (light ? 1.4 : .62));
+    const n = Math.floor(len / (light ? 2.2 : .62));
     for (let i = 0; i < n; i++) { const t = (i + .5) / n * len; B.column("stone", alongX ? x0 + t : cx, P + .2, alongX ? cz : z0 + t, .1, .75, STONE, light ? 4 : 6, .07); }
     for (const t of [0, len]) B.box("stone", alongX ? x0 + t : cx, P + .6, alongX ? cz : z0 + t, .7, 1.2, .7, STONE2);
   };
@@ -90,7 +90,7 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
       if (s.floor === 0) {
         sillAt(s, (a + b) / 2, y0 + 0.5, 0.1, b - a, 1.0, "#e9dfc8");
         // Cut-stone courses give the ground floor its weight.
-        for (let y = 1.75; y < STOREY - .4; y += .82) sillAt(s, (a + b) / 2, y0 + y, 0.035, b - a, 0.05, "#cfc3a6");
+        for (let y = 1.75; y < STOREY - .4; y += light ? 1.64 : .82) sillAt(s, (a + b) / 2, y0 + y, 0.035, b - a, 0.05, "#cfc3a6");
       }
     }
     // Pilasters between bays.
@@ -117,7 +117,7 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
       if (s.floor === 1) {
         const y = y0 + w.bottom + w.h + .62, pointed = Math.round(w.c / 6) % 2 === 0;
         sillAt(s, w.c, y, .5, w.w + 1.5, .2, STONE); sillAt(s, w.c, y - .2, .3, w.w + 1.1, .22, STONE2);
-        for (const k of [-1, 1]) sillAt(s, w.c + k * (w.w / 2 + .5), y - .55, .34, .26, .6, STONE);
+        if (!light) for (const k of [-1, 1]) sillAt(s, w.c + k * (w.w / 2 + .5), y - .55, .34, .26, .6, STONE);
         if (s.axis === "x") {
           const z = s.line + out * (s.t / 2);
           if (pointed) B.prism("stone", w.c, y + .1, Math.min(z, z + out * .45), Math.max(z, z + out * .45), w.w + 1.5, .8, STONE);
@@ -126,13 +126,13 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
             B.box("stone", w.c, y0 + .55, bz, wide, .2, 1.1, STONE);
             for (const k of [-1, 1]) B.box("stone", w.c + k * (wide / 2 - .3), y0 + .2, z + out * .35, .26, .5, .7, STONE2);
             B.box("stone", w.c, y0 + 1.5, z + out * 1, wide, .12, .16, STONE);
-            const n = light ? 6 : 12;
+            const n = light ? 4 : 12;
             for (let i = 0; i <= n; i++) B.column("stone", w.c - wide / 2 + .1 + (wide - .2) * i / n, y0 + .65, z + out * 1, .06, .8, STONE, light ? 4 : 6, .045);
             for (const k of [-1, 1]) B.box("stone", w.c + k * (wide / 2 - .06), y0 + 1.5, z + out * .5, .12, .12, 1, STONE);
           }
         }
       } else if (s.floor === 2) { sillAt(s, w.c, y0 + w.bottom + w.h + .3, .34, w.w + .9, .18, STONE); }
-      sillAt(s, w.c, y0 + w.bottom + w.h + .1, .42, .42, .62, STONE2); // keystone
+      if (!light) sillAt(s, w.c, y0 + w.bottom + w.h + .1, .42, .42, .62, STONE2); // keystone
       const off = out * (s.t / 2 + 0.03);
       B.archStrip("stone", s, y0, w, off, out, 0.38, STONE);
       B.archStrip("gold", s, y0, { ...w, w: w.w + 0.2, h: w.h + 0.1 }, off + out * 0.01, out, 0.05, GOLD);
@@ -232,6 +232,7 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
 
   /* corner quoins */
   for (const [x, z] of [[X0, Z0], [X1, Z0], [X0, Z1], [X1, Z1]]) for (let i = 0, y = FLOOR_BASE; y < TOP - .6; i++, y += .86) {
+    if (light && i % 2 === 0) continue; // every other stone still reads as a corner
     const long = i % 2 ? 1.5 : .95, sx = Math.sign(x), sz = z === Z1 ? 1 : -1;
     B.box("stone", x - sx * (long / 2 - .1), y + .4, z + sz * .06, long, .78, .3, "#fbf5e6"); B.box("stone", x + sx * .06, y + .4, z - sz * ((i % 2 ? .95 : 1.5) / 2 - .1), .3, .78, i % 2 ? .95 : 1.5, "#fbf5e6");
   }

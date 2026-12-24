@@ -220,11 +220,14 @@ const STREET_FURNITURE: Box[] = [-1, 1].flatMap((side) => STREET_FURNITURE_Z.fla
 
 /** Portico columns: x of each, all on z = -1.8. The widest gap frames the front doors. */
 export const PORTICO = [-15, -9.6, -4.2, 4.2, 9.6, 15] as const;
+/** The fir on the plaza (dressed at Christmas) and the two planters in front of the steps, drawn in festive.tsx. */
+export const FESTIVE_TREE = { x: 15, z: 18.5, radius: 2.5 } as const;
+export const PLANTERS = [{ x: -13.4, z: 11.2, radius: 1.05 }, { x: 13.4, z: 11.2, radius: 1.05 }] as const;
 /** The estate gate across the avenue (drawn in gate.tsx): two piers a side with a path between them, then a fence. */
 export const GATE = { z: 65, piers: [-13, -6.6, 6.6, 13], fenceTo: 36 } as const;
 
 export const OBSTACLES: Box[] = [
-  ...[230,121,62].map(z=>box(11.5,z,.25,.25)), // signposts (museum.tsx)
+  ...[230,121].map(z=>box(11.5,z,.25,.25)), // signposts (museum.tsx)
   box(42, 30, 6.4, 6.4), // clock tower
   ...SHOPS.map((s) => box(s.x, s.z + (s.rotation ? 1 : -1) * SHOP.depth / 2, SHOP.width + .4, SHOP.depth + .4)),
   box(CAFE_KIOSK.x, CAFE_KIOSK.z, CAFE_KIOSK.depth, CAFE_KIOSK.width),
@@ -264,6 +267,7 @@ export const OBSTACLES: Box[] = [
 export const ALL_GROUND_OBSTACLES: Box[] = [...OBSTACLES, ...COLLIDERS[0]];
 
 export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [
+  FESTIVE_TREE, ...PLANTERS,
   ...[-1, 1].flatMap(side => [0, 1, 2].map(i => ({ x: side * (18 + i * 12) + 3, z: 234 - i * 4, radius: .65 }))),
   ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].flatMap(([x, z]) => [{ x, z, radius: 1 }, { x: x + 7, z: z - 9, radius: .8 }]),
   { x: POND.x, z: POND.z, radius: POND.radius + 0.5 },

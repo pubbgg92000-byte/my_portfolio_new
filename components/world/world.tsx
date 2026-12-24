@@ -26,6 +26,7 @@ import { STOREY } from "./mansion-rooms";
 import { Museum } from "./museum";
 import { DetailPanel } from "./detail-panel";
 import { framedStop, isPortrait, TOUR, setTourStep } from "./tour";
+import { Festive, isFestive } from "./festive";
 import { ROOF } from "./mansion-derive";
 import { floorY } from "./mansion-rooms";
 import { INTERACTABLES, openWorldPanel, type WorldPanel } from "./places";
@@ -70,7 +71,7 @@ function worldTime() {
 type Panel = "directory" | "credits" | "ticket" | "places" | "models" | "detail" | null;
 type Credit = { file: string; title: string; author: string; source: string; license: string };
 
-function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, season, weather, wind, cameraMode, tier, onSlow }: { touring: boolean; shooting: boolean; tier: QualityTier; onSlow: () => void; bridge: React.RefObject<PlayerBridge>; onTicket: () => void; entered: boolean; onReady: () => void; time: Date; season: Season; weather: Weather; wind: number; cameraMode: CameraMode }) {
+function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, season, weather, wind, festive, cameraMode, tier, onSlow }: { festive: boolean; touring: boolean; shooting: boolean; tier: QualityTier; onSlow: () => void; bridge: React.RefObject<PlayerBridge>; onTicket: () => void; entered: boolean; onReady: () => void; time: Date; season: Season; weather: Weather; wind: number; cameraMode: CameraMode }) {
   const hour = time.getHours() + time.getMinutes() / 60 + time.getSeconds() / 3600;
   const sky = skyColor(hour);
   const [dpr, setDpr] = useState(() => dprCap(tier, matchMedia("(pointer: coarse)").matches));
@@ -92,6 +93,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       <Outdoors windows>
         <Terrain night season={season} />
         <Climate time={time} season={season} weather={weather} wind={wind} />
+        <Festive on={festive} />
       </Outdoors>
       <Museum onTicket={onTicket} />
       <Guide />
@@ -114,7 +116,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
 const BEST_WORK = projects.filter((p) => p.studio?.featured).sort((a, b) => a.studio!.order - b.studio!.order).slice(0, 3);
 const PLACE_GROUPS = [
   { title: "Around the island", places: PLACES.filter((p) => p.floor === undefined) },
-  ...["Ground floor", "First floor", "Second floor"].map((title, floor) => ({ title, places: PLACES.filter((p) => p.floor !== undefined && Math.round((p.floor - HALL.floor) / STOREY) === floor) })),
+  ...["Ground floor", "First floor", "Second floor", "Roof"].map((title, floor) => ({ title, places: PLACES.filter((p) => p.floor !== undefined && Math.round((p.floor - HALL.floor) / STOREY) === floor) })),
 ];
 
 function Loading({ onEnter, onSkip, onContact, onTour, ready }: { onEnter: () => void; onSkip: () => void; onContact: () => void; onTour: () => void; ready: boolean }) {
@@ -228,7 +230,9 @@ export function PortfolioWorld() {
   const [cameraMode, setCameraMode] = useState<CameraMode>("third");
   const [time, setTime] = useState(worldTime);
   const [seasonChoice, setSeasonChoice] = useState<Season | "auto">("auto");
-  const [weather, setWeather] = useState<Weather>("clear");
+  const [weather, setWeather] = useState<Weather>(() => isFestive(new Date()) ? "snow" : "clear");
+  const [festiveChoice, setFestiveChoice] = useState<"auto" | "on" | "off">("auto");
+  const festive = festiveChoice === "auto" ? isFestive(time) : festiveChoice === "on";
   const [wind, setWind] = useState(1);
   const season = seasonChoice === "auto" ? calendarSeason(time) : seasonChoice;
   useEffect(() => { const timer = window.setInterval(() => setTime(worldTime()), 1000); return () => window.clearInterval(timer); }, []);
@@ -390,7 +394,7 @@ export function PortfolioWorld() {
         onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true })}
         aria-label="Interactive 3D island city with Arvind's portfolio mansion"
       >
-        <Suspense fallback={null}><Scene touring={tourStep !== null} shooting={shooting} tier={tier} onSlow={() => setAutoTier(stepDown)} cameraMode={cameraMode} time={time} season={season} weather={weather} wind={wind} bridge={bridge} entered={entered} onReady={() => setReady(true)} onTicket={() => setPanel("ticket")} /></Suspense>
+        <Suspense fallback={null}><Scene touring={tourStep !== null} shooting={shooting} tier={tier} onSlow={() => setAutoTier(stepDown)} cameraMode={cameraMode} time={time} season={season} weather={weather} wind={wind} festive={festive} bridge={bridge} entered={entered} onReady={() => setReady(true)} onTicket={() => setPanel("ticket")} /></Suspense>
       </Canvas>
 
       <Ambience active={entered && panel === null && !hidden} />
@@ -416,6 +420,7 @@ export function PortfolioWorld() {
                 <div><small>Local device time · simulated weather</small>
               <label>Season<select value={seasonChoice} onChange={e => setSeasonChoice(e.target.value as Season | "auto")}><option value="auto">Calendar (Northern Hemisphere)</option>{["spring", "summer", "autumn", "winter"].map(value => <option key={value}>{value}</option>)}</select></label>
               <label>Weather<select value={weather} onChange={e => setWeather(e.target.value as Weather)}>{["clear", "cloudy", "rain", "snow"].map(value => <option key={value}>{value}</option>)}</select></label>
+              <label>Christmas<select value={festiveChoice} onChange={e => { const choice = e.target.value as typeof festiveChoice; setFestiveChoice(choice); if (choice === "on") setWeather("snow"); }}><option value="auto">In season</option><option value="on">On</option><option value="off">Off</option></select></label>
               <label>Wind<input aria-label="Wind strength" type="range" min="0" max="3" step=".1" value={wind} onChange={e => setWind(Number(e.target.value))} /></label></div>
               </details>
             </div>

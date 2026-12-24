@@ -21,6 +21,9 @@ performance targets. See the [README](README.md) for setup and
   [live-draw.ts](components/world/live-draw.ts): Mood Clock with the visitor's own time, SnowDesk and OpenFlow.
   [live-screens.tsx](components/world/live-screens.tsx) runs them only in the visitor's room, one video at a time, and
   not at all when the browser asks to save data. The full Mood Clock is served from `public/demos/mood-clock/`.
+- [festive.tsx](components/world/festive.tsx) dresses the island from 1 December to 6 January: the fir on the plaza,
+  snowmen, wreaths, light strings and snowfall. The fir and its planters stay all year. Visitors can switch the
+  decorations on or off under **Menu → Season & weather**.
 - The roof is a fourth walkable level (`ROOF` in `mansion-derive.ts`). A spiral stair in the sky lounge leads up
   with E, and Places has a rooftop entry. Pass a height to `insideHall` to tell the roof from the rooms below.
 - The landmark is a three-storey mansion with room to grow. Rooms, doors,
