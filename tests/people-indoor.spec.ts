@@ -4,7 +4,7 @@ import { HOSTS } from "../components/world/hosts";
 import { PLACES, resolvePosition } from "../components/world/layout";
 import { DOORS, roomAt } from "../components/world/mansion-derive";
 import { AGENT_RADIUS, corridorsFor, createCrowd, findPath, INDOOR_CORRIDOR, stepCrowd, walkable } from "../components/world/people-crowd";
-import { AUDIENCE, INDOOR_SITES, inSight, THEATRE_SEATS } from "../components/world/people-indoor";
+import { AUDIENCE, INDOOR_SITES, inSight, ROOM_SEATS, THEATRE_SEATS } from "../components/world/people-indoor";
 import { tourViews } from "../components/world/tour";
 
 const crowdOf = (site: (typeof INDOOR_SITES)[number], people = site.people) => createCrowd(people, site.seed, corridorsFor(tourViews(), site.indoor.floor), site);
@@ -62,7 +62,7 @@ test("no two people in a wing look the same, and nobody looks like the host ther
 test("the visitor can sit in any free theatre seat and stand up again", () => {
   expect(THEATRE_SEATS).toHaveLength(12);
   for (const s of THEATRE_SEATS) expect(Math.sin(s.facing), "chairs face the screen on the east wall").toBeCloseTo(1, 5);
-  const free = SEATS.filter((s) => s.floor !== undefined);
+  const free = SEATS.filter((s) => THEATRE_SEATS.some((t) => t === s));
   expect(free).toHaveLength(12 - AUDIENCE.length);
   for (const s of free) {
     expect(nearestSeat(s.x + 1, s.z, s.floor)?.seat).toBe(s);
@@ -89,4 +89,13 @@ test("people behind walls are not drawn, and those seen through a door or window
   expect(inSight(hall, { x: 18, z: -46 }, 0), "behind the wall").toBe(false);
   expect(inSight({ x: 0, z: 10 }, { x: 0, z: -12 }, 0), "through the front doors").toBe(true);
   expect(inSight({ x: 4, z: 270 }, { x: 2.4, z: 289 }, 0), "out at the pier").toBe(true);
+});
+
+test("every sofa and chair can be sat on and left again", () => {
+  expect(ROOM_SEATS.length).toBeGreaterThan(40);
+  for (const s of ROOM_SEATS) {
+    const [x, z] = standSpot(s), [rx, rz] = resolvePosition(x, z, .3, s.floor);
+    expect(Math.hypot(rx - x, rz - z), `${s.x},${s.z}`).toBeLessThan(.02);
+    expect(roomAt(x, z, s.floor)?.id, `${s.x},${s.z}`).toBe(roomAt(s.x, s.z, s.floor)?.id);
+  }
 });

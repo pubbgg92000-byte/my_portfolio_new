@@ -1,6 +1,6 @@
 // What the visitor's avatar is doing (wave, sit, photo). Plain shared state: the HUD writes it, the canvas reads it each frame.
-import { BENCH_SPOTS } from "./layout";
-import { AUDIENCE, THEATRE_SEATS } from "./people-indoor";
+import { BENCH_SPOTS, resolvePosition } from "./layout";
+import { AUDIENCE, ROOM_SEATS, THEATRE_SEATS } from "./people-indoor";
 import type { HumanGesture } from "./people-assets";
 
 export type ActionId = "wave" | "clap" | "cheer" | "look" | "phone" | "sit" | "jump";
@@ -18,8 +18,8 @@ export const ACTIONS: { id: ActionId; label: string; code: string; hint: string;
 export const SEAT_REACH = 4;
 /** `floor` is set for seats indoors (floor height in metres). */
 export type Seat = { x: number; z: number; facing: number; floor?: number };
-/** Park benches, then the theatre armchairs nobody is sitting in. */
-export const SEATS: Seat[] = [...BENCH_SPOTS, ...THEATRE_SEATS.filter((_, i) => !AUDIENCE.some((a) => a.seat === i))];
+/** Park benches, then the theatre armchairs nobody is sitting in, then the sofas and chairs in the rooms. */
+export const SEATS: Seat[] = [...BENCH_SPOTS, ...THEATRE_SEATS.filter((_, i) => !AUDIENCE.some((a) => a.seat === i)), ...ROOM_SEATS];
 /** Benches in use by other people, written by the crowd. */
 export const seatsTaken = new Set<number>();
 /** The people walking about, shared by the crowd so the visitor does not run through them. */
@@ -46,7 +46,7 @@ export function nearestSeat(x: number, z: number, y = 0): { index: number; seat:
 /** Clears the bench collision box, which is square to the world while the bench is turned. */
 const STAND = 1.6;
 /** Where someone standing up from `seat` ends: one step in front of it. */
-export const standSpot = (seat: Seat): [number, number] => [seat.x + Math.sin(seat.facing) * STAND, seat.z + Math.cos(seat.facing) * STAND];
+export const standSpot = (seat: Seat): [number, number] => resolvePosition(seat.x + Math.sin(seat.facing) * STAND, seat.z + Math.cos(seat.facing) * STAND, .38, seat.floor ?? 0);
 
 export const hero = {
   gesture: "none" as HumanGesture,

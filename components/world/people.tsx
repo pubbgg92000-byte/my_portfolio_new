@@ -36,7 +36,7 @@ function Visitor({ agent }: { agent: Agent }) {
     c.far = d2 > 30 * 30;
     g.position.set(agent.x, 0, agent.z);
     g.rotation.y = agent.heading;
-    c.speed = agent.speed; c.gesture = agent.gesture; c.sit = agent.sit; c.look = agent.look;
+    c.speed = agent.stride; c.gesture = agent.gesture; c.sit = agent.sit; c.look = agent.look;
   });
   return <group ref={root}><Suspense fallback={null}><Human person={agent.person} outfit={agent.outfit} control={control} shadows /></Suspense></group>;
 }

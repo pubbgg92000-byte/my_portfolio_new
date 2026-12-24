@@ -60,7 +60,7 @@ function useNearSeat(active: boolean) {
 /** Runs an action and explains it when it is not possible here. */
 export function doAction(id: ActionId) {
   if (act(id, playerState)) return;
-  say("No free bench nearby", "Benches stand around the fountain. Walk up to one, then sit.");
+  say("No free seat nearby", "Walk up to a bench, sofa or armchair, then sit.");
 }
 
 /** Round buttons beside the map: actions and camera. */

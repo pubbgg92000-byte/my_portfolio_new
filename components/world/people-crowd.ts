@@ -177,6 +177,7 @@ type Arrival = { kind: "look" | "chat" | "sit" | "none"; face: number; look: Loo
 export type Agent = {
   id: number; person: PersonId; /** Which of their outfits; 0 is the original. */ outfit: number; /** Floor height (m). */ floor: number; x: number; z: number; heading: number; speed: number; pref: number;
   state: AgentState; timer: number; path: Pt[]; arrival: Arrival; look: { x: number; y: number; z: number } | null;
+  /** Speed the feet show (m/s): how fast the body really moved. */ stride: number;
   gesture: HumanGesture; sit: boolean; partner: number; waveCool: number; faceTo: number;
   /** True while stepping onto a bench seat. */ seating: boolean;
   sx: number; sz: number; sT: number;
@@ -207,7 +208,7 @@ export function createCrowd(count: number, seed: number, corridors: Segment[] = 
     const person = VISITOR_IDS[i % VISITOR_IDS.length];
     const look = site.cast?.[i % site.cast.length] ?? { person, outfit: Math.floor(i / VISITOR_IDS.length) % (OUTFITS[person].length + 1) };
     crowd.agents.push({
-      id: i, ...look, floor: site.indoor?.floor ?? 0, x: spot[0], z: spot[1], heading: rng() * Math.PI * 2 - Math.PI, speed: 0,
+      id: i, ...look, floor: site.indoor?.floor ?? 0, x: spot[0], z: spot[1], heading: rng() * Math.PI * 2 - Math.PI, speed: 0, stride: 0,
       pref: 1 + rng() * .35, state: "wait", timer: .2 + rng() * 3, path: [], arrival: { kind: "none", face: 0, look: null, bench: -1, pt: spot },
       look: null, gesture: "none", sit: false, partner: -1, waveCool: rng() * 30, faceTo: 0, seating: false, sx: spot[0], sz: spot[1], sT: 0,
     });
@@ -296,6 +297,7 @@ export function stepCrowd(c: Crowd, rawDt: number, player: PlayerInfo = null, ca
   const { agents, world, rng } = c;
   // People looking at the work indoors only turn to the visitor when they come right up to them.
   const notice = c.site.indoor ? 1.8 : 6;
+  const from = agents.map((a) => [a.x, a.z]);
   for (const a of agents) {
     a.waveCool -= dt;
     const dp = player ? Math.hypot(player.x - a.x, player.z - a.z) : Infinity;
@@ -428,6 +430,14 @@ export function stepCrowd(c: Crowd, rawDt: number, player: PlayerInfo = null, ca
       }
     }
   }
+  // Sliding along a wall or being nudged aside moves people off their heading. Turn them the way they really go, so nobody glides sideways.
+  agents.forEach((a, i) => {
+    const dx = a.x - from[i][0], dz = a.z - from[i][1], v = dt > 0 ? Math.hypot(dx, dz) / dt : 0;
+    a.stride += (Math.min(v, 3) - a.stride) * Math.min(1, dt * 12);
+    if (a.sit || v < .2) return;
+    const off = wrapPi(Math.atan2(dx, dz) - a.heading);
+    a.heading = wrapPi(a.heading + Math.sign(off) * Math.min(Math.abs(off), Math.max(9 * dt, Math.abs(off) - .5)));
+  });
 }
 
 /** Segments from each tour camera spot to ARIA, to keep visitors out of the shot. Give a floor height for the rooms on that floor. */

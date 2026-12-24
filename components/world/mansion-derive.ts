@@ -283,7 +283,8 @@ const SMALL_FOOT: Partial<Record<Prop["m"], [number, number]>> = { coffee: [1.15
 const PLACED: Placed[] = [];
 /** Soft shadow under everything that stands on a floor: centre, size and turn. */
 const SHADES: { room: string; x: number; y: number; z: number; w: number; d: number; rotY: number }[] = [];
-const FURNITURE: { floor: number; box: Box }[] = [];
+/** `h` is the height in metres, for the camera, which may look over low pieces. */
+const FURNITURE: { floor: number; box: Box; h: number }[] = [];
 const hang = (m: Prop["m"]) => "hang" in PROPS[m];
 for (const r of ROOMS) {
   const [cx, cz] = centre(r);
@@ -297,7 +298,8 @@ for (const r of ROOMS) {
     if (!fp || p.y || hang(p.m)) continue;
     let [w, d] = [fp[0] * placed.scale, fp[1] * placed.scale];
     if (Math.abs(Math.sin(placed.rotY)) > 0.7) [w, d] = [d, w];
-    FURNITURE.push({ floor: r.floor, box: box(x - w / 2, z - d / 2, x + w / 2, z + d / 2) });
+    const spec = PROPS[p.m] as { h?: number };
+    FURNITURE.push({ floor: r.floor, box: box(x - w / 2, z - d / 2, x + w / 2, z + d / 2), h: (spec.h ?? 1.1) * placed.scale });
   }
 }
 const PEDESTALS = ROOMS.flatMap((r) => (r.pedestals ?? []).map((p) => {
@@ -305,15 +307,15 @@ const PEDESTALS = ROOMS.flatMap((r) => (r.pedestals ?? []).map((p) => {
   SHADES.push({ room: r.id, x: cx + p.at[0], y: floorY(r.floor), z: cz + p.at[1], w: .95, d: .95, rotY: 0 });
   return { room: r.id, floor: r.floor, object: p.object, x: cx + p.at[0], y: floorY(r.floor), z: cz + p.at[1] };
 }));
-for (const p of PEDESTALS) FURNITURE.push({ floor: p.floor, box: box(p.x - .5, p.z - .5, p.x + .5, p.z + .5) });
-for (const r of ROOMS) if (r.empty) for (const e of emptyFurniture(r)) FURNITURE.push({ floor: r.floor, box: box(e.x - e.w / 2, e.z - e.d / 2, e.x + e.w / 2, e.z + e.d / 2) });
+for (const p of PEDESTALS) FURNITURE.push({ floor: p.floor, box: box(p.x - .5, p.z - .5, p.x + .5, p.z + .5), h: 1.7 });
+for (const r of ROOMS) if (r.empty) for (const e of emptyFurniture(r)) FURNITURE.push({ floor: r.floor, box: box(e.x - e.w / 2, e.z - e.d / 2, e.x + e.w / 2, e.z + e.d / 2), h: 1.2 });
 /** Double front doors, on walls that run east to west. `y` and `z` are the hinge line; open leaves stand inside the room, clear of the opening. */
 const FRONT_DOORS = DOORS.filter((d) => d.kind === "front" && d.axis === "x").map((d) => {
   const inner = d.line - d.seg.outward * (d.seg.t / 2 - 0.06), opening = d.seg.doors.find((o) => o.c === d.c)!;
   const hinge = d.w / 2 - 0.03, leaf = hinge - 0.01;
   for (const side of [-1, 1]) {
     const edge = d.c + side * hinge, tip = inner - d.seg.outward * leaf;
-    FURNITURE.push({ floor: d.floor, box: box(Math.min(edge, edge + side * 0.25), Math.min(inner, tip), Math.max(edge, edge + side * 0.25), Math.max(inner, tip)) });
+    FURNITURE.push({ floor: d.floor, box: box(Math.min(edge, edge + side * 0.25), Math.min(inner, tip), Math.max(edge, edge + side * 0.25), Math.max(inner, tip)), h: 4 });
   }
   return { x: d.c, y: floorY(d.floor), z: inner, hinge, leaf, height: opening.h - opening.w / 2 };
 });

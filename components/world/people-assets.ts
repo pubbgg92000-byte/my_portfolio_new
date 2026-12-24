@@ -30,7 +30,7 @@ export const OUTFITS: Record<PersonId, Outfit[]> = {
 };
 /** One of the people about: who, and which of their outfits (0 is the original). */
 export type Look = { person: PersonId; outfit: number };
-export const ANIMATION_URL: Record<Gender, string> = { f: base + "anim-female-v3.glb", m: base + "anim-male-v3.glb" };
+export const ANIMATION_URL: Record<Gender, string> = { f: base + "anim-female-v3.glb", m: base + "anim-male-v4.glb" };
 /** Extra clips only the visitor's avatar needs: a full sprint and the action menu. */
 export const HERO_ANIMATION_URL = base + "anim-hero-v3.glb";
 
@@ -47,7 +47,7 @@ const smooth = (a: number, b: number, v: number) => { const x = Math.min(1, Math
 /** Metres covered by one cycle of each captured gait, from the pelvis travel. Every cycle starts at the left heel strike, so they share one phase. */
 export const STRIDE: Record<Gender, { walk: number; run: number; sprint: number }> = {
   f: { walk: 1.457, run: 2.631, sprint: 2.631 },
-  m: { walk: 1.214, run: 2.357, sprint: 3.504 },
+  m: { walk: 1.469, run: 2.357, sprint: 3.504 },
 };
 /** Cycle lengths in seconds. */
 export const CYCLE: Record<Gender, { walk: number; run: number; sprint: number }> = {
@@ -56,7 +56,7 @@ export const CYCLE: Record<Gender, { walk: number; run: number; sprint: number }
 };
 
 /** Ground speeds (m/s) where one gait hands over to the next. The bands are short because people do not hold a pose between a walk and a run. */
-export const GAIT_BANDS = { walkToRun: [1.55, 2.25], runToSprint: [4.1, 5.4] } as const;
+export const GAIT_BANDS = { walkToRun: [1.8, 2.5], runToSprint: [4.1, 5.4] } as const;
 
 /**
  * Gait for a ground speed: blend weights that sum to 1, and the shared phase rate in cycles per second. The rate comes

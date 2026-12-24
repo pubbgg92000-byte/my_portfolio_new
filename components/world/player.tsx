@@ -4,15 +4,15 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { MathUtils, type PerspectiveCamera, Plane, Raycaster, Vector2, Vector3, type Group, type Mesh } from "three";
 import { OrbitControls } from "@react-three/drei";
+import { cameraBlocked } from "./camera-walls";
 import { contactShade } from "./contact-shadow";
 import { driveState } from "./drive-state";
 import { giveWay, hero, photo, relax, standSpot, zoomPhoto } from "./hero-actions";
 import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition } from "./layout";
-import { STOREY } from "./mansion-rooms";
 import { movementDelta } from "./motion";
 import { HERO_ID } from "./people-assets";
 import { Human, type HumanControl, newControl } from "./people-human";
-import { type Env, MOVE, castArm, shoulderRoom, damp, dampAngle, newBody, stepBody } from "./people-player";
+import { type Env, MOVE, castArm, clearPivot, shoulderRoom, damp, dampAngle, newBody, stepBody } from "./people-player";
 import { playerState } from "./player-state";
 
 export type CameraMode = "first" | "third" | "aerial";
@@ -27,9 +27,9 @@ const KEYS: Record<string, keyof MoveInput | "run" | "jump"> = {
   ShiftLeft: "run", ShiftRight: "run", Space: "jump",
 };
 const SIGN: Record<string, number> = { KeyW: 1, ArrowUp: 1, KeyS: -1, ArrowDown: -1, KeyA: -1, KeyD: 1, ArrowLeft: 1, ArrowRight: -1 };
-const env: Env = { ground: groundHeight, resolve: resolvePosition, indoor: insideHall };
+const env: Env = { ground: groundHeight, resolve: resolvePosition, indoor: insideHall, blocked: cameraBlocked };
 /** Someone sitting is inside the bench's collision box, so the camera must look past it. */
-const seatedEnv: Env = { ...env, resolve: (x, z, radius, previous) => hero.seat && Math.hypot(x - hero.seat.x, z - hero.seat.z) < 2.4 ? [x, z] : resolvePosition(x, z, radius, previous) };
+const seatedEnv: Env = { ...env, blocked: (x, y, z, radius, floor) => !(hero.seat && Math.hypot(x - hero.seat.x, z - hero.seat.z) < 2.4) && cameraBlocked(x, y, z, radius, floor) };
 
 /** Third-person spring arm. */
 const ARM = { pivot: 1.55, shoulder: .35, outdoor: 5, indoor: 3, min: 2.2, max: 7, radius: .28, margin: .2, fov: 57, sprintFov: 62, pitchLo: -35 * Math.PI / 180, pitchHi: 55 * Math.PI / 180 };
@@ -302,7 +302,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     if (hero.left > 0 && !shooting && (hero.left -= delta) <= 0) relax();
     // However the sitting ended, step clear of the bench.
     if (seated.current && !hero.seat) { [b.x, b.z] = standSpot(seated.current); b.floor = b.y = groundHeight(b.x, b.z, b.floor); }
-    // Sitting down in the theatre turns the view to the screen.
+    // Sitting down indoors turns the view the way the seat faces: to the screen or the work.
     if (!seated.current && hero.seat?.floor !== undefined) { yaw.current = hero.seat.facing + Math.PI; pitch.current = .06; }
     seated.current = hero.seat;
     if (hero.seat) { b.x = damp(b.x, hero.seat.x, 9, delta); b.z = damp(b.z, hero.seat.z, 9, delta); b.heading = dampAngle(b.heading, hero.seat.facing, 9, delta); b.vx = b.vz = b.speed = 0; }
@@ -324,8 +324,9 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       r.yaw = r.snap ? yaw.current : dampAngle(r.yaw, yaw.current, 14, delta);
       r.pitch = r.snap ? pitch.current : damp(r.pitch, pitch.current, 14, delta);
       const ty = b.y + (shooting ? PHOTO.pivot - (hero.seat ? .3 : 0) : ARM.pivot);
-      if (r.snap) r.pivot.set(b.x, ty, b.z);
-      else r.pivot.set(damp(r.pivot.x, b.x, 10, delta), damp(r.pivot.y, ty, 10, delta), damp(r.pivot.z, b.z, 10, delta));
+      const [px, pz] = hero.seat ? [b.x, b.z] : clearPivot(env, b.x, ty, b.z, ARM.radius, b.floor);
+      if (r.snap) r.pivot.set(px, ty, pz);
+      else r.pivot.set(damp(r.pivot.x, px, 10, delta), damp(r.pivot.y, ty, 10, delta), damp(r.pivot.z, pz, 10, delta));
       const cp = Math.cos(r.pitch);
       const fx = -Math.sin(r.yaw) * cp, fy = Math.sin(r.pitch), fz = -Math.cos(r.yaw) * cp;
       const room = shooting ? 0 : shoulderRoom(env, r.pivot.x, r.pivot.z, r.yaw, ARM.shoulder, ARM.radius, b.floor);
@@ -333,7 +334,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       const p0: [number, number, number] = [r.pivot.x + Math.cos(r.yaw) * shoulder, r.pivot.y, r.pivot.z - Math.sin(r.yaw) * shoulder];
       const inside = insideHall(b.x, b.z);
       const want = shooting ? photo.arm : inside ? Math.min(r.zoom, ARM.indoor) : r.zoom;
-      const safe = castArm(hero.seat ? seatedEnv : env, p0, [-fx, -fy, -fz], want, ARM.radius, ARM.margin, b.floor, b.floor + STOREY);
+      const safe = castArm(hero.seat ? seatedEnv : env, p0, [-fx, -fy, -fz], want, ARM.radius, ARM.margin, b.floor, Infinity);
       // Pull in at once, return slowly.
       r.arm = safe < r.arm ? (r.arm - safe > .4 ? safe : damp(r.arm, safe, 40, delta)) : damp(r.arm, safe, shooting ? 9 : 2.5, delta);
       r.arm = Math.min(r.arm, safe + .02);

@@ -104,7 +104,10 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
 ### Actions and photo mode
 
 - Add an action to `ACTIONS` in `hero-actions.ts` with a free key, and a clip of the same gesture in `people-assets.ts`.
-  Moving ends any action. Sitting works within 4 m of a free seat in `SEATS` (park benches and theatre armchairs); other people avoid it.
+  Moving ends any action. Sitting works within 4 m of a free seat in `SEATS` (park benches, theatre armchairs, and every sofa and chair in the rooms). E also sits down when a seat is within reach.
+- The camera is stopped by `cameraBlocked` in [camera-walls.ts](components/world/camera-walls.ts), which knows real heights: door arches,
+  curtains, ceilings, stairs and low furniture. Add anything tall and new there. `tests/camera.spec.ts` checks it against the built walls.
+- `scripts/stretch-walk.mjs` made the male walking steps longer. Update `STRIDE` when a clip changes.
 - Photo mode turns the camera around the avatar, or works as a zoom lens. The picture is copied from the canvas right
   after a frame is drawn and stays in the visitor's browser until they save or share it.
 

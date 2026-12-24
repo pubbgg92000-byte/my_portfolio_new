@@ -29,7 +29,7 @@ import { framedStop, isPortrait, TOUR, setTourStep } from "./tour";
 import { INTERACTABLES, openWorldPanel, type WorldPanel } from "./places";
 import { playerState } from "./player-state";
 import { ActionBar, doAction, PhotoCapture, PhotoMode } from "./photo";
-import { ACTIONS } from "./hero-actions";
+import { ACTIONS, hero, nearestSeat } from "./hero-actions";
 import { Player, type PlayerBridge, type CameraMode } from "./player";
 import { detectTier, dprCap, savedQuality, saveQuality, setQuality, stepDown, type QualityChoice, type QualityTier, worldQuality } from "./quality";
 import { STARS, stars, useStars } from "./secrets";
@@ -177,13 +177,18 @@ function Ticket({ onTravel }: { onTravel: () => void }) {
 }
 
 /** Announces the nearest thing with details so the HUD can offer "Press E". */
+type Nearby = { label: string; panel?: WorldPanel };
+/** What E does without a panel: sit down. */
+const SEAT_PROMPT: Nearby = { label: "Sit down" };
+const activate = (item: Nearby) => { if (item.panel) openWorldPanel(item.panel); else doAction("sit"); };
+
 function NearbyPrompt() {
   const elapsed = useRef(0);
   const current = useRef<string | null>(null);
   useFrame(({ camera }, delta) => {
     if ((elapsed.current += delta) < 0.25) return;
     elapsed.current = 0;
-    let best: (typeof INTERACTABLES)[number] | null = null;
+    let best: Nearby | null = null;
     let bestScore = Infinity;
     // Between two shops, offer the one the visitor is looking at.
     const m = camera.matrixWorld.elements, facing = Math.hypot(m[8], m[10]) || 1;
@@ -194,6 +199,12 @@ function NearbyPrompt() {
       const ahead = distance > .8 ? -((item.x - playerState.x) * m[8] + (item.z - playerState.z) * m[10]) / (distance * facing) : 1;
       const score = distance + (1 - ahead) * 3;
       if (score < bestScore) { best = item; bestScore = score; }
+    }
+    // A free seat within arm's reach, when no exhibit is closer.
+    if (!hero.seat && playerState.speed < 2) {
+      const found = nearestSeat(playerState.x, playerState.z, playerState.y);
+      const d = found ? Math.hypot(found.seat.x - playerState.x, found.seat.z - playerState.z) : Infinity;
+      if (d < 1.7 && d < bestScore) best = SEAT_PROMPT;
     }
     const key = best?.label ?? null;
     if (key === current.current) return;
@@ -238,9 +249,9 @@ export function PortfolioWorld() {
   const [hidden, setHidden] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [detail, setDetail] = useState<WorldPanel | null>(null);
-  const [nearby, setNearby] = useState<{ label: string; panel: WorldPanel } | null>(null);
+  const [nearby, setNearby] = useState<Nearby | null>(null);
   useEffect(() => {
-    const near = (event: Event) => setNearby((event as CustomEvent<{ label: string; panel: WorldPanel } | null>).detail);
+    const near = (event: Event) => setNearby((event as CustomEvent<Nearby | null>).detail);
     window.addEventListener("world:near", near);
     return () => window.removeEventListener("world:near", near);
   }, []);
@@ -255,7 +266,7 @@ export function PortfolioWorld() {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.code !== "KeyE" || !nearExhibit || !bridge.current.enabled) return;
-      openWorldPanel(nearExhibit.panel);
+      activate(nearExhibit);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -443,7 +454,7 @@ export function PortfolioWorld() {
       {entered && driving && panel === null ? <DriveHud /> : null}
 
       {entered && nearExhibit && panel === null && !(tourStep !== null && TOUR[tourStep].panel) ? (
-        <button type="button" className={`${styles.prompt} ${tourStep !== null ? styles.promptHigh : ""}`} onClick={() => openWorldPanel(nearExhibit.panel)}>
+        <button type="button" className={`${styles.prompt} ${tourStep !== null ? styles.promptHigh : ""}`} onClick={() => activate(nearExhibit)}>
           <kbd>E</kbd>{nearExhibit.label}
         </button>
       ) : null}

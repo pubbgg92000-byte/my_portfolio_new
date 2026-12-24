@@ -2,7 +2,7 @@
 
 ## Characters and motion
 
-- Files: `aria-v1.glb`, `maya-v1.glb`, `elena-v1.glb`, `daniel-v1.glb`, `omar-v1.glb`, `victor-v1.glb`, `anim-female-v3.glb`, `anim-male-v3.glb`, `anim-hero-v3.glb`
+- Files: `aria-v1.glb`, `maya-v1.glb`, `elena-v1.glb`, `daniel-v1.glb`, `omar-v1.glb`, `victor-v1.glb`, `anim-female-v3.glb`, `anim-male-v4.glb`, `anim-hero-v3.glb`
 - Source: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) by Microsoft, MIT licence ([licence text](LICENSE-rocketbox.txt)).
 - Characters: `Business_Female_01` (ARIA), `Female_Adult_01` (Maya), `Business_Female_03` (Elena), `Business_Male_01` (Daniel), `Male_Adult_03` (Omar), `Business_Male_03` (Victor). Non-facial FBX meshes with the body, head and hair-opacity textures.
 - Motion: the library's motion-captured clips `idle_neutral_01`, `idle_look_around_01`, `walk_neutral_01`, `run_neutral`, `gestic_talk_neutral_01`, `wave_01`, `sit_chair_breathe_01` and `gestic_presentation_left_01`, female (`f_`) and male (`m_`) sets. The visitor's avatar also has `m_run_fast_01`, `m_claphands_01`, the first 140 frames of `m_cheer_04` and the first 420 frames of `m_cell_phone_textmessage`.
@@ -24,3 +24,7 @@
 ## Version 3 clips (corrected poses)
 
 Each Rocketbox clip file has its own rest pose. The first conversion ignored that, which bent the knees backwards. `scripts/blender/people-anim.py` reads every pose relative to its parent bone and keys it again on one skeleton. It keeps the hip height and body lean, removes only the forward travel, and starts every walk, run and sprint cycle at the left heel strike, so the gaits blend in step. `scripts/slim-people-anim.mjs` then compresses the result. Run `tests/people.spec.ts` after any change: it checks the knees and feet.
+
+## Version 4 male clips (longer walking stride)
+
+The captured male walk has short steps (1.21 m per cycle), which looked hurried at a normal walking pace. `scripts/stretch-walk.mjs` with factor 1.25 swings the legs and arms further about their average pose and lowers the pelvis by up to 3 cm so the feet stay on the ground: 1.47 m per cycle. The other male clips are unchanged.

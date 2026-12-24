@@ -85,6 +85,9 @@ export const INDOOR_SITES: IndoorSite[] = [
 export type IndoorSeat = { x: number; z: number; facing: number; floor: number };
 /** The armchairs in the Video Theatre. A sitter faces the way the chair does. */
 export const THEATRE_SEATS: IndoorSeat[] = PLACED.filter((p) => p.room === "theatre" && p.m === "armchair").map((p) => ({ x: p.x, z: p.z, facing: p.rotY, floor: floorY(p.floor) }));
+/** Everywhere else to sit in the mansion: two places on a sofa, one on an armchair or dining chair. */
+export const ROOM_SEATS: IndoorSeat[] = PLACED.filter((p) => p.room !== "theatre" && !p.y && (p.m === "sofa" || p.m === "armchair" || p.m === "chair")).flatMap((p) =>
+  (p.m === "sofa" ? [-.45, .45] : [0]).map((off) => ({ x: p.x + Math.cos(p.rotY) * off, z: p.z - Math.sin(p.rotY) * off, facing: p.rotY, floor: floorY(p.floor) })));
 const seatAt = (row: number, column: number) => row * 4 + column;
 /** People watching the screen. The first two also come on phones; the other seats stay free for the visitor. */
 export const AUDIENCE: (Look & { seat: number; phone?: boolean })[] = [

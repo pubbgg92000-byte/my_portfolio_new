@@ -4,12 +4,19 @@ export type Env = {
   ground: (x: number, z: number, previous: number) => number;
   resolve: (x: number, z: number, radius: number, previous: number) => [number, number];
   indoor: (x: number, z: number) => boolean;
+  /** Whether a camera at this height would be inside something. Without it, everything counts as full height. */
+  blocked?: (x: number, y: number, z: number, radius: number, floor: number) => boolean;
+};
+const camHit = (env: Env, x: number, y: number, z: number, radius: number, floor: number) => {
+  if (env.blocked) return env.blocked(x, y, z, radius, floor);
+  const [rx, rz] = env.resolve(x, z, radius, floor);
+  return Math.hypot(rx - x, rz - z) > .01;
 };
 
 /** Metres per second. `walk` is a brisk walk and the default pace. `run` needs Shift, or the touch stick pushed all the way. */
 export const MOVE = {
-  outdoor: { walk: 1.55, run: 7.4, accel: 16, decel: 22, radius: .32 },
-  indoor: { walk: 1.45, run: 4.8, accel: 14, decel: 20, radius: .3 },
+  outdoor: { walk: 1.65, run: 7.4, accel: 9, decel: 16, radius: .32 },
+  indoor: { walk: 1.55, run: 4.8, accel: 8, decel: 13, radius: .3 },
   /** First person covers the island, so it is a little quicker. */
   first: { walk: 3.8, run: 8 },
   jump: 4.6, gravity: 15, airControl: .35, step: .22,
@@ -63,7 +70,7 @@ export function stepBody(b: Body, input: MoveInput, rawDt: number, env: Env, fas
   }
   b.x = x; b.z = z;
   b.speed = Math.hypot(b.vx, b.vz);
-  if (b.speed > .25) b.heading = dampAngle(b.heading, Math.atan2(b.vx, b.vz), 14, dt);
+  if (b.speed > .25) b.heading = dampAngle(b.heading, Math.atan2(b.vx, b.vz), 10, dt);
 
   b.landed = Math.max(0, b.landed - dt * 4);
   b.jumped = false;
@@ -85,12 +92,21 @@ export function stepBody(b: Body, input: MoveInput, rawDt: number, env: Env, fas
 }
 
 /** How far the camera may sit to the right of the body before it would enter a wall there (0 to `want`). */
-export function shoulderRoom(env: Env, x: number, z: number, yaw: number, want: number, radius: number, floor: number) {
+export function shoulderRoom(env: Env, x: number, z: number, yaw: number, want: number, radius: number, floor: number, height = 1.55) {
   for (let side = want; side > .01; side -= want / 7) {
-    const px = x + Math.cos(yaw) * side, pz = z - Math.sin(yaw) * side, [rx, rz] = env.resolve(px, pz, radius, floor);
-    if (Math.hypot(rx - px, rz - pz) < .01) return side;
+    if (!camHit(env, x + Math.cos(yaw) * side, floor + height, z - Math.sin(yaw) * side, radius, floor)) return side;
   }
   return 0;
+}
+
+/** The camera's pivot, moved off a wall or curtain the visitor is leaning against. */
+export function clearPivot(env: Env, x: number, y: number, z: number, radius: number, floor: number): [number, number] {
+  if (!camHit(env, x, y, z, radius, floor)) return [x, z];
+  for (let d = .12; d < .75; d += .12) for (let i = 0; i < 8; i++) {
+    const a = i / 8 * Math.PI * 2, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d;
+    if (!camHit(env, px, y, pz, radius, floor)) return [px, pz];
+  }
+  return [x, z];
 }
 
 /**
@@ -103,11 +119,10 @@ export function castArm(env: Env, pivot: [number, number, number], dir: [number,
   for (let i = 1; i <= n; i++) {
     const s = Math.min(max, i * max / n);
     const x = pivot[0] + dir[0] * s, y = pivot[1] + dir[1] * s, z = pivot[2] + dir[2] * s;
-    const [rx, rz] = env.resolve(x, z, radius, floor);
-    const hitWall = Math.hypot(rx - x, rz - z) > .01;
+    const hitWall = camHit(env, x, y, z, radius, floor);
     const hitFloor = y < env.ground(x, z, floor) + .25;
     const hitCeiling = y > ceiling - .25;
-    if (hitWall || hitFloor || hitCeiling) { safe = Math.max(.15, s - margin); break; }
+    if (hitWall || hitFloor || hitCeiling) { safe = Math.max(0, s - margin); break; }
   }
   return safe;
 }

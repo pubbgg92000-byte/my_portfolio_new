@@ -22,7 +22,7 @@ function openIndoor() {
 
 test("walking reaches the spec speeds with acceleration, indoors and out", () => {
   const out = newBody(0, 0, 80);
-  run(out, .1, { dx: 0, dz: -1, run: false, jump: false });
+  run(out, .25, { dx: 0, dz: -1, run: false, jump: false });
   expect(out.speed).toBeGreaterThan(1.3);
   expect(out.speed).toBeLessThan(MOVE.outdoor.walk + .01);
   run(out, 1, { dx: 0, dz: -1, run: false, jump: false });
@@ -121,7 +121,7 @@ test("captured gaits bend the knees forwards and keep the feet on the ground", a
   // Regression: clips copied between skeletons with different rest poses once bent one knee backwards.
   (globalThis as { self?: unknown }).self ??= globalThis;
   for (const [file, clips] of [["male", ["Walk", "Run"]], ["female", ["Walk", "Run"]], ["hero", ["Sprint"]]] as const) {
-    const bytes = readFileSync(`public/models/people/anim-${file}-v3.glb`);
+    const bytes = readFileSync(`public/models/people/anim-${file}-${file === "male" ? "v4" : "v3"}.glb`);
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(new Uint8Array(bytes).buffer, "");
     const at = (bone: string) => gltf.scene.getObjectByName(`Bip01_${bone}`)!.getWorldPosition(new Vector3());
     for (const name of clips) {

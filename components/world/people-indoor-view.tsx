@@ -31,7 +31,7 @@ function IndoorVisitor({ agent, phone }: { agent: Agent; phone: boolean }) {
     c.lod = d > (c.lod ? sharp - 1 : sharp);
     g.position.set(agent.x, agent.floor, agent.z);
     g.rotation.y = agent.heading;
-    c.speed = agent.speed; c.gesture = agent.gesture; c.look = agent.look;
+    c.speed = agent.stride; c.gesture = agent.gesture; c.look = agent.look;
   });
   return <group ref={root}><Suspense fallback={null}><Human person={agent.person} outfit={agent.outfit} control={control} /></Suspense></group>;
 }
