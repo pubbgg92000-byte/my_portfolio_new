@@ -18,9 +18,10 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
   B.slab("marble", -50, -54, 50, 2, FLOOR_BASE, true, "#e9e0cc", 3);
   // The building footprint sits a hair lower so room floors never fight with it.
   B.box("stone", 0, 1.45, -28, 96.8, 0.1, 44.8, STONE2, 4);
-  for (const edge of [50, -50]) B.box("stone", edge, 1.65, -26, 0.5, 0.3, 56, STONE, 3);
-  B.box("stone", 0, 1.65, 2, 100, 0.3, 0.5, STONE, 3);
-  B.box("stone", 0, 1.65, -54, 100, 0.3, 0.5, STONE, 3);
+  // A kerb round the edge, open where the steps arrive.
+  B.box("stone", 50, 1.65, -26, 0.5, 0.3, 56, STONE, 3);
+  for (const [z0, z1] of [[-54, -34], [-26, 2]]) B.box("stone", -50, 1.65, (z0 + z1) / 2, 0.5, 0.3, z1 - z0, STONE, 3);
+  for (const [z, half] of [[2, 15], [-54, 8]]) for (const side of [-1, 1]) B.box("stone", side * (50 + half) / 2, 1.65, z, 50 - half, 0.3, 0.5, STONE, 3);
   const steps = (cx: number, cz: number, width: number, dir: "s" | "n" | "w") => {
     for (let i = 0; i < 9; i++) {
       const h = (FLOOR_BASE * (9 - i)) / 9, d = 3.3 / 9;

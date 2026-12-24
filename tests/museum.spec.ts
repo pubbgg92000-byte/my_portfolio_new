@@ -248,3 +248,19 @@ test("outside doors: nothing in the facade crosses a doorway below its arch", ()
   }
   for (const s of WALLS) for (const [a, b] of wallSpans(s)) for (const d of s.doors) expect(b <= d.c - d.w / 2 || a >= d.c + d.w / 2).toBe(true);
 });
+
+test("the kerb round the mansion is open at the top of every flight of outside steps", () => {
+  const { stone } = buildExterior();
+  const at = stone.getAttribute("position"), index = stone.index!;
+  const onKerb = (x: number, z: number) => {
+    for (let i = 0; i < index.count; i += 3) {
+      const p = [0, 1, 2].map((k) => index.getX(i + k)), xs = p.map((v) => at.getX(v)), ys = p.map((v) => at.getY(v)), zs = p.map((v) => at.getZ(v));
+      if (Math.min(...ys) > 1.79 && Math.max(...ys) < 1.81 && Math.min(...xs) <= x && Math.max(...xs) >= x && Math.min(...zs) <= z && Math.max(...zs) >= z) return true;
+    }
+    return false;
+  };
+  for (const x of [-14, 0, 14]) expect(onKerb(x, 2), `front ${x}`).toBe(false);
+  for (const x of [-7, 0, 7]) expect(onKerb(x, -54), `back ${x}`).toBe(false);
+  for (const z of [-33, -30, -27]) expect(onKerb(-50, z), `west ${z}`).toBe(false);
+  expect(onKerb(20, 2) && onKerb(-20, -54) && onKerb(-50, -10) && onKerb(50, -30)).toBe(true);
+});
