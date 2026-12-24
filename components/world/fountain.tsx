@@ -7,11 +7,11 @@ import {
   RepeatWrapping, ShaderMaterial, Vector2,
 } from "three";
 import { PLAZA } from "./layout";
+import { useWaterMaterial } from "./env-water";
 import { canvasTexture, rippleTexture } from "./textures";
 
 const STONE = "#dcc6a0";
 const STONE_DARK = "#b9a98c";
-const WATER = "#2f9fc4";
 const POOL_Y = 0.84;
 
 /* ---------- GPU droplets: each point follows a ballistic arc computed in the vertex shader ---------- */
@@ -121,11 +121,11 @@ function Curtain({ top, bottom, radius, flare, texture }: { top: number; bottom:
   );
 }
 
-function WaterDisc({ y, radius, texture }: { y: number; radius: number; texture: ReturnType<typeof rippleTexture> }) {
+function WaterDisc({ y, radius }: { y: number; radius: number; texture?: ReturnType<typeof rippleTexture> }) {
+  const material = useWaterMaterial({ centre: [PLAZA.x, PLAZA.z], shore: radius, span: 1, pond: true, shallow: "#8fdcd6", deep: "#2f93a6", waveAmp: .35, opacity: .93 });
   return (
-    <mesh position-y={y} rotation-x={-Math.PI / 2}>
+    <mesh position-y={y} rotation-x={-Math.PI / 2} material={material}>
       <circleGeometry args={[radius, 48]} />
-      <meshStandardMaterial color={WATER} roughness={0.05} metalness={0.25} normalMap={texture} normalScale={[0.5, 0.5]} transparent opacity={0.92} />
     </mesh>
   );
 }

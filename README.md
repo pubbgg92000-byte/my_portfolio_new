@@ -1,58 +1,84 @@
-# Arvind — AI-Powered Frontend Engineer Portfolio
+# Mangalarapu Arvind | Frontend Developer & AI Automation Engineer
 
-A premium, high-performance developer portfolio built to showcase creative web experiences, internal tools, and business-facing product interfaces. 
+This portfolio presents Arvind’s projects, experiments and career in two ways.
+The [classic site](http://localhost:3001/) pairs a scroll-driven robot animation with
+filterable work and case studies. The [3D portfolio](http://localhost:3001/3d) lets
+visitors explore an island on foot or by car, tour a mansion with ARIA or open a readable directory.
 
-Designed with a focus on modern web aesthetics, smooth scroll-driven animations, and a responsive component architecture.
+## Run locally
 
-## 🚀 Tech Stack
+Use Node.js 22 to match CI and npm with the committed lockfile. From the repository root, run
 
-- **Framework:** [Next.js 15](https://nextjs.org/) (App Router)
-- **UI Library:** [React 19](https://react.dev/)
-- **Language:** TypeScript
-- **Styling:** Tailwind CSS (Custom typography and layout architecture)
-- **Animations:** [GSAP](https://gsap.com/) (ScrollTrigger, Tween)
-- **Icons:** Lucide React
-
-## 🌟 Key Features
-
-- **Canvas-based Robot Animation:** Features a custom 300-frame image sequence (`A.R.V.I.N.D` the AI robot) that scrubs seamlessly based on scroll position and tracks the user's cursor via mouse parallax.
-- **Scroll-Triggered UI:** Utilizes GSAP `ScrollTrigger` to pin the hero section, fade text in and out, and dynamically slide a masking track over different titles (e.g. "Intelligent", "Scalable", "AI-Powered").
-- **Dynamic Projects Architecture:** A type-safe content layer (`content/projects/projects.ts`) cleanly separates project metadata from presentation logic. It dynamically renders project cards complete with deep-links, tech tags, and collapsible demo credentials.
-- **Performance Optimized:** Uses `fetchPriority` and asynchronous image decoding for the massive 3D sequence, guaranteeing a fast time-to-interactive without blocking the main thread.
-- **Responsive Layout:** fully optimized for both desktop and mobile viewing with fine-tuned media queries altering the GSAP pinning logic on smaller screens.
-
-## 📁 Project Structure
-
-```text
-├── app/                  # Next.js App Router structure (layout, pages, globals.css)
-├── components/           
-│   ├── hero/             # The intricate GSAP/Canvas hero component
-│   └── projects/         # Featured projects feed and UI 
-├── content/              
-│   └── projects/         # Type-safe project metadata definitions
-├── public/               
-│   └── images/
-│       └── robot-frames/ # The 300-frame image sequence
-└── package.json          # Dependency list
+```sh
+npm ci
+npm run dev -- -p 3001
 ```
 
-## 🛠️ Local Development
+Open [localhost:3001](http://localhost:3001/). The checked-in images, videos and
+optimized models are enough to run both experiences. The first compilation may
+need network access for the Google fonts configured in [app/layout.tsx](app/layout.tsx).
 
-Ensure you have Node.js and npm installed.
+## Explore the portfolio
 
-1. **Install dependencies:**
-   ```bash
-   npm install
-   ```
+| Route | What to try |
+| --- | --- |
+| `/` | Scroll through the 300-frame WebP hero, filter projects and experiments, and browse skills and recent GitHub activity. |
+| `/projects/[slug]` | Open [Staffly](http://localhost:3001/projects/staffly) for a case study and follow the previous or next project links. |
+| `/journey`, `/focus`, `/certifications` | Explore career milestones, current learning and credentials. |
+| `/resume`, `/contact` | Preview or download the résumé and send a message. Email delivery needs configuration. |
+| `/3d` | Tour the mansion, walk or drive around, jump to a place or inspect individual models. |
+| `/3d?fallback=1` | Open the [HTML directory](http://localhost:3001/3d?fallback=1) without entering the 3D scene. Reduced motion and unavailable WebGL also select this view. |
+| `/3d/preview` | Inspect the model collection in development. Add `?m=tree` for a single model. Production returns 404. |
 
-2. **Start the development server:**
-   ```bash
-   npm run dev -- -p 3001
-   ```
+Press **⌘K** on macOS or **Ctrl+K** on Windows and Linux to search pages,
+projects, experiments and actions.
 
-3. **Open the application:**
-   Navigate to [http://localhost:3001](http://localhost:3001) in your browser.
+## Configuration
 
-## 📄 Content Management
+Browsing works without secrets. For integrations, copy the settings you need
+from [.env.example](.env.example) into an untracked `.env.local` and restart Next.js.
 
-To add a new project to the portfolio feed, simply open `content/projects/projects.ts` and add a new entry to the `projects` array. The UI will automatically generate the new card, tags, and credential toggles.
+| Variable | Purpose |
+| --- | --- |
+| `RESEND_API_KEY` | Enables delivery from the [contact action](app/actions/contact.ts). Leave unset to test validation without sending email. |
+| `CONTACT_FROM_EMAIL`, `CONTACT_TO_EMAIL` | Override the sender and recipient defaults. Use a sender configured for your Resend account. |
+| `GITHUB_TOKEN` | Optional server-side token for [GitHub activity](lib/github.ts). Requests use a six-hour revalidation interval. |
+| `NEXT_PUBLIC_SITE_URL` | Public origin for metadata, robots and sitemap URLs. Defaults to `https://arvind-dev.in`. |
+
+## Where to make changes
+
+The app uses Next.js 15 App Router, React 19 and strict TypeScript. Styling lives in
+[global CSS](app/globals.css) and the [world CSS module](components/world/world.module.css).
+The hero loads GSAP and ScrollTrigger after hydration. The 3D route uses Three.js,
+React Three Fiber and Drei.
+
+| Change | Start here |
+| --- | --- |
+| Project or experiment | [Typed content](content/projects/projects.ts) feeds the filters, command palette, directory and exhibits. Only `projects` get local case-study routes. |
+| Bio, skills, career or contact | [Profile](content/profile.ts) supplies the world and palette. Check [classic sections](components/sections/portfolio-sections.tsx) and [career timeline](components/experience/experience-evolution.tsx) for separately written copy. |
+| Résumé or media | Replace [the résumé PDF](public/resume.pdf) or add media under `public/images/` and `public/videos/`. Use a new filename for changed images because `/images/*` is cached as immutable for a year. |
+| Homepage and navigation | [Homepage](app/page.tsx), [hero](components/hero/hero.tsx), [header](components/nav/site-header.tsx) and [palette items](components/command/palette-items.ts). |
+| Mansion, controls or models | See the [3D implementation and roadmap](3D_PORTFOLIO_PLAN.md) for exhibit placement, asset credits and testing. |
+
+When adding a project, choose a unique slug and include descriptive image alt text.
+Check pagination, filter counts and the 3D layout. The mansion and Project Avenue
+currently have seven slots each. See [AGENTS.md](AGENTS.md) for the related checks.
+
+## Verify changes
+
+Run the production build before the browser tests. Playwright starts the built
+app on port 3999 and runs desktop and Pixel 7 profiles. Local tests use installed
+Google Chrome. [CI](.github/workflows/ci.yml) installs Chromium.
+
+```sh
+npm run typecheck
+npm run lint
+npm run build
+npm test
+```
+
+For Lighthouse, start the built app with `npm run start -- -p 3999` in one
+terminal, then run `LH_RUNS=2 npm run lighthouse` in another. The [audit script](scripts/lighthouse-check.mjs)
+checks `/`, `/projects/staffly` and `/contact`. It requires at least 80 for performance
+and 100 for accessibility, best practices and SEO, taking the best score per
+category across attempts. These audits do not measure WebGL performance.

@@ -1,0 +1,326 @@
+"use client";
+
+import { useGLTF, useTexture } from "@react-three/drei";
+import { type ThreeEvent, useFrame } from "@react-three/fiber";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import {
+  type BufferGeometry, type InstancedMesh, type MeshBasicMaterial, type Material, type Mesh, type PointLight, type Object3D,
+  Box3, Frustum, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color,
+} from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { profile } from "@/content/profile";
+import { projects } from "@/content/projects/projects";
+import { ANCHORS, DOORS, FRAMES, PLACED, mountSet, roomAt, type Frame, type Placed } from "./mansion-derive";
+import { buildExterior, TITLE } from "./mansion-exterior-geo";
+import { buildLabelSheet, labelItemsFor } from "./mansion-labels";
+import { setMansionState } from "./mansion-state";
+import { disposeMansionMaterials, getMansionMaterials, mansionFill } from "./mansion-materials";
+import { buildRoomGeometry, type RoomGeo } from "./mansion-room-geo";
+import { PROPS, ROOMS, floorY, propUrl, type PropKey } from "./mansion-rooms";
+import { Model, toFloat } from "./model";
+import { openWorldPanel } from "./places";
+import { QUALITY_EVENT, worldQuality } from "./quality";
+import { textTexture } from "./textures";
+import { useDispose } from "./use-dispose";
+
+/** Draw calls and triangles this component tree adds, readable as window.__mansionStats for performance checks. */
+const stats = new Map<string, [number, number]>();
+if (typeof window !== "undefined") Object.defineProperty(window, "__mansionStats", { configurable: true, get: () => { let c = 0, t = 0; for (const [a, b] of stats.values()) { c += a; t += b; } return { calls: c, tris: t, parts: Object.fromEntries(stats) }; } });
+function useStats(key: string, calls: number, tris: number) {
+  useEffect(() => { stats.set(key, [calls, tris]); return () => { stats.delete(key); }; }, [key, calls, tris]);
+}
+const trisOf = (g: BufferGeometry) => (g.index ? g.index.count : g.getAttribute("position").count) / 3;
+
+const SMALL: PropKey[] = ["vase", "brass", "bust", "nightstand", "ottoman", "coffee"];
+const roomGeoCache = new Map<string, RoomGeo>();
+const geoOf = (id: string) => {
+  let g = roomGeoCache.get(id);
+  if (!g) { g = buildRoomGeometry(ROOMS.find((r) => r.id === id)!); roomGeoCache.set(id, g); }
+  return g;
+};
+function clearGeoCache() {
+  for (const g of roomGeoCache.values()) for (const geo of Object.values(g)) geo.dispose();
+  roomGeoCache.clear();
+}
+
+/** Merge the geometry of every mounted room into one mesh per material, so any number of rooms costs the same draw calls. */
+function MergedShell({ ids }: { ids: string[] }) {
+  const mats = getMansionMaterials();
+  const merged = useMemo(() => {
+    const keys = new Set<string>();
+    for (const id of ids) for (const k of Object.keys(geoOf(id))) keys.add(k);
+    const out: [string, BufferGeometry][] = [];
+    for (const k of keys) {
+      const list = ids.map((id) => geoOf(id)[k]).filter(Boolean);
+      const g = list.length === 1 ? list[0].clone() : mergeGeometries(list, false);
+      if (g) { g.computeBoundingSphere(); out.push([k, g]); }
+    }
+    return out;
+  }, [ids]);
+  useDispose(() => merged.forEach(([, g]) => g.dispose()), [merged]);
+  useStats("shell", merged.length, merged.reduce((n, [, g]) => n + trisOf(g), 0));
+  return <>{merged.map(([k, g]) => (
+    <mesh key={k} geometry={g} material={mats[k] ?? mats.trim} renderOrder={k === "glow" ? 3 : 0} frustumCulled={false} matrixAutoUpdate={false} />
+  ))}</>;
+}
+
+function Exterior() {
+  const mats = getMansionMaterials();
+  const parts = useMemo(() => Object.entries(buildExterior()), []);
+  const cards = useRef<Mesh>(null);
+  const title = useMemo(() => textTexture(2048, 90, "#194b48", [[`${profile.shortName.toUpperCase()}   ·   PORTFOLIO MUSEUM`, 56, "#f3e6c8", 700, 10]]), []);
+  useDispose(() => { parts.forEach(([, g]) => g.dispose()); title.dispose(); }, [parts, title]);
+  useStats("exterior", parts.length + 1, parts.reduce((n, [, g]) => n + trisOf(g), 2));
+  useFrame(({ camera }) => {
+    const inside = camera.position.x > -48 && camera.position.x < 48 && camera.position.z < -6 && camera.position.z > -50.4;
+    if (cards.current) cards.current.visible = !inside;
+  });
+  return <>
+    {parts.map(([k, g]) => {
+      const material = mats[k] ?? mats.stone;
+      return <mesh key={k} ref={k === "card" ? cards : undefined} geometry={g} material={material} matrixAutoUpdate={false} frustumCulled={false} renderOrder={k === "glass" ? 2 : 0} />;
+    })}
+    <mesh position={[0, TITLE.y, TITLE.z]}><planeGeometry args={[TITLE.width, 1.2]} /><meshBasicMaterial map={title} toneMapped={false} /></mesh>
+  </>;
+}
+
+/* ------------------------------ labels ------------------------------ */
+function panelFor(frame: Frame) {
+  const e = frame.exhibit;
+  if (e.kind === "project" || e.kind === "experiment") return () => openWorldPanel({ kind: e.kind, slug: e.slug });
+  if (e.kind === "skill" || e.kind === "journey") return () => openWorldPanel({ kind: e.kind, index: e.index });
+  if (e.kind === "contact") return () => openWorldPanel({ kind: "contact" });
+  if (e.kind === "resume") return () => { window.open(profile.resumeUrl, "_blank", "noopener"); };
+  return null;
+}
+function RoomLabels({ id }: { id: string }) {
+  const sheet = useMemo(() => buildLabelSheet(labelItemsFor(id)), [id]);
+  useDispose(() => { sheet?.geometry.dispose(); sheet?.texture.dispose(); }, [sheet]);
+  useStats(`labels-${id}`, sheet ? 1 : 0, sheet ? trisOf(sheet.geometry) : 0);
+  if (!sheet) return null;
+  const click = (event: ThreeEvent<MouseEvent>) => {
+    const item = sheet.items[(event.faceIndex ?? 0) >> 1];
+    const act = item?.frame ? panelFor(item.frame) : null;
+    if (act) { event.stopPropagation(); act(); }
+  };
+  const hover = (event: ThreeEvent<PointerEvent>) => {
+    const item = sheet.items[(event.faceIndex ?? 0) >> 1];
+    document.body.style.cursor = item?.frame && panelFor(item.frame) ? "pointer" : "";
+  };
+  return <mesh geometry={sheet.geometry} frustumCulled={false} onClick={click} onPointerMove={hover} onPointerOut={() => { document.body.style.cursor = ""; }}>
+    <meshBasicMaterial map={sheet.texture} toneMapped={false} />
+  </mesh>;
+}
+
+/* ---------------------------- pictures / art ---------------------------- */
+function ProjectPicture({ frame, slug }: { frame: Frame; slug: string }) {
+  const project = projects.find((p) => p.slug === slug);
+  const src = project?.image?.src;
+  const map = useTexture(src ?? "/images/profile/Arvind_profile.webp");
+  map.colorSpace = SRGBColorSpace;
+  if (!src) return null;
+  const h = frame.w * 0.5625;
+  return <mesh position={[frame.x + Math.sin(frame.rotY) * 0.08, frame.y, frame.z + Math.cos(frame.rotY) * 0.08]} rotation-y={frame.rotY}
+    onClick={(e) => { e.stopPropagation(); openWorldPanel({ kind: "project", slug }); }}
+    onPointerOver={() => { document.body.style.cursor = "pointer"; }} onPointerOut={() => { document.body.style.cursor = ""; }}>
+    <planeGeometry args={[frame.w, h]} /><meshBasicMaterial map={map} toneMapped={false} />
+  </mesh>;
+}
+function Portrait({ frame, src }: { frame: Frame; src: string }) {
+  const map = useTexture(src);
+  map.colorSpace = SRGBColorSpace;
+  const image = map.image as { width: number; height: number };
+  const ratio = image.width / image.height;
+  const h = Math.min(frame.h, frame.w / ratio);
+  return <mesh position={[frame.x + Math.sin(frame.rotY) * 0.08, frame.y, frame.z + Math.cos(frame.rotY) * 0.08]} rotation-y={frame.rotY} onClick={(e) => { e.stopPropagation(); openWorldPanel({ kind: "contact" }); }}>
+    <planeGeometry args={[h * ratio, h]} /><meshBasicMaterial map={map} toneMapped={false} />
+  </mesh>;
+}
+function Painting({ frame, src }: { frame: Frame; src: string }) {
+  const map = useTexture(src);
+  map.colorSpace = SRGBColorSpace;
+  return <mesh position={[frame.x + Math.sin(frame.rotY) * 0.08, frame.y, frame.z + Math.cos(frame.rotY) * 0.08]} rotation-y={frame.rotY}>
+    <planeGeometry args={[frame.w, frame.h]} /><meshBasicMaterial map={map} toneMapped={false} />
+  </mesh>;
+}
+const SHOW = projects.map((p) => p.image?.src).filter((x): x is string => !!x);
+/** Theatre screen: cycles real project screenshots until a video exists. */
+function Slideshow({ frame }: { frame: Frame }) {
+  const maps = useTexture(SHOW);
+  const list = useMemo(() => (Array.isArray(maps) ? maps : [maps]), [maps]);
+  const mat = useRef<MeshBasicMaterial>(null);
+  const at = useRef({ i: 0, t: 0 });
+  useEffect(() => { list.forEach((m) => { m.colorSpace = SRGBColorSpace; }); if (mat.current) { mat.current.map = list[0]; mat.current.needsUpdate = true; } }, [list]);
+  useFrame((_, dt) => {
+    at.current.t += dt;
+    if (at.current.t < 4 || !mat.current) return;
+    at.current.t = 0; at.current.i = (at.current.i + 1) % list.length;
+    mat.current.map = list[at.current.i]; mat.current.needsUpdate = true;
+  });
+  const w = Math.min(frame.w - 0.8, (frame.h - 0.8) * 16 / 9), h = w * 9 / 16;
+  return <mesh position={[frame.x + Math.sin(frame.rotY) * 0.08, frame.y, frame.z + Math.cos(frame.rotY) * 0.08]} rotation-y={frame.rotY}>
+    <planeGeometry args={[w, h]} /><meshBasicMaterial ref={mat} toneMapped={false} />
+  </mesh>;
+}
+function RoomArt({ id }: { id: string }) {
+  const frames = FRAMES.filter((f) => f.room === id);
+  return <>{frames.map((f) => {
+    const e = f.exhibit;
+    if (e.kind === "project") return <Suspense key={f.id} fallback={null}><ProjectPicture frame={f} slug={e.slug} /></Suspense>;
+    if (e.kind === "painting") return <Suspense key={f.id} fallback={null}><Painting frame={f} src={e.src} /></Suspense>;
+    if (e.kind === "screen") return <Suspense key={f.id} fallback={null}><Slideshow frame={f} /></Suspense>;
+    if (e.kind === "image") return <Suspense key={f.id} fallback={null}><Portrait frame={f} src={e.src} /></Suspense>;
+    if (e.kind === "model") return <Suspense key={f.id} fallback={null}>
+      <Model name="art-poplars" height={f.h} animation={false} position={[f.x + Math.sin(f.rotY) * 0.4, f.y - f.h / 2, f.z + Math.cos(f.rotY) * 0.4]} rotation-y={f.rotY} />
+    </Suspense>;
+    return null;
+  })}</>;
+}
+
+/* ------------------------------- props ------------------------------- */
+const frustum = new Frustum(), viewProjection = new Matrix4();
+type Part = { geometry: BufferGeometry; material: Material };
+const partCache = new Map<PropKey, Part[]>();
+function PropGroup({ m, items }: { m: PropKey; items: Placed[] }) {
+  const { scene } = useGLTF(propUrl(m));
+  const parts = useMemo(() => {
+    let cached = partCache.get(m);
+    if (!cached) {
+      scene.updateMatrixWorld(true);
+      const box = new Box3().setFromObject(scene);
+      const size = box.getSize(new Vector3()), centre = box.getCenter(new Vector3());
+      const spec = PROPS[m] as { h?: number; len?: number; hang?: boolean };
+      const factor = spec.h ? spec.h / size.y : spec.len ? spec.len / Math.max(size.x, size.z) : 1;
+      const norm = new Matrix4().makeScale(factor, factor, factor).multiply(new Matrix4().makeTranslation(-centre.x, spec.hang ? -box.max.y : -box.min.y, -centre.z));
+      const out: Part[] = [];
+      scene.traverse((o: Object3D) => {
+        const mesh = o as Mesh;
+        if (!mesh.isMesh || (mesh as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) return;
+        const geometry = toFloat(mesh.geometry);
+        geometry.applyMatrix4(norm.clone().multiply(mesh.matrixWorld));
+        out.push({ geometry, material: mesh.material as Material });
+      });
+      partCache.set(m, (cached = out));
+    }
+    return cached;
+  }, [scene, m]);
+  const refs = useRef<(InstancedMesh | null)[]>([]);
+  const placed = useMemo(() => {
+    const q = new Quaternion(), e = new Euler(), p = new Vector3(), s = new Vector3();
+    const hang = (PROPS[m] as { hang?: boolean }).hang;
+    const box = new Box3();
+    for (const { geometry } of parts) { geometry.computeBoundingBox(); box.union(geometry.boundingBox!); }
+    const bounds = box.getBoundingSphere(new Sphere());
+    return items.map((it) => {
+      const room = ROOMS.find((r) => r.id === it.room)!;
+      const topY = floorY(room.floor) + 7 * (room.storeys ?? 1) - 0.05 - it.y;
+      const matrix = new Matrix4().compose(p.set(it.x, hang ? topY : floorY(it.floor) + it.y, it.z), q.setFromEuler(e.set(0, it.rotY, 0)), s.setScalar(it.scale));
+      return { matrix, sphere: bounds.clone().applyMatrix4(matrix) };
+    });
+  }, [items, parts, m]);
+  // Only pieces in view are drawn: the instance list is rewritten when that set changes.
+  const shown = useRef("");
+  useEffect(() => { shown.current = ""; }, [placed]);
+  useFrame(({ camera }) => {
+    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(viewProjection);
+    const seen = placed.filter((it) => frustum.intersectsSphere(it.sphere));
+    const key = seen.map((it) => placed.indexOf(it)).join() || "none";
+    if (key === shown.current) return;
+    shown.current = key;
+    for (const mesh of refs.current) {
+      if (!mesh) continue;
+      seen.forEach((it, i) => mesh.setMatrixAt(i, it.matrix));
+      mesh.count = seen.length; mesh.visible = seen.length > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  });
+  useStats(`prop-${m}`, parts.length, parts.reduce((n, p) => n + trisOf(p.geometry) * items.length, 0));
+  return <>{parts.map((part, i) => (
+    <instancedMesh key={`${m}-${i}-${items.length}`} ref={(r) => { refs.current[i] = r; }} args={[part.geometry, part.material, items.length]} frustumCulled={false} matrixAutoUpdate={false} />
+  ))}</>;
+}
+function Props({ ids }: { ids: string[] }) {
+  const [tier, setTier] = useState(worldQuality.tier);
+  useEffect(() => {
+    const on = () => setTier(worldQuality.tier);
+    window.addEventListener(QUALITY_EVENT, on);
+    return () => window.removeEventListener(QUALITY_EVENT, on);
+  }, []);
+  const groups = useMemo(() => {
+    const by = new Map<PropKey, Placed[]>();
+    for (const p of PLACED) {
+      if (!ids.includes(p.room) || p.m === "bookcase") continue;
+      if (tier === "low" && SMALL.includes(p.m)) continue;
+      (by.get(p.m) ?? by.set(p.m, []).get(p.m)!).push(p);
+    }
+    return [...by.entries()];
+  }, [ids, tier]);
+  return <>{groups.map(([m, items]) => <Suspense key={m} fallback={null}><PropGroup m={m} items={items} /></Suspense>)}</>;
+}
+
+/* ------------------------------- lights ------------------------------- */
+const POOL = 3;
+function RoomLights({ ids }: { ids: string[] }) {
+  const lights = useRef<(PointLight | null)[]>([]);
+  const tint = useMemo(() => new Color(), []);
+  const goal = useMemo(() => new Vector3(), []);
+  const anchors = useMemo(() => ANCHORS.filter((a) => ids.includes(a.room)), [ids]);
+  useFrame(({ camera }, delta) => {
+    const inside = camera.position.x > -48 && camera.position.x < 48 && camera.position.z < -6 && camera.position.z > -50.4;
+    const ranked = anchors
+      .map((a) => ({ a, d: Math.hypot(a.x - camera.position.x, a.z - camera.position.z) + Math.abs(a.y - camera.position.y) * 1.5 }))
+      .sort((p, q) => p.d - q.d);
+    for (let i = 0; i < POOL; i++) {
+      const light = lights.current[i];
+      const pick = ranked[i];
+      if (!light) continue;
+      const want = inside && pick ? 1 : 0;
+      light.intensity += ((want * 14) - light.intensity) * Math.min(1, delta * 6);
+      if (pick) { light.position.lerp(goal.set(pick.a.x, pick.a.y, pick.a.z), Math.min(1, delta * 8)); light.color.lerp(tint.set(pick.a.color), 0.1); }
+    }
+    mansionFill.value += ((inside ? 0.4 : 0.36) - mansionFill.value) * Math.min(1, delta * 4);
+  });
+  return <>{Array.from({ length: POOL }, (_, i) => <pointLight key={i} ref={(r) => { lights.current[i] = r; }} intensity={0} distance={22} decay={1.4} color="#ffe2a8" />)}</>;
+}
+
+/* -------------------------------- root -------------------------------- */
+export function Mansion() {
+  const [ids, setIds] = useState<string[]>(["vestibule", "hall"]);
+  const key = useRef("vestibule,hall");
+  const elapsed = useRef(1);
+  getMansionMaterials();
+  useFrame(({ camera }, delta) => {
+    elapsed.current += delta;
+    if (elapsed.current < 0.25) return;
+    elapsed.current = 0;
+    const { x, y, z } = camera.position;
+    let set: Set<string>;
+    const inside = x > -48.4 && x < 48.4 && z < -5.6 && z > -50.4;
+    const here = roomAt(x, z, y - 1.7);
+    setMansionState(inside, here?.id ?? "", !!here?.open);
+    if (inside || (here && Math.abs(x) < 17 && z > -9)) set = mountSet(here?.id ?? "vestibule");
+    else {
+      set = new Set<string>();
+      for (const d of DOORS) {
+        if (d.to !== "out" || d.floor !== 0) continue;
+        const wx = d.axis === "x" ? d.c : d.line, wz = d.axis === "x" ? d.line : d.c;
+        if (Math.hypot(x - wx, z - wz) < 36) for (const id of mountSet(d.room)) set.add(id);
+      }
+    }
+    const next = [...set].sort().join(",");
+    if (next !== key.current) { key.current = next; setIds([...set].sort()); }
+  });
+  useDispose(() => { clearGeoCache(); disposeMansionMaterials(); }, []);
+  const stable = useMemo(() => ids, [ids]);
+  return (
+    <group>
+      <Exterior />
+      {stable.length > 0 && <MergedShell ids={stable} />}
+      {stable.map((id) => <RoomLabels key={id} id={id} />)}
+      {stable.map((id) => <RoomArt key={id} id={id} />)}
+      <Props ids={stable} />
+      <RoomLights ids={stable} />
+    </group>
+  );
+}

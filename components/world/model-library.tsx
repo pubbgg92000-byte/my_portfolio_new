@@ -7,10 +7,12 @@ import credits from "@/public/models/world/credits.json";
 import { Model, type ModelName } from "./model";
 import styles from "./world.module.css";
 
-const entries = Object.entries(credits) as [ModelName, { title: string; author: string; source: string; license: string }][];
+/** Robots, film and game characters and branded cars stay out of the public collection. */
+const FRANCHISE = new Set<string>(["kylo-ren", "poe-dameron", "jyn-erso", "cassian-andor", "mace-windu", "spartan", "biped-robot", "sweeper", "supercar"]);
+const entries = (Object.entries(credits) as [ModelName, { title: string; author: string; source: string; license: string }][])
+  .filter(([name]) => !FRANCHISE.has(name));
 const destinations: Partial<Record<ModelName, string>> = {
-  tree: "plaza", island: "coast", "food-stand": "cafe", supercar: "plaza",
-  "jyn-erso": "plaza", "poe-dameron": "plaza", "cassian-andor": "plaza", "mace-windu": "plaza", sweeper: "plaza",
+  tree: "plaza", island: "coast",
   "store-building": "city", "tower-building": "city", "simple-building": "city", office: "city",
   "bird-monster": "sculpture", rhino: "park", "flying-bird": "park", hummingbird: "park", plane: "aviation",
   helicopter: "aviation", museum: "architecture", "loft-16": "architecture", turbine: "skills",

@@ -1,0 +1,137 @@
+"use client";
+
+import { useEffect, useMemo, useRef } from "react";
+import { QUALITY_EVENT, worldQuality } from "./quality";
+import { type InstancedMesh, CanvasTexture, Color, DoubleSide, PlaneGeometry, ShaderLib, ShaderMaterial, SRGBColorSpace, UniformsUtils, type BufferGeometry } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import type { Season } from "./climate";
+import { NOISE } from "./env-glsl";
+import { envUniforms } from "./env-state";
+import { ISLAND_RADIUS, PLAZA, POND, RING } from "./layout";
+import { useDispose } from "./use-dispose";
+
+const BLADE: Record<Season, string> = { spring: "#8fc24c", summer: "#74a63e", autumn: "#9aa84a", winter: "#86a85a" };
+
+function bladeTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d")!; let seed = 3; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 26; i++) {
+    const x = 6 + r() * 116, h = 50 + r() * 74, w = 2 + r() * 3.5, lean = (r() - .5) * 26;
+    const grad = g.createLinearGradient(0, 128, 0, 128 - h); grad.addColorStop(0, "rgb(70,90,50)"); grad.addColorStop(1, `rgb(${200 + r() * 55},${225 + r() * 30},${150 + r() * 40})`);
+    g.fillStyle = grad; g.beginPath(); g.moveTo(x - w, 128); g.quadraticCurveTo(x - w * .4 + lean * .3, 128 - h * .6, x + lean, 128 - h); g.quadraticCurveTo(x + w * .4 + lean * .3, 128 - h * .6, x + w, 128); g.fill();
+  }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function flowerTexture() {
+  const c = document.createElement("canvas"); c.width = c.height = 128;
+  const g = c.getContext("2d")!; let seed = 11; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 9; i++) {
+    const x = 12 + r() * 104, top = 18 + r() * 50;
+    g.strokeStyle = "rgb(80,130,60)"; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + (r() - .5) * 14, 90, x, top); g.stroke();
+    g.fillStyle = "rgb(95,150,70)"; g.beginPath(); g.ellipse(x + 6, 100 - r() * 14, 9, 3, -.5, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgb(255,255,255)"; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; g.beginPath(); g.arc(x + Math.cos(a) * 5, top + Math.sin(a) * 5, 4.4, 0, Math.PI * 2); g.fill(); }
+    g.fillStyle = "rgb(250,230,120)"; g.beginPath(); g.arc(x, top, 3, 0, Math.PI * 2); g.fill();
+  }
+  const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
+}
+/** Three crossed quads: a tuft that reads as grass from any side. */
+function tuftGeometry(w: number, h: number): BufferGeometry {
+  const planes = [0, Math.PI / 3, -Math.PI / 3].map(a => { const p = new PlaneGeometry(w, h); p.translate(0, h / 2, 0); p.rotateY(a); return p; });
+  const g = mergeGeometries(planes)!; planes.forEach(p => p.dispose()); return g;
+}
+
+const MASK = /* glsl */ `
+float ringSdf(vec2 p){ vec2 q = abs(p) - vec2(${RING.halfWidth}. - ${RING.corner}., ${RING.halfDepth}. - ${RING.corner}.); return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - ${RING.corner}.; }
+/* 0 = no vegetation here, 1 = full, with a bias towards the verges of roads. */
+float growMask(vec2 p){
+  float rs = abs(ringSdf(p));
+  if (rs < ${RING.roadWidth / 2 + 2.2}) return 0.;
+  if (abs(p.x) < 56. && p.y > -58. && p.y < 18.) return 0.;
+  if (length(p - vec2(${PLAZA.x}., ${PLAZA.z}.)) < ${(PLAZA.radius + 3.5).toFixed(1)}) return 0.;
+  if (abs(p.x) < 9.5 && p.y > 55.) return 0.;
+  if (length(p) > ${ISLAND_RADIUS - 5}.) return 0.;
+  if (length(p - vec2(${POND.x}., ${POND.z}.)) < ${POND.radius + 2}.) return 0.;
+  if (p.y > 225. && abs(p.x) < 8.) return 0.;
+  float verge = 1. - smoothstep(0., 14., rs - ${RING.roadWidth / 2 + 2.2});
+  return .55 + .45 * verge;
+}`;
+
+type Kind = "grass" | "flower";
+function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
+  const uniforms = UniformsUtils.merge([ShaderLib.basic.uniforms]);
+  Object.assign(uniforms, { uMap: { value: map }, uBlade: { value: new Color() }, uRadius: { value: radius }, uSeasonGrow: { value: 1 }, uTime: envUniforms.uTime, uWind: envUniforms.uWind, uCam: envUniforms.uCam, uAmbient: envUniforms.uAmbient, uSunColor: envUniforms.uSunColor, uSunI: envUniforms.uSunI, uSnow: envUniforms.uSnow, uWet: envUniforms.uWet });
+  return new ShaderMaterial({
+    uniforms, side: DoubleSide, fog: true, transparent: false,
+    vertexShader: /* glsl */ `
+      uniform float uTime, uWind, uRadius, uSeasonGrow, uSnow; uniform vec3 uCam; varying vec2 vUv; varying float vShade; varying vec3 vW;
+      ${NOISE}${MASK}
+      #include <fog_pars_vertex>
+      float h1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
+      void main(){
+        float id = float(gl_InstanceID);
+        vec2 base = vec2(h1(id + 1.1), h1(id * 1.7 + 4.2)) * 2. * uRadius;
+        vec2 w = uCam.xz + mod(base - uCam.xz + uRadius, 2. * uRadius) - uRadius;
+        float cell = floor(w.x * 3.) * 31. + floor(w.y * 3.) * 17.;
+        float dist = length(w - uCam.xz);
+        // keep is 0 where nothing may grow. The hash below can be exactly 0, hence the small offset on it.
+        float keep = growMask(w);
+        float dens = h1(cell + id);
+        ${kind === "flower" ? "keep *= smoothstep(.62, .72, eNoise(w * .09 + 4.)) * 1.2; keep *= step(h1(cell + 8.), .7);" : "keep *= step(dens, .9);"}
+        float fade = 1. - smoothstep(uRadius * .72, uRadius, dist);
+        float sc = (${kind === "flower" ? ".7 + h1(id + 9.) * .5" : ".6 + h1(id + 9.) * .9"}) * fade * step(h1(id + 13.) + .002, keep) * uSeasonGrow * (1. - uSnow * .9);
+        float a = h1(id + 5.) * 6.2831;
+        vec3 p = position; p.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xz;
+        float bend = uv.y * uv.y;
+        float ph = uTime * (1.4 + uWind * .5) + w.x * .35 + w.y * .27;
+        p.x += (sin(ph) * .11 + sin(uTime * 3.1 + id) * .03) * bend * (.5 + uWind * .7);
+        p.z += cos(ph * .8) * .08 * bend * (.5 + uWind * .7);
+        vec3 world = vec3(w.x, 0., w.y) + p * sc;
+        vW = world; vUv = uv; vShade = h1(id + 21.);
+        vec4 mvPosition = viewMatrix * vec4(world, 1.);
+        gl_Position = projectionMatrix * mvPosition;
+        #include <fog_vertex>
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D uMap; uniform vec3 uBlade, uAmbient, uSunColor; uniform float uSunI, uSnow, uWet; varying vec2 vUv; varying float vShade; varying vec3 vW;
+      #include <fog_pars_fragment>
+      void main(){
+        vec4 t = texture2D(uMap, vUv);
+        if (t.a < .45) discard;
+        vec3 c = t.rgb;
+        ${kind === "flower" ? "float bloom = step(.9, min(t.r, t.b)); float pk = floor(vShade * 4.); vec3 pal = pk < 1. ? vec3(1., .82, .2) : pk < 2. ? vec3(.97, .95, .92) : pk < 3. ? vec3(.95, .42, .64) : vec3(.56, .48, .9); c = mix(c, c * pal * 1.5, bloom);" : "c *= uBlade * (.8 + .4 * vShade);"}
+        c = mix(c, vec3(.85, .9, .93), uSnow * .5);
+        c *= 1. - uWet * .2;
+        vec3 light = uAmbient * 1.15 + uSunColor * uSunI * .5 * (.55 + .45 * vUv.y);
+        gl_FragColor = vec4(c * light, 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        #include <fog_fragment>
+      }`,
+  });
+}
+
+/** Wind-moving grass tufts and wild flowers around the camera. Placement is fully on the GPU (no per-frame JS work). */
+export function GrassField({ season }: { season: Season }) {
+  const assets = useMemo(() => {
+    const blade = bladeTexture(), flower = flowerTexture();
+    const grassMat = makeMaterial("grass", blade, 20);
+    const flowerMats = [makeMaterial("flower", flower, 18)];
+    return { blade, flower, grassMat, flowerMats, tuft: tuftGeometry(.5, .34), bloom: tuftGeometry(.55, .55) };
+  }, []);
+  useDispose(() => { const a = assets; a.blade.dispose(); a.flower.dispose(); a.grassMat.dispose(); a.flowerMats.forEach(m => m.dispose()); a.tuft.dispose(); a.bloom.dispose(); }, [assets]);
+  useEffect(() => {
+    assets.grassMat.uniforms.uBlade.value.set(BLADE[season]);
+    const grow = season === "spring" || season === "summer" ? 1 : .7;
+    assets.flowerMats.forEach(m => { m.uniforms.uSeasonGrow.value = grow; });
+  }, [season, assets]);
+  // Density follows the quality tier: low keeps about a third of the tufts.
+  const meshes = useRef<(InstancedMesh | null)[]>([]);
+  useEffect(() => {
+    const apply = () => { const f = worldQuality.tier === "low" ? .33 : worldQuality.tier === "medium" ? .66 : 1; meshes.current.forEach((m, i) => { if (m) m.count = Math.floor((i === 0 ? 5000 : 2400) * f); }); };
+    apply(); window.addEventListener(QUALITY_EVENT, apply); return () => window.removeEventListener(QUALITY_EVENT, apply);
+  }, []);
+  return <>
+    <instancedMesh ref={el => { meshes.current[0] = el; }} args={[assets.tuft, assets.grassMat, 5000]} frustumCulled={false} />
+    {assets.flowerMats.map((m, i) => <instancedMesh key={i} ref={el => { meshes.current[i + 1] = el; }} args={[assets.bloom, m, 2400]} frustumCulled={false} />)}
+  </>;
+}

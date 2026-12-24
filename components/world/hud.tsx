@@ -1,0 +1,224 @@
+"use client";
+
+import { useFrame, useThree } from "@react-three/fiber";
+import { type MouseEvent, type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { AVENUE, HALL, insideHall, ISLAND_RADIUS, MANSION_ROOMS, PIER, PLACES, POND, RING } from "./layout";
+import { floorY, STOREY } from "./mansion-rooms";
+import { DRIVE_EVENT, driveState } from "./drive-state";
+import { playerState } from "./player-state";
+import type { PlayerBridge } from "./player";
+import { DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveInput } from "./traffic-drive-physics";
+import { setSound, useSound } from "./sound";
+import styles from "./world.module.css";
+
+/** Where the visitor is and which way they look, written by the canvas and read by the map. */
+const viewer = { x: 0, z: 60, yaw: 0 };
+
+export function ViewerProbe() {
+  const get = useThree((state) => state.get);
+  useEffect(() => {
+    // Development only: lets the profiling script read the scene.
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __world?: unknown }).__world = Object.assign(() => get(), { player: playerState, drive: driveState });
+  }, [get]);
+  useFrame(({ camera }) => {
+    const m = camera.matrixWorld.elements;
+    viewer.x = driveState.active ? driveState.x : playerState.x;
+    viewer.z = driveState.active ? driveState.z : playerState.z;
+    viewer.yaw = Math.atan2(m[8], m[10]);
+  });
+  return null;
+}
+
+/** One thumb walks and turns: up and down to walk, sideways to turn. */
+export function Joystick({ bridge }: { bridge: RefObject<PlayerBridge> }) {
+  const knob = useRef<HTMLSpanElement>(null);
+  const move = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId) || !bridge.current.enabled) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const reach = box.width / 2 - 26;
+    let x = event.clientX - box.left - box.width / 2;
+    let y = event.clientY - box.top - box.height / 2;
+    const length = Math.hypot(x, y);
+    if (length > reach) { x *= reach / length; y *= reach / length; }
+    if (knob.current) knob.current.style.transform = `translate(${x}px, ${y}px)`;
+    // A small dead zone, then a gentle curve so slow movements stay precise.
+    const shape = (value: number) => { const v = value / reach; return Math.abs(v) < .14 ? 0 : v * Math.abs(v); };
+    bridge.current.move = { forward: -shape(y), strafe: 0, turn: -shape(x) };
+  };
+  const release = () => {
+    bridge.current.move = { forward: 0, strafe: 0, turn: 0 };
+    if (knob.current) knob.current.style.transform = "";
+  };
+  return (
+    <div className={styles.joystick} role="application" aria-label="Movement joystick: drag up to walk, sideways to turn"
+      onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); move(event); }}
+      onPointerMove={move} onPointerUp={release} onPointerCancel={release} onLostPointerCapture={release}>
+      <span ref={knob} />
+    </div>
+  );
+}
+
+const SCALE = 100 / (ISLAND_RADIUS + 70);
+const at = (value: number) => value * SCALE;
+/** Map windows in world metres: the island, or one storey of the mansion. */
+const ISLAND = { x: 0, z: 0, halfX: ISLAND_RADIUS + 70, halfZ: ISLAND_RADIUS + 70 };
+const PLAN = { x: 0, z: (HALL.minZ + HALL.maxZ) / 2, halfX: 52, halfZ: 27 };
+const FLOORS = ["Ground floor", "First floor", "Second floor", "Third floor"];
+const indoors = ({ position: [x, z] }: (typeof PLACES)[number]) => insideHall(x, z);
+
+/** North-up map: the island outdoors, the current storey indoors. Every place doubles as quick travel. */
+export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
+  const [large, setLarge] = useState(false);
+  /** Storey the visitor is on, or null outdoors. */
+  const [storey, setStorey] = useState<number | null>(null);
+  const marker = useRef<SVGGElement>(null);
+  const size = storey === null ? 1 : PLAN.halfX / ISLAND.halfX;
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      marker.current?.setAttribute("transform", `translate(${at(viewer.x)} ${at(viewer.z)}) rotate(${-viewer.yaw * 180 / Math.PI}) scale(${size})`);
+      const inside = !driveState.active && insideHall(viewer.x, viewer.z);
+      setStorey(inside ? Math.max(0, Math.round((playerState.y - floorY(0)) / STOREY)) : null);
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [size]);
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if ((event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
+      if (event.code === "KeyM") setLarge((value) => !value);
+      if (event.key === "Escape") setLarge(false);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  const view = storey === null ? ISLAND : PLAN;
+  const rooms = storey === null ? [] : MANSION_ROOMS.filter((room) => room.floor === storey);
+  const places = PLACES.filter((place) => storey === null ? !indoors(place) : indoors(place) && Math.abs((place.floor ?? 0) - floorY(storey)) < 1);
+  const go = (id: string) => { setLarge(false); onTravel(id); };
+  // Places can sit close together, so a tap anywhere goes to the nearest one.
+  const tap = (event: MouseEvent<HTMLDivElement>) => {
+    if (!large || !places.length) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = view.x + ((event.clientX - box.left) / box.width * 2 - 1) * view.halfX;
+    const z = view.z + ((event.clientY - box.top) / box.height * 2 - 1) * view.halfZ;
+    const gap = (place: (typeof places)[number]) => Math.hypot(place.position[0] - x, place.position[1] - z);
+    const nearest = places.reduce((best, place) => gap(place) < gap(best) ? place : best);
+    if (gap(nearest) < view.halfX * .13) go(nearest.id);
+  };
+  const left = (x: number) => `${50 + (x - view.x) / view.halfX * 50}%`;
+  const top = (z: number) => `${50 + (z - view.z) / view.halfZ * 50}%`;
+  return (
+    <div className={`${styles.map} ${large ? styles.mapLarge : ""} ${storey === null ? "" : styles.mapIndoor}`} onClick={tap}>
+      <svg viewBox={`${at(view.x - view.halfX)} ${at(view.z - view.halfZ)} ${at(view.halfX * 2)} ${at(view.halfZ * 2)}`} aria-hidden="true">
+        <circle r={at(ISLAND_RADIUS + 26)} fill="#e6d3a4" />
+        <circle r={at(ISLAND_RADIUS)} fill="#a9c48a" />
+        <circle cx={at(POND.x)} cy={at(POND.z)} r={at(POND.radius)} fill="#5fa9bd" />
+        <rect x={at(-RING.halfWidth)} y={at(-RING.halfDepth)} width={at(RING.halfWidth * 2)} height={at(RING.halfDepth * 2)} rx={at(RING.corner)} fill="none" stroke="#5a6268" strokeWidth={at(RING.roadWidth)} />
+        <line x1="0" x2="0" y1={at(AVENUE.from)} y2={at(AVENUE.to)} stroke="#5a6268" strokeWidth={at(AVENUE.width)} />
+        <line x1="0" x2="0" y1={at(PIER.from)} y2={at(PIER.to)} stroke="#a77b52" strokeWidth={at(PIER.width)} />
+        <rect x={at(HALL.minX)} y={at(HALL.minZ)} width={at(HALL.maxX - HALL.minX)} height={at(HALL.maxZ - HALL.minZ)} fill="#fffaf0" stroke="#c9973f" strokeWidth={size} />
+        {rooms.map(({ id, bounds: [x0, z0, x1, z1] }) => <rect key={id} x={at(x0)} y={at(z0)} width={at(x1 - x0)} height={at(z1 - z0)} fill="#fffaf0" stroke="#a88a4e" strokeWidth={at(.35)} />)}
+        <g ref={marker}><path d="M0 -8 L5.5 6 L0 3 L-5.5 6 Z" fill="#c4492f" stroke="#fff" strokeWidth="1.2" /></g>
+      </svg>
+      {large && storey !== null ? <strong className={styles.mapTitle}>{FLOORS[storey]}</strong> : null}
+      {large ? rooms.map(({ id, name, bounds: [x0, z0, x1] }) => (
+        <span key={id} className={styles.mapRoom} style={{ left: left((x0 + x1) / 2), top: top(z0), width: `${(x1 - x0) / view.halfX * 50}%` }}>{name}</span>
+      )) : null}
+      {large ? places.map((place) => (
+        <button key={place.id} type="button" className={styles.mapPlace} title={place.label} aria-label={`Go to ${place.label}`}
+          style={{ left: left(place.position[0]), top: top(place.position[1]) }}
+          onClick={(event) => { if (event.detail === 0) { event.stopPropagation(); go(place.id); } }} />
+      )) : null}
+      <button type="button" className={large ? styles.mapClose : styles.mapOpen} aria-expanded={large} aria-label={large ? "Close map" : "Open map"} onClick={(event) => { event.stopPropagation(); setLarge(!large); }}>{large ? "✕" : <span>M</span>}</button>
+    </div>
+  );
+}
+
+/** Leave the car at any speed, for quick travel and the tour. Does nothing on foot. */
+export const leaveCar = () => {
+  if (driveState.active) window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT, { detail: { force: true } }));
+};
+
+/** Whether the visitor is beside the car or driving it. */
+export function useDriving() {
+  const [state, setState] = useState({ near: false, driving: false });
+  useEffect(() => {
+    const prompt = (event: Event) => {
+      const { near, driving } = (event as CustomEvent<{ near: boolean; driving: boolean }>).detail;
+      setState({ near, driving });
+    };
+    const drive = (event: Event) => {
+      const { active } = (event as CustomEvent<{ active: boolean }>).detail;
+      setState((current) => ({ near: active ? false : current.near, driving: active }));
+    };
+    window.addEventListener(DRIVE_PROMPT_EVENT, prompt);
+    window.addEventListener(DRIVE_EVENT, drive);
+    return () => {
+      window.removeEventListener(DRIVE_PROMPT_EVENT, prompt);
+      window.removeEventListener(DRIVE_EVENT, drive);
+    };
+  }, []);
+  return state;
+}
+
+const DIAL = 2 * Math.PI * 42 * .75;
+
+/** Speed, exit, sound and, on touch screens, steering and pedals. */
+export function DriveHud() {
+  const speed = useRef<HTMLElement>(null);
+  const arc = useRef<SVGCircleElement>(null);
+  const [slow, setSlow] = useState(true);
+  const sound = useSound();
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const kmh = Math.round(driveState.speed * 3.6);
+      if (speed.current) speed.current.textContent = String(kmh);
+      arc.current?.setAttribute("stroke-dasharray", `${Math.min(1, kmh / 105) * DIAL} 999`);
+      setSlow(driveState.speed <= 3);
+    }, 80);
+    return () => {
+      window.clearInterval(timer);
+      driveInput.throttle = 0; driveInput.steer = 0; driveInput.handbrake = false;
+    };
+  }, []);
+  const hold = (press: () => void, release: () => void) => ({
+    onPointerDown: (event: PointerEvent<HTMLButtonElement>) => { event.currentTarget.setPointerCapture(event.pointerId); press(); },
+    onPointerUp: release, onPointerCancel: release, onLostPointerCapture: release,
+    onContextMenu: (event: MouseEvent) => event.preventDefault(),
+  });
+  const steer = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+    const box = event.currentTarget.getBoundingClientRect();
+    const value = Math.max(-1, Math.min(1, (event.clientX - box.left - box.width / 2) / (box.width / 2 - 28)));
+    driveInput.steer = Math.abs(value) < .08 ? 0 : value;
+    event.currentTarget.style.setProperty("--steer", String(value));
+  };
+  const straighten = (event: PointerEvent<HTMLDivElement>) => {
+    driveInput.steer = 0;
+    event.currentTarget.style.setProperty("--steer", "0");
+  };
+  return (
+    <>
+      <section className={styles.dash} aria-label="Car">
+        <div className={styles.dial}>
+          <svg viewBox="0 0 100 100" aria-hidden="true">
+            <circle cx="50" cy="50" r="42" strokeDasharray={`${DIAL} 999`} />
+            <circle ref={arc} cx="50" cy="50" r="42" strokeDasharray="0 999" />
+          </svg>
+          <b ref={speed}>0</b><small>km/h</small>
+        </div>
+        <div className={styles.dashActions}>
+          <button type="button" disabled={!slow} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>{slow ? "Get out" : "Slow down to get out"}</button>
+          <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? "Sound on" : "Sound off"}</button>
+        </div>
+      </section>
+      <div className={styles.wheel} role="application" aria-label="Steering: drag left or right"
+        onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); steer(event); }}
+        onPointerMove={steer} onPointerUp={straighten} onPointerCancel={straighten} onLostPointerCapture={straighten}><span /></div>
+      <div className={styles.pedals}>
+        <button type="button" {...hold(() => { driveInput.handbrake = true; }, () => { driveInput.handbrake = false; })}>Drift</button>
+        <button type="button" {...hold(() => { driveInput.throttle = -1; }, () => { driveInput.throttle = 0; })}>Brake</button>
+        <button type="button" className={styles.gas} {...hold(() => { driveInput.throttle = 1; }, () => { driveInput.throttle = 0; })}>Gas</button>
+      </div>
+    </>
+  );
+}

@@ -1,0 +1,49 @@
+import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Matrix4, Vector3 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { ringCurve } from "./layout";
+
+export function merge(geos: BufferGeometry[]) {
+  const g = mergeGeometries(geos.map(x => x.index ? x : x), false)!; geos.forEach(x => x.dispose()); return g;
+}
+export function boxAt(w: number, h: number, d: number, x: number, y: number, z: number, ry = 0) {
+  const g = new BoxGeometry(w, h, d); g.applyMatrix4(new Matrix4().makeRotationY(ry).setPosition(x, y, z)); return g;
+}
+export function cylAt(r0: number, r1: number, h: number, x: number, y: number, z: number, seg = 10) {
+  const g = new CylinderGeometry(r0, r1, h, seg); g.translate(x, y, z); return g;
+}
+
+let cache: { x: number; z: number; tx: number; tz: number }[] | null = null;
+/** Evenly spaced points of the ring-road centre line with unit tangents. */
+export function ringPoints() {
+  if (cache) return cache;
+  const pts = ringCurve(0).getSpacedPoints(360); pts.pop();
+  cache = pts.map((p, i) => { const a = pts[(i + 1) % pts.length], b = pts[(i + pts.length - 1) % pts.length]; const t = new Vector3().subVectors(a, b).normalize(); return { x: p.x, z: p.z, tx: t.x, tz: t.z }; });
+  return cache;
+}
+
+export type RibbonOptions = { skip?: (x: number, z: number) => boolean; dash?: [number, number] };
+/** Strip along the ring road at a lateral offset: flat decal (height 0) or an extruded kerb with side faces. */
+export function ribbon(offset: number, width: number, y0: number, height: number, o: RibbonOptions = {}) {
+  const pts = ringPoints(), pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
+  const top = y0 + height;
+  const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => { pos.push(x, y, z); nor.push(nx, ny, nz); uv.push(x * .1, z * .1); return pos.length / 3 - 1; };
+  const side = (p: typeof pts[number], k: number) => [p.x - p.tz * (offset + k * width / 2), p.z + p.tx * (offset + k * width / 2)] as const;
+  for (let i = 0; i < pts.length; i++) {
+    const a = pts[i], b = pts[(i + 1) % pts.length];
+    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
+    if (o.skip?.(mx, mz)) continue;
+    if (o.dash && i % (o.dash[0] + o.dash[1]) >= o.dash[0]) continue;
+    const [ax0, az0] = side(a, -1), [ax1, az1] = side(a, 1), [bx0, bz0] = side(b, -1), [bx1, bz1] = side(b, 1);
+    const q = [push(ax0, top, az0, 0, 1, 0), push(ax1, top, az1, 0, 1, 0), push(bx1, top, bz1, 0, 1, 0), push(bx0, top, bz0, 0, 1, 0)];
+    // Wind the top face upwards whichever way the ring runs.
+    const up = ((bx1 - ax0) * (az1 - az0) - (bz1 - az0) * (ax1 - ax0)) ;
+    if (up < 0) idx.push(q[0], q[2], q[1], q[0], q[3], q[2]); else idx.push(q[0], q[1], q[2], q[0], q[2], q[3]);
+    if (height > .02) for (const [sx, sz, ex, ez, nx, nz] of [[ax0, az0, bx0, bz0, a.tz, -a.tx], [ax1, az1, bx1, bz1, -a.tz, a.tx]] as const) {
+      const s = [push(sx, top, sz, nx, 0, nz), push(ex, top, ez, nx, 0, nz), push(ex, y0, ez, nx, 0, nz), push(sx, y0, sz, nx, 0, nz)];
+      idx.push(s[0], s[1], s[2], s[0], s[2], s[3], s[0], s[2], s[1], s[0], s[3], s[2]);
+    }
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); return g;
+}

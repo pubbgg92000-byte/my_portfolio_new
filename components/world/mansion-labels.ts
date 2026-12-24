@@ -1,0 +1,152 @@
+/** One canvas atlas and one quad mesh for every sign, plaque and text board in a room (a single draw call). */
+import { BufferGeometry, CanvasTexture, Float32BufferAttribute, SRGBColorSpace } from "three";
+import { experiments, projects } from "@/content/projects/projects";
+import { profile } from "@/content/profile";
+import { DOOR_SIGNS, FRAMES, type Frame } from "./mansion-derive";
+import { bodyFont, displayFont } from "./textures";
+
+export type LabelItem = {
+  w: number; h: number; x: number; y: number; z: number; rotY: number;
+  draw: (c: CanvasRenderingContext2D, w: number, h: number) => void;
+  frame?: Frame;
+};
+
+const INK = "#17232b", CREAM = "#f3e6c8", GOLD = "#e0b46a", GREEN = "#194b48";
+
+function lines(c: CanvasRenderingContext2D, w: number, h: number, bg: string, rows: [string, number, string, number, number?][], border = GOLD) {
+  c.fillStyle = bg; c.fillRect(0, 0, w, h);
+  if (border) { c.strokeStyle = border; c.lineWidth = Math.max(2, h * 0.018); c.strokeRect(h * 0.03, h * 0.03, w - h * 0.06, h - h * 0.06); }
+  const scale = h / 100;
+  const total = rows.reduce((s, [, size]) => s + size * scale * 1.25, 0);
+  let y = (h - total) / 2;
+  c.textAlign = "center"; c.textBaseline = "top";
+  for (const [text, size, color, weight, spacing = 0] of rows) {
+    const px = size * scale;
+    const family = weight >= 600 ? displayFont() : bodyFont();
+    c.letterSpacing = `${spacing * scale}px`;
+    c.font = `${weight} ${px}px ${family}`;
+    const fit = Math.min(1, (w * 0.9) / Math.max(1, c.measureText(text).width));
+    c.font = `${weight} ${Math.floor(px * fit)}px ${family}`;
+    c.fillStyle = color;
+    c.fillText(text, w / 2, y);
+    y += px * 1.25;
+  }
+}
+
+/** Rows of text (size in 1/100 of the card height) for each exhibit kind. */
+function cardFor(f: Frame): { item: Omit<LabelItem, "x" | "y" | "z" | "rotY">; offY: number } | null {
+  const ex = f.exhibit;
+  const nx = Math.sin(f.rotY), nz = Math.cos(f.rotY);
+  void nx; void nz;
+  switch (ex.kind) {
+    case "project": {
+      const p = projects.find((q) => q.slug === ex.slug); if (!p) return null;
+      return { offY: -f.h / 2 - 0.7, item: { w: Math.min(f.w, 4.6), h: 1.0, frame: f, draw: (c, w, h) => lines(c, w, h, INK, [[p.title.toUpperCase(), 30, CREAM, 700, 2], [`${p.category} · ${p.year}`, 17, "#b9c6cc", 500], ["Press E or click for the case study", 15, GOLD, 600]]) } };
+    }
+    case "experiment": {
+      const e = experiments.find((q) => q.slug === ex.slug); if (!e) return null;
+      return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => lines(c, w, h, GREEN, [[e.category.toUpperCase(), 9, GOLD, 600, 2], [e.title, 17, CREAM, 700], [e.technologies.slice(0, 3).join("  ·  "), 9, CREAM, 500], ["Press E for details", 8, GOLD, 600]]) } };
+    }
+    case "skill": {
+      const g = profile.skillGroups[ex.index]; if (!g) return null;
+      return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => lines(c, w, h, INK, [[g.title.toUpperCase(), 11, CREAM, 700, 3], ...g.items.slice(0, 7).map((i): [string, number, string, number] => [i, 7, "#d5dee2", 500]), ["Click for projects →", 6.5, GOLD, 600]]) } };
+    }
+    case "journey": {
+      const s = profile.journey[ex.index]; if (!s) return null;
+      return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => lines(c, w, h, "#f4ecdc", [[s.period, 11, "#c4492f", 700, 3], [s.title, 14, INK, 700], [s.detail.length > 60 ? `${s.detail.slice(0, 60)}…` : s.detail, 7, "#4a5358", 500], ["Click to read more →", 7, "#c4492f", 600]], "#c4492f") } };
+    }
+    case "contact":
+      return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => lines(c, w, h, "#c4492f", [["LET’S BUILD SOMETHING", 13, "#fff6e8", 700, 2], [profile.email, 8.5, "#ffe2c4", 600], ["Click for email, résumé & socials", 7, "#ffe2c4", 500]], "#ffe2c4") } };
+    case "resume":
+      return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => {
+        c.fillStyle = INK; c.fillRect(0, 0, w, h);
+        const pw = w * 0.74, ph = h * 0.7, px = (w - pw) / 2, py = h * 0.07;
+        c.fillStyle = "#fbf7ee"; c.fillRect(px, py, pw, ph);
+        c.fillStyle = GREEN; c.fillRect(px, py, pw, ph * 0.16);
+        c.fillStyle = "#ddd5c4";
+        for (let i = 0; i < 9; i++) c.fillRect(px + pw * 0.1, py + ph * (0.24 + i * 0.075), pw * (i % 3 === 2 ? 0.5 : 0.8), ph * 0.022);
+        c.textAlign = "center"; c.textBaseline = "top"; c.fillStyle = CREAM;
+        c.font = `700 ${Math.floor(ph * 0.07)}px ${displayFont()}`; c.fillText(profile.name.toUpperCase(), w / 2, py + ph * 0.045, pw * 0.9);
+        c.fillStyle = GOLD; c.font = `700 ${Math.floor(h * 0.055)}px ${displayFont()}`; c.fillText("RÉSUMÉ", w / 2, h * 0.8);
+        c.fillStyle = CREAM; c.font = `500 ${Math.floor(h * 0.036)}px ${bodyFont()}`; c.fillText("Click to open the PDF", w / 2, h * 0.9);
+      } } };
+    case "board":
+      return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => lines(c, w, h, ex.accent === "#c9a45c" ? "#26323a" : INK, ex.lines.map(([t, s], i): [string, number, string, number, number?] => [t, (s ?? 24) / 5.4, i === 0 ? CREAM : "#d5dee2", i === 0 ? 700 : 500, i === 0 ? 3 : 0]), ex.accent ?? GOLD) } };
+    case "screen":
+      return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => {
+        const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#0f1d27"); g.addColorStop(1, "#24394a");
+        c.fillStyle = g; c.fillRect(0, 0, w, h);
+        c.fillStyle = "rgba(255,226,166,.9)"; c.beginPath(); c.moveTo(w * 0.46, h * 0.32); c.lineTo(w * 0.46, h * 0.52); c.lineTo(w * 0.6, h * 0.42); c.fill();
+        c.textAlign = "center"; c.textBaseline = "top"; c.fillStyle = CREAM;
+        c.font = `700 ${Math.floor(h * 0.09)}px ${displayFont()}`; c.fillText(ex.title, w / 2, h * 0.6);
+        c.fillStyle = GOLD; c.font = `500 ${Math.floor(h * 0.05)}px ${bodyFont()}`; c.fillText(ex.caption ?? "", w / 2, h * 0.74);
+      } } };
+    case "painting":
+      return { offY: -f.h / 2 - 0.5, item: { w: 3.2, h: 0.62, frame: f, draw: (c, w, h) => lines(c, w, h, INK, [[ex.title, 14, CREAM, 700, 2], [ex.artist, 12, "#b9c6cc", 500]]) } };
+    case "image": case "model":
+      return { offY: -f.h / 2 - 0.55, item: { w: Math.min(Math.max(f.w, 3), 5.4), h: 0.9, frame: f, draw: (c, w, h) => lines(c, w, h, INK, [[ex.title, 20, CREAM, 700, 2], [ex.caption ?? "", 14, "#b9c6cc", 500]]) } };
+  }
+}
+
+export function labelItemsFor(roomId: string): LabelItem[] {
+  const items: LabelItem[] = [];
+  for (const s of DOOR_SIGNS) {
+    if (s.room !== roomId) continue;
+    items.push({ w: Math.min(4.4, 0.8 + s.text.length * 0.17), h: 0.62, x: s.x, y: s.y, z: s.z, rotY: s.rotY, draw: (c, w, h) => lines(c, w, h, GREEN, [[s.text.toUpperCase(), 40, CREAM, 700, 2]], GOLD) });
+  }
+  for (const f of FRAMES) {
+    if (f.room !== roomId) continue;
+    const card = cardFor(f);
+    if (!card) continue;
+    const nx = Math.sin(f.rotY), nz = Math.cos(f.rotY);
+    const out = f.exhibit.kind === "project" || f.exhibit.kind === "image" || f.exhibit.kind === "painting" || f.exhibit.kind === "model" ? 0.05 : 0.06;
+    items.push({ ...card.item, x: f.x + nx * out, y: f.y + card.offY, z: f.z + nz * out, rotY: f.rotY });
+  }
+  return items;
+}
+
+export function buildLabelSheet(items: LabelItem[]) {
+  if (!items.length) return null;
+  const SIZE = 2048;
+  let ppm = 190;
+  let placed: { x: number; y: number; w: number; h: number }[] = [];
+  for (let attempt = 0; attempt < 8; attempt++) {
+    placed = []; let cx = 0, cy = 0, rowH = 0, ok = true;
+    for (const it of items) {
+      const w = Math.ceil(it.w * ppm), h = Math.ceil(it.h * ppm);
+      if (cx + w > SIZE) { cx = 0; cy += rowH + 2; rowH = 0; }
+      if (cy + h > SIZE) { ok = false; break; }
+      placed.push({ x: cx, y: cy, w, h }); cx += w + 2; rowH = Math.max(rowH, h);
+    }
+    if (ok) break;
+    ppm *= 0.8;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = SIZE; canvas.height = SIZE;
+  const ctx = canvas.getContext("2d")!;
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
+  items.forEach((it, i) => {
+    const p = placed[i]; if (!p) return;
+    ctx.save(); ctx.translate(p.x, p.y); ctx.beginPath(); ctx.rect(0, 0, p.w, p.h); ctx.clip();
+    it.draw(ctx, p.w, p.h); ctx.restore();
+    const cos = Math.cos(it.rotY), sin = Math.sin(it.rotY);
+    const rx = cos, rz = -sin, nx = sin, nz = cos;
+    const base = pos.length / 3;
+    for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      pos.push(it.x + rx * sx * it.w / 2, it.y + sy * it.h / 2, it.z + rz * sx * it.w / 2); nor.push(nx, 0, nz);
+    }
+    const u0 = p.x / SIZE, u1 = (p.x + p.w) / SIZE, v1 = 1 - p.y / SIZE, v0 = 1 - (p.y + p.h) / SIZE;
+    uv.push(u0, v0, u1, v0, u1, v1, u0, v1);
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  });
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  geometry.setAttribute("normal", new Float32BufferAttribute(nor, 3));
+  geometry.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  geometry.setIndex(idx);
+  geometry.computeBoundingSphere();
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 8;
+  return { geometry, texture, items };
+}

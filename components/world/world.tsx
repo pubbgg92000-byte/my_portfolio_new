@@ -1,23 +1,31 @@
 "use client";
 
-import { AdaptiveDpr, Environment, Lightformer, PerformanceMonitor, useProgress } from "@react-three/drei";
+import { PerformanceMonitor, useProgress } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Component, type ReactNode, Suspense, useEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useRef, useState } from "react";
 import { profile, profileEmailUrl } from "@/content/profile";
 import { City } from "./city";
-import { Climate, calendarSeason, daylight, skyColor, type Season, type Weather } from "./climate";
+import { Climate, calendarSeason, skyColor, type Season, type Weather } from "./climate";
 import { Directory } from "./directory";
+import { MuseumPets } from "./companion-rig";
+import { Outdoors } from "./outdoors";
 import { Guide } from "./guide";
+import { DriveHud, Joystick, leaveCar, MiniMap, useDriving, ViewerProbe } from "./hud";
+import { Lighting } from "./lighting";
 import { PLACES } from "./layout";
 import { Museum } from "./museum";
 import { DetailPanel } from "./detail-panel";
-import { TOUR, setTourStep } from "./tour";
+import { framedStop, isPortrait, TOUR, setTourStep } from "./tour";
 import { INTERACTABLES, type WorldPanel } from "./places";
+import { playerState } from "./player-state";
 import { Player, type PlayerBridge, type CameraMode } from "./player";
+import { detectTier, dprCap, savedQuality, saveQuality, setQuality, stepDown, type QualityChoice, type QualityTier, worldQuality } from "./quality";
+import { Ambience, setSound, useSound } from "./sound";
 import { Terrain } from "./terrain";
 import { SkyLife, Traffic } from "./traffic";
+import { DRIVE_TOGGLE_EVENT } from "./traffic-drive-physics";
 import styles from "./world.module.css";
 
 const ModelLibrary = dynamic(() => import("./model-library").then(module => module.ModelLibrary), {
@@ -35,76 +43,77 @@ function Stage({ delay, children }: { delay: number; children: ReactNode }) {
   return ready ? <Suspense fallback={null}>{children}</Suspense> : null;
 }
 
-class Boundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
-  state = { failed: false };
-  static getDerivedStateFromError() { return { failed: true }; }
-  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+/** Device time, or a fixed hour from `/3d?hour=18.5` for checking the light. */
+function worldTime() {
+  const now = new Date();
+  const hour = Number(new URLSearchParams(window.location.search).get("hour") ?? NaN);
+  if (hour >= 0 && hour < 24) now.setHours(Math.floor(hour), (hour % 1) * 60);
+  return now;
 }
 
+/** Outdoor scenery is not drawn in rooms that have no view of it. */
 type Panel = "directory" | "credits" | "ticket" | "places" | "models" | "detail" | null;
 type Credit = { file: string; title: string; author: string; source: string; license: string };
 
-function Scene({ bridge, onTicket, entered, onReady, time, season, weather, wind, cameraMode }: { bridge: React.RefObject<PlayerBridge>; onTicket: () => void; entered: boolean; onReady: () => void; time: Date; season: Season; weather: Weather; wind: number; cameraMode: CameraMode }) {
+function Scene({ bridge, onTicket, entered, onReady, time, season, weather, wind, cameraMode, tier, onSlow }: { tier: QualityTier; onSlow: () => void; bridge: React.RefObject<PlayerBridge>; onTicket: () => void; entered: boolean; onReady: () => void; time: Date; season: Season; weather: Weather; wind: number; cameraMode: CameraMode }) {
   const hour = time.getHours() + time.getMinutes() / 60 + time.getSeconds() / 3600;
-  const light = daylight(hour);
-  const night = light < .08;
   const sky = skyColor(hour);
-  const [dpr, setDpr] = useState(1.25);
+  const [dpr, setDpr] = useState(() => dprCap(tier, matchMedia("(pointer: coarse)").matches));
+  const cap = dprCap(tier, matchMedia("(pointer: coarse)").matches);
+  useEffect(() => { setDpr(cap); }, [cap]);
   const setDprValue = useThree(state => state.setDpr);
   const signaled = useRef(false);
   useEffect(() => { setDprValue(dpr); }, [dpr, setDprValue]);
   useFrame(() => { if (!signaled.current) { signaled.current = true; onReady(); } });
   return (
     <>
-      <PerformanceMonitor onDecline={() => setDpr(1)} onIncline={() => setDpr(1.25)} />
-      <AdaptiveDpr pixelated={false} />
+      {/* Resolution drops first; if that is not enough, the whole quality tier does. */}
+      {entered && <PerformanceMonitor flipflops={3} bounds={() => [45, 57]} onDecline={() => { if (dpr > 1) setDpr(Math.max(1, dpr - .25)); else onSlow(); }} onIncline={() => setDpr(Math.min(cap, dpr + .25))} onFallback={() => setDpr(1)} />}
       <color attach="background" args={[sky]} />
       <fog attach="fog" args={[sky, weather === "rain" ? 80 : 160, weather === "rain" ? 400 : 820]} />
-      <hemisphereLight args={["#e4f2ff", "#6f8a52", .35 + light * .9]} />
-      <directionalLight
-        position={[Math.cos((hour - 6) / 12 * Math.PI) * 160, 20 + light * 160, 90]} intensity={.2 + light * (weather === "clear" ? 2.2 : 1.1)} castShadow={dpr > 1}
-        shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004}
-        shadow-camera-left={-70} shadow-camera-right={70} shadow-camera-top={70} shadow-camera-bottom={-70} shadow-camera-far={500}
-      />
-      {/* Local studio-style environment so glass and metal reflect light (no HDR download). */}
-      <Environment resolution={128} frames={1} background={false}>
-        <mesh scale={100}><sphereGeometry args={[1, 32, 16]} /><meshBasicMaterial color="#bcd8ea" side={1} /></mesh>
-        <Lightformer form="rect" intensity={3} color="#fff4dc" position={[30, 40, 20]} scale={[40, 20, 1]} target={[0, 0, 0]} />
-        <Lightformer form="rect" intensity={1.2} color="#dfefff" position={[-40, 10, -20]} scale={[60, 10, 1]} target={[0, 0, 0]} />
-        <mesh position-y={-30} rotation-x={-Math.PI / 2} scale={200}><planeGeometry /><meshBasicMaterial color="#7d9a5d" /></mesh>
-      </Environment>
-      <Terrain night season={season} />
-      <Climate time={time} season={season} weather={weather} wind={wind} />
-      {night && <pointLight position={[0, 10, -10]} intensity={150} distance={90} color="#ffda9b" />}
+      <Lighting hour={hour} weather={weather} shadows={tier !== "low"} />
+      <Outdoors windows>
+        <Terrain night season={season} />
+        <Climate time={time} season={season} weather={weather} wind={wind} />
+      </Outdoors>
       <Museum onTicket={onTicket} />
       <Guide />
+      <MuseumPets />
       <Player bridge={bridge} mode={cameraMode} />
       <NearbyPrompt />
-      {entered && <>
+      <ViewerProbe />
+      {entered && <Outdoors>
         <Stage delay={300}><City /></Stage>
         <Stage delay={1400}><Traffic /></Stage>
         <Stage delay={2400}><SkyLife /></Stage>
-      </>}
+      </Outdoors>}
     </>
   );
 }
 
-function Loading({ onEnter, onSkip, onModels, onTour, ready }: { onEnter: () => void; onSkip: () => void; onModels: () => void; onTour: () => void; ready: boolean }) {
+function Loading({ onEnter, onSkip, onTour, ready }: { onEnter: () => void; onSkip: () => void; onTour: () => void; ready: boolean }) {
   const { progress, active, total } = useProgress();
   return (
     <div className={styles.welcome} role="dialog" aria-labelledby="welcome-title">
       <p>WELCOME TO</p>
       <h2 id="welcome-title">Arvind’s Portfolio World</h2>
-      <span>A small island city built around one landmark: my portfolio museum. Walk up to any display and press E (or click it) to read the full project, skill or career story.</span>
+      <span>My work, on a small island. Walk through the mansion to see projects, skills and career, take a guided tour with ARIA, or get in the car and drive.</span>
       <span className={styles.progressLabel} aria-live="polite">{ready ? "Ready to explore · scenery loads as you go" : `Preparing arrival ${Math.round(active && total ? progress : 0)}%`}</span>
       <div className={styles.progress} aria-label="Loading world"><i style={{ width: `${ready ? 100 : Math.max(6, active ? progress : 0)}%` }} /></div>
       <div className={styles.welcomeActions}>
-        <button type="button" onClick={onTour} disabled={!ready}>Take the tour with ARIA</button>
+        <button type="button" onClick={onTour} disabled={!ready}>Take the guided tour</button>
         <button type="button" className={styles.ghost} onClick={onEnter} disabled={!ready}>Explore freely</button>
-        <button type="button" className={styles.ghost} onClick={onSkip}>Skip to portfolio</button>
-        <button type="button" className={styles.ghost} onClick={onModels}>See downloaded models</button>
       </div>
-      <small>WASD to walk · drag to look · right-drag to pan · scroll to move</small>
+      <p className={styles.welcomeLinks}>
+        <span>In a hurry?</span>
+        <button type="button" onClick={onSkip}>All projects</button>
+        <a href={profile.resumeUrl} download>Résumé</a>
+        <a href={profileEmailUrl}>Contact</a>
+        <a href="/3d?fallback=1">2D version</a>
+        <a href="/3d/walk">Lightweight walk</a>
+      </p>
+      <small className={styles.keysHint}><kbd>W A S D</kbd> walk · <kbd>drag</kbd> look · <kbd>E</kbd> open or drive · <kbd>M</kbd> map</small>
+      <small className={styles.touchHint}>Left thumb walks · drag the view to look · tap an exhibit or the car</small>
     </div>
   );
 }
@@ -122,8 +131,8 @@ function Credits() {
         {credits.map((c) => (
           <li key={c.file}><a href={c.source} target="_blank" rel="noreferrer">{c.title}</a> by {c.author.replace(/ \(.*\)/, "")} · <small>{c.license.replace(/ \(.*\)/, "")}</small></li>
         ))}
-        <li>RobotExpressive by Tomás Laulhé (Quaternius), modified by Don McCurdy · <small>CC0</small></li>
-        <li>Sedan from Kenney Car Kit · <small>CC0</small></li>
+        <li>People and their movement: <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noreferrer">Microsoft Rocketbox</a> · <small>MIT</small></li>
+        <li>Mansion furniture, ground and wall textures: <a href="https://polyhaven.com" target="_blank" rel="noreferrer">Poly Haven</a> artists · <small>CC0</small></li>
       </ul>
     </div>
   );
@@ -134,7 +143,7 @@ function Ticket({ onTravel }: { onTravel: () => void }) {
     <div className={styles.ticket}>
       <div>
         <small>ADMIT ONE · FREE ENTRY</small>
-        <h2>Portfolio Museum</h2>
+        <h2>Portfolio Mansion</h2>
         <p>{profile.name}<br />{profile.role}</p>
         <span>Featured exhibits: Staffly · Meals SDK · Apex Admin Panels</span>
       </div>
@@ -143,34 +152,18 @@ function Ticket({ onTravel }: { onTravel: () => void }) {
   );
 }
 
-function TouchPad({ bridge }: { bridge: React.RefObject<PlayerBridge> }) {
-  const hold = (key: "forward" | "turn", value: number) => ({
-    onPointerDown: (event: React.PointerEvent<HTMLButtonElement>) => { event.currentTarget.setPointerCapture(event.pointerId); if (bridge.current.enabled) bridge.current.move[key] = value; },
-    onPointerUp: () => { bridge.current.move[key] = 0; },
-    onPointerCancel: () => { bridge.current.move[key] = 0; },
-    onLostPointerCapture: () => { bridge.current.move[key] = 0; },
-  });
-  return (
-    <div className={styles.touchPad} aria-label="Movement controls">
-      <button type="button" aria-label="Walk forward" {...hold("forward", 1)}>▲</button>
-      <button type="button" aria-label="Turn left" {...hold("turn", 1)}>◀</button>
-      <button type="button" aria-label="Walk backward" {...hold("forward", -1)}>▼</button>
-      <button type="button" aria-label="Turn right" {...hold("turn", -1)}>▶</button>
-    </div>
-  );
-}
-
 /** Announces the nearest thing with details so the HUD can offer "Press E". */
 function NearbyPrompt() {
   const elapsed = useRef(0);
   const current = useRef<string | null>(null);
-  useFrame(({ camera }, delta) => {
+  useFrame((_, delta) => {
     if ((elapsed.current += delta) < 0.25) return;
     elapsed.current = 0;
     let best: (typeof INTERACTABLES)[number] | null = null;
     let bestDistance = 9;
     for (const item of INTERACTABLES) {
-      const distance = Math.hypot(camera.position.x - item.x, camera.position.z - item.z);
+      if (Math.abs((item.floor ?? 0) - playerState.y) > 2.5) continue;
+      const distance = Math.hypot(playerState.x - item.x, playerState.z - item.z);
       if (distance < bestDistance) { best = item; bestDistance = distance; }
     }
     const key = best?.label ?? null;
@@ -181,17 +174,29 @@ function NearbyPrompt() {
   return null;
 }
 
-export function PortfolioWorld({ forceFallback = false }: { forceFallback?: boolean }) {
-  const [cameraMode, setCameraMode] = useState<CameraMode>("first");
-  const [time, setTime] = useState(() => new Date());
+export function PortfolioWorld() {
+  const [cameraMode, setCameraMode] = useState<CameraMode>("third");
+  const [time, setTime] = useState(worldTime);
   const [seasonChoice, setSeasonChoice] = useState<Season | "auto">("auto");
-  const [weather, setWeather] = useState<Weather>("cloudy");
+  const [weather, setWeather] = useState<Weather>("clear");
   const [wind, setWind] = useState(1);
   const season = seasonChoice === "auto" ? calendarSeason(time) : seasonChoice;
-  useEffect(() => { const timer = window.setInterval(() => setTime(new Date()), 1000); return () => window.clearInterval(timer); }, []);
+  useEffect(() => { const timer = window.setInterval(() => setTime(worldTime()), 1000); return () => window.clearInterval(timer); }, []);
+  const [qualityChoice, setQualityChoice] = useState<QualityChoice>(savedQuality);
+  const [autoTier, setAutoTier] = useState<QualityTier>(() => {
+    const detected = detectTier();
+    const saved = savedQuality();
+    // Scenery reads this while it mounts, so set it before the first render.
+    worldQuality.tier = saved === "auto" ? detected : saved;
+    return detected;
+  });
+  const tier = qualityChoice === "auto" ? autoTier : qualityChoice;
+  useEffect(() => { setQuality(tier); }, [tier]);
   const bridge = useRef<PlayerBridge>({ move: { forward: 0, strafe: 0, turn: 0 }, travel: null, enabled: false });
   const [entered, setEntered] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const openPanel = (next: Panel) => { setMenuOpen(false); setPanel(next); };
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -203,15 +208,19 @@ export function PortfolioWorld({ forceFallback = false }: { forceFallback?: bool
     window.addEventListener("world:near", near);
     return () => window.removeEventListener("world:near", near);
   }, []);
+  const sound = useSound();
+  const { near: nearCar, driving } = useDriving();
+  // Beside the car or inside it, E belongs to the car.
+  const nearExhibit = nearCar || driving ? null : nearby;
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.code !== "KeyE" || !nearby || !bridge.current.enabled) return;
-      setDetail(nearby.panel);
+      if (event.code !== "KeyE" || !nearExhibit || !bridge.current.enabled) return;
+      setDetail(nearExhibit.panel);
       setPanel("detail");
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [nearby]);
+  }, [nearExhibit]);
   useEffect(() => {
     const open = (event: Event) => { setDetail((event as CustomEvent<WorldPanel>).detail); setPanel("detail"); };
     window.addEventListener("world:panel", open);
@@ -232,21 +241,31 @@ export function PortfolioWorld({ forceFallback = false }: { forceFallback?: bool
       bridge.current.move = { forward: 0, strafe: 0, turn: 0 };
       bridge.current.inputRevision = (bridge.current.inputRevision ?? 0) + 1;
     }
+    window.dispatchEvent(new CustomEvent("world:drive-pause", { detail: { paused: !bridge.current.enabled } }));
   }, [entered, panel, hidden]);
   useEffect(() => {
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape") setPanel(null); };
+    const view = (event: KeyboardEvent) => {
+      if (event.code !== "KeyV" || event.repeat || !bridge.current.enabled || (event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
+      setCameraMode((mode) => mode === "first" ? "third" : "first");
+    };
+    window.addEventListener("keydown", view);
+    return () => window.removeEventListener("keydown", view);
+  }, []);
+  useEffect(() => {
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setPanel(null); setMenuOpen(false); } };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, []);
 
   const [tourStep, setStep] = useState<number | null>(null);
   const goToStep = (step: number | null) => {
-    setCameraMode("first");
+    if (step !== null) leaveCar();
+    setCameraMode(step === null ? "third" : "first");
     setStep(step);
     setTourStep(step);
     setPanel(null);
     setEntered(true);
-    if (step !== null) bridge.current.travel = TOUR[step].view;
+    if (step !== null) bridge.current.travel = framedStop(step, isPortrait()).view;
   };
   const goToStepRef = useRef(goToStep);
   goToStepRef.current = goToStep;
@@ -256,47 +275,54 @@ export function PortfolioWorld({ forceFallback = false }: { forceFallback?: bool
     return () => window.removeEventListener("world:tour-start", start);
   }, []);
 
-  if (forceFallback || failed || reduced) return <main className={styles.fallback}><Directory standalone /></main>;
+  if (failed || reduced) return <main className={styles.fallback}><Directory standalone /></main>;
 
   const travel = (id: string) => {
-    setCameraMode("first");
+    leaveCar();
+    setStep(null); setTourStep(null);
+    setCameraMode((mode) => mode === "aerial" ? "third" : mode);
     bridge.current.travel = PLACES.find((p) => p.id === id) ?? null;
     setEntered(true);
     setPanel(null);
   };
 
   return (
-    <main className={styles.world}>
-      <Boundary fallback={<Directory standalone />}>
-        <Canvas
-          className={styles.canvas} shadows dpr={[1, 1.25]} gl={{ antialias: true, powerPreference: "high-performance" }}
-          frameloop={hidden || panel !== null ? "never" : "always"}
-          camera={{ fov: 62, near: 0.3, far: 3000, position: [0, 1.7, 60] }}
-          onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true })}
-          aria-label="Interactive 3D island city with Arvind's portfolio museum"
-        >
-          <Suspense fallback={null}><Scene cameraMode={cameraMode} time={time} season={season} weather={weather} wind={wind} bridge={bridge} entered={entered} onReady={() => setReady(true)} onTicket={() => setPanel("ticket")} /></Suspense>
-        </Canvas>
-      </Boundary>
+    <main className={styles.world} data-touring={tourStep !== null || undefined} data-driving={driving || undefined}>
+      <Canvas
+        className={styles.canvas} onPointerDown={() => setMenuOpen(false)} shadows="percentage" dpr={1} gl={{ antialias: true, powerPreference: "high-performance" }}
+        frameloop={hidden || panel !== null ? "never" : "always"}
+        camera={{ fov: 62, near: 0.3, far: 3000, position: [0, 1.7, 60] }}
+        onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true })}
+        aria-label="Interactive 3D island city with Arvind's portfolio mansion"
+      >
+        <Suspense fallback={null}><Scene tier={tier} onSlow={() => setAutoTier(stepDown)} cameraMode={cameraMode} time={time} season={season} weather={weather} wind={wind} bridge={bridge} entered={entered} onReady={() => setReady(true)} onTicket={() => setPanel("ticket")} /></Suspense>
+      </Canvas>
 
+      <Ambience active={entered && panel === null && !hidden} />
       <header className={styles.hud}>
         <span className={styles.brand}>ARVIND M <small>PORTFOLIO WORLD · <time suppressHydrationWarning>{time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></small></span>
         <nav aria-label="World menu">
-          <select aria-label="Camera view" value={cameraMode} onChange={e => { setCameraMode(e.target.value as CameraMode); setEntered(true); bridge.current.inputRevision = (bridge.current.inputRevision ?? 0) + 1; }}><option value="first">First person</option><option value="third">Third person</option><option value="aerial">Free aerial · orbit / zoom</option></select>
-          <details className={styles.climate}><summary>Environment · <time suppressHydrationWarning>{time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></summary>
-            <div><small>Local device time · simulated weather</small>
+          <button type="button" onClick={() => { setMenuOpen(false); goToStep(tourStep === null ? 0 : null); }}>{tourStep === null ? "Tour" : "End tour"}</button>
+          <button type="button" aria-expanded={panel === "places"} onClick={() => openPanel(panel === "places" ? null : "places")}>Places</button>
+          <button type="button" aria-expanded={menuOpen} aria-controls="world-menu" onClick={() => { setPanel(null); setMenuOpen(!menuOpen); }}>Menu</button>
+          {menuOpen ? (
+            <div id="world-menu" className={styles.menu}>
+              <button type="button" onClick={() => openPanel("directory")}>Directory</button>
+              <button type="button" onClick={() => openPanel("models")}>Model collection</button>
+              <button type="button" onClick={() => openPanel("ticket")}>Art ticket</button>
+              <button type="button" onClick={() => openPanel("credits")}>Credits</button>
+              <Link href="/">Classic portfolio ↗</Link>
+              <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? "Sound: on" : "Sound: off"}</button>
+              <label>Camera<select value={cameraMode} onChange={e => { setCameraMode(e.target.value as CameraMode); setEntered(true); bridge.current.inputRevision = (bridge.current.inputRevision ?? 0) + 1; }}><option value="first">First person</option><option value="third">Third person</option><option value="aerial">Free aerial · orbit / zoom</option></select></label>
+              <label>Quality<select value={qualityChoice} onChange={e => { const choice = e.target.value as QualityChoice; saveQuality(choice); setQualityChoice(choice); }}><option value="auto">Auto ({autoTier})</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+              <details className={styles.climate}><summary>Season & weather</summary>
+                <div><small>Local device time · simulated weather</small>
               <label>Season<select value={seasonChoice} onChange={e => setSeasonChoice(e.target.value as Season | "auto")}><option value="auto">Calendar (Northern Hemisphere)</option>{["spring", "summer", "autumn", "winter"].map(value => <option key={value}>{value}</option>)}</select></label>
               <label>Weather<select value={weather} onChange={e => setWeather(e.target.value as Weather)}>{["clear", "cloudy", "rain", "snow"].map(value => <option key={value}>{value}</option>)}</select></label>
-              <label>Wind<input aria-label="Wind strength" type="range" min="0" max="3" step=".1" value={wind} onChange={e => setWind(Number(e.target.value))} /></label>
+              <label>Wind<input aria-label="Wind strength" type="range" min="0" max="3" step=".1" value={wind} onChange={e => setWind(Number(e.target.value))} /></label></div>
+              </details>
             </div>
-          </details>
-          <button type="button" onClick={() => goToStep(tourStep === null ? 0 : null)}>{tourStep === null ? "Tour with ARIA" : "End tour"}</button>
-          <button type="button" aria-expanded={panel === "places"} onClick={() => setPanel(panel === "places" ? null : "places")}>Places</button>
-          <button type="button" onClick={() => setPanel("ticket")}>Art ticket</button>
-          <button type="button" onClick={() => setPanel("directory")}>Directory</button>
-          <button type="button" onClick={() => setPanel("models")}>Your models</button>
-          <button type="button" onClick={() => setPanel("credits")}>Credits</button>
-          <Link href="/">Classic portfolio ↗</Link>
+          ) : null}
         </nav>
       </header>
 
@@ -319,7 +345,7 @@ export function PortfolioWorld({ forceFallback = false }: { forceFallback?: bool
         </div>
       ) : null}
 
-      {!entered && panel === null ? <Loading ready={ready} onEnter={() => setEntered(true)} onSkip={() => { setEntered(true); setPanel("directory"); }} onModels={() => setPanel("models")} onTour={() => goToStep(0)} /> : null}
+      {!entered && panel === null ? <Loading ready={ready} onEnter={() => setEntered(true)} onSkip={() => { setEntered(true); setPanel("directory"); }} onTour={() => goToStep(0)} /> : null}
 
       {entered && tourStep !== null && panel === null ? (
         <section className={styles.tour} aria-live="polite" aria-label="Guided tour">
@@ -332,25 +358,31 @@ export function PortfolioWorld({ forceFallback = false }: { forceFallback?: bool
             {tourStep < TOUR.length - 1
               ? <button type="button" onClick={() => goToStep(tourStep + 1)}>Next stop →</button>
               : <button type="button" onClick={() => goToStep(null)}>Finish tour</button>}
-            <button type="button" className={styles.linkButton} onClick={() => goToStep(null)}>End tour</button>
           </div>
         </section>
       ) : null}
 
-      {entered && nearby && panel === null ? (
-        <button type="button" className={`${styles.prompt} ${tourStep !== null ? styles.promptHigh : ""}`} onClick={() => { setDetail(nearby.panel); setPanel("detail"); }}>
-          <kbd>E</kbd>{nearby.label}
+      {entered && nearCar && !driving && panel === null ? (
+        <button type="button" className={styles.prompt} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>Drive the car</button>
+      ) : null}
+      {entered && driving && panel === null ? <DriveHud /> : null}
+
+      {entered && nearExhibit && panel === null && !(tourStep !== null && TOUR[tourStep].panel) ? (
+        <button type="button" className={`${styles.prompt} ${tourStep !== null ? styles.promptHigh : ""}`} onClick={() => { setDetail(nearExhibit.panel); setPanel("detail"); }}>
+          <kbd>E</kbd>{nearExhibit.label}
         </button>
       ) : null}
 
+      {entered && panel === null ? <MiniMap onTravel={travel} /> : null}
+
       <footer className={styles.footer}>
-        <span>WASD · drag: look · right/middle drag: pan · scroll: move · Shift: run</span>
+        <span>{driving ? "W/S: gas and brake · A/D: steer · Space: drift · drag: look around · E: get out" : "WASD: walk · Shift: run · drag: look · E: open or drive · V: view · M: map"}</span>
         <div>
           <a href={profile.resumeUrl} download>Résumé</a>
           <a href={profileEmailUrl} className={styles.cta}>Contact me</a>
         </div>
       </footer>
-      {entered && panel === null ? <TouchPad bridge={bridge} /> : null}
+      {entered && panel === null && !driving ? <Joystick bridge={bridge} /> : null}
     </main>
   );
 }

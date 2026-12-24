@@ -1,11 +1,14 @@
 // World layout in metres. North is -z; the visitor spawns south of the museum facing north.
 import { CatmullRomCurve3, Vector3 } from "three";
 
+import { COLLIDERS, FRAMES, MANSION_OUTLINE, floorsAt, rampHeight } from "./mansion-derive";
+import { FLOOR_BASE, STAIRS, STOREY, floorY } from "./mansion-rooms";
+
 export const ISLAND_RADIUS = 236;
 export const BEACH_RADIUS = 262;
 export const EYE_HEIGHT = 1.7;
 
-export const MUSEUM = { x: 0, z: -22, width: 64, depth: 40, height: 18 } as const;
+export const MUSEUM = { x: 0, z: -28, width: 97, depth: 45, height: 23 } as const;
 export const PLAZA = { x: 0, z: 30, radius: 30 } as const;
 export const POND = { x: -78, z: -24, radius: 18 } as const;
 export const PIER = { x: 0, width: 6, from: 236, to: 300 } as const;
@@ -17,10 +20,10 @@ export const AVENUE = { x: 0, width: 10, from: 60, to: 238 } as const;
 export const PROJECT_SLOTS = [78, 92, 132, 146, 160, 174, 188].map((z, i) => ({ x: i % 2 ? 17 : -17, z }));
 /** Skills Garden behind the museum: pillars on an arc facing the entry point to the south. */
 export const SKILLS = {
-  x: 0, z: -66, radius: 15,
+  x: 0, z: -72, radius: 15,
   pillars: [-56, -28, 0, 28, 56].map((degrees) => {
     const a = (degrees * Math.PI) / 180;
-    return { x: Math.sin(a) * 15, z: -66 - Math.cos(a) * 15, rotation: -a };
+    return { x: Math.sin(a) * 15, z: -72 - Math.cos(a) * 15, rotation: -a };
   }),
 } as const;
 /** Journey Walk: milestones west to east, boards facing south. */
@@ -28,47 +31,81 @@ export const JOURNEY = { z: -80, stops: [-96, -80, -64, -48] } as const;
 export const CONTACT_BOOTH = { x: 0, z: 296 } as const;
 export const LIGHTHOUSE = { x: 150, z: 175 } as const;
 
-/** Museum hall in world coordinates (floor sits on the 1.5 m podium). */
-export const HALL = { minX: -32, maxX: 32, minZ: -42, maxZ: -6, floor: 1.5, door: 3.5 } as const;
+/** The mansion footprint in world coordinates (outer wall faces). `floor` is the ground-floor level. */
+export const HALL = { minX: -48.4, maxX: 48.4, minZ: -50.4, maxZ: -5.6, floor: FLOOR_BASE, door: 4.6 } as const;
 export const insideHall = (x: number, z: number) => x > HALL.minX && x < HALL.maxX && z > HALL.minZ && z < HALL.maxZ;
+/** Room outlines for the minimap and tooling: [minX, minZ, maxX, maxZ] per room with its floor. */
+export const MANSION_ROOMS = MANSION_OUTLINE;
 
-/** Walkable surface height: podium and interior at 1.5 m, front steps as a ramp, pier deck at 0.4 m. */
-export function groundHeight(x: number, z: number) {
+/** The raised stone plinth the mansion stands on, and its steps (all y = 1.5 m at the top). */
+export const PLINTH = { minX: -50, maxX: 50, minZ: -54, maxZ: 2 } as const;
+const inPlinth = (x: number, z: number) => x > PLINTH.minX && x < PLINTH.maxX && z > PLINTH.minZ && z < PLINTH.maxZ;
+const storeyOf = (previous: number) => Math.max(0, Math.min(2, Math.round((previous - FLOOR_BASE) / STOREY)));
+
+/** Walkable surface height: floors, landings and continuous stair ramps of the mansion, plinth and steps, pier deck. */
+export function groundHeight(x: number, z: number, previous: number = FLOOR_BASE) {
   const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 2;
   if (onPier) return 0.4;
-  if (Math.abs(x) < 36 && z > -46 && z < 2) return HALL.floor;
-  if (Math.abs(x) < 15 && z >= 2 && z < 5.3) return HALL.floor * (5.3 - z) / 3.3;
-  return 0;
+  if (x < -53.5 || x > 53.5 || z < -57.5 || z > 5.4) return 0;
+  let ramp: number | null = null;
+  for (const st of STAIRS) {
+    const h = rampHeight(st, x, z);
+    if (h !== null && Math.abs(h - previous) <= 0.9 && (ramp === null || Math.abs(h - previous) < Math.abs(ramp - previous))) ramp = h;
+  }
+  if (ramp !== null) return ramp;
+  if (Math.abs(x) < 15 && z >= PLINTH.maxZ && z < 5.3) return FLOOR_BASE * (5.3 - z) / 3.3;
+  if (Math.abs(x) < 8 && z <= PLINTH.minZ && z > -57.3) return FLOOR_BASE * (z + 57.3) / 3.3;
+  if (x <= PLINTH.minX && x > -53.3 && Math.abs(z + 30) < 4) return FLOOR_BASE * (x + 53.3) / 3.3;
+  const surfaces = floorsAt(x, z);
+  if (inPlinth(x, z)) surfaces.push(FLOOR_BASE);
+  if (!surfaces.length) return 0;
+  let best = surfaces[0];
+  for (const h of surfaces) if (Math.abs(h - previous) < Math.abs(best - previous)) best = h;
+  return best;
 }
 
-/** Exhibits inside the museum. Walls: left x=-31.4 faces +x, right x=31.4 faces -x, back z=-41.4 faces +z. */
-export const EXHIBITS = {
-  left: [-12, -20, -28, -36].map((z) => ({ x: -31.3, z })),
-  right: [-14, -24, -34].map((z) => ({ x: 31.3, z })),
-  vitrines: [[-9, -22], [9, -22], [-9, -32], [9, -32]] as [number, number][],
-  painting: { x: 0, z: -41 },
-  desk: { x: -24, z: -13 },
-} as const;
-
-export type Place = { id: string; label: string; position: [number, number]; yaw: number; description?: string };
-/** Quick-travel spots. yaw is the camera heading in radians (0 = looking north). */
+export type Place = { upper?: boolean; floor?: number; pitch?: number; id: string; label: string; position: [number, number]; yaw: number; description?: string };
+/** Viewing spots that belong to a picture; quick travel arrives a little further back (see the end of this file). */
+const framed: Place["position"][] = [];
+const frameView = (room: string, index = 0, upper = false): Pick<Place, "position" | "yaw" | "upper" | "floor"> => {
+  const f = FRAMES.filter((fr) => fr.room === room)[index];
+  framed.push(f.view);
+  return { position: f.view, yaw: f.yaw, floor: floorY(f.floor), upper: upper || f.floor > 0 };
+};
+/** Quick-travel spots. yaw is the camera heading in radians (0 = looking north). `floor` is the floor height in metres. */
 export const PLACES: Place[] = [
+  { id: "entrance", label: "Mansion entrance", position: [0, 60], yaw: 0 },
+  { id: "museum", label: "Entrance hall", position: [0, -8.6], yaw: 0, floor: FLOOR_BASE, description: "Marble foyer with the front doors behind you" },
+  { id: "hall", label: "Grand Hall of Mirrors", position: [0, -18.4], yaw: 0, floor: FLOOR_BASE, description: "Double-height hall, chandeliers and mirrors" },
+  { id: "rotunda", label: "Rotunda & double staircase", position: [0, -36.6], yaw: 0, floor: FLOOR_BASE, description: "Under the green dome; stairs climb to three floors" },
+  { id: "gallery-w", label: "West gallery", ...frameView("gallery-w1"), description: "Professional projects" },
+  { id: "gallery-e", label: "East gallery", ...frameView("gallery-e1"), description: "Full-stack builds" },
+  { id: "theatre", label: "Video theatre", ...frameView("theatre"), description: "Stage and wall screen" },
+  { id: "library", label: "Library", position: [-30, -10], yaw: 0, floor: FLOOR_BASE },
+  { id: "conservatory", label: "Conservatory", position: [-34, -38], yaw: 0.2, floor: FLOOR_BASE, description: "Garden door to the Skills Garden" },
+  { id: "study", label: "Study & résumé", ...frameView("study"), description: "Framed résumé" },
+  { id: "art-salon", label: "Art salon · Van Gogh", ...frameView("art-salon"), description: "Two Poplars in the Alpilles" },
+  { id: "terrace", label: "Portico terrace", position: [0, -3.4], yaw: Math.PI, floor: floorY(1), upper: true, description: "Balcony behind the columns" },
+  { id: "timeline", label: "Timeline corridor", ...frameView("timeline", 1), description: "The journey in four steps" },
+  { id: "skills-room", label: "Skills room", ...frameView("skills", 1) },
+  { id: "experiments", label: "Experiments gallery", ...frameView("experiments", 2) },
+  { id: "ai-tools", label: "AI tools room", ...frameView("ai-tools", 1) },
+  { id: "sky-lounge", label: "Sky lounge", position: [0, -7.4], yaw: 0, floor: floorY(2), upper: true, description: "Top floor, above the portico" },
+  { id: "long-gallery", label: "Long gallery", position: [0, -17.5], yaw: 0, floor: floorY(2), upper: true },
+  { id: "dock", label: "Arrival dock", position: [0, 270], yaw: 0 },
   { id: "clock", label: "Clock tower · live local time", position: [42, 40], yaw: 0 },
-  { id: "entrance", label: "Museum entrance", position: [0, 60], yaw: 0 },
-  { id: "museum", label: "Museum interior", position: [0, -8.5], yaw: 0, description: "Project frames, artifacts and the Van Gogh" },
-  { id: "plaza", label: "Fountain plaza", position: [11, 43], yaw: 0.7, description: "Three-tier fountain in front of the museum" },
+  { id: "plaza", label: "Fountain plaza", position: [11, 43], yaw: 0.7, description: "Three-tier fountain in front of the mansion" },
   { id: "park", label: "Pond park", position: [-56, 6], yaw: 0.9 },
   { id: "pavilion", label: "Experiments pavilion", position: [62, 16], yaw: 0 },
   { id: "city", label: "City district", position: [60, 124], yaw: -0.93, description: "Ring road traffic and the city skyline" },
   { id: "beach", label: "Beach & pier", position: [0, 226], yaw: Math.PI },
   { id: "projects", label: "Project Avenue", position: [0, 70], yaw: Math.PI, description: "A display for every project along the avenue" },
-  { id: "skills", label: "Skills Garden", position: [0, -47.5], yaw: 0, description: "One glowing pillar per skill group" },
+  { id: "skills", label: "Skills Garden", position: [0, -58], yaw: 0, description: "One glowing pillar per skill group" },
   { id: "journey", label: "Journey Walk", position: [-72, -47], yaw: 0, description: "Career milestones along a lantern path" },
   { id: "contact", label: "Contact Pier", position: [0, 280], yaw: Math.PI, description: "Email, résumé and socials at the end of the pier" },
   { id: "lighthouse", label: "Lighthouse Point", position: [118, 139], yaw: -2.42, description: "Striped lighthouse with a rotating beam" },
-  { id: "cafe", label: "Food stand courtyard", position: [-21, 46], yaw: .25, description: "Your downloaded food stand beside the plaza" },
   { id: "aviation", label: "Aviation lawn", position: [73, 71], yaw: 0, description: "Helicopter and vintage plane exhibits" },
-  { id: "sculpture", label: "Sculpture grove", position: [-77, 75], yaw: 0, description: "Creatures and robots among trees" },
+  { id: "sculpture", label: "Sculpture grove", position: [-77, 75], yaw: 0, description: "Creatures among trees" },
   { id: "architecture", label: "Architecture garden", position: [64, -68], yaw: 0, description: "Downloaded gallery house and loft displays" },
   { id: "coast", label: "Tropical coast", position: [-30, 240], yaw: 2.45, description: "Beach grasses, water and the tropical island" },
 ];
@@ -139,19 +176,29 @@ export const LANDMARKS = {
   office: { x: -160, z: 34, rotation: Math.PI / 2, length: 26 },
 } as const;
 
+/** Park benches the visitors sit on: centre and the direction a sitter faces (0 faces +z). Drawn by people.tsx. */
+export const BENCH_SPOTS = [
+  { x: -17, z: 21, facing: Math.atan2(17, 9) }, { x: 17, z: 21, facing: Math.atan2(-17, 9) },
+  { x: -17, z: 47, facing: Math.atan2(17, -17) }, { x: 17, z: 47, facing: Math.atan2(-17, -17) },
+  { x: -10.2, z: 84, facing: Math.PI / 2 },
+];
+const benchBox = (b: { x: number; z: number; facing: number }) => {
+  const s = Math.abs(Math.sin(b.facing)), c = Math.abs(Math.cos(b.facing));
+  return box(b.x, b.z, c * 1.8 + s * .8, s * 1.8 + c * .8);
+};
+/** Street benches and stone planters along Project Avenue (drawn in city.tsx StreetFurniture at x = +-12). */
+const STREET_FURNITURE_Z = [72, 88, 138, 160, 182, 204, 244];
+const STREET_FURNITURE: Box[] = [-1, 1].flatMap((side) => STREET_FURNITURE_Z.flatMap((z) => [box(side * 12.25, z, 1.2, 2.8), box(side * 12, z - 4 * side, 2.1, 3.4)]));
+
 export const OBSTACLES: Box[] = [
-  box(-19, -30, 4.4, 1.5), box(19, -30, 4.4, 1.5), // gallery benches
+  ...[230,121,62].map(z=>box(7.5,z,.25,.25)),
   box(42, 30, 5.6, 5.6), // clock tower
-  // Podium edges (enter by the front steps only).
-  box(0, -46.5, 73, 1), box(-36.5, -22, 1, 49), box(36.5, -22, 1, 49), box(-25.75, 2.4, 21.5, 0.8), box(25.75, 2.4, 21.5, 0.8),
-  // Hall walls, with the door gap in the glass front.
-  box(0, -42.3, 66, 0.8), box(-32.3, -24, 0.8, 37), box(32.3, -24, 0.8, 37),
-  box(-(HALL.door + 32) / 2, -6, 32 - HALL.door, 0.6), box((HALL.door + 32) / 2, -6, 32 - HALL.door, 0.6),
-  // Colonnade.
-  ...Array.from({ length: 10 }, (_, i) => box(-29 + i * (58 / 9), -1.4, 1.8, 1.8)),
-  // Interior exhibits.
-  ...EXHIBITS.vitrines.map(([x, z]) => box(x, z, 2.6, 2.6)),
-  box(EXHIBITS.desk.x, EXHIBITS.desk.z, 1.6, 6),
+  // Plinth edges: front, rear and sides, with gaps for the steps.
+  box(-32.5, 2.4, 35, 0.8), box(32.5, 2.4, 35, 0.8),
+  box(-29, -54.4, 42, 0.8), box(29, -54.4, 42, 0.8),
+  box(50.4, -26, 0.8, 56), box(-50.4, -44, 0.8, 20), box(-50.4, -12, 0.8, 28),
+  // Portico columns.
+  ...[-15, -9, -3, 3, 9, 15].map((x) => box(x, -1.8, 1.9, 1.9)),
   ...BUILDINGS.map((b) => box(b.x, b.z, b.width + 1, b.depth + 1)),
   box(LANDMARKS.store.x, LANDMARKS.store.z, 36, 50),
   box(LANDMARKS.tower.x, LANDMARKS.tower.z, 30, 30),
@@ -167,11 +214,15 @@ export const OBSTACLES: Box[] = [
   box(87, -85, 16, 15), // loft display
   ...PROJECT_SLOTS.map((s) => box(s.x, s.z, 2.6, 7.2)),
   ...SKILLS.pillars.map((p) => box(p.x, p.z, 2, 2)),
-  box(SKILLS.x, SKILLS.z + 12, 6.4, 1), // skills sign
+  box(SKILLS.x, SKILLS.z + 10, 6.4, 1), // skills sign
   ...JOURNEY.stops.map((x) => box(x, JOURNEY.z, 6.8, 0.8)),
   box(CONTACT_BOOTH.x, CONTACT_BOOTH.z, 5.6, 3),
   box(LIGHTHOUSE.x, LIGHTHOUSE.z, 7, 7),
+  ...BENCH_SPOTS.map(benchBox),
+  ...STREET_FURNITURE,
 ];
+/** Ground-floor walls and furniture of the mansion join the outdoor obstacles for tools that want one list. */
+export const ALL_GROUND_OBSTACLES: Box[] = [...OBSTACLES, ...COLLIDERS[0]];
 
 export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [
   ...[-1, 1].flatMap(side => [0, 1, 2].map(i => ({ x: side * (18 + i * 12) + 3, z: 234 - i * 4, radius: .65 }))),
@@ -179,21 +230,24 @@ export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [
   { x: POND.x, z: POND.z, radius: POND.radius + 0.5 },
 ];
 
-/** Keep the visitor on land (or on the pier) and outside every obstacle. */
-export function resolvePosition(x: number, z: number, radius = 0.45): [number, number] {
+/** Keep the visitor on land (or on the pier) and outside every obstacle, using the colliders of their storey. */
+export function resolvePosition(x: number, z: number, radius = 0.45, previous: number = FLOOR_BASE): [number, number] {
   const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 4 && z < PIER.to;
   if (!onPier) {
     const distance = Math.hypot(x, z);
     const limit = BEACH_RADIUS - 6;
     if (distance > limit) { x = (x / distance) * limit; z = (z / distance) * limit; }
   }
-  for (const o of OBSTACLES) {
+  const near = x > -53 && x < 53 && z > -58 && z < 6;
+  const push = (o: Box) => {
     if (x > o.minX - radius && x < o.maxX + radius && z > o.minZ - radius && z < o.maxZ + radius) {
       const pushes = [o.minX - radius - x, o.maxX + radius - x, o.minZ - radius - z, o.maxZ + radius - z];
       const smallest = pushes.reduce((best, value) => (Math.abs(value) < Math.abs(best) ? value : best));
       if (smallest === pushes[0] || smallest === pushes[1]) x += smallest; else z += smallest;
     }
-  }
+  };
+  for (const o of OBSTACLES) push(o);
+  if (near) { const set = COLLIDERS[storeyOf(previous)]; for (let pass = 0; pass < 2; pass++) for (const o of set) push(o); }
   for (const c of CIRCLE_OBSTACLES) {
     const dx = x - c.x;
     const dz = z - c.z;
@@ -205,4 +259,11 @@ export function resolvePosition(x: number, z: number, radius = 0.45): [number, n
     }
   }
   return [x, z];
+}
+
+// Arrive far enough back to see the whole picture and its label.
+for (const place of PLACES) {
+  if (!framed.includes(place.position)) continue;
+  const back = 2.2;
+  place.position = resolvePosition(place.position[0] + Math.sin(place.yaw) * back, place.position[1] + Math.cos(place.yaw) * back, 0.45, place.floor);
 }

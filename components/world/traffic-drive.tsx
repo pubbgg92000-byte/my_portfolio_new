@@ -1,0 +1,390 @@
+"use client";
+
+// The car the visitor can drive. Mounted by <Traffic>. Contract with the rest of the world:
+//  - parked beside the plaza (PARKED); within ~5.5 m the window event DRIVE_PROMPT_EVENT carries
+//    { near: true, label: "Press E to drive" }; E, a click on the car, or window event DRIVE_TOGGLE_EVENT enters it
+//  - while driving `driveState.active` is true, the car owns the camera and `driveState` holds x, z, heading, speed (m/s)
+//  - leaving sets `driveState.exit` to a clear spot beside the door and fires DRIVE_EVENT { active: false }
+//  - touch HUD writes `driveInput` { throttle -1..1, steer -1..1 (right positive), handbrake }
+import { useGLTF } from "@react-three/drei";
+import { useFrame, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef } from "react";
+import { AdditiveBlending, CanvasTexture, Color, type Group, InstancedMesh, Matrix4, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry, type PerspectiveCamera, SRGBColorSpace, Vector3 } from "three";
+import { resolvePosition } from "./layout";
+import { DRIVE_EVENT, driveState } from "./drive-state";
+import { playerState } from "./player-state";
+import { envState } from "./env-state";
+import { worldQuality } from "./quality";
+import {
+  collideCircles, DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveAudio, driveInput, driveObstacles, exitSpot, newBody, PARKED, STEP, stepDrive, worldFromLayout,
+} from "./traffic-drive-physics";
+import { bakeVehicle, GLB_CARS, useDeferredDispose } from "./traffic-vehicles";
+import type { TrafficSim } from "./traffic-sim";
+
+const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
+const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+/**
+ * Surface height under the car. Road 0.1; the raised kerb/pavement band beside the avenue and ring
+ * (env-roads: curbs are 0.22 high) 0.24; the plaza paving 0.07; open ground 0.02.
+ */
+function surfaceY(x: number, z: number) {
+  const ax = Math.abs(x);
+  if (z > 58 && z < 240 && ax < 8.8) return ax < 5.0 ? 0.1 : 0.24;
+  const qx = Math.abs(x) - (120 - 24), qz = Math.abs(z) - (112 - 24);
+  const sdf = Math.abs(Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - 24);
+  if (sdf < 0.95) return 0.3; // raised median
+  if (sdf < 6) return 0.1;
+  if (sdf < 8.8) return 0.24;
+  if (Math.hypot(x, z - 30) < 30) return 0.07;
+  return 0.02;
+}
+
+function glowTexture() {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.5, "rgba(255,255,255,0.25)");
+  grad.addColorStop(1, "rgba(255,255,255,0)");
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 64, 64);
+  const t = new CanvasTexture(c);
+  t.colorSpace = SRGBColorSpace;
+  return t;
+}
+
+const typingTarget = (e: Event) => {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+};
+
+export function DriveCar({ sim }: { sim: TrafficSim }) {
+  const { camera, gl } = useThree();
+  const root = useRef<Group>(null);
+  const bodyMesh = useRef<Group>(null);
+  const wheelRefs = useRef<(Group | null)[]>([]);
+  const frontPivots = useRef<(Group | null)[]>([]);
+
+  const { scene } = useGLTF(GLB_CARS.sports.url);
+  const rig = useMemo(() => {
+    const baked = bakeVehicle(scene);
+    const lamps: MeshStandardMaterial[] = [];
+    const tails: MeshStandardMaterial[] = [];
+    const bodies = baked.bodies.map((b) => {
+      const material = b.material.clone();
+      material.envMapIntensity = 1.2;
+      if (/HEADLIGHTS/.test(b.material.name)) { material.emissive = new Color("#ffe6b0"); material.emissiveIntensity = 0; lamps.push(material); }
+      else if (/lamps/.test(b.material.name)) { material.emissive = new Color("#ff2a18"); material.emissiveIntensity = 0; tails.push(material); }
+      return { geometry: b.geometry, material };
+    });
+    const wheels = baked.wheels.map((w) => ({ hub: w.hub, parts: w.parts.map((p) => ({ geometry: p.geometry, material: p.material.clone() })) }));
+    const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+    const tex = glowTexture();
+    const shadow = new MeshBasicMaterial({ map: tex, color: "#000000", transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+    const head = new MeshBasicMaterial({ map: tex, color: "#ffe2a8", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0 });
+    const tail = new MeshBasicMaterial({ map: tex, color: "#ff2410", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0 });
+    const markMat = new MeshBasicMaterial({ color: "#050505", transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
+    const marks = new InstancedMesh(plane, markMat, 260);
+    marks.frustumCulled = false;
+    marks.count = 0;
+    return { baked, bodies, wheels, lamps, tails, plane, tex, shadow, head, tail, markMat, marks };
+  }, [scene]);
+
+  const st = useMemo(() => ({
+    body: newBody(PARKED.x, PARKED.z, PARKED.heading),
+    keys: new Set<string>(),
+    near: false, driving: false, paused: false, fov: 62,
+    camYaw: PARKED.heading as number, look: { yaw: 0, pitch: 0, drag: false, last: -10 },
+    dist: 7, look3: new Vector3(), ready: false,
+    pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0, brake: 0, y: 0.1,
+    acc: 0, markAt: 0, markIdx: 0, markDist: [0, 0], reduced: false, noTraffic: new Float32Array(sim.cars.length * 6),
+    audio: null as null | { ctx: AudioContext; osc: OscillatorNode; gain: GainNode; filter: BiquadFilterNode },
+    m: new Matrix4(), a: new Matrix4(), b: new Matrix4(), c: new Color(),
+  }), [sim]);
+
+  // ---- Enter / exit ------------------------------------------------------------------------
+  const setPrompt = (near: boolean, driving: boolean) => {
+    if (st.near === near && st.driving === driving) return;
+    st.near = near; st.driving = driving;
+    window.dispatchEvent(new CustomEvent(DRIVE_PROMPT_EVENT, { detail: { near, driving, label: driving ? "Press E to get out" : near ? "Press E to drive" : "" } }));
+  };
+
+  const startAudio = () => {
+    if (st.audio || typeof AudioContext === "undefined") return;
+    try {
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), filter = ctx.createBiquadFilter();
+      osc.type = "sawtooth"; osc.frequency.value = 50; filter.type = "lowpass"; filter.frequency.value = 380; gain.gain.value = 0;
+      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination); osc.start();
+      st.audio = { ctx, osc, gain, filter };
+    } catch { st.audio = null; }
+  };
+  const stopAudio = () => {
+    if (!st.audio) return;
+    try { st.audio.osc.stop(); void st.audio.ctx.close(); } catch { /* already closed */ }
+    st.audio = null;
+  };
+
+  const enter = () => {
+    if (driveState.active) return;
+    const d = Math.hypot(playerState.x - st.body.x, playerState.z - st.body.z);
+    if (d > 6) return;
+    st.fov = (camera as PerspectiveCamera).fov;
+    st.camYaw = st.body.heading; st.ready = false;
+    driveState.active = true; driveState.exit = null;
+    startAudio();
+    setPrompt(false, true);
+    window.dispatchEvent(new CustomEvent(DRIVE_EVENT, { detail: { active: true } }));
+  };
+  const leave = (force = false) => {
+    if (!driveState.active || (!force && Math.abs(st.body.vf) > 3)) return;
+    const spot = exitSpot(st.body, worldFromLayout, (x, z) => sim.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 2.5));
+    st.body.vx = 0; st.body.vz = 0; st.body.vf = 0; st.body.vl = 0;
+    st.keys.clear(); driveInput.throttle = 0; driveInput.steer = 0; driveInput.handbrake = false;
+    driveState.exit = spot;
+    driveState.active = false;
+    driveState.speed = 0;
+    const cam = camera as PerspectiveCamera;
+    cam.fov = st.fov; cam.updateProjectionMatrix();
+    stopAudio();
+    st.near = true; // force the next frame to re-evaluate and re-send the prompt
+    setPrompt(false, false);
+    window.dispatchEvent(new CustomEvent(DRIVE_EVENT, { detail: { active: false } }));
+  };
+
+  // Always reach the latest closures from long-lived listeners.
+  const api = useRef({ enter, leave });
+  api.current = { enter, leave };
+
+  useEffect(() => {
+    const media = matchMedia("(prefers-reduced-motion: reduce)");
+    st.reduced = media.matches;
+    const onMedia = () => { st.reduced = media.matches; };
+    media.addEventListener("change", onMedia);
+    const down = (e: KeyboardEvent) => {
+      if (st.paused || typingTarget(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "e") {
+        if (e.repeat) return;
+        if (driveState.active) api.current.leave(); else if (st.near) api.current.enter();
+        return;
+      }
+      if (!driveState.active) return;
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) { st.keys.add(k); e.preventDefault(); e.stopPropagation(); }
+    };
+    const up = (e: KeyboardEvent) => { st.keys.delete(e.key.toLowerCase()); };
+    const clear = () => { st.keys.clear(); driveInput.throttle = 0; driveInput.steer = 0; driveInput.handbrake = false; };
+    const toggle = (e: Event) => {
+      const force = Boolean((e as CustomEvent<{ force?: boolean }>).detail?.force);
+      if (force) { api.current.leave(true); return; }
+      if (st.paused) return;
+      if (driveState.active) api.current.leave(); else if (st.near) api.current.enter();
+    };
+    const pause = (e: Event) => {
+      st.paused = Boolean((e as CustomEvent<{ paused?: boolean }>).detail?.paused);
+      clear();
+      if (st.paused) { void st.audio?.ctx.suspend(); } else if (driveState.active) { void st.audio?.ctx.resume(); }
+    };
+    window.addEventListener("world:drive-pause", pause);
+    const element = gl.domElement;
+    const pdown = (e: PointerEvent) => { if (driveState.active) { st.look.drag = true; st.look.last = performance.now() / 1000; element.setPointerCapture?.(e.pointerId); } };
+    const pmove = (e: PointerEvent) => {
+      if (!st.look.drag) return;
+      st.look.yaw = clamp(st.look.yaw - e.movementX * 0.006, -2.6, 2.6);
+      st.look.pitch = clamp(st.look.pitch + e.movementY * 0.004, -0.35, 0.6);
+      st.look.last = performance.now() / 1000;
+    };
+    const pup = () => { st.look.drag = false; st.look.last = performance.now() / 1000; };
+    window.addEventListener("keydown", down, true);
+    window.addEventListener("keyup", up);
+    window.addEventListener("blur", clear);
+    document.addEventListener("visibilitychange", clear);
+    window.addEventListener(DRIVE_TOGGLE_EVENT, toggle);
+    element.addEventListener("pointerdown", pdown);
+    window.addEventListener("pointermove", pmove);
+    window.addEventListener("pointerup", pup);
+    window.addEventListener("pointercancel", pup);
+    return () => {
+      media.removeEventListener("change", onMedia);
+      window.removeEventListener("keydown", down, true);
+      window.removeEventListener("keyup", up);
+      window.removeEventListener("blur", clear);
+      document.removeEventListener("visibilitychange", clear);
+      window.removeEventListener(DRIVE_TOGGLE_EVENT, toggle);
+      window.removeEventListener("world:drive-pause", pause);
+      element.removeEventListener("pointerdown", pdown);
+      window.removeEventListener("pointermove", pmove);
+      window.removeEventListener("pointerup", pup);
+      window.removeEventListener("pointercancel", pup);
+      stopAudio();
+      if (driveState.active) { driveState.active = false; driveState.speed = 0; window.dispatchEvent(new CustomEvent(DRIVE_EVENT, { detail: { active: false } })); }
+      driveObstacles.length = 0;
+      st.keys.clear();
+    };
+  }, [gl, rig, st]); // eslint-disable-line react-hooks/exhaustive-deps
+  useDeferredDispose(() => {
+    rig.bodies.forEach((b) => { b.geometry.dispose(); b.material.dispose(); });
+    rig.wheels.forEach((w) => w.parts.forEach((p) => { p.geometry.dispose(); p.material.dispose(); }));
+    rig.plane.dispose(); rig.tex.dispose(); rig.shadow.dispose(); rig.head.dispose(); rig.tail.dispose(); rig.markMat.dispose(); rig.marks.dispose();
+  });
+
+  // ---- Frame -------------------------------------------------------------------------------
+  useFrame(({ clock }, delta) => {
+    const dt = Math.min(delta, 0.05);
+    const b = st.body;
+    const active = driveState.active;
+    const now = clock.elapsedTime;
+
+    // Input.
+    const k = st.keys;
+    const keyThrottle = (k.has("w") || k.has("arrowup") ? 1 : 0) - (k.has("s") || k.has("arrowdown") ? 1 : 0);
+    const keySteer = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0);
+    const input = active
+      ? { throttle: clamp(keyThrottle + driveInput.throttle, -1, 1), steer: clamp(keySteer + driveInput.steer, -1, 1), handbrake: k.has(" ") || driveInput.handbrake }
+      : { throttle: 0, steer: 0, handbrake: true };
+
+    // Traffic as circles, two per car.
+    const circles = st.noTraffic;
+    let n = 0;
+    for (const c of sim.cars) {
+      const sx = Math.sin(c.heading) * 1.2, sz = Math.cos(c.heading) * 1.2;
+      circles[n * 3] = c.x + sx; circles[n * 3 + 1] = c.z + sz; circles[n * 3 + 2] = 0.95; n++;
+      circles[n * 3] = c.x - sx; circles[n * 3 + 1] = c.z - sz; circles[n * 3 + 2] = 0.95; n++;
+    }
+    if (active || Math.hypot(b.vx, b.vz) > 0.01) {
+      st.acc += dt;
+      let guard = 12;
+      while (st.acc >= STEP && guard-- > 0) {
+        stepDrive(b, input, STEP, worldFromLayout);
+        collideCircles(b, circles, n);
+        st.acc -= STEP;
+      }
+      if (guard <= 0) st.acc = 0;
+    }
+    // The car is solid for traffic: two circles on its centre line.
+    while (driveObstacles.length < 2) driveObstacles.push({ x: 0, z: 0, radius: 1.3 });
+    const sx = Math.sin(b.heading), cz = Math.cos(b.heading);
+    driveObstacles[0].x = b.x + sx * 1.3; driveObstacles[0].z = b.z + cz * 1.3;
+    driveObstacles[1].x = b.x - sx * 1.3; driveObstacles[1].z = b.z - cz * 1.3;
+    driveState.x = b.x; driveState.z = b.z; driveState.heading = b.heading; driveState.speed = active ? Math.abs(b.vf) : 0;
+
+    // Prompt: only when the visitor is on foot and close.
+    if (!active) {
+      const near = playerState.y < 1.8 && Math.hypot(playerState.x - b.x, playerState.z - b.z) < 5.5;
+      setPrompt(near, false);
+    }
+
+    // Visual body: springs, wheels, lights.
+    const pT = clamp(-b.accel * 0.011, -0.08, 0.08);
+    const rT = clamp(b.vf * b.yawRate * 0.014, -0.08, 0.08);
+    st.pv += (80 * (pT - st.pitch) - 11 * st.pv) * dt; st.pitch += st.pv * dt;
+    st.rv += (90 * (rT - st.roll) - 11 * st.rv) * dt; st.roll += st.rv * dt;
+    const hT = (b.impact > 0.5 ? -0.03 : 0) + 0.006 * Math.sin(b.distance * 2.6) * clamp(Math.abs(b.vf) / 8, 0, 1);
+    st.hv += (200 * (hT - st.heave) - 18 * st.hv) * dt; st.heave += st.hv * dt;
+    st.y += (surfaceY(b.x, b.z) - st.y) * Math.min(1, dt * 14);
+    const g = root.current, body = bodyMesh.current;
+    if (g && body) {
+      g.position.set(b.x, st.y, b.z);
+      g.rotation.y = b.heading;
+      body.position.y = 0.5 + st.heave;
+      body.rotation.set(st.pitch, 0, st.roll);
+      const spin = b.distance / GLB_CARS.sports.wheelRadius;
+      wheelRefs.current.forEach((w, i) => { if (w) w.rotation.x = i % 2 ? -spin : spin; });
+      frontPivots.current.forEach((p) => { if (p) p.rotation.y = b.steer; });
+    }
+    const night = envState.night;
+    const lightsOn = night > 0.12 || envState.overcast > 0.65;
+    rig.head.opacity = lightsOn ? clamp(0.2 + night * 0.25, 0, 0.5) : 0;
+    const braking = active && ((input.throttle < -0.1 && b.vf > 0.5) || input.handbrake || b.accel < -4);
+    st.brake += ((braking ? 1 : 0) - st.brake) * Math.min(1, dt * 12);
+    rig.lamps.forEach((m) => { m.emissiveIntensity = lightsOn ? 1.6 + night : 0.1; });
+    rig.tails.forEach((m) => { m.emissiveIntensity = (lightsOn ? 1.0 : 0.15) + st.brake * 2.6; });
+    rig.tail.opacity = clamp((lightsOn ? 0.18 : 0) + st.brake * 0.55, 0, 1);
+
+    // Tyre marks while sliding or braking hard.
+    const slide = b.slip > 2.3 || (input.handbrake && Math.abs(b.vf) > 5) || (b.accel < -9 && b.vf > 8);
+    if (active && slide && worldQuality.tier !== "low" && now - st.markAt > 0.03) {
+      st.markAt = now;
+      const rs = Math.sin(b.heading), rc = Math.cos(b.heading);
+      for (const side of [-1, 1]) {
+        const wx = b.x - rs * 1.3 - rc * side * 0.8, wz = b.z - rc * 1.3 + rs * side * 0.8;
+        st.a.makeRotationY(b.heading).setPosition(wx, st.y + 0.02, wz);
+        st.b.makeScale(0.2, 1, 0.7);
+        st.m.multiplyMatrices(st.a, st.b);
+        rig.marks.setMatrixAt(st.markIdx % 260, st.m);
+        st.markIdx++;
+      }
+      rig.marks.count = Math.min(260, st.markIdx);
+      rig.marks.instanceMatrix.needsUpdate = true;
+    }
+
+    // Sound.
+    if (st.audio) {
+      const { ctx, osc, gain, filter } = st.audio;
+      const sp = Math.abs(b.vf);
+      const target = driveAudio.muted || !active ? 0 : 0.035 + 0.02 * Math.abs(input.throttle);
+      osc.frequency.setTargetAtTime(48 + sp * 4.2 + Math.abs(input.throttle) * 14, ctx.currentTime, 0.08);
+      filter.frequency.setTargetAtTime(260 + sp * 22, ctx.currentTime, 0.1);
+      gain.gain.setTargetAtTime(target, ctx.currentTime, 0.15);
+    }
+
+    // Chase camera: only the yaw and the distance are smoothed, never the world position, so the car
+    // stays centred and 6 to 8 m away at any speed.
+    if (!active) return;
+    const cam = camera as PerspectiveCamera;
+    const speed = Math.hypot(b.vx, b.vz);
+    const velDir = Math.atan2(b.vx, b.vz);
+    const lead = speed > 4 && b.vf > 0 ? clamp(angleDiff(velDir, b.heading), -0.5, 0.5) * 0.35 : 0;
+    st.camYaw += angleDiff(b.heading + lead, st.camYaw) * Math.min(1, dt * (st.reduced ? 8 : 3.2));
+    if (!st.look.drag && performance.now() / 1000 - st.look.last > 1.2) {
+      const back = Math.min(1, dt * 2.5);
+      st.look.yaw -= st.look.yaw * back; st.look.pitch -= st.look.pitch * back;
+    }
+    const yaw = st.camYaw + st.look.yaw;
+    const wantDist = 6.6 + (st.reduced ? 0 : Math.min(speed, 28) / 28 * 1.2);
+    const hx = b.x, hz = b.z;
+    // Largest distance (up to wantDist) at which the camera stays clear of buildings, trees and the shore.
+    let clear = wantDist;
+    for (let f = 1; f >= 0.2; f -= 0.2) {
+      const d = wantDist * f;
+      const px = hx - Math.sin(yaw) * d, pz = hz - Math.cos(yaw) * d;
+      const [rx, rz] = resolvePosition(px, pz, 0.6);
+      if (Math.hypot(rx - px, rz - pz) < 0.02 && !worldFromLayout.blocked(px, pz)) { clear = d; break; }
+      clear = d * 0.5;
+    }
+    if (!st.ready) { st.dist = clear; st.ready = true; }
+    st.dist += (clear - st.dist) * (clear < st.dist ? 1 : Math.min(1, dt * 2));
+    const height = 2.2 + st.look.pitch * 4 + (st.reduced ? 0 : Math.min(speed, 28) * 0.012);
+    camera.position.set(hx - Math.sin(yaw) * st.dist, Math.max(0.8, st.y + height), hz - Math.cos(yaw) * st.dist);
+    st.look3.set(b.x + Math.sin(b.heading) * (1.5 + speed * 0.06), st.y + 1.2 + st.look.pitch * 2, b.z + Math.cos(b.heading) * (1.5 + speed * 0.06));
+    camera.lookAt(st.look3);
+    const fovT = st.fov + (st.reduced ? 0 : Math.min(speed, 28) / 28 * 10);
+    if (Math.abs(cam.fov - fovT) > 0.05) { cam.fov += (fovT - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
+  });
+
+  const sp = GLB_CARS.sports;
+  return (
+    <>
+      <group ref={root} name="drive-car" position={[PARKED.x, 0.1, PARKED.z]} rotation-y={PARKED.heading} onClick={(e) => { if (st.near && !st.paused) { e.stopPropagation(); api.current.enter(); } }}>
+        <group ref={bodyMesh} position={[0, 0.5, 0]}>
+          <group position={[0, -0.5, 0]}>
+            {rig.bodies.map((b, i) => <mesh key={i} geometry={b.geometry} material={b.material} castShadow />)}
+          </group>
+        </group>
+        {rig.wheels.map((w, i) => (
+          <group key={i} position={w.hub} ref={(el) => { if (i < 2) frontPivots.current[i] = el; }}>
+            <group rotation-y={i % 2 ? Math.PI : 0}>
+              <group ref={(el) => { wheelRefs.current[i] = el; }}>{w.parts.map((p, j) => <mesh key={j} geometry={p.geometry} material={p.material} castShadow />)}</group>
+            </group>
+          </group>
+        ))}
+        <mesh geometry={rig.plane} material={rig.shadow} position={[0, 0.012, 0]} scale={[sp.width * 1.35, 1, sp.length * 1.2]} />
+        <mesh geometry={rig.plane} material={rig.head} position={[0, 0.016, sp.length / 2 + 4.2]} scale={[5.5, 1, 9]} />
+        <mesh geometry={rig.plane} material={rig.tail} position={[0, 0.016, -sp.length / 2 - 1.1]} scale={[sp.width * 1.6, 1, 3.2]} />
+      </group>
+      <primitive object={rig.marks} />
+    </>
+  );
+}

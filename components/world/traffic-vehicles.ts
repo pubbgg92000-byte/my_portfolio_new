@@ -1,0 +1,284 @@
+// Procedural vehicle geometry (cars, boats, helicopter parts). Nose points to +z, ground is y = 0.
+// Brand-free: side profiles extruded across the width, with separate wheels so they spin and steer.
+import { useEffect, useRef } from "react";
+import {
+  Box3, BoxGeometry, BufferGeometry, Color, type Mesh, type Object3D, Vector3, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute,
+  MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Shape, SphereGeometry, Vector2,
+} from "three";
+import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+
+export type BodyType = "sedan" | "hatch" | "suv" | "van" | "coupe";
+export type BodySpec = {
+  length: number; width: number; wheelbase: number; wheelRadius: number;
+  belt: number; roof: number; hood: number; nose: number; trunk: number;
+  /** x of the glass: windscreen base, windscreen top, rear-window top, rear-window base. */
+  gFrontBase: number; gFrontTop: number; gRearTop: number; gRearBase: number;
+};
+
+export const BODIES: Record<BodyType, BodySpec> = {
+  sedan: { length: 4.6, width: 1.82, wheelbase: 2.75, wheelRadius: 0.33, belt: 0.93, roof: 1.43, hood: 0.86, nose: 0.62, trunk: 0.92, gFrontBase: 0.95, gFrontTop: 0.35, gRearTop: -0.85, gRearBase: -1.45 },
+  hatch: { length: 3.95, width: 1.74, wheelbase: 2.52, wheelRadius: 0.31, belt: 0.9, roof: 1.45, hood: 0.84, nose: 0.6, trunk: 1.1, gFrontBase: 0.8, gFrontTop: 0.3, gRearTop: -1.05, gRearBase: -1.5 },
+  suv: { length: 4.7, width: 1.92, wheelbase: 2.82, wheelRadius: 0.37, belt: 1.08, roof: 1.72, hood: 1.0, nose: 0.72, trunk: 1.12, gFrontBase: 1.0, gFrontTop: 0.4, gRearTop: -1.45, gRearBase: -1.75 },
+  van: { length: 5.1, width: 1.95, wheelbase: 3.2, wheelRadius: 0.34, belt: 1.0, roof: 2.0, hood: 0.95, nose: 0.7, trunk: 1.95, gFrontBase: 1.5, gFrontTop: 1.12, gRearTop: -2.2, gRearBase: -2.3 },
+  coupe: { length: 4.35, width: 1.9, wheelbase: 2.6, wheelRadius: 0.33, belt: 0.82, roof: 1.2, hood: 0.7, nose: 0.5, trunk: 0.84, gFrontBase: 0.78, gFrontTop: 0.2, gRearTop: -0.7, gRearBase: -1.35 },
+};
+
+type P = [number, number];
+function chaikin(points: P[], rounds: number): P[] {
+  let pts = points;
+  for (let r = 0; r < rounds; r++) {
+    const out: P[] = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      out.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]);
+    }
+    pts = out;
+  }
+  return pts;
+}
+
+function arch(cx: number, radius: number, rise: number, floor: number): P[] {
+  const phi0 = Math.asin((floor - radius) / rise);
+  const out: P[] = [];
+  for (let i = 0; i <= 14; i++) {
+    const phi = phi0 + (i / 14) * (Math.PI - 2 * phi0);
+    out.push([cx + Math.cos(phi) * rise, radius + Math.sin(phi) * rise]);
+  }
+  return out;
+}
+
+const smoothGeo = (g: BufferGeometry) => {
+  g.deleteAttribute("uv");
+  g.deleteAttribute("normal");
+  const m = mergeVertices(g, 1e-4);
+  m.computeVertexNormals();
+  return m;
+};
+
+/** Extrude a closed (x, y) polygon across the width and turn it so the nose faces +z. */
+function solid(poly: P[], width: number, bevel: number, taper?: { from: number; to: number; amount: number }): BufferGeometry {
+  const shape = new Shape(poly.map(([x, y]) => new Vector2(x, y)));
+  const depth = Math.max(0.02, width - bevel * 2);
+  const g = new ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 4, steps: 1 });
+  g.translate(0, 0, -depth / 2);
+  if (taper) {
+    const pos = g.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const t = Math.min(1, Math.max(0, (pos.getY(i) - taper.from) / (taper.to - taper.from)));
+      pos.setZ(i, pos.getZ(i) * (1 - taper.amount * t * t * (3 - 2 * t)));
+    }
+  }
+  const out = smoothGeo(g);
+  out.rotateY(-Math.PI / 2);
+  return out;
+}
+
+export type CarGeometry = { spec: BodySpec; body: BufferGeometry; glass: BufferGeometry; trim: BufferGeometry; head: BufferGeometry; tail: BufferGeometry };
+
+export function buildCar(type: BodyType): CarGeometry {
+  const s = BODIES[type];
+  const h = s.length / 2;
+  const wb = s.wheelbase / 2;
+  const floor = 0.26;
+  const ra = s.wheelRadius + 0.09;
+  const lower: P[] = [
+    [-h, floor + 0.04], [-h - 0.01, s.trunk - 0.28], [-h + 0.06, s.trunk], [s.gRearBase - 0.05, s.belt],
+    [s.gFrontBase + 0.08, s.belt - 0.02], [h - 0.55, s.hood], [h - 0.12, s.hood - 0.06], [h, s.nose],
+    [h - 0.01, floor + 0.12], [h - 0.06, floor],
+    ...arch(wb, s.wheelRadius, ra, floor), ...arch(-wb, s.wheelRadius, ra, floor),
+    [-h + 0.06, floor],
+  ];
+  const cab: P[] = [[s.gRearBase, s.belt - 0.02], [s.gRearTop, s.roof - 0.02], [s.gFrontTop, s.roof - 0.02], [s.gFrontBase, s.belt - 0.02]];
+  const roof: P[] = [[s.gRearTop - 0.04, s.roof - 0.07], [s.gRearTop + 0.02, s.roof + 0.01], [s.gFrontTop - 0.02, s.roof + 0.01], [s.gFrontTop + 0.06, s.roof - 0.07]];
+  const bodyShell = solid(chaikin(lower, 2), s.width, 0.07);
+  const roofGeo = solid(chaikin(roof, 1), s.width - 0.16, 0.025, { from: s.roof - 0.1, to: s.roof + 0.02, amount: 0.02 });
+  const glass = solid(chaikin(cab, 1), s.width - 0.1, 0.03, { from: s.belt - 0.05, to: s.roof, amount: 0.2 });
+  const body = mergeGeometries([bodyShell, roofGeo], false)!;
+  const box = (w: number, hgt: number, d: number, x: number, y: number, z: number) => new BoxGeometry(w, hgt, d).translate(x, y, z);
+  const trim = mergeGeometries([
+    box(s.width - 0.18, 0.12, 0.2, 0, floor + 0.12, h - 0.06), box(s.width - 0.18, 0.12, 0.2, 0, floor + 0.12, -h + 0.06),
+    box(s.width * 0.55, 0.1, 0.05, 0, s.nose - 0.04, h + 0.01),
+    box(0.05, 0.1, s.wheelbase + 0.4, s.width / 2 - 0.02, floor + 0.1, 0), box(0.05, 0.1, s.wheelbase + 0.4, -s.width / 2 + 0.02, floor + 0.1, 0),
+  ].map((g) => { g.deleteAttribute("uv"); return g; }), false)!;
+  const lamp = (w: number, y: number, z: number, inset: number) => mergeGeometries([-1, 1].map((k) => { const g = box(w, 0.1, 0.06, k * (s.width / 2 - inset), y, z); g.deleteAttribute("uv"); g.deleteAttribute("normal"); return g; }), false)!;
+  return { spec: s, body, glass, trim, head: lamp(0.34, s.nose + 0.08, h - 0.03, 0.3), tail: lamp(0.4, s.trunk - 0.2, -h + 0.04, 0.28) };
+}
+
+/** One wheel (rolls about x). Vertex colours: tyre, rim and dark hub. */
+export function buildWheel(radius: number, width = 0.22): BufferGeometry {
+  const paint = (g: BufferGeometry, hex: string) => {
+    const c = new Color(hex);
+    const n = g.attributes.position.count;
+    const arr = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) { arr[i * 3] = c.r; arr[i * 3 + 1] = c.g; arr[i * 3 + 2] = c.b; }
+    g.setAttribute("color", new Float32BufferAttribute(arr, 3));
+    g.deleteAttribute("uv");
+    return g.index ? g.toNonIndexed() : g;
+  };
+  const cyl = (r: number, w: number, x: number, hex: string, seg = 22) => paint(new CylinderGeometry(r, r, w, seg, 1).rotateZ(Math.PI / 2).translate(x, 0, 0), hex);
+  const parts: BufferGeometry[] = [cyl(radius, width, 0, "#0d0d0e")];
+  for (const k of [-1, 1]) {
+    parts.push(cyl(radius * 0.8, 0.02, k * (width / 2 + 0.002), "#1b1b1d"), cyl(radius * 0.62, 0.02, k * (width / 2 + 0.012), "#b9bdc2"), cyl(radius * 0.3, 0.03, k * (width / 2 + 0.02), "#35373a", 10));
+    for (let i = 0; i < 5; i++) {
+      const g = new BoxGeometry(0.012, radius * 0.5, radius * 0.1).translate(k * (width / 2 + 0.03), radius * 0.36, 0).rotateX((i / 5) * Math.PI * 2);
+      parts.push(paint(g, "#4a4d52"));
+    }
+  }
+  return mergeGeometries(parts, false)!;
+}
+
+export function carMaterials() {
+  return {
+    paint: new MeshPhysicalMaterial({ color: "#ffffff", metalness: 0.45, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3 }),
+    glass: new MeshPhysicalMaterial({ color: "#0b1117", metalness: 0.55, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.2 }),
+    trim: new MeshStandardMaterial({ color: "#111214", roughness: 0.65, metalness: 0.1 }),
+    wheel: new MeshStandardMaterial({ color: "#ffffff", vertexColors: true, roughness: 0.78, metalness: 0.35 }),
+    head: new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }),
+    tail: new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }),
+  };
+}
+
+/** Restrained real-world paint colours. */
+export const PAINTS = ["#e9e7e2", "#1a1c20", "#8d9399", "#2b4560", "#6a2128", "#41594a", "#b9a68b", "#9e342c", "#5c6166", "#c9ccd1", "#33383f", "#7c6d58"];
+
+// ---- Boats ----------------------------------------------------------------------------------
+
+export type BoatKind = "sail" | "yacht" | "fisher";
+export type BoatGeometry = { hull: BufferGeometry; deck: BufferGeometry; cabin: BufferGeometry; sail: BufferGeometry | null; mast: BufferGeometry | null; length: number; beam: number };
+
+function hullShape(length: number, beam: number): Shape {
+  const h = length / 2, b = beam / 2;
+  const s = new Shape();
+  s.moveTo(-h, -b * 0.85);
+  s.lineTo(-h, b * 0.85);
+  s.bezierCurveTo(-h * 0.2, b * 1.1, h * 0.55, b * 0.95, h, 0);
+  s.bezierCurveTo(h * 0.55, -b * 0.95, -h * 0.2, -b * 1.1, -h, -b * 0.85);
+  return s;
+}
+
+export function buildBoat(kind: BoatKind): BoatGeometry {
+  const length = kind === "sail" ? 11 : kind === "yacht" ? 16 : 9;
+  const beam = kind === "sail" ? 3.4 : kind === "yacht" ? 4.6 : 3.2;
+  const freeboard = kind === "yacht" ? 1.5 : 1.0;
+  const draft = 0.7;
+  // Plan shape in (x, y) extruded along z, laid flat so the bow points to +z.
+  const make = (shape: Shape, depth: number, y0: number, bevel: number) => {
+    const g = new ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 14 });
+    g.rotateX(-Math.PI / 2);
+    g.rotateY(-Math.PI / 2);
+    g.translate(0, y0, 0);
+    return smoothGeo(g);
+  };
+  const hull = make(hullShape(length, beam), freeboard + draft - 0.3, -draft, 0.12);
+  const deck = make(hullShape(length - 0.9, beam - 0.8), 0.06, freeboard - 0.2, 0.03);
+  const cw = kind === "sail" ? 3.2 : kind === "yacht" ? 7.5 : 3.0;
+  const cx = kind === "fisher" ? -1.6 : -0.6;
+  const cwid = beam * (kind === "sail" ? 0.55 : 0.7);
+  const cb = new Shape();
+  cb.moveTo(cx - cw / 2, -cwid / 2); cb.lineTo(cx + cw / 2 - 0.5, -cwid / 2); cb.lineTo(cx + cw / 2, 0); cb.lineTo(cx + cw / 2 - 0.5, cwid / 2); cb.lineTo(cx - cw / 2, cwid / 2); cb.closePath();
+  const cabin = make(cb, kind === "sail" ? 0.7 : kind === "yacht" ? 1.9 : 1.8, freeboard - 0.15, 0.05);
+  let sail: BufferGeometry | null = null, mast: BufferGeometry | null = null;
+  if (kind === "sail") {
+    mast = new CylinderGeometry(0.06, 0.09, 12.5, 6).translate(0, 6.3 + freeboard - 0.2, 0.8);
+    const g = new BufferGeometry();
+    const y0 = freeboard + 0.4;
+    g.setAttribute("position", new Float32BufferAttribute([0, y0, 0.55, 0, 12.2, 0.8, 0, y0 + 0.2, -4.4, 0, y0 + 0.2, 1.1, 0, 11.5, 0.95, 0, y0 + 0.4, 4.8], 3));
+    g.setIndex([0, 1, 2, 3, 4, 5]);
+    g.computeVertexNormals();
+    sail = g;
+  }
+  return { hull, deck, cabin, sail, mast, length, beam };
+}
+
+export const boatMaterials = () => ({
+  hull: new MeshStandardMaterial({ color: "#f1f1ee", roughness: 0.35, metalness: 0.05 }),
+  deck: new MeshStandardMaterial({ color: "#b79a73", roughness: 0.8 }),
+  cabin: new MeshPhysicalMaterial({ color: "#e6e8ea", roughness: 0.3, metalness: 0.1, clearcoat: 0.6 }),
+  sail: new MeshStandardMaterial({ color: "#f4f0e6", roughness: 0.9, side: DoubleSide }),
+  mast: new MeshStandardMaterial({ color: "#c9ccd1", roughness: 0.4, metalness: 0.6 }),
+});
+
+// ---- Helicopter -------------------------------------------------------------------------------
+
+const flat = (g: BufferGeometry) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute("uv"); return n; };
+
+export function buildHelicopter() {
+  const body = mergeGeometries([
+    new SphereGeometry(1, 20, 14).scale(1.05, 1.15, 2.1).translate(0, 1.5, 0.4),
+    new ConeGeometry(0.42, 5.2, 12).rotateX(-Math.PI / 2).translate(0, 1.85, -3.7),
+    new BoxGeometry(0.1, 1.3, 0.8).translate(0, 2.35, -6.1),
+    new CylinderGeometry(0.06, 0.06, 0.9, 6).translate(0, 2.9, 0.1),
+  ].map(flat), false)!;
+  const glass = flat(new SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(0.96, 0.95, 1.6).translate(0, 1.75, 1.15));
+  const skids = mergeGeometries([-1, 1].flatMap((k) => [
+    new CylinderGeometry(0.05, 0.05, 3.4, 6).rotateX(Math.PI / 2).translate(k * 1.0, 0.1, 0.3),
+    new CylinderGeometry(0.04, 0.04, 0.8, 6).translate(k * 0.95, 0.5, 1.2),
+    new CylinderGeometry(0.04, 0.04, 0.8, 6).translate(k * 0.95, 0.5, -0.6),
+  ]).map(flat), false)!;
+  const blades = (r: number, count: number, w: number) => mergeGeometries(Array.from({ length: count }, (_, i) => flat(new BoxGeometry(r, 0.025, w).translate(r / 2, 0, 0).rotateY((i / count) * Math.PI * 2))), false)!;
+  return { body, glass, skids, rotor: blades(5.2, 4, 0.28), tailRotor: blades(0.9, 2, 0.12).rotateZ(Math.PI / 2) };
+}
+
+// ---- Detailed GLB cars (split in Blender: wheels are separate nodes with their origin at the hub) ----
+
+export const GLB_CARS = {
+  sports: { url: "/models/vehicles/sports-car-v1.glb", length: 4.0, width: 2.04, wheelbase: 1.97, wheelRadius: 0.32 },
+  retro: { url: "/models/vehicles/retro-car-v1.glb", length: 3.9, width: 2.02, wheelbase: 2.21, wheelRadius: 0.3 },
+} as const;
+
+export type BakedPart = { geometry: BufferGeometry; material: MeshStandardMaterial };
+export type BakedVehicle = {
+  bodies: BakedPart[];
+  /** Order: front-left, front-right, rear-left, rear-right. Parts are centred on the hub. */
+  wheels: { parts: BakedPart[]; hub: [number, number, number] }[];
+};
+
+const WHEEL = /wheel_(f|r)(l|r)/;
+
+/** Copy with float attributes: quantised (normalised int) attributes would clamp world-space values to +-1. */
+function floatGeometry(src: BufferGeometry): BufferGeometry {
+  const g = src.clone();
+  for (const name of Object.keys(g.attributes)) {
+    const a = g.attributes[name];
+    if (a.array instanceof Float32Array && !(a as { isInterleavedBufferAttribute?: boolean }).isInterleavedBufferAttribute) continue;
+    const out = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) out[i * a.itemSize + k] = [a.getX, a.getY, a.getZ, a.getW][k].call(a, i);
+    g.setAttribute(name, new Float32BufferAttribute(out, a.itemSize));
+  }
+  return g;
+}
+
+/** Bake node transforms into geometry (meshopt/quantisation add some) and centre each wheel on its hub. */
+export function bakeVehicle(scene: Object3D): BakedVehicle {
+  scene.updateMatrixWorld(true);
+  const bodies: BakedPart[] = [];
+  const found: Record<string, BakedPart[]> = {};
+  scene.traverse((o) => {
+    const mesh = o as Mesh;
+    if (!mesh.isMesh) return;
+    const geometry = floatGeometry(mesh.geometry).applyMatrix4(mesh.matrixWorld);
+    const part = { geometry, material: mesh.material as MeshStandardMaterial };
+    let key: string | null = null;
+    for (let n: Object3D | null = o; n && !key; n = n.parent) key = n.name.match(WHEEL)?.[0] ?? null;
+    if (key) (found[key] ??= []).push(part); else bodies.push(part);
+  });
+  const wheels = ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"].filter((k) => found[k]).map((k) => {
+    const box = new Box3();
+    found[k].forEach((p) => { p.geometry.computeBoundingBox(); box.union(p.geometry.boundingBox!); });
+    const c = box.getCenter(new Vector3());
+    found[k].forEach((p) => p.geometry.translate(-c.x, -c.y, -c.z));
+    return { parts: found[k], hub: [c.x, c.y, c.z] as [number, number, number] };
+  });
+  return { bodies, wheels };
+}
+
+/** Run `dispose` only if the owner really unmounted (React StrictMode and Fast Refresh remount straight away). */
+export function useDeferredDispose(dispose: () => void) {
+  const alive = useRef(true);
+  const fn = useRef(dispose);
+  fn.current = dispose;
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; setTimeout(() => { if (!alive.current) fn.current(); }, 50); };
+  }, []);
+}

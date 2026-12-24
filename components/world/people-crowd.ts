@@ -1,0 +1,382 @@
+// Pure crowd behaviour for the visitors: where they may stand, where they go and what they do there.
+// No three.js and no React, so tests/people.spec.ts can simulate ten minutes in a few seconds.
+import { AVENUE, BENCH_SPOTS, PLAZA, PROJECT_SLOTS, RING, resolvePosition } from "./layout";
+import { VISITOR_IDS, type HumanGesture, type PersonId } from "./people-assets";
+
+export type Pt = [number, number];
+export type Segment = [Pt, Pt];
+
+export const AGENT_RADIUS = .3;
+export const MIN_GAP = .55;
+/** Tour views keep this half-width clear between the camera and ARIA. */
+export const CORRIDOR = 2.5;
+/** The avenue crossing (see env-roads): visitors cross the carriageway only here. */
+export const ZEBRA = { x: 0, z: 101.8, halfWidth: 5, depth: 3.4 } as const;
+/** Pavement edges along the avenue: between the kerb (x 7.2) and the street benches (x 11.4). */
+export const PAVEMENT = { from: 7.3, to: 10.8, center: 9 } as const;
+/** Visitors keep this far from a car (stop or step aside), and never closer than the car's own radius. */
+export const CAR_CLEARANCE = 6;
+
+/** Park benches the visitors sit on (defined in layout.ts so the player collides with them too). */
+export const BENCHES = BENCH_SPOTS;
+/** Bench footprints: the shared collision (layout.ts) holds them too, but a sitter may touch their own. */
+const BLOCKS = BENCHES.map((b, i) => ({ x: b.x, z: b.z, hx: 1, hz: 1, bench: i }));
+
+export type LookSpot = { x: number; z: number; look: { x: number; y: number; z: number } };
+const ring = (cx: number, cz: number, r: number, n: number, a0 = 0): Pt[] =>
+  Array.from({ length: n }, (_, i) => [cx + Math.cos(a0 + i / n * Math.PI * 2) * r, cz + Math.sin(a0 + i / n * Math.PI * 2) * r]);
+
+export const LOOK_SPOTS: LookSpot[] = [
+  ...ring(PLAZA.x, PLAZA.z, 13, 6).map(([x, z]) => ({ x, z, look: { x: PLAZA.x, y: 2, z: PLAZA.z } })),
+  { x: 25, z: 33, look: { x: 42, y: 6, z: 30 } },
+  { x: -6, z: 14, look: { x: -2, y: 5, z: -6 } }, { x: 6, z: 14, look: { x: 2, y: 5, z: -6 } },
+  ...PROJECT_SLOTS.filter((s) => s.z < ZEBRA.z).map((s) => ({ x: s.x < 0 ? -PAVEMENT.to + .4 : PAVEMENT.to - .4, z: s.z, look: { x: s.x, y: 1.9, z: s.z } })),
+];
+/** Two standing places 1.1 m apart for a conversation. */
+export const CHAT_SPOTS: { a: Pt; b: Pt }[] = [
+  [-8, 17, 1], [9, 15, 0], [-15, 30, 1], [16, 38, 0], [-8.6, 66, 0], [8.6, 92, 0], [8.6, 70, 0], [-8.6, 96, 0],
+].map(([x, z, v]) => (v ? { a: [x - .55, z] as Pt, b: [x + .55, z] as Pt } : { a: [x, z - .55] as Pt, b: [x, z + .55] as Pt }));
+
+/** Ground where visitors walk: plaza, museum front, the avenue pavements and the zebra crossing. The carriageway is never walkable. */
+function inZone(x: number, z: number) {
+  if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < 27) return true;
+  if (Math.abs(x) <= 30 && z >= 6 && z <= 22) return true;
+  const ax = Math.abs(x);
+  if (ax >= PAVEMENT.from && ax <= PAVEMENT.to && z >= 56 && z <= ZEBRA.z + ZEBRA.depth / 2 + .4) return true;
+  return ax <= PAVEMENT.to && Math.abs(z - ZEBRA.z) <= ZEBRA.depth / 2 - .1;
+}
+/** True on asphalt: the avenue carriageway (apart from the zebra) or the ring road. */
+export function onRoad(x: number, z: number) {
+  const ax = Math.abs(x);
+  if (ax < AVENUE.width / 2 + 2.2 && z >= AVENUE.from && z <= AVENUE.to) return Math.abs(z - ZEBRA.z) > ZEBRA.depth / 2;
+  const hw = RING.halfWidth, hd = RING.halfDepth, r = RING.roadWidth / 2;
+  const az = Math.abs(z);
+  const eastWest = ax > hw - r && ax < hw + r && az < hd + r;
+  const northSouth = az > hd - r && az < hd + r && ax < hw + r;
+  return eastWest || northSouth;
+}
+
+function distToSegment(x: number, z: number, [[ax, az], [bx, bz]]: Segment) {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+  const t = l2 ? Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2)) : 0;
+  return Math.hypot(x - (ax + t * dx), z - (az + t * dz));
+}
+
+export type World = { corridors: Segment[] };
+/** Whether an agent may stand here. `own` is the bench it is allowed to touch. */
+export function walkable(w: World, x: number, z: number, own = -2, radius = AGENT_RADIUS + .05) {
+  if (!inZone(x, z)) return false;
+  const mine = BLOCKS.find((b) => b.bench === own);
+  const onOwn = !!mine && Math.abs(x - mine.x) < mine.hx + radius && Math.abs(z - mine.z) < mine.hz + radius;
+  if (!onOwn) {
+    const [rx, rz] = resolvePosition(x, z, radius, 0);
+    if (Math.abs(rx - x) > .002 || Math.abs(rz - z) > .002) return false;
+  }
+  for (const b of BLOCKS) if (b.bench !== own && Math.abs(x - b.x) < b.hx + radius && Math.abs(z - b.z) < b.hz + radius) return false;
+  for (const s of w.corridors) if (distToSegment(x, z, s) < CORRIDOR + .2) return false;
+  return true;
+}
+function clearLine(w: World, a: Pt, b: Pt, own = -2) {
+  const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / .5));
+  for (let i = 1; i < n; i++) if (!walkable(w, a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, own)) return false;
+  return true;
+}
+
+export type Graph = { nodes: Pt[]; links: number[][] };
+/** Navigation graph over hand-placed pavement nodes, linked where the straight line is clear. */
+export function buildGraph(w: World): Graph {
+  const raw: Pt[] = [...ring(PLAZA.x, PLAZA.z, 14, 12), ...ring(PLAZA.x, PLAZA.z, 21, 16, .2)];
+  for (let x = -24; x <= 24; x += 8) for (const z of [11, 18]) raw.push([x, z]);
+  for (let z = 58; z <= 100; z += 6) for (const s of [-1, 1]) raw.push([s * PAVEMENT.center, z]);
+  for (const s of [-1, 1]) raw.push([s * PAVEMENT.center, ZEBRA.z]);
+  raw.push([-3, ZEBRA.z], [0, ZEBRA.z], [3, ZEBRA.z]);
+  const nodes = raw.filter(([x, z]) => walkable(w, x, z));
+  const links = nodes.map(() => [] as number[]);
+  for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
+    if (Math.hypot(nodes[i][0] - nodes[j][0], nodes[i][1] - nodes[j][1]) < 26 && clearLine(w, nodes[i], nodes[j])) { links[i].push(j); links[j].push(i); }
+  }
+  return { nodes, links };
+}
+
+/** Shortest walkable path; null when the goal cannot be reached. */
+export function findPath(w: World, g: Graph, from: Pt, to: Pt, own = -2): Pt[] | null {
+  if (clearLine(w, from, to, own)) return [to];
+  const near = (p: Pt) => g.nodes.map((n, i) => ({ i, d: Math.hypot(n[0] - p[0], n[1] - p[1]) })).sort((a, b) => a.d - b.d).slice(0, 8).filter((c) => clearLine(w, p, g.nodes[c.i], own)).slice(0, 4);
+  const starts = near(from), goals = new Map(near(to).map((c) => [c.i, c.d]));
+  if (!starts.length || !goals.size) return null;
+  const dist = new Map<number, number>(), prev = new Map<number, number>(), open: number[] = [];
+  for (const s of starts) { dist.set(s.i, s.d); open.push(s.i); }
+  let best = Infinity, end = -1;
+  while (open.length) {
+    open.sort((a, b) => dist.get(a)! - dist.get(b)!);
+    const u = open.shift()!, du = dist.get(u)!;
+    if (du >= best) break;
+    if (goals.has(u) && du + goals.get(u)! < best) { best = du + goals.get(u)!; end = u; }
+    for (const v of g.links[u]) {
+      const nd = du + Math.hypot(g.nodes[u][0] - g.nodes[v][0], g.nodes[u][1] - g.nodes[v][1]);
+      if (nd < (dist.get(v) ?? Infinity)) { dist.set(v, nd); prev.set(v, u); if (!open.includes(v)) open.push(v); }
+    }
+  }
+  if (end < 0) return null;
+  const path: Pt[] = [to];
+  for (let u: number | undefined = end; u !== undefined; u = prev.get(u)) path.unshift(g.nodes[u]);
+  return path;
+}
+
+/** The bench an agent may touch: its own, while it is on or beside it. */
+export function ownBench(a: { x: number; z: number; arrival: { bench: number } }) {
+  const b = BENCHES[a.arrival.bench];
+  return b && Math.hypot(a.x - b.x, a.z - b.z) < 2.4 ? a.arrival.bench : -2;
+}
+
+export type AgentState = "walk" | "look" | "chat" | "sit" | "wave" | "wait";
+type Arrival = { kind: "look" | "chat" | "sit" | "none"; face: number; look: LookSpot["look"] | null; bench: number; pt: Pt };
+export type Agent = {
+  id: number; person: PersonId; x: number; z: number; heading: number; speed: number; pref: number;
+  state: AgentState; timer: number; path: Pt[]; arrival: Arrival; look: { x: number; y: number; z: number } | null;
+  gesture: HumanGesture; sit: boolean; partner: number; waveCool: number; faceTo: number;
+  /** True while stepping onto a bench seat. */ seating: boolean;
+  sx: number; sz: number; sT: number;
+};
+export type Crowd = { agents: Agent[]; world: World; graph: Graph; rng: () => number; time: number };
+export type PlayerInfo = { x: number; z: number; y?: number } | null;
+/** A moving or parked car (circle) the visitors give way to. */
+export type Hazard = { x: number; z: number; radius: number; speed: number };
+
+export function mulberry32(seed: number) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+}
+const wrapPi = (a: number) => ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+
+export function createCrowd(count: number, seed: number, corridors: Segment[] = []): Crowd {
+  const world: World = { corridors };
+  const graph = buildGraph(world);
+  const rng = mulberry32(seed);
+  const crowd: Crowd = { agents: [], world, graph, rng, time: 0 };
+  // Spread starts across the plaza, the avenue and the museum front.
+  const regions: [number, (r: () => number) => Pt][] = [
+    [.45, (r) => [PLAZA.x + (r() - .5) * 44, PLAZA.z + (r() - .5) * 44]],
+    [.8, (r) => [(r() < .5 ? -1 : 1) * (PAVEMENT.from + r() * (PAVEMENT.to - PAVEMENT.from)), 58 + r() * 42]],
+    [1, (r) => [(r() - .5) * 56, 7 + r() * 14]],
+  ];
+  for (let i = 0; i < count; i++) {
+    let spot: Pt = [PLAZA.x + 14, PLAZA.z];
+    for (let tries = 0; tries < 300; tries++) {
+      const u = rng();
+      const p = regions.find(([w]) => u < w)![1](rng);
+      if (walkable(world, p[0], p[1]) && crowd.agents.every((a) => Math.hypot(a.x - p[0], a.z - p[1]) > 2.5)) { spot = p; break; }
+    }
+    crowd.agents.push({
+      id: i, person: VISITOR_IDS[i % VISITOR_IDS.length], x: spot[0], z: spot[1], heading: rng() * Math.PI * 2 - Math.PI, speed: 0,
+      pref: 1 + rng() * .35, state: "wait", timer: .2 + rng() * 3, path: [], arrival: { kind: "none", face: 0, look: null, bench: -1, pt: spot },
+      look: null, gesture: "none", sit: false, partner: -1, waveCool: rng() * 30, faceTo: 0, seating: false, sx: spot[0], sz: spot[1], sT: 0,
+    });
+  }
+  return crowd;
+}
+
+function go(c: Crowd, a: Agent, to: Pt, arrival: Partial<Arrival>, own = -2) {
+  const path = findPath(c.world, c.graph, [a.x, a.z], to, own);
+  if (!path) return false;
+  a.path = path; a.seating = false;
+  a.arrival = { kind: "none", face: a.heading, look: null, bench: -1, pt: to, ...arrival };
+  a.state = "walk"; a.sx = a.x; a.sz = a.z; a.sT = 0;
+  a.pref = c.rng() < .1 ? 2.9 : 1 + c.rng() * .4;
+  return true;
+}
+
+/** Choose what to do next: look at an exhibit, chat, sit, cross at the zebra, or stroll. */
+export function pickNext(c: Crowd, a: Agent) {
+  a.gesture = "none"; a.sit = false; a.look = null; a.seating = false;
+  if (a.partner >= 0) { const p = c.agents[a.partner]; if (p?.partner === a.id) p.partner = -1; a.partner = -1; }
+  const r = c.rng();
+  for (let attempt = 0; attempt < 8; attempt++) {
+    if (r < .3 && attempt < 6) {
+      const s = LOOK_SPOTS[Math.floor(c.rng() * LOOK_SPOTS.length)];
+      const taken = c.agents.some((o) => o !== a && Math.hypot(o.arrival.pt[0] - s.x, o.arrival.pt[1] - s.z) < 1.5);
+      if (!taken && go(c, a, [s.x, s.z], { kind: "look", look: s.look, face: Math.atan2(s.look.x - s.x, s.look.z - s.z) })) return;
+    } else if (r < .45) {
+      const free = c.agents.filter((o) => o !== a && o.partner < 0 && (o.state === "walk" || o.state === "wait") && o.arrival.kind !== "chat" && !o.seating);
+      const spot = CHAT_SPOTS[Math.floor(c.rng() * CHAT_SPOTS.length)];
+      const other = free[Math.floor(c.rng() * free.length)];
+      const busy = c.agents.some((o) => o.arrival.kind === "chat" && Math.hypot(o.arrival.pt[0] - spot.a[0], o.arrival.pt[1] - spot.a[1]) < 3);
+      if (other && !busy && walkable(c.world, ...spot.a) && walkable(c.world, ...spot.b)) {
+        const face = Math.atan2(spot.b[0] - spot.a[0], spot.b[1] - spot.a[1]);
+        if (go(c, a, spot.a, { kind: "chat", face }) && go(c, other, spot.b, { kind: "chat", face: face + Math.PI })) {
+          a.partner = other.id; other.partner = a.id; other.gesture = "none"; other.sit = false; return;
+        }
+      }
+    } else if (r < .58) {
+      const free = BENCHES.map((_, i) => i).filter((i) => !c.agents.some((o) => (o.arrival.kind === "sit" || o.sit || o.seating) && o.arrival.bench === i));
+      const i = free[Math.floor(c.rng() * free.length)];
+      if (i !== undefined) {
+        const b = BENCHES[i];
+        const front: Pt = [b.x + Math.sin(b.facing) * 2, b.z + Math.cos(b.facing) * 2];
+        if (go(c, a, front, { kind: "sit", bench: i, face: b.facing, pt: [b.x, b.z] })) return;
+      }
+    } else if (r < .7) {
+      // Cross the avenue at the zebra: aim for the pavement on the other side.
+      const to: Pt = [a.x < 0 ? PAVEMENT.center : -PAVEMENT.center, 66 + c.rng() * 30];
+      if (go(c, a, to, {})) return;
+    }
+    const n = c.graph.nodes[Math.floor(c.rng() * c.graph.nodes.length)];
+    const to: Pt = [n[0] + (c.rng() - .5) * 3, n[1] + (c.rng() - .5) * 3];
+    if (walkable(c.world, ...to) && go(c, a, to, {})) return;
+  }
+  a.state = "wait"; a.timer = 2;
+}
+
+function arrive(c: Crowd, a: Agent) {
+  const { kind, face, look, bench } = a.arrival;
+  a.faceTo = face;
+  if (kind === "look") { a.state = "look"; a.timer = 4 + c.rng() * 6; a.look = look; a.gesture = c.rng() < .3 ? "talk" : "none"; }
+  else if (kind === "chat") { a.state = "wait"; a.timer = 25; }
+  else if (kind === "sit") {
+    const b = BENCHES[bench];
+    a.path = [[b.x, b.z]]; a.state = "walk"; a.pref = .6; a.seating = true;
+  } else { a.state = "wait"; a.timer = .4 + c.rng() * 2.5; }
+}
+
+export function stepCrowd(c: Crowd, rawDt: number, player: PlayerInfo = null, cars: Hazard[] = []) {
+  const dt = Math.min(rawDt, .1);
+  c.time += dt;
+  const { agents, world, rng } = c;
+  for (const a of agents) {
+    a.waveCool -= dt;
+    const dp = player ? Math.hypot(player.x - a.x, player.z - a.z) : Infinity;
+    let want = 0, dir = a.heading;
+    if (a.state === "walk") {
+      const next = a.path[0];
+      if (!next) {
+        if (a.seating) {
+          a.seating = false; a.state = "sit"; a.sit = true; a.timer = 14 + rng() * 25; a.speed = 0;
+          a.heading = a.faceTo = BENCHES[a.arrival.bench].facing; a.look = null; continue;
+        }
+        arrive(c, a);
+      } else {
+        const dx = next[0] - a.x, dz = next[1] - a.z, d = Math.hypot(dx, dz), last = a.path.length === 1;
+        if (d < (last ? .12 : .6)) a.path.shift();
+        else {
+          dir = Math.atan2(dx, dz);
+          want = Math.min(a.pref, last ? .25 + d * 1.1 : a.pref);
+          want *= Math.max(.25, 1 - Math.abs(wrapPi(dir - a.heading)) / 2.2);
+        }
+        if (!a.seating && player && a.waveCool <= 0 && dp < 8 && dp > 2.2 && rng() < dt * .6) {
+          a.state = "wave"; a.timer = 2.8; a.waveCool = 70; a.gesture = "wave"; a.faceTo = Math.atan2(player.x - a.x, player.z - a.z);
+        }
+      }
+      if (a.state === "walk") a.look = !a.seating && player && dp < 8 ? { x: player.x, y: player.y ?? 1.7, z: player.z } : null;
+      a.sT += dt;
+      if (a.sT > 3.5) {
+        if (a.state === "walk" && Math.hypot(a.x - a.sx, a.z - a.sz) < .4) { a.speed = 0; pickNext(c, a); }
+        a.sx = a.x; a.sz = a.z; a.sT = 0;
+      }
+    } else {
+      a.timer -= dt;
+      if (a.state !== "sit") {
+        dir = a.faceTo;
+        if (player && dp < 6 && a.state !== "chat") { dir = Math.atan2(player.x - a.x, player.z - a.z); a.look = { x: player.x, y: player.y ?? 1.7, z: player.z }; }
+      }
+      if (a.state === "wait" && a.arrival.kind === "chat" && a.partner >= 0) {
+        const p = agents[a.partner];
+        if (p.state === "wait" && p.arrival.kind === "chat" && p.partner === a.id) {
+          for (const o of [a, p]) { o.state = "chat"; o.timer = 9 + rng() * 10; o.arrival = { ...o.arrival, kind: "none" }; }
+        }
+      }
+      if (a.state === "chat") {
+        const p = agents[a.partner];
+        if (p) { a.faceTo = Math.atan2(p.x - a.x, p.z - a.z); a.look = { x: p.x, y: 1.6, z: p.z }; }
+        a.gesture = Math.floor((c.time + a.id * 2.3) / 3.1) % 2 ? "talk" : "none";
+      }
+      if (a.state === "sit") { a.heading = a.faceTo; a.speed = 0; }
+      if (a.timer <= 0) {
+        if (a.state === "wave" && a.path.length) { a.gesture = "none"; a.look = null; a.state = "walk"; }
+        else pickNext(c, a);
+      }
+    }
+    // Steering: keep apart from others and the visitor, passing on the right.
+    let ax = 0, az = 0, slow = 1;
+    if (!a.sit && want > 0) {
+      const hx = Math.sin(a.heading), hz = Math.cos(a.heading), space = 1.9;
+      for (const o of agents) {
+        if (o === a) continue;
+        const dx = a.x - o.x, dz = a.z - o.z, d = Math.hypot(dx, dz);
+        if (d > space || d < 1e-4) continue;
+        const w = (space - d) / space;
+        ax += dx / d * w * 1.1; az += dz / d * w * 1.1;
+        if (-(dx * hx + dz * hz) / d > .2) { ax += hz * w * .9; az += -hx * w * .9; slow = Math.min(slow, 1 - w * .7); }
+      }
+      if (player) {
+        const dx = a.x - player.x, dz = a.z - player.z, d = Math.hypot(dx, dz);
+        if (d < 2.6 && d > 1e-4) {
+          const w = (2.6 - d) / 2.6;
+          ax += dx / d * w * 1.6; az += dz / d * w * 1.6;
+          if (-(dx * hx + dz * hz) / d > .2) { ax += hz * w; az += -hx * w; slow = Math.min(slow, 1 - w * .6); }
+        }
+      }
+      for (const car of cars) {
+        const dx = a.x - car.x, dz = a.z - car.z, d = Math.hypot(dx, dz), lim = car.radius + (car.speed > 1.5 ? CAR_CLEARANCE : 3);
+        if (d >= lim || d < 1e-4) continue;
+        // Stop short of a car coming close, and lean away from it.
+        slow = Math.min(slow, Math.max(0, (d - car.radius - 1) / (lim - car.radius - 1)));
+        const w = (lim - d) / lim;
+        ax += dx / d * w * 1.5; az += dz / d * w * 1.5;
+      }
+      dir = Math.atan2(Math.sin(dir) + ax, Math.cos(dir) + az);
+    }
+    // Anyone standing near a car steps aside, away from it.
+    if (!a.sit && a.state !== "walk") for (const car of cars) {
+      const dx = a.x - car.x, dz = a.z - car.z, d = Math.hypot(dx, dz);
+      if (d < car.radius + (car.speed > 1.5 ? CAR_CLEARANCE : 2.5) && d > 1e-4) {
+        const nx = a.x + dx / d * 2 * dt, nz = a.z + dz / d * 2 * dt;
+        if (walkable(world, nx, nz, ownBench(a))) { a.x = nx; a.z = nz; }
+      }
+    }
+    want *= slow;
+    a.speed += Math.max(-3.2 * dt, Math.min(2.2 * dt, want - a.speed));
+    if (a.speed < .01 && want === 0) a.speed = 0;
+    const turnRate = a.speed > .3 ? 5 : 3.2;
+    if (a.state !== "sit") a.heading = wrapPi(a.heading + Math.max(-turnRate * dt, Math.min(turnRate * dt, wrapPi(dir - a.heading))));
+    if (a.speed > 0) {
+      const v = a.speed * Math.max(.1, Math.cos(wrapPi(dir - a.heading)));
+      const nx = a.x + Math.sin(a.heading) * v * dt, nz = a.z + Math.cos(a.heading) * v * dt;
+      const own = ownBench(a);
+      if (walkable(world, nx, nz, own)) { a.x = nx; a.z = nz; }
+      else if (walkable(world, nx, a.z, own)) a.x = nx;
+      else if (walkable(world, a.x, nz, own)) a.z = nz;
+      else a.speed *= .5;
+    }
+  }
+  // Nobody is driven through: anyone inside a car's circle is pushed out, even off the pavement.
+  for (const car of cars) for (const a of agents) {
+    const dx = a.x - car.x, dz = a.z - car.z, d = Math.hypot(dx, dz), min = car.radius + AGENT_RADIUS + .15;
+    if (d < min) { const k = d > 1e-4 ? (min - d) / d : 0; a.x += d > 1e-4 ? dx * k : min; a.z += dz * k; if (a.sit) { a.sit = false; a.state = "wait"; a.timer = 1; } }
+  }
+  // Hard separation so nobody walks through anybody, or through the visitor.
+  for (let pass = 0; pass < 3; pass++) {
+    for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      for (let j = i + 1; j < agents.length; j++) {
+        const b = agents[j];
+        const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), gap = a.sit || b.sit ? .4 : MIN_GAP;
+        if (d >= gap) continue;
+        const push = (gap - d) / 2 + .001, nx = d > 1e-5 ? dx / d : 1, nz = d > 1e-5 ? dz / d : 0;
+        for (const [o, s] of [[a, -1], [b, 1]] as const) {
+          if (o.sit) continue;
+          const px = o.x + nx * push * s, pz = o.z + nz * push * s;
+          if (walkable(world, px, pz, ownBench(o))) { o.x = px; o.z = pz; }
+        }
+      }
+      if (player && !a.sit) {
+        const dx = a.x - player.x, dz = a.z - player.z, d = Math.hypot(dx, dz);
+        if (d < .75) { const px = a.x + (dx / (d || 1)) * (.75 - d), pz = a.z + (dz / (d || 1)) * (.75 - d); if (walkable(world, px, pz)) { a.x = px; a.z = pz; } }
+      }
+    }
+  }
+}
+
+/** Segments from each tour camera spot to ARIA, to keep visitors out of the shot. */
+export function corridorsFor(stops: { view: Pt; robot: Pt; upper?: boolean }[]): Segment[] {
+  return stops.filter((s) => !s.upper).map((s) => [s.view, s.robot] as Segment);
+}

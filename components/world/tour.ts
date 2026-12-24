@@ -1,6 +1,7 @@
 import { projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
-import { HALL, type Place } from "./layout";
+import { FRAMES } from "./mansion-derive";
+import { PLACES, resolvePosition, type Place } from "./layout";
 import type { WorldPanel } from "./places";
 
 export type TourStop = {
@@ -10,85 +11,73 @@ export type TourStop = {
   view: Place;
   /** Where ARIA stands for this stop. */
   robot: [number, number];
+  /** Closer framing for portrait screens. */
+  narrow?: { view?: [number, number]; robot?: [number, number] };
   panel?: WorldPanel;
 };
 
 const names = (from: number, to: number) => projects.slice(from, to).map((p) => p.title).join(", ");
 
+const place = (id: string): Place => {
+  const p = PLACES.find((x) => x.id === id);
+  if (!p) throw new Error(`tour: unknown place ${id}`);
+  return p;
+};
+/** A spot ahead of and slightly beside the camera, so ARIA stands in shot. */
+const beside = (p: Place, ahead: number, side: number): [number, number] => {
+  const [x, z] = p.position;
+  const fl = p.floor ?? (p.upper ? 10.5 : 0);
+  const [rx, rz] = resolvePosition(x - Math.sin(p.yaw) * ahead + Math.cos(p.yaw) * side, z - Math.cos(p.yaw) * ahead - Math.sin(p.yaw) * side, 0.3, fl);
+  return [rx, rz];
+};
+const stop = (title: string, text: string, id: string, ahead = 3.6, side = 1.3, extra: Partial<TourStop> = {}, over: Partial<Place> = {}): TourStop => {
+  const view: Place = { ...place(id), ...over };
+  return { title, text, view, robot: beside(view, ahead, side), narrow: { robot: beside(view, ahead, 0.5) }, ...extra };
+};
+/** Framed exhibit stop: the camera steps back from the viewing spot so the whole frame fits, ARIA stands beside it on the visitor's side. */
+const exhibit = (title: string, text: string, id: string, room: string, index: number, back: number, extra: Partial<TourStop> = {}): TourStop => {
+  const base = place(id), f = FRAMES.filter((fr) => fr.room === room)[index];
+  const fl = base.floor ?? 0;
+  const fx = -Math.sin(base.yaw), fz = -Math.cos(base.yaw);
+  const [cx, cz] = resolvePosition(f.view[0] - fx * back, f.view[1] - fz * back, 0.45, fl);
+  const view: Place = { ...base, position: [cx, cz] };
+  const dwall = Math.hypot(f.x - cx, f.z - cz);
+  const robot = beside(view, dwall - 1.4, f.w / 2 + 0.9);
+  const narrowView: [number, number] = resolvePosition(cx - fx * 1.5, cz - fz * 1.5, 0.45, fl);
+  const nv: Place = { ...view, position: narrowView };
+  return { title, text, view, robot, narrow: { view: narrowView, robot: beside(nv, dwall + 1.5 - 1.0, 1.2) }, ...extra };
+};
+
 export const TOUR: TourStop[] = [
-  {
-    title: "Welcome",
-    text: `Hi, I’m ARIA! Welcome to ${profile.shortName}’s Portfolio World. I’ll walk you through his work. Follow me to the museum.`,
-    view: { id: "tour-0", label: "Welcome", position: [0, 60], yaw: 0 },
-    robot: [3.4, 52.5],
-  },
-  {
-    title: "The Portfolio Museum",
-    text: "The banners show the featured work. Watch the glass doors: they slide open as we arrive.",
-    view: { id: "tour-1", label: "Museum", position: [0, 16], yaw: 0 },
-    robot: [2.5, 8],
-  },
-  {
-    title: "Inside the museum",
-    text: "Real project screens hang on the walls, artifacts turn in the glass cases, and a Van Gogh waits on the back wall.",
-    view: { id: "tour-2", label: "Lobby", position: [0, -8.5], yaw: 0 },
-    robot: [4.5, -15],
-  },
-  {
-    title: "West gallery",
-    text: `${names(0, 4)}. Step close to any frame and press E for the full case study.`,
-    view: { id: "tour-3", label: "West gallery", position: [-21, -24], yaw: Math.PI / 2 },
-    robot: [-24, -17],
-    panel: { kind: "project", slug: projects[0].slug },
-  },
-  {
-    title: "East gallery",
-    text: `${names(4, 7)}: full-stack builds with live demos you can open.`,
-    view: { id: "tour-4", label: "East gallery", position: [21, -24], yaw: -Math.PI / 2 },
-    robot: [24, -30],
-    panel: { kind: "project", slug: projects[4]?.slug ?? projects[0].slug },
-  },
-  {
-    title: "Art & artifacts",
-    text: "The centrepiece is Van Gogh’s Two Poplars in the Alpilles. On the left: who Arvind is and how to reach him.",
-    view: { id: "tour-5", label: "Back wall", position: [0, -27], yaw: 0 },
-    robot: [4, -37],
-  },
-  {
-    title: "Project Avenue",
-    text: "Outside, Project Avenue lines up every project for a quick browse. Each display opens its case study.",
-    view: { id: "tour-6", label: "Project Avenue", position: [0, 70], yaw: Math.PI },
-    robot: [3, 78],
-  },
-  {
-    title: "Skills Garden",
-    text: "Each pillar is a skill group. Open one to see exactly which projects use each skill.",
-    view: { id: "tour-7", label: "Skills Garden", position: [0, -47.5], yaw: 0 },
-    robot: [3.5, -55],
-    panel: { kind: "skill", index: 0 },
-  },
-  {
-    title: "Journey Walk",
-    text: `From ${profile.journey[0].title.toLowerCase()} to ${profile.journey[profile.journey.length - 1].title.toLowerCase()}: four steps that shaped how Arvind builds.`,
-    view: { id: "tour-8", label: "Journey Walk", position: [-72, -47], yaw: 0 },
-    robot: [-70, -57],
-  },
-  {
-    title: "Contact Pier",
-    text: `That’s the tour! Arvind is ${profile.availability.toLowerCase()}. Let’s build something together.`,
-    view: { id: "tour-9", label: "Contact Pier", position: [0, 280], yaw: Math.PI },
-    robot: [2.2, 289],
-    panel: { kind: "contact" },
-  },
+  stop("Welcome", `Hi, I’m ARIA! Welcome to ${profile.shortName}’s Portfolio World. I’ll walk you through his work. Follow me to the mansion.`, "entrance", 8, 3.4),
+  stop("The Mansion", "Columns, a pediment and a green dome: every room inside holds a part of the portfolio.", "entrance", 10, 1.8, {}, { id: "tour-front", label: "Mansion", position: [0, 21], pitch: 0.28 }),
+  stop("Entrance hall", "Marble floors, a guestbook and the way to every wing. Doors lead west, east and ahead to the grand hall.", "museum", 3.6, 1.3),
+  stop("Grand Hall", "Mirrors, chandeliers and gilded panels. Galleries open to the west and east, the rotunda lies ahead.", "hall", 4.5, 1.6),
+  stop("Rotunda", "Under the green dome two staircases climb to the upper floors, where the art and experiments wait.", "rotunda", 4, 1.5),
+  exhibit("West gallery", `${names(0, 4)}. Step close to any frame and press E for the full case study.`, "gallery-w", "gallery-w1", 0, 2.2, { panel: { kind: "project", slug: projects[0].slug } }),
+  exhibit("East gallery", `${names(4, 7)}: full-stack builds with live demos you can open.`, "gallery-e", "gallery-e1", 0, 2.2, { panel: { kind: "project", slug: projects[4]?.slug ?? projects[0].slug } }),
+  stop("Video theatre", "A stage and a wide screen showing recent projects.", "theatre", 4, 1.5),
+  stop("Art salon", "Upstairs, Van Gogh’s Two Poplars in the Alpilles hangs beside Arvind’s portrait and certifications.", "art-salon", 3.6, 1.3),
+  exhibit("Timeline corridor", `From ${profile.journey[0].title.toLowerCase()} to ${profile.journey[profile.journey.length - 1].title.toLowerCase()}: four steps that shaped how Arvind builds.`, "timeline", "timeline", 1, 2.2),
+  exhibit("Experiments gallery", "Smaller builds and experiments. Select one to see how it works.", "experiments", "experiments", 2, 2.2),
+  stop("Skills Garden", "Behind the mansion, each pillar is a skill group. Open one to see which projects use it.", "skills", 4.5, 1.6, { panel: { kind: "skill", index: 0 } }),
+  stop("Contact Pier", `That’s the tour! Arvind is ${profile.availability.toLowerCase()}. Let’s build something together.`, "contact", 9, 2.2, { panel: { kind: "contact" } }),
 ];
+
+/** Resolve a stop for the current screen shape. */
+export function framedStop(step: number, portrait: boolean): { view: Place; robot: [number, number] } {
+  const { view, robot, narrow } = TOUR[step];
+  if (!portrait || !narrow) return { view, robot };
+  return { view: { ...view, position: narrow.view ?? view.position }, robot: narrow.robot ?? robot };
+}
+export const isPortrait = () => window.innerWidth < window.innerHeight;
 
 export type TourEvent = { step: number | null };
 export const setTourStep = (step: number | null) => window.dispatchEvent(new CustomEvent<TourEvent>("world:tour", { detail: { step } }));
 
-/** Waypoints ARIA walks through, so it uses the museum door instead of walking through walls. */
+/** Skirt the fountain when walking between the plaza and the entrance. */
 export function robotRoute(from: [number, number], to: [number, number]): [number, number][] {
-  const inside = (p: [number, number]) => p[0] > HALL.minX && p[0] < HALL.maxX && p[1] > HALL.minZ && p[1] < HALL.maxZ;
-  if (inside(from) === inside(to)) return [to];
-  const door: [number, number][] = [[0, HALL.maxZ - 4], [0, HALL.maxZ + 2], [0, 7]];
-  return inside(from) ? [...door, to] : [...door.reverse(), to];
+  if (from[1] > 38 && to[1] < 22 && to[1] > 0) return [[11,41],[11,19],to];
+  if (from[1] < 22 && from[1] > 0 && to[1] > 38) return [[11,19],[11,41],to];
+  return [to];
 }

@@ -3,8 +3,9 @@
 import { useAnimations, useGLTF } from "@react-three/drei";
 import { type ThreeElements, useFrame } from "@react-three/fiber";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { AnimationMixer, Box3, Color, type Group, type Mesh, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
+import { AnimationMixer, Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
 import { createStride, updateStride } from "./stride";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 
 const WORLD = "/models/world";
@@ -78,6 +79,74 @@ function measure(source: Object3D, copy: Object3D) {
   return entry;
 }
 
+/**
+ * Downloads often split one material over dozens of meshes, and each costs a draw call (twice with
+ * shadows). Static models are merged once per source into one mesh per material and shared.
+ */
+/** Copies geometry to plain floats: compressed downloads store small integers, which clip when baked. */
+export function toFloat(source: BufferGeometry) {
+  const geometry = new BufferGeometry();
+  for (const [name, a] of Object.entries(source.attributes)) {
+    const data = new Float32Array(a.count * a.itemSize);
+    for (let i = 0; i < a.count; i++) for (let k = 0; k < a.itemSize; k++) data[i * a.itemSize + k] = a.getComponent(i, k);
+    geometry.setAttribute(name, new BufferAttribute(data, a.itemSize));
+  }
+  if (source.index) geometry.setIndex(Array.from(source.index.array));
+  return geometry;
+}
+/** Geometry with its placement applied. Mirrored parts get their triangles turned back the right way round. */
+function baked(source: BufferGeometry, matrix: Matrix4) {
+  const geometry = toFloat(source).applyMatrix4(matrix);
+  if (matrix.determinant() < 0) {
+    if (!geometry.index) geometry.setIndex(Array.from({ length: geometry.attributes.position.count }, (_, i) => i));
+    const index = geometry.index!;
+    for (let i = 0; i + 2 < index.count; i += 3) { const a = index.getX(i); index.setX(i, index.getX(i + 2)); index.setX(i + 2, a); }
+  }
+  return geometry;
+}
+const merged = new Map<string, Object3D>();
+function mergeStatic(key: string, copy: Object3D) {
+  const done = merged.get(key);
+  if (done) return done.clone();
+  copy.updateMatrixWorld(true);
+  const groups = new Map<string, { mesh: Mesh; parts: BufferGeometry[]; sources: Mesh[] }>();
+  const single: Mesh[] = [];
+  let safe = true;
+  copy.traverse((child) => {
+    const mesh = child as Mesh;
+    if ("isSkinnedMesh" in mesh || "isInstancedMesh" in mesh || "isPoints" in mesh || "isLine" in mesh) safe = false;
+    if (!mesh.isMesh) return;
+    if (Array.isArray(mesh.material) || Object.keys(mesh.geometry.morphAttributes).length) { single.push(mesh); return; }
+    const { attributes, index } = mesh.geometry;
+    const signature = Object.keys(attributes).sort().map((name) => {
+      const a = attributes[name];
+      return `${name}:${a.itemSize}`;
+    }).join();
+    const id = `${mesh.material.uuid}|${Boolean(index) || mesh.matrixWorld.determinant() < 0}|${signature}`;
+    const group = groups.get(id) ?? { mesh, parts: [], sources: [] };
+    group.sources.push(mesh);
+    groups.set(id, group);
+  });
+  if (!safe) return copy;
+  const inverse = new Matrix4().copy(copy.matrixWorld).invert();
+  const out = new Group();
+  const add = (geometry: BufferGeometry, source: Mesh, matrix?: Matrix4) => {
+    const mesh = new Mesh(geometry, source.material);
+    mesh.name = source.name;
+    if (matrix) { mesh.matrixAutoUpdate = false; mesh.matrix.copy(matrix); }
+    out.add(mesh);
+  };
+  const local = (mesh: Mesh) => new Matrix4().multiplyMatrices(inverse, mesh.matrixWorld);
+  for (const { mesh, sources } of groups.values()) {
+    const geometry = sources.length > 1 ? mergeGeometries(sources.map((source) => baked(source.geometry, local(source)))) : null;
+    if (geometry) add(geometry, mesh);
+    else sources.forEach((source) => add(source.geometry, source, local(source)));
+  }
+  single.forEach((source) => add(source.geometry, source, local(source)));
+  merged.set(key, out);
+  return out.clone();
+}
+
 type ModelProps = Omit<ThreeElements["group"], "scale"> & {
   name: ModelName;
   /** Target height in metres. */
@@ -98,7 +167,7 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
   const walking = Boolean(gait);
   const root = useRef<Group>(null);
   const { object, scale, offset } = useMemo(() => {
-    const copy = clone(scene);
+    let copy: Object3D = clone(scene);
     const fix = MODEL_FIXES[name];
     if (fix?.drop) {
       const unwanted: Object3D[] = [];
@@ -108,6 +177,7 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       });
       unwanted.forEach((child) => child.removeFromParent());
     }
+    if (!walking && (animation === false || !animations.length)) copy = mergeStatic(name, copy);
     if (walking && animations[0]) {
       const pose = new AnimationMixer(copy);
       pose.clipAction(animations[0]).play();
@@ -132,7 +202,7 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       : measure(scene, copy);
     const factor = height ? height / size.y : length ? length / Math.max(size.x, size.z) : 1;
     return { object: copy, scale: factor, offset: [-centre.x, -(fix?.groundY ?? minY), -centre.z] as const };
-  }, [scene, animations, name, height, length, shadows, tint, walking]);
+  }, [scene, animations, animation, name, height, length, shadows, tint, walking]);
 
   const { actions, names } = useAnimations(animations, root);
   useEffect(() => {
@@ -158,16 +228,20 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
   );
 }
 
-/** Mounts children only once the camera comes within `radius` metres of (x, z). Keeps far models off the network. */
+/**
+ * Mounts children once the camera comes within `radius` metres of (x, z), and hides them again well
+ * outside it. Keeps far models off the network and out of the draw list.
+ */
 export function Near({ x, z, radius, children }: { x: number; z: number; radius: number; children: ReactNode }) {
   const [near, setNear] = useState(false);
-  const elapsed = useRef(0);
+  const root = useRef<Group>(null);
+  const elapsed = useRef(Math.random() * .3);
   useFrame(({ camera }, delta) => {
-    if (near || (elapsed.current += delta) < 0.5) return;
+    if ((elapsed.current += delta) < .3) return;
     elapsed.current = 0;
-    if (Math.hypot(camera.position.x - x, camera.position.z - z) < radius) setNear(true);
+    const distance = Math.hypot(camera.position.x - x, camera.position.z - z);
+    if (!near) { if (distance < radius) setNear(true); return; }
+    if (root.current) root.current.visible = distance < radius * (root.current.visible ? 1.2 : 1);
   });
-  return near ? <Suspense fallback={null}>{children}</Suspense> : null;
+  return near ? <group ref={root}><Suspense fallback={null}>{children}</Suspense></group> : null;
 }
-
-export const preloadModel = (name: ModelName) => useGLTF.preload(MODEL_URLS[name]);

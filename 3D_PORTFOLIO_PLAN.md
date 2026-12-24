@@ -1,187 +1,143 @@
-# 3D Portfolio World — Source of Truth
+# 3D portfolio world
 
-> Direction changed 2026-10-24 by the project owner: the previous "studio only,
-> no world" rule is replaced. `/3d` becomes an explorable open world whose main
-> attraction is Arvind's Portfolio Museum.
+The island at `/3d` gives visitors a choice between a guided museum tour, free
+exploration and a directory. Keep the classic portfolio at `/` independently
+usable. A visitor should be able to find work, download the résumé and contact
+Arvind without learning movement controls.
 
-## Goal
+This document describes the current code, then lists remaining work and
+performance targets. See the [README](README.md) for setup and
+[AGENTS.md](AGENTS.md) for editing guidance.
 
-A second version of the existing portfolio at `/3d`: a small, lively 3D world
-(island town with roads, cars, trees, people, planes, sky, sea, beach, pond).
-The visitor lands near the **Portfolio Museum** — the tallest, brightest building —
-and either roams freely or follows a robot guide through the exhibits.
+## Direction
 
-- `/` stays unchanged and remains the content authority (`content/profile.ts`,
-  `content/projects/projects.ts`). The world only presents that content.
-- A recruiter must still reach projects, résumé and contact in one click
-  (HUD menu + "Skip to portfolio" link), without learning controls.
+- The landmark is a three-storey mansion with room to grow. Rooms, doors,
+  collisions, signs and the floor plan all come from one registry.
+- Everyone in the world is human. Do not add robots or film and game characters.
+- Open-world games are a reference for movement, driving and street life only.
+  Do not use their assets, names, logos or music.
+- Night follows the visitor's local time and must stay easy to read.
+- Work, résumé and contact stay one click away from every screen.
 
-## World map (≈ 400 m × 400 m island, not 1 km)
+## Visitor experience
 
-```
-                N   ~~~~~~~~~~~~~~ SEA ~~~~~~~~~~~~~~
-          ~~~  ✈ plane loop overhead, birds, helicopter  ~~~
-     ~~  ┌──────────── HILLS / WIND TURBINES ──────────┐  ~~
-    ~~   │   🌳🌳  PARK + POND (ducks, benches)  🌳🌳  │   ~~
-   ~~    │                                              │    ~~
-   ~~    │  TOWN BLOCK ══ main road ══ TOWN BLOCK       │    ~~
-   ~~    │  (filler bldgs, cars loop, people walk)      │    ~~
-   ~~    │            ║                                 │    ~~
-   ~~    │   ┌────────╨─────────┐   EXPERIMENTS PAVILION│    ~~
-   ~~    │   │ PORTFOLIO MUSEUM │   (side projects)     │    ~~
-   ~~    │   │  ★ main attraction│                      │    ~~
-   ~~    │   └────────╥─────────┘   FOOD STAND / PLAZA  │    ~~
-   ~~    │      SPAWN PLAZA (robot guide waits here)     │    ~~
-    ~~   └──────────── BEACH + PIER (contact sign) ─────┘   ~~
-     ~~~~~~~~~~~~~~~~~~~~~~~~~ SEA ~~~~~~~~~~~~~~~~~~~~~~~
-```
+The welcome screen offers **Take the guided tour** and **Explore freely**, with
+direct links to all projects, the résumé, contact, the 2D version and the
+lightweight walk at `/3d/walk`. The menu adds the directory, model collection,
+art ticket, credits, camera, quality, season and weather.
 
-### Portfolio Museum (interior = the portfolio)
+| Mode | How it works |
+| --- | --- |
+| Guided tour | Next and Back move a first-person camera between 13 stops with ARIA. `framedStop` steps back for portrait screens. Visitors can leave at any point. |
+| Free exploration | Third person by default; **V** switches to first person. The camera sits on a spring arm that shortens before walls. Click the ground to walk there. |
+| Driving | Walk to the car on the plaza and press **E** or tap **Drive the car**. A speedometer, exit and sound button appear; touch screens get steering and pedals. |
+| Map | **M** opens the island map, or the plan of the current floor inside the mansion. Marked places are quick travel. |
+| Directory | [Directory](components/world/directory.tsx) lists all content as HTML. It is what visitors get for `/3d?fallback=1`, reduced motion, missing WebGL, a lost context or a tier-zero device, and it works without JavaScript. |
+| Model collection | Preview downloaded models. Film and game characters are left out. |
 
-| Hall | Content source | Exhibit form |
-|---|---|---|
-| Lobby | `profile` | Name, role, portrait, "Start tour" / "Roam" buttons |
-| Hall 1 — Featured Work | Staffly, Meals SDK & Monorepo, Apex Admin Panels | Large framed screens, plaque → project page |
-| Hall 2 — All Projects | rest of `projects.ts` | Gallery wall of frames |
-| Hall 3 — Skills | Frontend, Backend, AI Tools, Automation, Cloud | Pedestals / lit columns |
-| Hall 4 — Journey | career path from `profile` | Timeline corridor / staircase |
-| Rooftop — Contact | email, GitHub, LinkedIn, résumé | Terrace with sea view + contact form (DOM) |
+| Input | On foot | In the car |
+| --- | --- | --- |
+| **W A S D** | Walk, relative to the camera | Gas, brake and steer |
+| **Shift** / **Space** | Run / jump outdoors | – / drift |
+| Drag, scroll | Look, zoom | Look around |
+| **E** | Open the nearby exhibit or enter the car | Get out when slow |
+| Touch | Joystick, drag to look | Steering pad, Gas, Brake, Drift |
 
-Experiments may live in the separate **Experiments Pavilion** outside.
+## Mansion and tour
 
-## Modes
+[mansion-rooms.ts](components/world/mansion-rooms.ts) is the registry. Its header
+explains how to add a room, a picture, a project or a GLB. Run
+`npx playwright test tests/museum.spec.ts` afterwards: it checks overlaps, doors,
+that every room can be reached, and that each tour stop has a clear view.
 
-1. **Guided tour (default)** — robot walks a spline path: plaza → museum halls → rooftop.
-   Camera follows; Next/Back buttons; robot waves/points at each exhibit.
-2. **Free roam** — third-person walk (WASD/arrows, drag to look, touch joystick on
-   mobile). Click any exhibit to open its DOM panel.
-3. **Directory** — plain HTML list of everything (also the no-WebGL / reduced-motion fallback).
+Floor heights are 1.5, 8.5 and 15.5 m. Give any indoor place or prompt a numeric
+`floor`. [World layout](components/world/layout.ts) uses metres, with north along
+negative Z. The mansion is north of the plaza; Project Avenue runs south to the pier.
 
-## Assets from ~/Downloads (inspected 2026-10-24)
+| Stops | Location |
+| --- | --- |
+| 1–5 | Welcome, mansion front, entrance hall, Grand Hall, rotunda |
+| 6–8 | West gallery, east gallery, video theatre |
+| 9–11 | Art salon, timeline corridor, experiments gallery (first floor) |
+| 12–13 | Skills Garden, Contact Pier |
 
-### Use
+## Implementation map
 
-| File | Role | Tris | License | Note |
-|---|---|---|---|---|
-| `public/models/studio/robot.glb` (RobotExpressive) | **Robot guide** | ~4k | CC0 | Has Idle/Walk/Wave/ThumbsUp/Dance — best guide. Already in repo |
-| `vr_gallery_house_baked.glb` | **Portfolio Museum** interior/shell | 27k | CC-BY-4.0 | Baked lighting = cheap. 47 MB → compress |
-| `tropical_island.glb` | Island base, beach, palms, sea | 112k | CC-BY-4.0 | Possibly whole-world base; check scale |
-| `street_city_buildings_8.glb` | Town filler buildings | 77k | Sketchfab Std | See license note |
-| `free_-_sm_simplebuilding_1a…glb` | Filler buildings (instanced) | 15k | CC-BY-4.0 | |
-| `office.glb` | Small filler | 1k | CC-BY-4.0 | |
-| `tree_animate.glb` | Swaying trees (instanced) | 19k | CC-BY-4.0 | |
-| `wind_turbine.glb` | Hills | 4k | CC-BY-4.0 | Spin rotor in code |
-| `stylized_ww1_plane.glb` | Plane looping sky | 8k | CC-BY-4.0 | |
-| `updated_bird_alex.glb` / `lowpoly_humming-bird_animated.glb` / `flying_animated_bird.glb` | Birds | 2–21k | CC-BY-4.0 | Pick 1–2 |
-| `elizabeths_food_stand.glb` | Plaza prop | 45k | CC-BY-4.0 | Decimate |
-| `staircase_modular_frame_-_steel.glb` | Journey hall stairs | 55k | CC-BY-4.0 | Decimate |
-| `autonomous_robot_sweeper.glb` | Ambient robot in streets | 16k | CC-BY-4.0 | |
-| `public/models/studio/sedan.glb` | Traffic cars (instanced, recoloured) | small | CC0 | Already in repo |
-| `biped_robot.glb` | Alternate guide / security bot | 17k | CC-BY-4.0 | Only 1 animation |
-| `loft_16_interior.glb`, `interior_15_mini_loft.glb` | Possible "About me" room | 6–21k | Sketchfab Std | |
+| Responsibility | Code |
+| --- | --- |
+| Route and device checks | [Page](app/3d/page.tsx) and [StudioShell](components/studio/studio-shell.tsx) keep the directory on screen until the WebGL 2 and GPU checks pass. |
+| Scene, menu, panels | [World](components/world/world.tsx), [HUD](components/world/hud.tsx) (map, joystick, driving controls) and [styles](components/world/world.module.css). |
+| Hero and camera | [Player](components/world/player.tsx) with the tested physics in [people-player.ts](components/world/people-player.ts). It publishes [playerState](components/world/player-state.ts); read that, not the camera, for the visitor's position. |
+| People | [Human](components/world/people-human.tsx), [visitors](components/world/people.tsx), [ARIA](components/world/guide.tsx) and the [cats](components/world/people-cats.tsx). |
+| Mansion | `mansion-rooms.ts` (data), `mansion-derive.ts` (walls, doors, collisions), `mansion-*-geo.ts` (geometry) and [mansion.tsx](components/world/mansion.tsx). |
+| Vehicles | `traffic-sim.ts` (car following), `traffic-drive-physics.ts` (handling), `traffic-drive.tsx` (the visitor's car) and [driveState](components/world/drive-state.ts). |
+| Sound | [sound.tsx](components/world/sound.tsx) generates surf, wind, birds and footsteps. It is off until the visitor turns it on. |
+| Environment | `env-*.ts(x)` for sky, ground, roads, trees, water, lamps and city, and [lighting.tsx](components/world/lighting.tsx). |
+| Content | [Places](components/world/places.tsx) and [detail panels](components/world/detail-panel.tsx) read [projects](content/projects/projects.ts) and [profile](content/profile.ts). |
 
-### Owner decision (2026-10-24): use ALL models, with full credits
+### Performance rules
 
-The owner chose to use every downloaded model and credit each creator. The
-notes below are kept as known risks (third-party IP / NC license) and as the
-list of files that **must be heavily optimized** before shipping.
+- [quality.ts](components/world/quality.ts) picks low, medium or high. The frame
+  monitor lowers resolution first, then the tier. The menu can override it.
+- Put scenery inside `Outdoors` (`outdoors.tsx`). It skips what the house hides, and
+  indoors draws only what shows through open doors (land and sky also through windows).
+- Wrap small static, untextured parts in `Batch` (`batch.tsx`) so they draw together.
+- Free geometry and materials with `useDispose`, not a bare effect clean-up. Development
+  mode remounts components, and disposing in between makes objects disappear.
+- Keep `shadows="percentage"` on the main canvas; three.js no longer has the soft type.
+- Budget: under 150 draw calls and 500k triangles on desktop, 200k on phones,
+  and one shadow-casting light. Lamps glow; they are not real lights.
+- `Model` merges static downloads into one mesh per material. `Near` loads
+  content on approach and hides it again when far. The mansion draws only the
+  current room and those visible through its doors, and hides the outdoors when
+  no opening shows it.
+- Convert compressed geometry with `toFloat` before applying a matrix to it.
+  Quantized positions clip and distort otherwise.
+- In development, `?hour=21` fixes the time and `?at=x,y,z,yaw,pitch` pins the
+  camera. `window.__worldInfo` holds the renderer's draw statistics.
 
-| File | Risk / work needed |
-|---|---|
-| Kylo Ren, Poe Dameron, Jyn Erso, Cassian Andor, Mace Windu | Star Wars characters — Disney IP. Fan-model CC-BY does not grant character rights |
-| `spartan_armour_mkv_-_halo_reach.glb` | Halo IP (Microsoft); also 130 MB |
-| `model_56a_-_southern_white_rhino.glb` | CC-BY-**NC** — portfolio for job hunting is arguably commercial |
-| `lamborghini_centenario…glb` | Brand/trademark car; 326k tris, 41 MB |
-| `woolworths_big_w…glb` | Real retail brand signage |
-| `gt_racing_2_-_mount_rainier.glb` | Likely ripped game asset; 105k tris |
-| `train_night_scene.glb` | 1.55M tris, 64 MB — too heavy |
-| `mh-6_little_bird_helicopter_animated.glb` | 609k tris, 48 MB — too heavy (decimate heavily or skip) |
-| `1958.32_two_poplars…glb` | 292k-tri painting scan; heavy |
-| `building.glb`, `free_loft_18…`, `the_interior_14…` | Optional only; Sketchfab Std, not needed |
+## Models, textures and attribution
 
-**Sketchfab Standard license:** use in a project is allowed, but serving the raw
-`.glb` publicly lets anyone download it. Prefer CC0 / CC-BY where an alternative exists.
+The repository includes optimized assets. Raw downloads in `assets-src/models/`
+are ignored by Git and are only needed to rebuild models.
 
-### Still missing — get CC0
+1. Check the original source, creator and usage terms. Add or update the source
+   filename, simplification ratio and texture limit in [the optimizer](scripts/optimize-models.mjs).
+2. With the matching raw source available, run `node scripts/optimize-models.mjs tree`
+   to rebuild just `tree`. Omitting names processes every configured source.
+   The script writes Meshopt-compressed GLBs with WebP textures and updates
+   [credits.json](public/models/world/credits.json) from embedded metadata.
+3. Check the metadata and update [world credits](public/models/world/CREDITS.md)
+   manually. Match the model key in [MODEL_URLS](components/world/model.tsx).
+   Add a [collection destination](components/world/model-library.tsx) only if
+   the model has an appropriate location in the world.
+4. Inspect the result in development at `/3d/preview?m=tree`, then check scale,
+   orientation, placement and credit text in `/3d`.
 
-- **Humans / crowd:** Quaternius "Ultimate Animated Character Pack" or Kenney
-  "Mini Characters" (CC0, rigged, walk/idle). Use 1 rigged model + `SkeletonUtils.clone`
-  + colour variants for 15–30 people.
-- **Cars variety:** Kenney Car Kit (same pack as `sedan.glb`).
-- **Sky / water:** code, not models — drei `<Sky>`, three `Water` shader, fog.
-- **Pond/ducks, benches, lamps:** Kenney City / Nature kits (CC0).
+The Credits panel reads the JSON and adds the [studio assets](public/models/studio/CREDITS.md).
+The [original city building](public/models/city/CREDITS.md), [grass maps](public/textures/ground/CREDITS.md)
+and [museum materials](public/textures/museum/CREDITS.md) have separate records.
 
-## Tech approach
+### Asset decisions to preserve
 
-- Stack already present: Next 15, `@react-three/fiber`, `drei`, `postprocessing`.
-- Add: `@react-three/rapier` (character collision) or simple navmesh/raycast ground;
-  `@gltf-transform/cli` (dev) for asset pipeline.
-- **Asset pipeline** (script `scripts/optimize-models.mjs`): dedupe → weld →
-  simplify → meshopt compression → textures to KTX2/WebP ≤ 1024 px. Output to
-  `public/models/world/`. Target: whole first load ≤ 15 MB, museum interior lazy.
-- **Performance:** instancing for trees/cars/people/buildings; LOD (drei `<Detailed>`);
-  baked/hemisphere light + one shadow-casting sun; DPR cap 1.5; `PerformanceMonitor`
-  drops crowd count, shadows, post-fx on weak devices; pause when tab hidden.
-- **Streaming:** load island + museum exterior first (spawn view), then town,
-  then museum interior when the guide/player approaches.
-- **Content:** exhibits read `projects.ts`/`profile.ts` directly — no duplicated text.
-  Every exhibit opens a semantic DOM panel (not WebGL text) for readability/SEO.
-- **Attribution:** all CC-BY credits in `public/models/world/CREDITS.md` and a
-  visible "Credits" link in the HUD (CC-BY requires it).
+The October 2026 plan kept the downloaded collection with creator credits,
+including models without a landscape placement. It flagged the rhino’s
+CC BY-NC terms, Sketchfab Standard downloads, branded vehicles and signage,
+Star Wars and Halo fan models, and the provenance of the racing-game mountain.
+Keep those concerns visible when reviewing distribution or replacing assets.
+The original source inventory and optimization notes are in Git revision `d7070df`.
 
-## Progress (2026-10-24)
+## Verification and remaining work
 
-- [x] Phase 1 — `scripts/optimize-models.mjs` (569 MB raw → 59 MB), `public/models/world/` + `CREDITS.md` + `credits.json`, TS error fixed. Raw files in git-ignored `assets-src/models/`.
-- [x] Phase 2 — `components/world/*`: island, sea, sky, roads, plaza, fountain, pond, hills, pier, procedural museum with featured-project banners, city blocks + landmark models, traffic loop, plane/helicopter/birds, visitors, ARIA robot, first-person controls, Places quick-travel, art ticket, Directory, Credits, fallback page. Tests pass.
-- Museum built procedurally: `vr_gallery_house_baked.glb` is a small house + sky backdrop, not a museum. `mountain`/`train` look poor up close — unused so far.
-- Old studio/city files (`components/studio/*` except `studio-shell.tsx`) still present; deletion pending owner OK.
-
-## Phases
-
-### Review fixes — current implementation
-
-- "Your models" in the HUD and "See downloaded models" on arrival open a searchable
-  collection viewer for every optimized download. Only the selected model loads.
-  Orbit, zoom and pan are available, with creator credits and links to world areas.
-  Items without a landscape placement are explicitly labelled collection previews.
-
-- People: four existing downloaded humanoids walk two pavement loops, with
-  skeletal stride, per-model forward-axis correction and foot contact grounding.
-  The source clips are idle poses; the walk is procedural, not a new downloaded clip.
-- Controls: camera-relative W/S and A/D, arrow turning, left-drag look,
-  right/middle/Shift-drag ground pan, wheel forward/backward, touch buttons.
-  Movement stops in menus and on focus loss; touch cancellation releases input.
-- Scenery: downloaded tree models near paths, animated GLB birds, GLB traffic,
-  shallow coastal water and foam, nearby tropical island scenery at the beach.
-- Loading: arrival becomes interactive before city/traffic/wildlife stream in;
-  separate asset boundaries, proximity loading for large props, real DPR adjustment,
-  render suspension in menus/hidden tabs, reduced-motion directory fallback.
-- Regression check: `node --experimental-strip-types scripts/check-world-motion.mjs`
-  verifies camera directions and four character rigs across 120 stride poses each.
-- Museum interior and guided museum tour remain future phases; current ARIA waits
-  at the plaza. Do not describe these as finished.
-
-1. **Cleanup + pipeline** — remove unused studio/city files, fix current TS error,
-   add optimize script, convert chosen assets, write CREDITS.
-2. **World blockout** — island, sea, sky, ground, roads, museum placed, spawn plaza,
-   free-roam controller with collision. Directory fallback works.
-3. **Museum** — interior halls wired to real content, plaques → DOM panels,
-   rooftop contact.
-4. **Guide robot** — tour path, camera follow, Next/Back, gestures per stop.
-5. **Life** — instanced cars on road loop, people walking paths, birds, plane,
-   turbines, trees swaying, water.
-6. **Polish** — loading screen with progress, mini-map, sound toggle (off by
-   default), mobile joystick, adaptive quality, tests + Lighthouse budget for `/3d`.
-
-## Non-negotiable rules
-
-1. `/` unchanged. 2. Content only from existing sources. 3. Contact/résumé/projects
-reachable in one click from the HUD at all times. 4. Full HTML fallback (no WebGL,
-reduced motion, `?fallback=1`). 5. Every asset credited in CREDITS.md and the
-in-world Credits panel (owner accepts IP/NC risk noted above). 6. Mobile playable at ≥ 30 fps on mid-range phones.
-
-## Definition of success
-
-A recruiter opens `/3d` and within seconds sees the museum and robot, can take a
-2-minute guided tour of the strongest projects, or skip straight to the directory,
-résumé and contact — and the world feels alive, fast and memorable.
+- **Automated.** [Smoke tests](tests/smoke.spec.ts) cover the directory. The
+  [mansion](tests/museum.spec.ts), [people](tests/people.spec.ts) and
+  [traffic](tests/traffic.spec.ts) tests cover layout, movement, driving and
+  signals without a browser scene. Also run
+  `node --experimental-strip-types scripts/check-world-motion.mjs`.
+- **By hand.** Take the tour in both directions, climb to the top floor, drive
+  and leave the car, travel from the map, and open and close panels. Repeat at
+  phone size, at midnight, with reduced motion and with `?fallback=1`.
+- **Targets.** 60 fps on desktop, at least 30 on a mid-range phone, and at most
+  15 MB for the first load. Measure on real devices. The Lighthouse script
+  excludes `/3d`.
+- **Open work.** Theatre footage, a guestbook and an interactive tour test in WebGL.

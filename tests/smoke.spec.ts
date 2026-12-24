@@ -68,3 +68,28 @@ test("3D portfolio fallback retains content, contact and classic portfolio link"
   await expect(page.getByRole("heading", { name: /tools arranged/i })).toBeVisible();
   await expect(page.getByRole("link", { name: /mangalarapuarvind@gmail\.com/i })).toBeVisible();
 });
+
+test.describe("Museum directory without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+
+  test("the server delivers the collection, résumé and contact routes", async ({ page }) => {
+    await page.goto("/3d");
+    await expect(page.getByRole("navigation", { name: "Museum directory" })).toBeVisible();
+    await expect(page.locator('#work a[href="/projects/staffly"]')).toBeVisible();
+    await expect(page.locator("#experiments li").first()).toBeVisible();
+    await expect(page.getByRole("link", { name: "Download résumé" })).toHaveAttribute("href", "/resume.pdf");
+    await expect(page.getByRole("link", { name: "Contact", exact: true })).toHaveAttribute("href", "/contact");
+  });
+});
+
+test("reduced motion keeps a keyboard-accessible collection at 360px", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/3d");
+  const link = page.getByRole("link", { name: "Explore my work" });
+  await link.focus();
+  await link.press("Enter");
+  await expect(page).toHaveURL(/#work$/);
+  await expect(page.locator("canvas")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});

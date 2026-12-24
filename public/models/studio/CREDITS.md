@@ -1,5 +1,17 @@
-# Studio assets
+# Studio model credits
 
-- `robot.glb`: RobotExpressive by Tomás Laulhé (Quaternius), modifications by Don McCurdy. CC0 1.0. Downloaded from https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb ; license: https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/RobotExpressive/README.md
-- `sedan.glb` and `Textures/colormap.png`: Kenney Car Kit, CC0. https://kenney.nl/assets/car-kit
-- Workstation, drone, articulated bird, furniture and lighting: original code-built models in studio-scene.tsx. No external textures or third-party branding.
+## RobotExpressive
+
+[RobotExpressive](robot.glb) by Tomás Laulhé (Quaternius), modified by Don McCurdy.
+[Original download](https://raw.githubusercontent.com/mrdoob/three.js/dev/examples/models/gltf/RobotExpressive/RobotExpressive.glb)
+and [CC0 1.0 license record](https://github.com/mrdoob/three.js/blob/dev/examples/models/gltf/RobotExpressive/README.md).
+
+This model remains available in the development preview as `robot`.
+ARIA uses the separate Biped robot by Willy Decarpentrie, listed in the
+[world model credits](../world/CREDITS.md).
+
+## Sedan
+
+The [sedan](sedan.glb) and [color map](Textures/colormap.png) come from the
+[Kenney Car Kit](https://kenney.nl/assets/car-kit) under CC0. The sedan is
+part of the island’s road traffic.

@@ -1,0 +1,126 @@
+"use client";
+/**
+ * Everything outside the mansion goes in here. From outside, objects fully behind the house are skipped. Inside, only what can be seen through an
+ * open outside door is drawn: rays to the doorway are tested against the walls, then each object is compared
+ * with the angle the doorway covers. Hidden meshes lose their layer, so components keep control of `visible`.
+ */
+import { useFrame } from "@react-three/fiber";
+import { useRef, type ReactNode } from "react";
+import { Sphere, type Group, type InstancedMesh, type Mesh, type Object3D } from "three";
+import { DOORS, WALLS, roomAt } from "./mansion-derive";
+
+type Gap = { angle: number; half: number };
+type Hole = { rooms: (string | null)[]; floor: number; axis: "x" | "z"; line: number; c: number; w: number };
+const OUT: Hole[] = DOORS.filter((d) => d.to === "out" || d.to === "terrace" || d.room === "terrace")
+  .map((d) => ({ rooms: [d.room, d.to], floor: d.floor, axis: d.axis, line: d.line, c: d.c, w: d.w }));
+const PANES: Hole[] = [...OUT, ...WALLS.flatMap((s) => s.windows.map((o) => ({ rooms: s.rooms, floor: s.floor, axis: s.axis, line: s.line, c: o.c, w: o.w })))];
+const PAD = 0.12;
+/** The solid block of the house (the portico is left out) and a height that is safely below its roof line. */
+const HOUSE = { minX: -47.5, maxX: 47.5, minZ: -49.5, maxZ: -6.5, top: 20 };
+const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+/** True when a straight line on one floor crosses no wall (doorways are gaps). */
+function clear(x: number, z: number, tx: number, tz: number, floor: number) {
+  for (const w of WALLS) {
+    if (w.floor !== floor) continue;
+    const from = w.axis === "x" ? z : x, to = w.axis === "x" ? tz : tx;
+    if ((from - w.line) * (to - w.line) >= -1e-4) continue;
+    const t = (w.line - from) / (to - from);
+    const c = w.axis === "x" ? x + (tx - x) * t : z + (tz - z) * t;
+    if (c < w.a || c > w.b) continue;
+    if (!w.doors.some((d) => Math.abs(c - d.c) < d.w / 2 + 0.3)) return false;
+  }
+  return true;
+}
+
+/** From outside: the ground-floor doorways, because the garden can be seen straight through the house. */
+function through(x: number, z: number): Gap[] {
+  return OUT.filter((d) => d.floor === 0).flatMap((d) => {
+    const cx = d.axis === "x" ? d.c : d.line, cz = d.axis === "x" ? d.line : d.c, near = Math.hypot(cx - x, cz - z);
+    return near > 60 ? [] : [{ angle: Math.atan2(cx - x, cz - z), half: Math.atan2(d.w / 2 + 0.6, near) }];
+  });
+}
+
+/** Doorways to the outside that can be seen from here; null means "outside, draw everything". */
+export function openings(x: number, y: number, z: number, windows = false): Gap[] | null {
+  if (x < -47.6 || x > 47.6 || z > -6.4 || z < -49.6) return null;
+  const here = roomAt(x, z, y - 1.7);
+  if (!here || (here.open && !here.parent)) return null;
+  const own = here.parent ?? here.id, gaps: Gap[] = [];
+  for (const d of windows ? PANES : OUT) {
+    const mine = d.rooms.includes(own);
+    if (!mine && d.floor !== here.floor) continue;
+    const at = (f: number) => (d.axis === "x" ? [d.c + f * d.w, d.line] : [d.line, d.c + f * d.w]);
+    if (!mine && ![-0.45, -0.25, 0, 0.25, 0.45].some((f) => { const [tx, tz] = at(f); return clear(x, z, tx, tz, d.floor); })) continue;
+    const [ax, az] = at(-0.5), [bx, bz] = at(0.5), [cx, cz] = at(0);
+    const near = Math.hypot(cx - x, cz - z);
+    if (near < 1.2) return null;
+    const angle = Math.atan2(cx - x, cz - z);
+    const half = Math.max(Math.abs(turn(Math.atan2(ax - x, az - z) - angle)), Math.abs(turn(Math.atan2(bx - x, bz - z) - angle)));
+    gaps.push({ angle, half: half + PAD + 0.6 / near });
+  }
+  return gaps;
+}
+
+const sphere = new Sphere();
+/** Angles the house covers from outside, or null when the camera is above the roof or inside the block. */
+export function shadowOfHouse(x: number, y: number, z: number): Gap | null {
+  const { minX, maxX, minZ, maxZ, top } = HOUSE;
+  if (y > top || (x > minX && x < maxX && z > minZ && z < maxZ)) return null;
+  const angle = Math.atan2((minX + maxX) / 2 - x, (minZ + maxZ) / 2 - z);
+  let lo = 0, hi = 0;
+  for (const cx of [minX, maxX]) for (const cz of [minZ, maxZ]) { const a = turn(Math.atan2(cx - x, cz - z) - angle); lo = Math.min(lo, a); hi = Math.max(hi, a); }
+  return { angle: angle + (lo + hi) / 2, half: (hi - lo) / 2 };
+}
+/** Where a ray from (x, z) towards (tx, tz) enters the house, 0..1, or null when it stops short or misses. */
+function entry(x: number, z: number, tx: number, tz: number) {
+  let t0 = 0, t1 = 1;
+  for (const [p, d, lo, hi] of [[x, tx - x, HOUSE.minX, HOUSE.maxX], [z, tz - z, HOUSE.minZ, HOUSE.maxZ]]) {
+    if (Math.abs(d) < 1e-6) { if (p < lo || p > hi) return null; continue; }
+    const a = (lo - p) / d, b = (hi - p) / d;
+    t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+  }
+  return t0 < t1 && t1 < 1 ? t0 : null;
+}
+
+function seen(mesh: Mesh, gaps: Gap[], house: Gap | null, x: number, y: number, z: number) {
+  // Moving fleets opt out of culling because their stored bounds go stale.
+  if ((mesh as InstancedMesh).isInstancedMesh && !mesh.frustumCulled) return true;
+  const own = (mesh as InstancedMesh).isInstancedMesh ? (mesh as InstancedMesh).boundingSphere : mesh.geometry.boundingSphere;
+  if (!own) { if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); return true; }
+  sphere.copy(own).applyMatrix4(mesh.matrixWorld);
+  // Skinned and swaying meshes move past their resting bounds.
+  const r = sphere.radius * 1.3 + 0.5, { x: cx, y: cy, z: cz } = sphere.center, d = Math.hypot(cx - x, cz - z);
+  if (!(d > r)) return true;
+  const a = Math.atan2(cx - x, cz - z), w = Math.asin(r / d);
+  if (gaps.some((g) => Math.abs(turn(a - g.angle)) < g.half + w)) return true;
+  if (!house) return false;
+  // Outside: hidden only when the whole object is behind the block and below its roof line.
+  if (Math.abs(turn(a - house.angle)) + w > house.half) return true;
+  const t = entry(x, z, cx, cz);
+  return t === null || y + ((cy + r - y) / (d - r)) * t * d > HOUSE.top;
+}
+
+/** `windows`: also keep what shows through windows (land and sky); the busy city is only drawn through doors. */
+export function Outdoors({ children, windows = false }: { children: ReactNode; windows?: boolean }) {
+  const root = useRef<Group>(null);
+  const state = useRef({ wait: 0, culled: false });
+  useFrame(({ camera }, dt) => {
+    const s = state.current, group = root.current;
+    if (!group || (s.wait -= dt) > 0) return;
+    s.wait = 0.08;
+    const { x, y, z } = camera.position;
+    const inside = openings(x, y, z, windows), house = inside ? null : shadowOfHouse(x, y, z);
+    group.visible = !inside || inside.length > 0;
+    const cull = !!inside || !!house;
+    if (!group.visible || (!cull && !s.culled)) return;
+    s.culled = cull;
+    const gaps = inside ?? through(x, z);
+    group.traverse((o: Object3D) => {
+      const m = o as Mesh;
+      if (!m.geometry) return;
+      if (!cull || seen(m, gaps, house, x, y, z)) m.layers.enable(0); else m.layers.disable(0);
+    });
+  });
+  return <group ref={root}>{children}</group>;
+}

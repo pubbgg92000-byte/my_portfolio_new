@@ -1,0 +1,71 @@
+// Shared environment state: written once per frame by <Lighting>, read by every environment shader.
+import { Color, Vector3 } from "three";
+import type { Season, Weather } from "./climate";
+
+const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+export const envState = {
+  hour: 13, weather: "cloudy" as Weather, wetness: 0, snow: 0,
+  night: 0, day: 1, golden: 0, overcast: 0, elevation: 1,
+  sunDir: new Vector3(0, 1, 0), moonDir: new Vector3(0, -1, 0),
+  zenith: new Color("#2a6fd0"), horizon: new Color("#9fc8ec"), sunColor: new Color("#fff4e0"),
+  hemiSky: new Color(), hemiGround: new Color(), moonColor: new Color("#9db2f0"),
+};
+
+/** Uniform objects shared by every patched world material (one object, updated once per frame). */
+export const envUniforms = {
+  uWet: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 }, uWind: { value: 1 },
+  uSunI: { value: 1 }, uSunDir: { value: new Vector3(0, 1, 0) }, uSunColor: { value: new Color() },
+  uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uAmbient: { value: new Color() },
+  uCam: { value: new Vector3() }, uMoonDir: { value: new Vector3(0, -1, 0) }, uOvercast: { value: 0 }, uHdr: { value: 6 }, uTimeSky: { value: 0 },
+};
+
+const DAY_ZENITH = new Color("#2a6fd0"), DAY_HORIZON = new Color("#a6cdec"), GOLD_ZENITH = new Color("#4c6db0"), GOLD_HORIZON = new Color("#ff9a58");
+const NIGHT_ZENITH = new Color("#0b1634"), NIGHT_HORIZON = new Color("#34457a"), DAY_SUN = new Color("#fff3df"), GOLD_SUN = new Color("#ff9f52");
+const GREY = new Color("#8d99a5"), tmp = new Color();
+const OVERCAST = { clear: 0, cloudy: .5, rain: .85, snow: .75 } as const;
+
+/** Fills envState for an hour and weather. Pure maths on preallocated objects. */
+export function computeSky(hour: number, weather: Weather) {
+  const s = envState;
+  const a = (hour - 6) / 12 * Math.PI;
+  s.sunDir.set(Math.cos(a) * .85, Math.sin(a), .45).normalize();
+  s.moonDir.set(-s.sunDir.x, -s.sunDir.y, -s.sunDir.z * .4).normalize();
+  const el = s.sunDir.y;
+  s.elevation = el;
+  s.day = smooth(-.08, .32, el);
+  s.golden = Math.exp(-Math.pow((el - .07) / .2, 2));
+  s.night = 1 - smooth(-.2, -.02, el);
+  s.overcast = OVERCAST[weather];
+  s.hour = hour; s.weather = weather;
+  s.zenith.copy(NIGHT_ZENITH).lerp(DAY_ZENITH, s.day).lerp(GOLD_ZENITH, s.golden * .6);
+  s.horizon.copy(NIGHT_HORIZON).lerp(DAY_HORIZON, s.day).lerp(GOLD_HORIZON, s.golden * .85);
+  const oc = s.overcast;
+  if (oc > 0) {
+    tmp.copy(GREY).multiplyScalar(.12 + .88 * s.day * (weather === "rain" ? .72 : 1));
+    tmp.lerp(s.horizon, s.golden * .25);
+    s.zenith.lerp(tmp, oc * .85);
+    s.horizon.lerp(tmp, oc * .8);
+  }
+  s.sunColor.copy(DAY_SUN).lerp(GOLD_SUN, s.golden * .9);
+  s.hemiSky.copy(s.zenith).lerp(s.horizon, .55).lerp(tmp.set("#fff1e0"), .4 * s.day + .15);
+  s.hemiSky.lerp(tmp.set("#93a9ee"), s.night * .7);
+  s.hemiGround.set("#5f6b4c").multiplyScalar(.35 + .65 * s.day); s.hemiGround.lerp(tmp.set("#3b4a6e"), s.night * .6);
+  return s;
+}
+export const sunIntensity = () => (.9 + 2.2 * smooth(-.02, .4, envState.elevation)) * (1 - envState.overcast * .6) * smooth(-.07, .02, envState.elevation);
+export const moonIntensity = () => 1.25 * envState.night * (1 - envState.overcast * .5);
+
+/** Avenue signal lamps. The vehicles agent calls setAvenueSignal; the poles at the zebra crossing read it. */
+export type SignalLamp = "green" | "amber" | "red";
+export const signal = { cars: "green" as SignalLamp, walk: false };
+export function setAvenueSignal(cars: SignalLamp, walk = cars === "red") { signal.cars = cars; signal.walk = walk; }
+
+/** Current season, published by <Terrain> so scenery outside it (street furniture) follows the menu choice. */
+const listeners = new Set<() => void>();
+export const seasonStore = {
+  value: "summer" as Season,
+  set(v: Season) { if (v !== this.value) { this.value = v; listeners.forEach(l => l()); } },
+  subscribe(l: () => void) { listeners.add(l); return () => { listeners.delete(l); }; },
+  snapshot() { return seasonStore.value; },
+};

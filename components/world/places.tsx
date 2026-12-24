@@ -1,12 +1,15 @@
 "use client";
 
+import { Batch } from "./batch";
 import { useTexture } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { Suspense, useMemo, useRef } from "react";
 import { type Group, type Mesh, type MeshStandardMaterial, SRGBColorSpace } from "three";
 import { experiments, projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
-import { CONTACT_BOOTH, EXHIBITS, JOURNEY, LIGHTHOUSE, PROJECT_SLOTS, SKILLS } from "./layout";
+import { CONTACT_BOOTH, JOURNEY, LIGHTHOUSE, PROJECT_SLOTS, SKILLS } from "./layout";
+import { FRAMES } from "./mansion-derive";
+import { floorY } from "./mansion-rooms";
 import { Near } from "./model";
 import { textTexture } from "./textures";
 
@@ -26,18 +29,25 @@ const clickable = (open: () => void) => ({
 export const clickToOpen = clickable;
 
 /** Everything in the world with a details panel, used for the "Press E" proximity prompt. */
-export const INTERACTABLES: { x: number; z: number; label: string; panel: WorldPanel }[] = [
-  ...PROJECT_SLOTS.flatMap((slot, i) => projects[i] ? [{ x: slot.x, z: slot.z, label: `Read ${projects[i].title} case study`, panel: { kind: "project" as const, slug: projects[i].slug } }] : []),
-  ...SKILLS.pillars.map((p, i) => ({ x: p.x, z: p.z, label: `See ${profile.skillGroups[i].title} skills & proof`, panel: { kind: "skill" as const, index: i } })),
-  ...JOURNEY.stops.map((x, i) => ({ x, z: JOURNEY.z, label: `Read ${profile.journey[i].period}: ${profile.journey[i].title}`, panel: { kind: "journey" as const, index: i } })),
-  { x: CONTACT_BOOTH.x, z: CONTACT_BOOTH.z, label: "Contact Arvind", panel: { kind: "contact" } },
-  // Museum frames: the prompt point sits a few metres into the room from each wall.
-  ...[...EXHIBITS.left.map((spot) => ({ ...spot, x: spot.x + 4 })), ...EXHIBITS.right.map((spot) => ({ ...spot, x: spot.x - 4 }))].flatMap((spot, i) =>
-    projects[i] ? [{ x: spot.x, z: spot.z, label: `Read ${projects[i].title} case study`, panel: { kind: "project" as const, slug: projects[i].slug } }] : []),
-  { x: -15, z: EXHIBITS.painting.z + 5, label: "About Arvind & contact", panel: { kind: "contact" } },
+export const INTERACTABLES: { upper?: boolean; /** Floor height in metres (prefer this over `upper`). */ floor?: number; x: number; z: number; label: string; panel: WorldPanel }[] = [
+  ...PROJECT_SLOTS.flatMap((slot, i) => projects[i] ? [{ floor: 0, x: slot.x, z: slot.z, label: `Read ${projects[i].title} case study`, panel: { kind: "project" as const, slug: projects[i].slug } }] : []),
+  ...SKILLS.pillars.map((p, i) => ({ floor: 0, x: p.x, z: p.z, label: `See ${profile.skillGroups[i].title} skills & proof`, panel: { kind: "skill" as const, index: i } })),
+  ...JOURNEY.stops.map((x, i) => ({ floor: 0, x, z: JOURNEY.z, label: `Read ${profile.journey[i].period}: ${profile.journey[i].title}`, panel: { kind: "journey" as const, index: i } })),
+  { floor: 0, x: CONTACT_BOOTH.x, z: CONTACT_BOOTH.z, label: "Contact Arvind", panel: { kind: "contact" } },
+  // Mansion exhibits: the prompt point is the viewing spot in front of each work, derived from the room registry.
+  ...FRAMES.flatMap((f): { upper: boolean; floor: number; x: number; z: number; label: string; panel: WorldPanel }[] => {
+    const e = f.exhibit;
+    const at = { x: f.view[0], z: f.view[1], upper: f.floor > 0, floor: floorY(f.floor) };
+    if (e.kind === "project") { const p = projects.find((q) => q.slug === e.slug); return p ? [{ ...at, label: `Read ${p.title} case study`, panel: { kind: "project" as const, slug: e.slug } }] : []; }
+    if (e.kind === "experiment") { const p = experiments.find((q) => q.slug === e.slug); return p ? [{ ...at, label: `View experiment: ${p.title}`, panel: { kind: "experiment" as const, slug: e.slug } }] : []; }
+    if (e.kind === "skill") return [{ ...at, label: `See ${profile.skillGroups[e.index].title} skills & proof`, panel: { kind: "skill" as const, index: e.index } }];
+    if (e.kind === "journey") return [{ ...at, label: `Read ${profile.journey[e.index].period}: ${profile.journey[e.index].title}`, panel: { kind: "journey" as const, index: e.index } }];
+    if (e.kind === "contact") return [{ ...at, label: "About Arvind & contact", panel: { kind: "contact" as const } }];
+    return [];
+  }),
   ...experiments.map((e, i) => {
     const angle = (i / experiments.length) * Math.PI * 2;
-    return { x: 62 + Math.sin(angle) * 11, z: -22 + Math.cos(angle) * 11, label: `View experiment: ${e.title}`, panel: { kind: "experiment" as const, slug: e.slug } };
+    return { floor: 0, x: 62 + Math.sin(angle) * 11, z: -22 + Math.cos(angle) * 11, label: `View experiment: ${e.title}`, panel: { kind: "experiment" as const, slug: e.slug } };
   }),
 ];
 
@@ -62,12 +72,14 @@ function ProjectKiosk({ index }: { index: number }) {
   ]), [project]);
   return (
     <group position={[slot.x, 0, slot.z]} rotation-y={slot.x < 0 ? Math.PI / 2 + 0.6 : -Math.PI / 2 - 0.6} {...clickable(() => openWorldPanel({ kind: "project", slug: project.slug }))}>
+      <Batch>
       <mesh position-y={0.15} receiveShadow><boxGeometry args={[7, 0.3, 2.4]} /><meshStandardMaterial color="#e4ddcf" /></mesh>
       {[-3.05, 3.05].map((x) => <mesh key={x} position={[x, 2.6, 0]} castShadow><boxGeometry args={[0.22, 5.2, 0.22]} /><meshStandardMaterial color="#2c3438" metalness={0.5} roughness={0.4} /></mesh>)}
       <mesh position={[0, 3.3, 0]} castShadow><boxGeometry args={[6, 3.55, 0.16]} /><meshStandardMaterial color={INK} /></mesh>
+        <mesh position={[0, 5.25, 0]}><boxGeometry args={[6.3, 0.14, 0.3]} /><meshBasicMaterial color="#f2c46d" toneMapped={false} /></mesh>
+      </Batch>
       <Suspense fallback={null}>{project.image ? <ProjectScreen src={project.image.src} /> : null}</Suspense>
       <mesh position={[0, 0.95, 0.12]}><planeGeometry args={[5.6, 1.46]} /><meshBasicMaterial map={label} toneMapped={false} /></mesh>
-      <mesh position={[0, 5.25, 0]}><boxGeometry args={[6.3, 0.14, 0.3]} /><meshBasicMaterial color="#f2c46d" toneMapped={false} /></mesh>
     </group>
   );
 }
@@ -107,8 +119,8 @@ export function SkillsGarden() {
     <Near x={SKILLS.x} z={SKILLS.z} radius={100}>
       <group>
         <mesh rotation-x={-Math.PI / 2} position={[SKILLS.x, 0.05, SKILLS.z]} receiveShadow><circleGeometry args={[SKILLS.radius + 5, 48]} /><meshStandardMaterial color="#d9d1bf" /></mesh>
-        <mesh position={[SKILLS.x, 0.45, SKILLS.z + 12]} rotation-x={-0.5}><boxGeometry args={[6, 1, 0.3]} /><meshStandardMaterial color={INK} /></mesh>
-        <mesh position={[SKILLS.x, 0.47, SKILLS.z + 12.17]} rotation-x={-0.5}><planeGeometry args={[5.7, 0.89]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
+        <mesh position={[SKILLS.x, 0.45, SKILLS.z + 10]} rotation-x={-0.5}><boxGeometry args={[6, 1, 0.3]} /><meshStandardMaterial color={INK} /></mesh>
+        <mesh position={[SKILLS.x, 0.47, SKILLS.z + 10.17]} rotation-x={-0.5}><planeGeometry args={[5.7, 0.89]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
         {profile.skillGroups.map((g, i) => <SkillPillar key={g.title} index={i} />)}
       </group>
     </Near>
@@ -183,6 +195,7 @@ export function Lighthouse() {
   useFrame((_, delta) => { if (beam.current) beam.current.rotation.y += delta * 0.8; });
   return (
     <group position={[LIGHTHOUSE.x, 0, LIGHTHOUSE.z]}>
+      <Batch>
       <mesh position-y={0.4} receiveShadow><cylinderGeometry args={[5, 5.4, 0.8, 32]} /><meshStandardMaterial color="#cfc6b4" /></mesh>
       {Array.from({ length: 6 }, (_, i) => (
         <mesh key={i} position-y={0.8 + i * 3.3 + 1.65} castShadow>
@@ -194,6 +207,7 @@ export function Lighthouse() {
       <mesh position-y={22.6}><cylinderGeometry args={[1.5, 1.5, 2.6, 16]} /><meshStandardMaterial color="#cfe9f3" transparent opacity={0.45} /></mesh>
       <mesh position-y={22.6}><sphereGeometry args={[0.7, 16, 12]} /><meshBasicMaterial color="#fff3c4" toneMapped={false} /></mesh>
       <mesh position-y={24.6}><coneGeometry args={[1.9, 1.6, 16]} /><meshStandardMaterial color="#2c3438" /></mesh>
+      </Batch>
       <group ref={beam} position-y={22.6}>
         <mesh position={[0, 0, 14]} rotation-x={-Math.PI / 2}><coneGeometry args={[3.2, 28, 20, 1, true]} /><meshBasicMaterial color="#fff6d6" transparent opacity={0.16} depthWrite={false} toneMapped={false} /></mesh>
       </group>

@@ -1,0 +1,79 @@
+"use client";
+
+import { useFrame } from "@react-three/fiber";
+import { Suspense, useMemo, useRef } from "react";
+import type { Group } from "three";
+import { Human, type HumanControl, newControl } from "./people-human";
+import { type Agent, BENCHES, corridorsFor, createCrowd, type Hazard, stepCrowd } from "./people-crowd";
+import { framedStop, TOUR } from "./tour";
+import { playerState } from "./player-state";
+import { driveState } from "./drive-state";
+import { driveObstacles } from "./traffic-drive-physics";
+
+/** About 12 visitors on desktop, fewer on small screens. */
+const countForScreen = () => typeof window === "undefined" ? 0 : window.innerWidth < 700 ? 5 : 12;
+
+function corridors() {
+  const stops = TOUR.flatMap((_, i) => [false, true].map((portrait) => {
+    const { view, robot } = framedStop(i, portrait);
+    return { view: view.position, robot, upper: view.upper };
+  }));
+  return corridorsFor(stops);
+}
+
+function Visitor({ agent }: { agent: Agent }) {
+  const root = useRef<Group>(null);
+  const control = useRef<HumanControl>(newControl());
+  useFrame(({ camera }) => {
+    const g = root.current;
+    if (!g) return;
+    const dx = camera.position.x - agent.x, dz = camera.position.z - agent.z, d2 = dx * dx + dz * dz;
+    const c = control.current;
+    c.hidden = d2 > 90 * 90;
+    g.visible = !c.hidden;
+    // Low-detail mesh (15 m) and shadows (10 m) switch with a 2 m margin so nobody flickers at the border.
+    c.lod = d2 > (c.lod ? 13 : 15) ** 2;
+    c.shadow = d2 < (c.shadow ? 11 : 9) ** 2;
+    c.far = d2 > 30 * 30;
+    g.position.set(agent.x, 0, agent.z);
+    g.rotation.y = agent.heading;
+    c.speed = agent.speed; c.gesture = agent.gesture; c.sit = agent.sit; c.look = agent.look;
+  });
+  return <group ref={root}><Suspense fallback={null}><Human person={agent.person} control={control} shadows /></Suspense></group>;
+}
+
+/** Park benches the visitors sit on. */
+function Benches() {
+  return <>
+    {BENCHES.map((b, i) => (
+      <group key={i} position={[b.x, 0, b.z]} rotation-y={b.facing}>
+        <mesh position={[0, .45, 0]} castShadow><boxGeometry args={[1.7, .07, .5]} /><meshStandardMaterial color="#8a5a35" roughness={.7} /></mesh>
+        <mesh position={[0, .78, -.24]} rotation-x={-.12}><boxGeometry args={[1.7, .38, .05]} /><meshStandardMaterial color="#8a5a35" roughness={.7} /></mesh>
+        {[-.75, .75].map((x) => <mesh key={x} position={[x, .22, 0]}><boxGeometry args={[.07, .44, .46]} /><meshStandardMaterial color="#2c3238" metalness={.6} roughness={.4} /></mesh>)}
+      </group>
+    ))}
+  </>;
+}
+
+/** Realistic human visitors strolling, chatting, looking at exhibits and sitting. They greet the player and step aside. */
+export function Visitors() {
+  const crowd = useMemo(() => {
+    const n = countForScreen();
+    return n ? createCrowd(n, 2026, corridors()) : null;
+  }, []);
+  const info = useRef({ x: 0, z: 0, y: 1.6 });
+  const cars = useRef<Hazard[]>([]);
+  useFrame((_, delta) => {
+    if (!crowd) return;
+    info.current.x = playerState.x; info.current.z = playerState.z; info.current.y = playerState.y + 1.6;
+    // The visitor's own car: its two body circles (empty unless driving).
+    cars.current.length = 0;
+    if (driveState.active) for (const o of driveObstacles) cars.current.push({ x: o.x, z: o.z, radius: o.radius, speed: Math.abs(driveState.speed) });
+    stepCrowd(crowd, Math.min(delta, .1), info.current, cars.current);
+  });
+  if (!crowd) return null;
+  return <>
+    <Benches />
+    {crowd.agents.map((a) => <Visitor key={a.id} agent={a} />)}
+  </>;
+}

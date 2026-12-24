@@ -1,36 +1,22 @@
 "use client";
 
+import { Visitors } from "./people";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { type BufferGeometry, Matrix4 } from "three";
 import { CatmullRomCurve3, type Group, Vector3 } from "three";
 import { facingAlong } from "./motion";
-import { BUILDINGS, CONTACT_BOOTH, LANDMARKS, LIGHTHOUSE, PLAZA, POND } from "./layout";
+import { CONTACT_BOOTH, LANDMARKS, LIGHTHOUSE, POND } from "./layout";
 import { Model, type ModelName, Near } from "./model";
-import { facadeTexture, textTexture } from "./textures";
+import { textTexture } from "./textures";
+import { FacadeBuildings } from "./env-buildings";
+import { boxAt, merge } from "./env-geom";
+import { TreeField, type TreeSpot } from "./env-trees";
+import type { Season } from "./climate";
+import { StreetLamps } from "./env-lamps";
+import { seasonStore } from "./env-state";
 import { NatureDetails } from "./terrain";
 import { ContactPier, ExperimentStands, JourneyWalk, Lighthouse, ProjectAvenue, SkillsGarden } from "./places";
-
-function Buildings() {
-  const facade = useMemo(() => facadeTexture(), []);
-  const maps = useMemo(() => BUILDINGS.map(b => {
-    const map = facade.clone();
-    map.repeat.set(Math.max(1, Math.round(b.width / 8)), Math.max(1, Math.round(b.height / 8)));
-    map.needsUpdate = true;
-    return map;
-  }), [facade]);
-  useEffect(() => () => { maps.forEach(map => map.dispose()); facade.dispose(); }, [maps, facade]);
-  return BUILDINGS.map((b, i) => {
-    return (
-      <group key={i} position={[b.x, 0, b.z]}>
-        <mesh position-y={b.height / 2} castShadow receiveShadow>
-          <boxGeometry args={[b.width, b.height, b.depth]} />
-          <meshStandardMaterial color={b.color} map={maps[i]} roughness={0.7} />
-        </mesh>
-        <mesh position-y={b.height + 0.4}><boxGeometry args={[b.width + 0.6, 0.8, b.depth + 0.6]} /><meshStandardMaterial color="#59656d" /></mesh>
-      </group>
-    );
-  });
-}
 
 function Pavilion() {
   const sign = useMemo(() => textTexture(1024, 160, "#16222b", [["EXPERIMENTS PAVILION", 70, "#9fe3ff", 700, 10]]), []);
@@ -43,42 +29,6 @@ function Pavilion() {
       <ExperimentStands />
     </group>
   );
-}
-
-/** Downloaded visitors retained as the cast for the plaza. */
-const WALKERS: ModelName[] = ["jyn-erso", "poe-dameron", "cassian-andor", "mace-windu"];
-
-function Walker({ name, index }: { name: ModelName; index: number }) {
-  const root = useRef<Group>(null);
-  // Two pavement loops around the fountain; neither crosses traffic or water.
-  const route = useMemo(() => {
-    const radius = 21 + index % 2 * 4;
-    const points = Array.from({ length: 16 }, (_, i) => {
-      const angle = i / 16 * Math.PI * 2;
-      return new Vector3(PLAZA.x + Math.cos(angle) * radius, .06, PLAZA.z + Math.sin(angle) * radius);
-    });
-    return new CatmullRomCurve3(points, true, "centripetal");
-  }, [index]);
-  const total = useMemo(() => route.getLength(), [route]);
-  const speed = .9 + index % 3 * .12;
-  const direction = index % 2 ? -1 : 1;
-  const point = useMemo(() => new Vector3(), []);
-  const tangent = useMemo(() => new Vector3(), []);
-  useFrame(({ clock }) => {
-    if (!root.current) return;
-    const t = ((index / 8 + clock.elapsedTime * speed * direction / total) % 1 + 1) % 1;
-    route.getPointAt(t, point);
-    route.getTangentAt(t, tangent).multiplyScalar(direction);
-    root.current.position.copy(point);
-    root.current.rotation.y = facingAlong(tangent.x, tangent.z);
-  });
-  return <group ref={root}><Model name={name} height={1.78} gait={{ speed, phase: index * 1.7 }} /></group>;
-}
-
-function Visitors() {
-  return <>
-    {Array.from({ length: 8 }, (_, index) => <Suspense key={index} fallback={null}><Walker name={WALKERS[index % WALKERS.length]} index={index} /></Suspense>)}
-  </>;
 }
 
 type WildlifeRouteProps = { name: ModelName; points: [number, number][]; speed: number; height: number; phase?: number; facing?: number };
@@ -108,33 +58,6 @@ function Wildlife() {
     <Near x={POND.x} z={POND.z} radius={90}><WildlifeRoute name="rhino" height={1.7} speed={1.15} points={rhinoPath} /></Near>
     <Near x={-76} z={57} radius={85}><WildlifeRoute name="bird-monster" height={2.25} speed={.72} phase={.45} points={creaturePath} /></Near>
   </>;
-}
-
-/** Small robot that sweeps a loop around the fountain. */
-function PatrolSweeper() {
-  const ref = useRef<Group>(null);
-  useFrame(({ clock }) => {
-    if (!ref.current) return;
-    const t = clock.elapsedTime * 0.12;
-    ref.current.position.set(PLAZA.x + Math.cos(t) * 18, 0.06, PLAZA.z + Math.sin(t) * 18);
-    ref.current.rotation.y = -t;
-  });
-  return <group ref={ref}><Model name="sweeper" height={1.4} /></group>;
-}
-
-function StreetLamps() {
-  const lamps = useMemo(() => {
-    const list: [number, number][] = [];
-    for (let z = 66; z < 230; z += 20) list.push([-7.5, z], [7.5, z]);
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; list.push([PLAZA.x + Math.cos(a) * 29, PLAZA.z + Math.sin(a) * 29]); }
-    return list;
-  }, []);
-  return lamps.map(([x, z], i) => (
-    <group key={i} position={[x, 0, z]}>
-      <mesh position-y={2.6}><cylinderGeometry args={[0.08, 0.12, 5.2, 8]} /><meshStandardMaterial color="#2c3438" /></mesh>
-      <mesh position-y={5.3}><sphereGeometry args={[0.32, 12, 8]} /><meshStandardMaterial color="#fff2cf" emissive="#ffd98a" emissiveIntensity={0.6} /></mesh>
-    </group>
-  ));
 }
 
 /** Stone plinth with a small caption sign for outdoor exhibits. */
@@ -186,10 +109,11 @@ function Exhibits() {
 }
 
 export function City() {
+  const season = useSyncExternalStore(seasonStore.subscribe, seasonStore.snapshot, () => "summer" as Season);
   return (
     <group>
-      <Buildings />
-      <StreetFurniture />
+      <FacadeBuildings />
+      <StreetFurniture season={season} />
       <StreetLamps />
       <NatureDetails />
       <Exhibits />
@@ -211,21 +135,31 @@ export function City() {
       <Near x={62} z={-22} radius={85}><Pavilion /></Near>
       <Visitors />
       <Wildlife />
-      <Suspense fallback={null}><PatrolSweeper /></Suspense>
-      <Near x={-24} z={34} radius={50}><Model name="food-stand" length={7} position={[-24, 0.06, 34]} rotation-y={0.9} /></Near>
-      <Near x={24} z={18} radius={45}><Model name="supercar" length={4.8} animation={false} position={[24, 0.06, 18]} rotation-y={-0.7} shadows /></Near>
     </group>
   );
 }
 
-function StreetFurniture() {
-  return <>{[-1, 1].map(side => [72, 88, 138, 160, 182, 204, 244].map(z => <Near key={`${side}-${z}`} x={side * 12} z={z} radius={80}>
-    <group position={[side * 12, 0, z]} rotation-y={side * Math.PI / 2}>
-      {[0, .25, .5].map(v => <mesh key={v} position={[0, .55, v]} castShadow><boxGeometry args={[2.6, .12, .2]} /><meshStandardMaterial color="#a66d42" /></mesh>)}
-      {[.95, 1.2].map(v => <mesh key={v} position={[0, v, .55]} castShadow><boxGeometry args={[2.6, .18, .12]} /><meshStandardMaterial color="#a66d42" /></mesh>)}
-      {[-1, 1].map(x => <mesh key={x} position={[x, .6, .3]}><boxGeometry args={[.12, 1.2, .5]} /><meshStandardMaterial color="#293e42" /></mesh>)}
-      <mesh position={[4, .35, 0]}><boxGeometry args={[3, .7, 1.8]} /><meshStandardMaterial color="#e1d6c2" /></mesh>
-      <mesh position={[4, .95, 0]} castShadow><boxGeometry args={[2.8, .8, 1.6]} /><meshStandardMaterial color="#527b43" /></mesh>
-    </group>
-  </Near>))}</>;
+/** Benches and stone planters beside the avenue: merged per material, planted with real shrubs (no per-item meshes). */
+function StreetFurniture({ season }: { season: Season }) {
+  const { wood, metal, stone, soil, spots } = useMemo(() => {
+    const wood: BufferGeometry[] = [], metal: BufferGeometry[] = [], stone: BufferGeometry[] = [], soil: BufferGeometry[] = [], spots: TreeSpot[] = [];
+    const place = (g: BufferGeometry, side: number, z: number) => { g.applyMatrix4(new Matrix4().makeRotationY(side * Math.PI / 2)); g.translate(side * 12, 0, z); return g; };
+    for (const side of [-1, 1]) for (const z of [72, 88, 138, 160, 182, 204, 244]) {
+      for (const v of [0, .25, .5]) wood.push(place(boxAt(2.6, .1, .2, 0, .52, v), side, z));
+      for (const v of [.95, 1.2]) wood.push(place(boxAt(2.6, .16, .08, 0, v, .55), side, z));
+      for (const x of [-1, 1]) metal.push(place(boxAt(.1, .55, .45, x, .28, .3), side, z), place(boxAt(.08, .85, .08, x, .95, .55), side, z));
+      stone.push(place(boxAt(3.2, .7, 1.9, 4, .35, 0), side, z), place(boxAt(3.4, .1, 2.1, 4, .74, 0), side, z));
+      soil.push(place(boxAt(2.9, .06, 1.6, 4, .79, 0), side, z));
+      for (let k = 0; k < 4; k++) { const lx = 4 + (k % 2 ? .75 : -.75), lz = k < 2 ? -.4 : .4; spots.push({ x: side * 12 + side * lz, z: z - side * lx, s: .6 + (k % 3) * .08, kind: "shrub", rot: k, y: .8 }); }
+    }
+    return { wood: merge(wood), metal: merge(metal), stone: merge(stone), soil: merge(soil), spots };
+  }, []);
+  useEffect(() => () => [wood, metal, stone, soil].forEach(g => g.dispose()), [wood, metal, stone, soil]);
+  return <>
+    <mesh geometry={wood} castShadow><meshStandardMaterial color="#a8703f" roughness={.8} /></mesh>
+    <mesh geometry={metal}><meshStandardMaterial color="#2b3a3d" roughness={.5} metalness={.5} /></mesh>
+    <mesh geometry={stone} castShadow receiveShadow><meshStandardMaterial color="#ddd3c0" roughness={.9} /></mesh>
+    <mesh geometry={soil}><meshStandardMaterial color="#4a3a2c" roughness={1} /></mesh>
+    <TreeField spots={spots} season={season} shadows={false} />
+  </>;
 }
