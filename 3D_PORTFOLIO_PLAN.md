@@ -39,7 +39,7 @@ art ticket, credits, camera, quality, season and weather.
 | --- | --- | --- |
 | **W A S D** | Walk, relative to the camera | Gas, brake and steer |
 | **Shift** / **Space** | Run / jump outdoors | – / drift |
-| **1** to **6** | Wave, clap, cheer, look around, check phone, sit on a nearby bench | – |
+| **1** to **6** | Wave, clap, cheer, look around, check phone, sit on a nearby bench or theatre seat | – |
 | **P** | Photo mode | Photo mode |
 | Drag, scroll | Look, zoom | Look around |
 | **E** | Open the nearby exhibit or enter the car | Get out when slow |
@@ -89,10 +89,22 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
 - [hosts.ts](components/world/hosts.ts) places the people inside the mansion.
   Run `tests/mission.spec.ts` after moving rooms, steps or hosts.
 
+### People inside the mansion
+
+- `INDOOR_SITES` in [people-indoor.ts](components/world/people-indoor.ts) gives each wing its own two to four visitors
+  (one or two on phones). They stand beside the exhibits, never on the visitor's viewing spot or in a tour shot.
+  Places to stand come from the room registry, so a new exhibit gets them by itself. A new room needs a line in
+  `INDOOR_SITES`: rooms, head counts, a clear spot for two people to talk, and a cast without the host who stands there.
+- `AUDIENCE` seats people in the Video Theatre. Visitors can sit in the other armchairs.
+- `OUTFITS` in `people-assets.ts` recolours clothes in the shader ([people-outfit.ts](components/world/people-outfit.ts)),
+  so the same person can appear in other clothes with no extra download. It works for outdoor visitors too.
+- Only wings near the visitor on the same floor are loaded. `canSee` in [people-view.ts](components/world/people-view.ts)
+  skips anyone behind the camera or a wall; use it for any new character. Run `tests/people-indoor.spec.ts` after changing rooms.
+
 ### Actions and photo mode
 
 - Add an action to `ACTIONS` in `hero-actions.ts` with a free key, and a clip of the same gesture in `people-assets.ts`.
-  Moving ends any action. Sitting works within 4 m of a free bench in `BENCH_SPOTS`; visitors avoid that bench.
+  Moving ends any action. Sitting works within 4 m of a free seat in `SEATS` (park benches and theatre armchairs); other people avoid it.
 - Photo mode turns the camera around the avatar, or works as a zoom lens. The picture is copied from the canvas right
   after a frame is drawn and stays in the visitor's browser until they save or share it.
 

@@ -101,7 +101,7 @@ export const PLACES: Place[] = [
   { id: "rotunda", label: "Rotunda & double staircase", position: [0, -36.6], yaw: 0, floor: FLOOR_BASE, description: "Under the green dome; stairs climb to three floors" },
   { id: "gallery-w", label: "West gallery", ...frameView("gallery-w1"), description: "Professional projects" },
   { id: "gallery-e", label: "East gallery", ...frameView("gallery-e1"), description: "Full-stack builds" },
-  { id: "theatre", label: "Video theatre", ...frameView("theatre"), description: "Stage and wall screen" },
+  { id: "theatre", label: "Video theatre", position: [27.6, -9.3], yaw: -1.26, floor: FLOOR_BASE, description: "Take a seat in front of the big screen" },
   { id: "library", label: "Library", position: [-30, -10], yaw: 0, floor: FLOOR_BASE },
   { id: "conservatory", label: "Conservatory", position: [-34, -38], yaw: 0.2, floor: FLOOR_BASE, description: "Garden door to the Skills Garden" },
   { id: "guestbook", label: "Guestbook lounge", ...frameView("lounge"), description: "Leave a note for Arvind" },

@@ -1,5 +1,6 @@
 // What the visitor's avatar is doing (wave, sit, photo). Plain shared state: the HUD writes it, the canvas reads it each frame.
 import { BENCH_SPOTS } from "./layout";
+import { AUDIENCE, THEATRE_SEATS } from "./people-indoor";
 import type { HumanGesture } from "./people-assets";
 
 export type ActionId = "wave" | "clap" | "cheer" | "look" | "phone" | "sit" | "jump";
@@ -9,30 +10,34 @@ export const ACTIONS: { id: ActionId; label: string; code: string; hint: string;
   { id: "cheer", label: "Cheer", code: "Digit3", hint: "3", seconds: 4.4 },
   { id: "look", label: "Look around", code: "Digit4", hint: "4", seconds: 4.5 },
   { id: "phone", label: "Check phone", code: "Digit5", hint: "5", seconds: 13 },
-  { id: "sit", label: "Sit on a bench", code: "Digit6", hint: "6", seconds: 0 },
+  { id: "sit", label: "Sit down", code: "Digit6", hint: "6", seconds: 0 },
   { id: "jump", label: "Jump", code: "", hint: "Space", seconds: 0 },
 ];
 
-/** How close (m) a bench must be before the visitor can sit on it. */
+/** How close (m) a seat must be before the visitor can sit on it. */
 export const SEAT_REACH = 4;
-type Seat = (typeof BENCH_SPOTS)[number];
+/** `floor` is set for seats indoors (floor height in metres). */
+export type Seat = { x: number; z: number; facing: number; floor?: number };
+/** Park benches, then the theatre armchairs nobody is sitting in. */
+export const SEATS: Seat[] = [...BENCH_SPOTS, ...THEATRE_SEATS.filter((_, i) => !AUDIENCE.some((a) => a.seat === i))];
 /** Benches in use by other people, written by the crowd. */
 export const seatsTaken = new Set<number>();
 /** The people walking about, shared by the crowd so the visitor does not run through them. */
-export const crowdNow = { people: [] as readonly { x: number; z: number }[] };
+export const crowdNow = { people: [] as readonly { x: number; z: number; floor?: number }[] };
 const ELBOW = .55;
-/** Pushes a point out of anyone standing on it, sideways past them. */
-export function giveWay(x: number, z: number): [number, number] {
+/** Pushes a point out of anyone standing on it on the same floor, sideways past them. */
+export function giveWay(x: number, z: number, y = 0): [number, number] {
   for (const p of crowdNow.people) {
+    if (Math.abs((p.floor ?? 0) - y) > 1.2) continue;
     const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
     if (d < ELBOW && d > 1e-3) { x = p.x + dx / d * ELBOW; z = p.z + dz / d * ELBOW; }
   }
   return [x, z];
 }
 export function nearestSeat(x: number, z: number, y = 0): { index: number; seat: Seat } | null {
-  if (Math.abs(y) > 1) return null;
   let best: { index: number; seat: Seat } | null = null, reach = SEAT_REACH;
-  BENCH_SPOTS.forEach((seat, index) => {
+  SEATS.forEach((seat, index) => {
+    if (Math.abs((seat.floor ?? 0) - y) > 1) return;
     const d = Math.hypot(seat.x - x, seat.z - z);
     if (d < reach && !seatsTaken.has(index)) { best = { index, seat }; reach = d; }
   });

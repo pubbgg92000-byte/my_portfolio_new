@@ -6,6 +6,7 @@ import { type RefObject, useEffect, useState } from "react";
 import { type AnimationAction, AnimationMixer, type Bone, BoxGeometry, Group, MathUtils, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, Quaternion, type SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ANIMATION_URL, CLIPS, type ClipName, CYCLE, GESTURE_CLIP, HERO_ANIMATION_URL, type HumanGesture, PEOPLE, type PersonId, gait } from "./people-assets";
+import { dressed } from "./people-outfit";
 
 /** Written by the owner of a character each frame (guide, visitor, avatar); read by `Human`. */
 export type HumanControl = {
@@ -44,7 +45,7 @@ function turnBone(bone: Bone, yaw: number, pitch: number, amount: number) {
   bone.quaternion.copy(q1);
 }
 
-export function createHuman(scene: Object3D, clips: import("three").AnimationClip[], gender: "f" | "m", shadows: boolean, unique = false, lodScene?: Object3D) {
+export function createHuman(scene: Object3D, clips: import("three").AnimationClip[], gender: "f" | "m", shadows: boolean, unique = false, lodScene?: Object3D, dress: (m: Material) => Material = (m) => m) {
   const root = clone(scene) as Group;
   const owned: Material[] = [];
   root.traverse((o) => {
@@ -59,13 +60,14 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
   // The low-detail mesh shares the skeleton (same joint order), so it can be swapped in with no rebuild.
   let lodMesh = null as SkinnedMesh | null;
   lodScene?.traverse((o) => { if (!lodMesh && (o as SkinnedMesh).isSkinnedMesh) lodMesh = o as SkinnedMesh; });
-  const hiGeometry = body?.geometry, hiMaterial = body?.material;
+  if (body && !unique) body.material = dress(body.material as Material);
+  const hiGeometry = body?.geometry, hiMaterial = body?.material, lowMaterial = lodMesh && dress(lodMesh.material as Material);
   let lowNow = false;
   function setLod(low: boolean) {
     if (!body || !lodMesh || unique || low === lowNow) return;
     lowNow = low;
     body.geometry = low ? lodMesh.geometry : hiGeometry!;
-    body.material = low ? lodMesh.material : hiMaterial!;
+    body.material = low ? lowMaterial! : hiMaterial!;
   }
   let shown = 1;
   function fade(opacity: number) {
@@ -177,7 +179,7 @@ function holdPhone(root: Object3D) {
 }
 
 /** A rigged human with captured locomotion, gestures and a look-at. Add it inside a positioned group. */
-export function Human({ person, control, shadows = false, unique = false, hero = false }: { person: PersonId; control: RefObject<HumanControl>; shadows?: boolean; unique?: boolean; /** Load the sprint and action clips as well. */ hero?: boolean }) {
+export function Human({ person, control, shadows = false, unique = false, hero = false, outfit = 0 }: { person: PersonId; /** Other clothes, see OUTFITS. Not for `unique` characters. */ outfit?: number; control: RefObject<HumanControl>; shadows?: boolean; unique?: boolean; /** Load the sprint and action clips as well. */ hero?: boolean }) {
   const spec = PEOPLE[person];
   const model = useGLTF(spec.url);
   const lodModel = useGLTF(spec.lodUrl);
@@ -185,10 +187,10 @@ export function Human({ person, control, shadows = false, unique = false, hero =
   // Built in an effect (not useMemo) so React's development double-mount cannot dispose a mixer that is still in use.
   const [human, setHuman] = useState<ReturnType<typeof createHuman> | null>(null);
   useEffect(() => {
-    const h = createHuman(model.scene, anims.flatMap((a) => a.animations), spec.gender, shadows, unique, lodModel.scene);
+    const h = createHuman(model.scene, anims.flatMap((a) => a.animations), spec.gender, shadows, unique, lodModel.scene, (m) => dressed(m, person, outfit));
     setHuman(h);
     return () => { h.dispose(); setHuman(null); };
-  }, [model, lodModel, anims, spec.gender, shadows, unique]);
+  }, [model, lodModel, anims, spec.gender, shadows, unique, person, outfit]);
   useFrame((_, delta) => human?.update(Math.min(delta, .1), control.current ?? newControl()));
   return human ? <primitive object={human.root} /> : null;
 }

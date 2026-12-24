@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { MathUtils, type Group } from "three";
 import { isPhone } from "./quality";
 import { groundHeight, insideHall } from "./layout";
+import { canSee } from "./people-view";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { framedStop, isPortrait, TOUR, type TourEvent, robotRoute } from "./tour";
 import styles from "./world.module.css";
@@ -92,6 +93,8 @@ export function Guide() {
     const d2 = camera.position.distanceToSquared(group.position);
     c.lod = d2 > (phone.current ? 5 * 5 : 15 * 15);
     const close = d2 < 17 * 17;
+    c.hidden = !close && !canSee(camera, group.position.x, group.position.y, group.position.z);
+    group.visible = !c.hidden;
     if (close !== nearby) setNearby(close);
     // Behaviour: wave hello, then explain; look at the visitor throughout.
     c.speed = speed.current;

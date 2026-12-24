@@ -189,7 +189,7 @@ export const ROOMS: Room[] = [
     doors: [{ to: "dining", at: -8, w: 3 }, { to: "out", edge: "s", at: 10, w: 2.4, kind: "garden" }],
     pedestals: [{ object: "camera", at: [4, -6] }],
     exhibits: [{ kind: "screen", wall: "e", at: 0, w: 11, h: 6.2, y: 3.6, title: "SHOWREEL", caption: "Project screenshots" }],
-    props: [...[-3, 0, 3].flatMap((dz) => [-10, -7, -4, -1].map((dx): Prop => ({ m: "armchair", at: [dx, dz], r: -90, s: 0.9 }))), { m: "plant", at: [-1, -8] }, { m: "plant", at: [-1, 8] }, { m: "lamp", at: [-4, 0] }] },
+    props: [...[-3, 0, 3].flatMap((dz) => [-10, -7, -4, -1].map((dx): Prop => ({ m: "armchair", at: [dx, dz], r: 90, s: 0.9 }))), { m: "plant", at: [-1, -8] }, { m: "plant", at: [-1, 8] }, { m: "lamp", at: [-4, 0] }] },
   { id: "dining", name: "Dining Room", floor: 0, bounds: [24, -36, 48, -24], theme: "dining",
     doors: [{ to: "study", at: 8, w: 3 }, { to: "out", edge: "e", at: 0, w: 2.8, kind: "garden" }],
     props: [{ m: "table", at: [0, 0], r: 0, s: 2 }, ...[-3.6, -1.2, 1.2, 3.6].flatMap((dx): Prop[] => [{ m: "chair", at: [dx, -1.9], r: 180 }, { m: "chair", at: [dx, 1.9], r: 0 }]),

@@ -18,6 +18,7 @@ import { MISSION, mission, useMission } from "./mission";
 import { Fireworks, MissionBeacon } from "./mission-beacon";
 import { MissionHud } from "./mission-hud";
 import { Hosts } from "./people-hosts";
+import { IndoorPeople } from "./people-indoor-view";
 import { DriveHud, Joystick, leaveCar, MiniMap, RoomLabel, useDriving, ViewerProbe } from "./hud";
 import { Lighting } from "./lighting";
 import { HALL, PLACES, type Place } from "./layout";
@@ -98,7 +99,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       {bloom && tier === "high" && <Bloom />}
       <ViewerProbe />
       <PhotoCapture />
-      {entered && <><Hosts /><MissionBeacon paused={touring || shooting} /><HiddenStars paused={touring || shooting} /><WorkRings paused={touring || shooting} /><Fireworks /></>}
+      {entered && <><Hosts /><IndoorPeople /><MissionBeacon paused={touring || shooting} /><HiddenStars paused={touring || shooting} /><WorkRings paused={touring || shooting} /><Fireworks /></>}
       {entered && <Outdoors>
         <Stage delay={300}><City /></Stage>
         <Stage delay={1400}><Traffic /></Stage>

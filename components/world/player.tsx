@@ -302,11 +302,18 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     if (hero.left > 0 && !shooting && (hero.left -= delta) <= 0) relax();
     // However the sitting ended, step clear of the bench.
     if (seated.current && !hero.seat) { [b.x, b.z] = standSpot(seated.current); b.floor = b.y = groundHeight(b.x, b.z, b.floor); }
+    // Sitting down in the theatre turns the view to the screen.
+    if (!seated.current && hero.seat?.floor !== undefined) { yaw.current = hero.seat.facing + Math.PI; pitch.current = .06; }
     seated.current = hero.seat;
     if (hero.seat) { b.x = damp(b.x, hero.seat.x, 9, delta); b.z = damp(b.z, hero.seat.z, 9, delta); b.heading = dampAngle(b.heading, hero.seat.facing, 9, delta); b.vx = b.vz = b.speed = 0; }
     else if (shooting && third) b.heading = dampAngle(b.heading, r.yaw, 7, delta); // face the camera
     if (!hero.seat) stepBody(b, { dx: dir.x, dz: dir.z, top, run: sprint, jump }, delta, env, !third);
-    if (!hero.seat && Math.abs(b.y) < .5) [b.x, b.z] = resolvePosition(...giveWay(b.x, b.z), MOVE.outdoor.radius, b.floor);
+    if (!hero.seat) {
+      const [x, z] = giveWay(b.x, b.z, b.y);
+      // Outdoors the rooms' own collision does not apply, so it is always checked there.
+      if (Math.abs(b.y) < .5) [b.x, b.z] = resolvePosition(x, z, MOVE.outdoor.radius, b.floor);
+      else if (x !== b.x || z !== b.z) [b.x, b.z] = resolvePosition(x, z, MOVE.indoor.radius, b.floor);
+    }
     moving = b.speed > .15 || pending > .01;
     // Footstep-synced bob in first person (stride about 0.75 m); none for reduced motion.
     bob.current += b.speed * delta * (Math.PI * 2 / 0.75) * .5;

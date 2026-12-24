@@ -14,6 +14,22 @@ export const PEOPLE: Record<PersonId, PersonSpec> = {
   victor: { id: "victor", name: "Victor", gender: "m", url: base + "victor-v2.glb", lodUrl: base + "victor-lod-v2.glb" },
 };
 export const VISITOR_IDS: PersonId[] = ["maya", "omar", "elena", "victor"];
+/**
+ * Other clothes for the people about, painted in the shader so they cost no download. `tint` is the new colour;
+ * "neutral" recolours grey, brown and black cloth (shirts stay as they are), "warm" recolours a red or pink top.
+ */
+export type Outfit = { tint: string; cloth: "neutral" | "warm" };
+const neutral = (...tints: string[]): Outfit[] => tints.map((tint) => ({ tint, cloth: "neutral" }));
+const warm = (...tints: string[]): Outfit[] => tints.map((tint) => ({ tint, cloth: "warm" }));
+export const OUTFITS: Record<PersonId, Outfit[]> = {
+  aria: [], daniel: [],
+  maya: warm("#4c7a7e", "#ddd6c8", "#b5894a", "#5f5678"),
+  elena: neutral("#33404f", "#6b3640", "#3d5a50", "#a8967c"),
+  omar: neutral("#2f3b4d", "#5e4836", "#4d5440", "#6f7276"),
+  victor: neutral("#2c3a50", "#75685a", "#565a60", "#3f5147"),
+};
+/** One of the people about: who, and which of their outfits (0 is the original). */
+export type Look = { person: PersonId; outfit: number };
 export const ANIMATION_URL: Record<Gender, string> = { f: base + "anim-female-v3.glb", m: base + "anim-male-v3.glb" };
 /** Extra clips only the visitor's avatar needs: a full sprint and the action menu. */
 export const HERO_ANIMATION_URL = base + "anim-hero-v3.glb";

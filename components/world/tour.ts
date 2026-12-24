@@ -70,6 +70,11 @@ export function framedStop(step: number, portrait: boolean): { view: Place; robo
   if (!portrait || !narrow) return { view, robot };
   return { view: { ...view, position: narrow.view ?? view.position }, robot: narrow.robot ?? robot };
 }
+/** Every tour camera spot with where ARIA stands, for both screen shapes. */
+export const tourViews = () => TOUR.flatMap((_, i) => [false, true].map((portrait) => {
+  const { view, robot } = framedStop(i, portrait);
+  return { view: view.position, robot, upper: view.upper, floor: view.floor };
+}));
 export const isPortrait = () => window.innerWidth < window.innerHeight;
 
 export type TourEvent = { step: number | null };

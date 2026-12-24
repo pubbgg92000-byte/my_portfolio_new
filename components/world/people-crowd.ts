@@ -1,7 +1,7 @@
 // Pure crowd behaviour for the visitors: where they may stand, where they go and what they do there.
 // No three.js and no React, so tests/people.spec.ts can simulate ten minutes in a few seconds.
 import { AVENUE, BENCH_SPOTS, MAKER_STREET, PLAZA, PROJECT_SLOTS, RING, resolvePosition, SHOPS, shopSpot } from "./layout";
-import { VISITOR_IDS, type HumanGesture, type PersonId } from "./people-assets";
+import { OUTFITS, VISITOR_IDS, type HumanGesture, type Look, type PersonId } from "./people-assets";
 
 export type Pt = [number, number];
 export type Segment = [Pt, Pt];
@@ -10,6 +10,8 @@ export const AGENT_RADIUS = .3;
 export const MIN_GAP = .55;
 /** Tour views keep this half-width clear between the camera and ARIA. */
 export const CORRIDOR = 2.5;
+/** Rooms are narrower than the plaza, so people there may stand closer to the shot, but never in it. */
+export const INDOOR_CORRIDOR = 1;
 /** The avenue crossing (see env-roads): visitors cross the carriageway only here. */
 export const ZEBRA = { x: 0, z: 101.8, halfWidth: 5, depth: 3.4 } as const;
 /** Pavement edges along the avenue: between the kerb (x 7.2) and the street benches (x 11.4). */
@@ -69,7 +71,11 @@ export type Site = {
   /** Starting places: [share up to this value, random point]. */
   spawn: [number, (r: () => number) => Pt][];
   /** Somewhere across the street, for a visitor who wants to change sides. */
-  cross: (a: { x: number; z: number }, r: () => number) => Pt;
+  cross?: (a: { x: number; z: number }, r: () => number) => Pt;
+  /** Rooms of the mansion: the floor height (m). People there mostly look at the work, take their time and never run. */
+  indoor?: { floor: number };
+  /** Who is here. Cycles through everybody unless given. */
+  cast?: Look[];
 };
 const PLAZA_SITE: Site = {
   inZone, looks: LOOK_SPOTS, chats: CHAT_SPOTS, benches: true,
@@ -109,11 +115,12 @@ export function walkable(w: World, x: number, z: number, own = -2, radius = AGEN
   const mine = BLOCKS.find((b) => b.bench === own);
   const onOwn = !!mine && Math.abs(x - mine.x) < mine.hx + radius && Math.abs(z - mine.z) < mine.hz + radius;
   if (!onOwn) {
-    const [rx, rz] = resolvePosition(x, z, radius, 0);
+    const [rx, rz] = resolvePosition(x, z, radius, w.site?.indoor?.floor ?? 0);
     if (Math.abs(rx - x) > .002 || Math.abs(rz - z) > .002) return false;
   }
   for (const b of BLOCKS) if (b.bench !== own && Math.abs(x - b.x) < b.hx + radius && Math.abs(z - b.z) < b.hz + radius) return false;
-  for (const s of w.corridors) if (distToSegment(x, z, s) < CORRIDOR + .2) return false;
+  const keep = w.site?.indoor ? INDOOR_CORRIDOR : CORRIDOR;
+  for (const s of w.corridors) if (distToSegment(x, z, s) < keep + .2) return false;
   return true;
 }
 function clearLine(w: World, a: Pt, b: Pt, own = -2) {
@@ -127,8 +134,9 @@ export type Graph = { nodes: Pt[]; links: number[][] };
 export function buildGraph(w: World): Graph {
   const nodes = (w.site ?? PLAZA_SITE).nodes.filter(([x, z]) => walkable(w, x, z));
   const links = nodes.map(() => [] as number[]);
+  const reach = w.site?.indoor ? 9 : 26;
   for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
-    if (Math.hypot(nodes[i][0] - nodes[j][0], nodes[i][1] - nodes[j][1]) < 26 && clearLine(w, nodes[i], nodes[j])) { links[i].push(j); links[j].push(i); }
+    if (Math.hypot(nodes[i][0] - nodes[j][0], nodes[i][1] - nodes[j][1]) < reach && clearLine(w, nodes[i], nodes[j])) { links[i].push(j); links[j].push(i); }
   }
   return { nodes, links };
 }
@@ -167,7 +175,7 @@ export function ownBench(a: { x: number; z: number; arrival: { bench: number } }
 export type AgentState = "walk" | "look" | "chat" | "sit" | "wave" | "wait";
 type Arrival = { kind: "look" | "chat" | "sit" | "none"; face: number; look: LookSpot["look"] | null; bench: number; pt: Pt };
 export type Agent = {
-  id: number; person: PersonId; x: number; z: number; heading: number; speed: number; pref: number;
+  id: number; person: PersonId; /** Which of their outfits; 0 is the original. */ outfit: number; /** Floor height (m). */ floor: number; x: number; z: number; heading: number; speed: number; pref: number;
   state: AgentState; timer: number; path: Pt[]; arrival: Arrival; look: { x: number; y: number; z: number } | null;
   gesture: HumanGesture; sit: boolean; partner: number; waveCool: number; faceTo: number;
   /** True while stepping onto a bench seat. */ seating: boolean;
@@ -196,11 +204,21 @@ export function createCrowd(count: number, seed: number, corridors: Segment[] = 
       const p = site.spawn.find(([w]) => u < w)![1](rng);
       if (walkable(world, p[0], p[1]) && crowd.agents.every((a) => Math.hypot(a.x - p[0], a.z - p[1]) > 2.5)) { spot = p; break; }
     }
+    const person = VISITOR_IDS[i % VISITOR_IDS.length];
+    const look = site.cast?.[i % site.cast.length] ?? { person, outfit: Math.floor(i / VISITOR_IDS.length) % (OUTFITS[person].length + 1) };
     crowd.agents.push({
-      id: i, person: VISITOR_IDS[i % VISITOR_IDS.length], x: spot[0], z: spot[1], heading: rng() * Math.PI * 2 - Math.PI, speed: 0,
+      id: i, ...look, floor: site.indoor?.floor ?? 0, x: spot[0], z: spot[1], heading: rng() * Math.PI * 2 - Math.PI, speed: 0,
       pref: 1 + rng() * .35, state: "wait", timer: .2 + rng() * 3, path: [], arrival: { kind: "none", face: 0, look: null, bench: -1, pt: spot },
       look: null, gesture: "none", sit: false, partner: -1, waveCool: rng() * 30, faceTo: 0, seating: false, sx: spot[0], sz: spot[1], sT: 0,
     });
+  }
+  // Indoors everybody is already looking at something when the visitor walks in.
+  const looks = site.indoor ? site.looks.filter((s) => walkable(world, s.x, s.z)) : [];
+  if (looks.length) for (const a of crowd.agents) {
+    const s = looks[Math.floor((a.id + .5) * looks.length / count)];
+    if (crowd.agents.some((o) => o.id < a.id && Math.hypot(o.x - s.x, o.z - s.z) < 1.2)) continue;
+    a.x = a.sx = s.x; a.z = a.sz = s.z; a.heading = a.faceTo = Math.atan2(s.look.x - s.x, s.look.z - s.z);
+    a.state = "look"; a.look = s.look; a.timer = 6 + a.timer * 8; a.arrival = { kind: "look", face: a.heading, look: s.look, bench: -1, pt: [s.x, s.z] };
   }
   return crowd;
 }
@@ -211,7 +229,7 @@ function go(c: Crowd, a: Agent, to: Pt, arrival: Partial<Arrival>, own = -2) {
   a.path = path; a.seating = false;
   a.arrival = { kind: "none", face: a.heading, look: null, bench: -1, pt: to, ...arrival };
   a.state = "walk"; a.sx = a.x; a.sz = a.z; a.sT = 0;
-  a.pref = c.rng() < .1 ? 2.9 : 1 + c.rng() * .4;
+  a.pref = c.site.indoor ? .85 + c.rng() * .3 : c.rng() < .1 ? 2.9 : 1 + c.rng() * .4;
   return true;
 }
 
@@ -219,13 +237,13 @@ function go(c: Crowd, a: Agent, to: Pt, arrival: Partial<Arrival>, own = -2) {
 export function pickNext(c: Crowd, a: Agent) {
   a.gesture = "none"; a.sit = false; a.look = null; a.seating = false;
   if (a.partner >= 0) { const p = c.agents[a.partner]; if (p?.partner === a.id) p.partner = -1; a.partner = -1; }
-  const r = c.rng();
+  const r = c.rng(), looking = c.site.indoor ? .66 : .3;
   for (let attempt = 0; attempt < 8; attempt++) {
-    if (r < .3 && attempt < 6) {
+    if (r < looking && attempt < 6) {
       const s = c.site.looks[Math.floor(c.rng() * c.site.looks.length)];
       const taken = c.agents.some((o) => o !== a && Math.hypot(o.arrival.pt[0] - s.x, o.arrival.pt[1] - s.z) < 1.5);
       if (!taken && go(c, a, [s.x, s.z], { kind: "look", look: s.look, face: Math.atan2(s.look.x - s.x, s.look.z - s.z) })) return;
-    } else if (r < .45) {
+    } else if (r < looking + .15) {
       const free = c.agents.filter((o) => o !== a && o.partner < 0 && (o.state === "walk" || o.state === "wait") && o.arrival.kind !== "chat" && !o.seating);
       const spot = c.site.chats[Math.floor(c.rng() * c.site.chats.length)];
       const other = free[Math.floor(c.rng() * free.length)];
@@ -244,10 +262,12 @@ export function pickNext(c: Crowd, a: Agent) {
         const front: Pt = [b.x + Math.sin(b.facing) * 2, b.z + Math.cos(b.facing) * 2];
         if (go(c, a, front, { kind: "sit", bench: i, face: b.facing, pt: [b.x, b.z] })) return;
       }
-    } else if (r < .7) {
+    } else if (r < .7 && c.site.cross) {
       // Change sides; on the avenue the only way over is the zebra.
       if (go(c, a, c.site.cross(a, c.rng), {})) return;
     }
+    // Indoors, try the next exhibit before settling for a stroll.
+    if (c.site.indoor && r < looking && attempt < 5) continue;
     const n = c.graph.nodes[Math.floor(c.rng() * c.graph.nodes.length)];
     const to: Pt = [n[0] + (c.rng() - .5) * 3, n[1] + (c.rng() - .5) * 3];
     if (walkable(c.world, ...to) && go(c, a, to, {})) return;
@@ -258,7 +278,11 @@ export function pickNext(c: Crowd, a: Agent) {
 function arrive(c: Crowd, a: Agent) {
   const { kind, face, look, bench } = a.arrival;
   a.faceTo = face;
-  if (kind === "look") { a.state = "look"; a.timer = 4 + c.rng() * 6; a.look = look; a.gesture = c.rng() < .3 ? "talk" : "none"; }
+  if (kind === "look") {
+    a.state = "look"; a.look = look;
+    if (c.site.indoor) a.timer = 18 + c.rng() * 26;
+    else { a.timer = 4 + c.rng() * 6; a.gesture = c.rng() < .3 ? "talk" : "none"; }
+  }
   else if (kind === "chat") { a.state = "wait"; a.timer = 25; }
   else if (kind === "sit") {
     const b = BENCHES[bench];
@@ -270,6 +294,8 @@ export function stepCrowd(c: Crowd, rawDt: number, player: PlayerInfo = null, ca
   const dt = Math.min(rawDt, .1);
   c.time += dt;
   const { agents, world, rng } = c;
+  // People looking at the work indoors only turn to the visitor when they come right up to them.
+  const notice = c.site.indoor ? 1.8 : 6;
   for (const a of agents) {
     a.waveCool -= dt;
     const dp = player ? Math.hypot(player.x - a.x, player.z - a.z) : Infinity;
@@ -304,7 +330,7 @@ export function stepCrowd(c: Crowd, rawDt: number, player: PlayerInfo = null, ca
       a.timer -= dt;
       if (a.state !== "sit") {
         dir = a.faceTo;
-        if (player && dp < 6 && a.state !== "chat") { dir = Math.atan2(player.x - a.x, player.z - a.z); a.look = { x: player.x, y: player.y ?? 1.7, z: player.z }; }
+        if (player && dp < notice && a.state !== "chat") { dir = Math.atan2(player.x - a.x, player.z - a.z); a.look = { x: player.x, y: player.y ?? 1.7, z: player.z }; }
       }
       if (a.state === "wait" && a.arrival.kind === "chat" && a.partner >= 0) {
         const p = agents[a.partner];
@@ -314,7 +340,7 @@ export function stepCrowd(c: Crowd, rawDt: number, player: PlayerInfo = null, ca
       }
       if (a.state === "chat") {
         const p = agents[a.partner];
-        if (p) { a.faceTo = Math.atan2(p.x - a.x, p.z - a.z); a.look = { x: p.x, y: 1.6, z: p.z }; }
+        if (p) { a.faceTo = Math.atan2(p.x - a.x, p.z - a.z); a.look = { x: p.x, y: a.floor + 1.6, z: p.z }; }
         a.gesture = Math.floor((c.time + a.id * 2.3) / 3.1) % 2 ? "talk" : "none";
       }
       if (a.state === "sit") { a.heading = a.faceTo; a.speed = 0; }
@@ -404,7 +430,7 @@ export function stepCrowd(c: Crowd, rawDt: number, player: PlayerInfo = null, ca
   }
 }
 
-/** Segments from each tour camera spot to ARIA, to keep visitors out of the shot. */
-export function corridorsFor(stops: { view: Pt; robot: Pt; upper?: boolean }[]): Segment[] {
-  return stops.filter((s) => !s.upper).map((s) => [s.view, s.robot] as Segment);
+/** Segments from each tour camera spot to ARIA, to keep visitors out of the shot. Give a floor height for the rooms on that floor. */
+export function corridorsFor(stops: { view: Pt; robot: Pt; upper?: boolean; floor?: number }[], floor?: number): Segment[] {
+  return stops.filter((s) => floor === undefined ? !s.upper : s.floor === floor).map((s) => [s.view, s.robot] as Segment);
 }

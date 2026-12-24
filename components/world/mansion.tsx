@@ -15,7 +15,7 @@ import { ANCHORS, DOORS, FRAMES, PLACED, SHADES, mountSet, roomAt, type Frame, t
 import { buildExterior, faceInView, splitByFace, TITLE } from "./mansion-exterior-geo";
 import { Pedestals } from "./mansion-pedestals";
 import { buildLabelSheet, labelItemsFor } from "./mansion-labels";
-import { setMansionState } from "./mansion-state";
+import { roomsDrawn, setMansionState } from "./mansion-state";
 import { disposeMansionMaterials, getMansionMaterials, mansionFill } from "./mansion-materials";
 import { EntranceDoors } from "./entrance-doors";
 import { buildRoomGeometry, type RoomGeo } from "./mansion-room-geo";
@@ -326,6 +326,7 @@ export function Mansion() {
         if (Math.hypot(x - wx, z - wz) < 36) for (const id of mountSet(d.room)) set.add(id);
       }
     }
+    roomsDrawn.ids = set;
     const next = [...set].sort().join(",");
     if (next !== key.current) { key.current = next; setIds([...set].sort()); }
   });

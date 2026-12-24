@@ -8,7 +8,7 @@ import { Batch } from "./batch";
 import { contactShade } from "./contact-shadow";
 import { type Agent, BENCHES, corridorsFor, createCrowd, type Hazard, MAKER_SITE, stepCrowd } from "./people-crowd";
 import { crowdNow, hero, seatsTaken } from "./hero-actions";
-import { framedStop, TOUR } from "./tour";
+import { tourViews } from "./tour";
 import { isPhone } from "./quality";
 import { playerState } from "./player-state";
 import { driveState } from "./drive-state";
@@ -18,14 +18,6 @@ let phone: boolean | undefined;
 const PHONE = () => (phone ??= isPhone());
 /** About 12 visitors on desktop, fewer on small screens. */
 const countForScreen = () => typeof window === "undefined" ? 0 : window.innerWidth < 700 ? 5 : 12;
-
-function corridors() {
-  const stops = TOUR.flatMap((_, i) => [false, true].map((portrait) => {
-    const { view, robot } = framedStop(i, portrait);
-    return { view: view.position, robot, upper: view.upper };
-  }));
-  return corridorsFor(stops);
-}
 
 function Visitor({ agent }: { agent: Agent }) {
   const root = useRef<Group>(null);
@@ -46,7 +38,7 @@ function Visitor({ agent }: { agent: Agent }) {
     g.rotation.y = agent.heading;
     c.speed = agent.speed; c.gesture = agent.gesture; c.sit = agent.sit; c.look = agent.look;
   });
-  return <group ref={root}><Suspense fallback={null}><Human person={agent.person} control={control} shadows /></Suspense></group>;
+  return <group ref={root}><Suspense fallback={null}><Human person={agent.person} outfit={agent.outfit} control={control} shadows /></Suspense></group>;
 }
 
 /** Park benches the visitors sit on. */
@@ -66,20 +58,21 @@ function Benches() {
 const shade = contactShade();
 const matrix = new Matrix4();
 /** A soft patch under every visitor, in one draw call: real shadows stop 10 m from the camera. */
-function CrowdShades({ agents }: { agents: Agent[] }) {
+export function CrowdShades({ agents }: { agents: Agent[] }) {
   const mesh = useRef<InstancedMesh>(null);
   useFrame(() => {
     const m = mesh.current;
     if (!m) return;
-    agents.forEach((a, i) => m.setMatrixAt(i, matrix.makeScale(.8, 1, .8).setPosition(a.x, .035, a.z)));
+    agents.forEach((a, i) => m.setMatrixAt(i, matrix.makeScale(.8, 1, .8).setPosition(a.x, a.floor + .035, a.z)));
     m.instanceMatrix.needsUpdate = true;
   });
   return <instancedMesh ref={mesh} args={[shade.geometry, shade.material, agents.length]} frustumCulled={false} dispose={null} />;
 }
 
-const crowds = new Set<Agent[]>();
+type Standing = { x: number; z: number; floor?: number };
+const crowds = new Set<readonly Standing[]>();
 /** Tells the visitor's avatar who is about, so it does not run through them. */
-function useSharedCrowd(agents: Agent[] | undefined) {
+export function useSharedCrowd(agents: readonly Standing[] | undefined) {
   useEffect(() => {
     if (!agents) return;
     const share = () => { crowdNow.people = [...crowds].flat(); };
@@ -111,7 +104,7 @@ export function Shoppers() {
 export function Visitors() {
   const crowd = useMemo(() => {
     const n = countForScreen();
-    return n ? createCrowd(n, 2026, corridors()) : null;
+    return n ? createCrowd(n, 2026, corridorsFor(tourViews())) : null;
   }, []);
   useSharedCrowd(crowd?.agents);
   const info = useRef({ x: 0, z: 0, y: 1.6 });
