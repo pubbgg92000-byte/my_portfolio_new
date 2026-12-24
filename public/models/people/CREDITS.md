@@ -2,12 +2,12 @@
 
 ## Characters and motion
 
-- Files: `aria-v1.glb`, `maya-v1.glb`, `elena-v1.glb`, `daniel-v1.glb`, `omar-v1.glb`, `victor-v1.glb`, `anim-female-v2.glb`, `anim-male-v2.glb`
+- Files: `aria-v1.glb`, `maya-v1.glb`, `elena-v1.glb`, `daniel-v1.glb`, `omar-v1.glb`, `victor-v1.glb`, `anim-female-v3.glb`, `anim-male-v3.glb`, `anim-hero-v3.glb`
 - Source: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) by Microsoft, MIT licence ([licence text](LICENSE-rocketbox.txt)).
 - Characters: `Business_Female_01` (ARIA), `Female_Adult_01` (Maya), `Business_Female_03` (Elena), `Business_Male_01` (Daniel), `Male_Adult_03` (Omar), `Business_Male_03` (Victor). Non-facial FBX meshes with the body, head and hair-opacity textures.
-- Motion: the library's motion-captured clips `idle_neutral_01`, `idle_look_around_01`, `walk_neutral_01`, `run_neutral`, `gestic_talk_neutral_01`, `wave_01`, `sit_chair_breathe_01` and `gestic_presentation_left_01`, female (`f_`) and male (`m_`) sets, root motion removed.
+- Motion: the library's motion-captured clips `idle_neutral_01`, `idle_look_around_01`, `walk_neutral_01`, `run_neutral`, `gestic_talk_neutral_01`, `wave_01`, `sit_chair_breathe_01` and `gestic_presentation_left_01`, female (`f_`) and male (`m_`) sets. The visitor's avatar also has `m_run_fast_01`, `m_claphands_01`, the first 140 frames of `m_cheer_04` and the first 420 frames of `m_cell_phone_textmessage`.
 - Changes: converted with Blender and glTF Transform. Textures resized to 1024 px WebP; materials rebuilt as glTF PBR with the normal map; hair and lashes use alpha test. Scale and non-pelvis translation tracks were removed and the rest resampled. Nothing else was altered.
-- Ground speeds measured from the clips (pelvis travel): female walk 1.21 m/s, run 3.16 m/s; male walk 1.01 m/s, run 3.07 m/s.
+- Ground speeds measured from the clips (pelvis travel): female walk 1.21 m/s, run 3.16 m/s; male walk 1.01 m/s, run 3.07 m/s, sprint 5.84 m/s.
 
 ## Pip and Saffron (cats)
 
@@ -16,4 +16,7 @@
 ## Version 2 files (draw-call optimisation)
 
 `<person>-v2.glb` joins body, head and hair into one mesh with one material: the three colour maps and the two normal maps are packed into one 2048 px WebP atlas (tile 1024), hair and lashes stay alpha-keyed through the atlas alpha. `<person>-lod-v2.glb` is the same skeleton and atlas at 512 px per tile with the mesh simplified to about 3,000 triangles (meshoptimizer), shown beyond 15 m. `pip-v2.glb` and `saffron-v2.glb` merge the 19 cat meshes into two (fur with its texture, and one vertex-coloured mesh for eyes, nose, ears, whiskers and mouth). The v1 files were removed. Build script: assets are produced with @gltf-transform and sharp from the Rocketbox conversions.
-Animation notes: the Sit clip drops the hips by 0.31 m in code, because the capture stored hip height on the armature object, which the export removes. Walk and run cycles share one phase; the male run starts on the opposite foot (offset 0.5).
+
+## Version 3 clips (corrected poses)
+
+Each Rocketbox clip file has its own rest pose. The first conversion ignored that, which bent the knees backwards. `scripts/blender/people-anim.py` reads every pose relative to its parent bone and keys it again on one skeleton. It keeps the hip height and body lean, removes only the forward travel, and starts every walk, run and sprint cycle at the left heel strike, so the gaits blend in step. `scripts/slim-people-anim.mjs` then compresses the result. Run `tests/people.spec.ts` after any change: it checks the knees and feet.

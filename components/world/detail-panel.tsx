@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { useState } from "react";
 import { experiments, projects } from "@/content/projects/projects";
 import { profile, profileEmailUrl } from "@/content/profile";
 import { Guestbook } from "./guestbook";
@@ -35,11 +36,12 @@ function ProjectChips({ slugs, empty }: { slugs: string[]; empty: string }) {
 function ProjectCase({ slug }: { slug: string }) {
   const project = projects.find((p) => p.slug === slug);
   if (!project) return null;
-  const doneList = [...(project.detail?.responsibilities ?? []), ...(project.contributions ?? [])];
+  // Both lists describe the same work: one is enough here, the case study has everything.
+  const doneList = project.detail?.responsibilities ?? project.contributions ?? [];
   return (
     <article className={styles.detail}>
       {project.image ? <Image src={project.image.src} alt={project.image.alt} width={960} height={540} sizes="(max-width: 760px) 100vw, 860px" priority /> : null}
-      <small>{project.category} · {project.year} · {project.status}{project.role ? ` · ${project.role}` : ""}</small>
+      <small>{project.category} · {project.year} · {project.status}</small>
       <h2>{project.title}</h2>
       <p className={styles.lead}>{project.summary}</p>
       {project.detail?.intro ? <><h3>Overview</h3><p>{project.detail.intro}</p></> : null}
@@ -141,6 +143,13 @@ function Experiment({ slug }: { slug: string }) {
   );
 }
 
+/** Mail links do nothing for people who read mail in the browser. */
+function CopyEmail() {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => { try { await navigator.clipboard.writeText(profile.email); setCopied(true); } catch { /* the address is on screen to select by hand */ } };
+  return <button type="button" className={styles.copy} onClick={copy}><span role="status">{copied ? "Email copied" : "Copy email"}</span></button>;
+}
+
 function Contact() {
   return (
     <article className={styles.detail}>
@@ -150,6 +159,7 @@ function Contact() {
       <p>{profile.summary}</p>
       <div className={styles.detailLinks}>
         <a href={profileEmailUrl}>{profile.email}</a>
+        <CopyEmail />
         <a href={profile.resumeUrl} download>Download résumé</a>
         <a href={profile.socials.github} target="_blank" rel="noreferrer">GitHub</a>
         <a href={profile.socials.linkedin} target="_blank" rel="noreferrer">LinkedIn</a>

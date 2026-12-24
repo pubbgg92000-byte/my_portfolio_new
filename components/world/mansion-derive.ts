@@ -278,7 +278,11 @@ const FOOT: Partial<Record<Prop["m"], [number, number]>> = {
   sofa: [2.1, 0.95], armchair: [0.95, 0.95], table: [3.5, 1.5], shelf: [1.6, 0.55], console: [1.5, 0.5], clock: [0.7, 0.5], bed: [2.2, 2.6],
   cabinet: [1.3, 0.6], bookcase: [3, 0.6], plant: [0.7, 0.7], plant2: [0.7, 0.7], nightstand: [0.55, 0.5],
 };
+/** Size on the floor (m) of pieces that need no collider, for their contact shadow. */
+const SMALL_FOOT: Partial<Record<Prop["m"], [number, number]>> = { coffee: [1.15, .65], ottoman: [.75, .75], chair: [.5, .5] };
 const PLACED: Placed[] = [];
+/** Soft shadow under everything that stands on a floor: centre, size and turn. */
+const SHADES: { room: string; x: number; y: number; z: number; w: number; d: number; rotY: number }[] = [];
 const FURNITURE: { floor: number; box: Box }[] = [];
 const hang = (m: Prop["m"]) => "hang" in PROPS[m];
 for (const r of ROOMS) {
@@ -287,6 +291,8 @@ for (const r of ROOMS) {
     const x = cx + p.at[0], z = cz + p.at[1];
     const placed: Placed = { room: r.id, floor: r.floor, m: p.m, x, y: p.y ?? 0, z, rotY: ((p.r ?? 0) * Math.PI) / 180, scale: p.s ?? 1 };
     PLACED.push(placed);
+    const shade = FOOT[p.m] ?? SMALL_FOOT[p.m];
+    if (shade && !p.y && !hang(p.m)) SHADES.push({ room: r.id, x, y: floorY(r.floor), z, w: shade[0] * placed.scale, d: shade[1] * placed.scale, rotY: placed.rotY });
     const fp = FOOT[p.m];
     if (!fp || p.y || hang(p.m)) continue;
     let [w, d] = [fp[0] * placed.scale, fp[1] * placed.scale];
@@ -296,6 +302,7 @@ for (const r of ROOMS) {
 }
 const PEDESTALS = ROOMS.flatMap((r) => (r.pedestals ?? []).map((p) => {
   const [cx, cz] = centre(r);
+  SHADES.push({ room: r.id, x: cx + p.at[0], y: floorY(r.floor), z: cz + p.at[1], w: .95, d: .95, rotY: 0 });
   return { room: r.id, floor: r.floor, object: p.object, x: cx + p.at[0], y: floorY(r.floor), z: cz + p.at[1] };
 }));
 for (const p of PEDESTALS) FURNITURE.push({ floor: p.floor, box: box(p.x - .5, p.z - .5, p.x + .5, p.z + .5) });
@@ -399,7 +406,7 @@ function inside(r: Room, x: number, z: number, pad = 0) {
 const outline = ROOMS.filter((r) => !(r.open && !r.parent) && r.floor === 0).map((r) => r.bounds);
 const MANSION_OUTLINE = ROOMS.filter(isReal).map((r) => ({ id: r.id, name: r.name, floor: r.floor, bounds: r.bounds }));
 
-  return { room, roomById, isReal, covers, centre, ceilingY, WALLS, DOORS, problems, FRAMES, RAILS, PLACED, PEDESTALS, FURNITURE, COLLIDERS, rampHeight, floorsAt, FOOTPRINT, roomAt, LINKS, mountSet, ANCHORS, DOOR_SIGNS, inside, outline, MANSION_OUTLINE };
+  return { room, roomById, isReal, covers, centre, ceilingY, WALLS, DOORS, problems, FRAMES, RAILS, PLACED, SHADES, PEDESTALS, FURNITURE, COLLIDERS, rampHeight, floorsAt, FOOTPRINT, roomAt, LINKS, mountSet, ANCHORS, DOOR_SIGNS, inside, outline, MANSION_OUTLINE };
 }
 
 const D = derive(ROOMS_REG, STAIRS_REG);
@@ -415,6 +422,7 @@ export const problems = D.problems;
 export const FRAMES = D.FRAMES;
 export const RAILS = D.RAILS;
 export const PLACED = D.PLACED;
+export const SHADES = D.SHADES;
 export const PEDESTALS = D.PEDESTALS;
 export const FURNITURE = D.FURNITURE;
 export const COLLIDERS = D.COLLIDERS;

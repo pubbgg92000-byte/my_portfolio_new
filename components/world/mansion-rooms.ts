@@ -7,7 +7,7 @@
  * `floor` is 0, 1 or 2 (storey height 7 m); `storeys: 2` makes a double-height room.
  *
  * ADD A ROOM
- *   Copy the "empty-e1" entry, give it a new `id`, `name`, `floor` and `bounds`. Bounds must touch
+ *   Copy the "empty-e2" entry, give it a new `id`, `name`, `floor` and `bounds`. Bounds must touch
  *   a neighbour on one side (shared edge) and must not overlap other rooms on the same floor.
  *   List `doors: [{ to: "other-room-id" }]` for each neighbour you want a doorway to (at the middle of the
  *   shared wall; `at` shifts it along the wall, `w` sets the width). Use `{ to: "out", edge: "n" }` for an
@@ -231,7 +231,7 @@ export const ROOMS: Room[] = [
   { id: "empty-w1", name: "Future Gallery W1", floor: 1, bounds: [-48, -36, -24, -24], theme: "empty", empty: true, doors: [{ to: "empty-w2", at: -6, w: 2.4 }], exhibits: [emptyBoard("Future gallery W1", 8)] },
   { id: "empty-w2", name: "Future Gallery W2", floor: 1, bounds: [-48, -50, -24, -36], theme: "empty", empty: true, exhibits: [emptyBoard("Future gallery W2", 8)] },
   { id: "suite-3", name: "Guest Suite III", floor: 1, bounds: [12, -16, 24, -6], theme: "bedroom",
-    doors: [{ to: "experiments", w: 2.4 }, { to: "empty-e0", w: 2.4 }],
+    doors: [{ to: "experiments", w: 2.4 }, { to: "apps", w: 2.4 }],
     props: [{ m: "bed", at: [2, -3], r: 0 }, { m: "nightstand", at: [5, -4.6] }, { m: "nightstand", at: [-4.2, -4.6] }, { m: "armchair", at: [-3.6, 2.4], r: 160 }, { m: "plant", at: [5, 3.8] }, { m: "lamp", at: [0, 0] }] },
   { id: "experiments", name: "Experiments Gallery", floor: 1, bounds: [12, -42, 24, -16], theme: "gallery",
     pedestals: [{ object: "gamepad", at: [-2.4, 6] }],
@@ -240,8 +240,14 @@ export const ROOMS: Room[] = [
   { id: "ai-tools", name: "AI Tools Room", floor: 1, bounds: [12, -50, 24, -42], theme: "salon",
     exhibits: ["iopaint-bulk", "auto-job-search-apply", "fit-ai-pro"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "n", at: -4.2 + i * 4.2, w: 3.6, h: 2.3 })),
     props: [{ m: "ottoman", at: [0, 0] }, { m: "plant", at: [-4.6, 2.6] }] },
-  { id: "empty-e0", name: "Future Gallery E0", floor: 1, bounds: [24, -24, 48, -6], theme: "empty", empty: true, doors: [{ to: "empty-e1", w: 2.4 }], exhibits: [emptyBoard("Future gallery E0", -8)] },
-  { id: "empty-e1", name: "Future Gallery E1", floor: 1, bounds: [24, -36, 48, -24], theme: "empty", empty: true, doors: [{ to: "empty-e2", at: 6, w: 2.4 }], exhibits: [emptyBoard("Future gallery E1", -8)] },
+  { id: "apps", name: "Apps & AI Gallery", floor: 1, bounds: [24, -24, 48, -6], theme: "gallery", doors: [{ to: "products", w: 2.4 }],
+    exhibits: [...["snowdesk", "openflow", "mood-clock"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "s", at: -7.5 + i * 7.5, w: 4 })),
+      ...["interview-coach", "jobforge", "stock-intelligence"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "e", at: -5.6 + i * 5.6, w: 4 }))],
+    props: [{ m: "sofa", at: [0, 0], r: 0 }, { m: "coffee", at: [0, -2.2] }, { m: "chandelier", at: [-6, 0] }, { m: "chandelier", at: [6, 0] }, { m: "plant", at: [-10.6, 7.6] }, { m: "plant", at: [10.6, 7.6] }, { m: "plant", at: [10.6, -7.6] }] },
+  { id: "products", name: "Products Gallery", floor: 1, bounds: [24, -36, 48, -24], theme: "gallery", doors: [{ to: "empty-e2", at: 6, w: 2.4 }],
+    exhibits: [...["nexadesk", "restaurant-os", "studioflow"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "n", at: -8 + i * 5.2, w: 4 })),
+      ...["eden-nursery", "codes-locker"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "e", at: -2.6 + i * 5.2, w: 4 }))],
+    props: [{ m: "sofa", at: [-3, 1], r: 0 }, { m: "chandelier", at: [0, 0] }, { m: "plant", at: [-10.6, 4.6] }, { m: "plant", at: [10.6, 4.6] }] },
   { id: "empty-e2", name: "Future Gallery E2", floor: 1, bounds: [24, -50, 48, -36], theme: "empty", empty: true, exhibits: [emptyBoard("Future gallery E2", -8)] },
 
   /* ------------------------------- second floor ----------------------------- */

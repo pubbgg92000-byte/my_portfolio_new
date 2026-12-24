@@ -111,15 +111,6 @@ const personJsonLd = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <head>
-        <link
-          rel="preload"
-          as="image"
-          href="/images/robot-frames/frame_000000.webp"
-          type="image/webp"
-          fetchPriority="high"
-        />
-      </head>
       <body suppressHydrationWarning className={`${geist.variable} ${inter.variable} ${mono.variable}`}>
         <script
           type="application/ld+json"

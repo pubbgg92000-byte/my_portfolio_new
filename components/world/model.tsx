@@ -55,6 +55,8 @@ const MODEL_FIXES: Partial<Record<ModelName, { drop?: RegExp; groundY?: number; 
   island: { drop: /skybox/i, groundY: 0.2, box: { size: [61, 11, 61], centre: [0, 0, 0] } },
   museum: { drop: /^material$/, groundY: 0 },
   "fountain-sim": { drop: /^hShape$/ },
+  // Stray cubes far from the aircraft made it measure three times too long, so it came out small and hung in the air.
+  plane: { drop: /^pCube12_/, groundY: -.01 }, // wheels, not the propeller blur that reaches lower
 };
 
 /** Bounds are measured once per source scene; skinned meshes make this expensive. */

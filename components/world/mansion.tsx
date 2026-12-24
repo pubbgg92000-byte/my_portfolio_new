@@ -10,7 +10,8 @@ import {
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects/projects";
-import { ANCHORS, DOORS, FRAMES, PLACED, mountSet, roomAt, type Frame, type Placed } from "./mansion-derive";
+import { ContactShadows } from "./contact-shadow";
+import { ANCHORS, DOORS, FRAMES, PLACED, SHADES, mountSet, roomAt, type Frame, type Placed } from "./mansion-derive";
 import { buildExterior, faceInView, splitByFace, TITLE } from "./mansion-exterior-geo";
 import { Pedestals } from "./mansion-pedestals";
 import { buildLabelSheet, labelItemsFor } from "./mansion-labels";
@@ -328,6 +329,7 @@ export function Mansion() {
   });
   useDispose(() => { clearGeoCache(); disposeMansionMaterials(); }, []);
   const stable = useMemo(() => ids, [ids]);
+  const shades = useMemo(() => SHADES.filter((s) => ids.includes(s.room)), [ids]);
   return (
     <group>
       <Exterior />
@@ -335,6 +337,7 @@ export function Mansion() {
       {stable.map((id) => <RoomLabels key={id} id={id} />)}
       {stable.map((id) => <RoomArt key={id} id={id} />)}
       <Props ids={stable} />
+      <ContactShadows items={shades} />
       <Pedestals ids={stable} />
       <RoomLights ids={stable} />
     </group>

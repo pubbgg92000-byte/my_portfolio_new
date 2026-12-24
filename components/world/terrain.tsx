@@ -2,7 +2,7 @@
 
 import { Batch } from "./batch";
 import { useLayoutEffect, useMemo } from "react";
-import { BufferAttribute, SphereGeometry } from "three";
+import { BufferAttribute, RingGeometry, SphereGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Season } from "./climate";
 import { GrassField } from "./env-grass";
@@ -12,7 +12,7 @@ import { seasonStore } from "./env-state";
 import { TreeField, type TreeSpot } from "./env-trees";
 import { useWaterMaterial } from "./env-water";
 import { Near, Model } from "./model";
-import { BEACH_RADIUS, CIRCLE_OBSTACLES, ISLAND_RADIUS, PIER, PLAZA, POND, RING, random } from "./layout";
+import { BEACH_RADIUS, CIRCLE_OBSTACLES, ISLAND_RADIUS, OBSTACLES, PIER, PLAZA, POND, RING, random } from "./layout";
 import { Surface } from "./surface";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
@@ -48,7 +48,9 @@ function useSpots() {
         || x > 48 && x < 76 && z > -22 && z < 24; // Pavilion approach
       if (blocked) return;
       const k = kind ?? (next() < .6 ? "oak" : "pine");
-      list.push({ x, z, kind: k, s: k === "pine" ? .85 + next() * .8 : .9 + next() * .7 });
+      const s = k === "pine" ? .85 + next() * .8 : .9 + next() * .7;
+      // Never through a building, an exhibit stand or anything else visitors walk around.
+      if (!OBSTACLES.some((o) => x > o.minX - 1.5 && x < o.maxX + 1.5 && z > o.minZ - 1.5 && z < o.maxZ + 1.5)) list.push({ x, z, kind: k, s });
     };
     for (let i = 0; i < 300; i++) tryAdd((next() - 0.5) * 2 * ISLAND_RADIUS, (next() - 0.5) * 2 * ISLAND_RADIUS);
     for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; tryAdd(POND.x + Math.cos(a) * (POND.radius + 7 + next() * 6), POND.z + Math.sin(a) * (POND.radius + 7 + next() * 6), "oak"); }
@@ -142,9 +144,19 @@ function BeachFurniture() {
   ))}</Batch></Near>;
 }
 
+/** Level with the lawn where people walk (feet are at y = 0), then sloping under the sea. */
+function beachGeometry() {
+  const edge = BEACH_RADIUS - 5, ring = new RingGeometry(ISLAND_RADIUS - 3, BEACH_RADIUS + 16, 128, 21).rotateX(-Math.PI / 2);
+  const p = ring.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, -.015 - Math.max(0, Math.hypot(p.getX(i), p.getZ(i)) - edge) * .032);
+  ring.computeVertexNormals();
+  return ring;
+}
+
 export function Terrain({ season = "summer" }: { night?: boolean; season?: Season }) {
   const grass = useWorldMaterial("grass", { scale: .19, detile: true, grass: true, vary: .55, wet: .3, normalScale: .45 });
-  const sand = useWorldMaterial("coast_sand_01", { scale: .2, detile: true, vary: .25, wet: .6, color: "#f0e2c4", normalScale: .6 });
+  const beach = useMemo(beachGeometry, []);
+  const sand = useWorldMaterial("coast_sand_01", { scale: .2, detile: true, vary: .25, wet: .6, gain: 2.1, color: "#ffeccb", normalScale: .6 });
   const paving = useWorldMaterial("concrete_pavers", { scale: .6, vary: .12, wet: .8, gain: 2.4, color: "#efe6d4", normalScale: .6 });
   const forecourt = useWorldMaterial("concrete_pavers", { scale: .5, vary: .12, wet: .8, gain: 2.6, color: "#e8e0d0" });
   const pond = useWaterMaterial({ centre: [POND.x, POND.z], shore: POND.radius, span: 1, pond: true, shallow: "#5cb8ae", deep: "#1c6578", waveAmp: .4 });
@@ -156,7 +168,7 @@ export function Terrain({ season = "summer" }: { night?: boolean; season?: Seaso
   return (
     <group>
       <Water />
-      <mesh rotation-x={-Math.PI / 2} position-y={-0.2} receiveShadow material={sand}><circleGeometry args={[BEACH_RADIUS + 6, 128]} /></mesh>
+      <mesh geometry={beach} receiveShadow material={sand} />
       <mesh rotation-x={-Math.PI / 2} position-y={0} receiveShadow material={grass}><circleGeometry args={[ISLAND_RADIUS, 128]} /></mesh>
       <Roads season={season} />
       <mesh rotation-x={-Math.PI / 2} position={[PLAZA.x, 0.06, PLAZA.z]} receiveShadow material={paving}><circleGeometry args={[PLAZA.radius, 64]} /></mesh>

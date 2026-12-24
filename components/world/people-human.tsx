@@ -3,9 +3,9 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { type RefObject, useEffect, useState } from "react";
-import { type AnimationAction, AnimationMixer, type Bone, type Group, MathUtils, type Material, type Object3D, Quaternion, type SkinnedMesh, Vector3 } from "three";
+import { type AnimationAction, AnimationMixer, type Bone, BoxGeometry, Group, MathUtils, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, Quaternion, type SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { ANIMATION_URL, CLIPS, type ClipName, GESTURE_CLIP, type HumanGesture, PEOPLE, type PersonId, gait, SIT_DROP, STRIDE } from "./people-assets";
+import { ANIMATION_URL, CLIPS, type ClipName, CYCLE, GESTURE_CLIP, HERO_ANIMATION_URL, type HumanGesture, PEOPLE, type PersonId, gait } from "./people-assets";
 
 /** Written by the owner of a character each frame (guide, visitor, avatar); read by `Human`. */
 export type HumanControl = {
@@ -30,6 +30,7 @@ export type HumanControl = {
 };
 export const newControl = (): HumanControl => ({ speed: 0, gesture: "none", look: null });
 
+const GESTURES = new Set<ClipName>(["Wave", "Present", "Talk", "Look", "Clap", "Cheer", "Phone"]);
 const v1 = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion(), UP = new Vector3(0, 1, 0);
 
 /** Turn a bone about the world up axis (and pitch) towards a target, blended by `amount`. */
@@ -70,9 +71,13 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
   function fade(opacity: number) {
     if (Math.abs(opacity - shown) < .01) return;
     shown = opacity;
+    // A dithered dissolve keeps depth right, so the inside of the head never shows through.
+    const hashed = opacity < .99;
     for (const m of owned) {
-      const keyed = m.alphaTest > 0;
-      m.transparent = opacity < .99 && !keyed; m.opacity = keyed ? 1 : opacity; m.depthWrite = opacity > .5; m.needsUpdate = true;
+      m.opacity = opacity;
+      if (m.alphaHash === hashed) continue;
+      m.userData.cut ??= m.alphaTest;
+      m.alphaHash = hashed; m.alphaTest = hashed ? 0 : m.userData.cut; m.needsUpdate = true;
     }
     root.visible = opacity > .04;
   }
@@ -82,8 +87,6 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
   for (const name of CLIPS) {
     const clip = clips.find((c) => c.name === name);
     if (!clip) continue;
-    // "Nub" bones only mark where a bone chain ends; the optimised models leave them out.
-    clip.tracks = clip.tracks.filter((track) => !track.name.includes("Nub."));
     const a = mixer.clipAction(clip);
     a.play(); a.setEffectiveWeight(0);
     actions[name] = a; weights[name] = 0;
@@ -91,6 +94,7 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
   if (actions.Idle) { actions.Idle.setEffectiveWeight(1); weights.Idle = 1; }
   const head = root.getObjectByName("Bip01_Head") as Bone | undefined;
   const neck = root.getObjectByName("Bip01_Neck") as Bone | undefined;
+  const phone = actions.Phone ? holdPhone(root) : null;
   let lookYaw = 0, lookPitch = 0, pending = 0, phase = 0;
   const target: Partial<Record<ClipName, number>> = {};
   /** `dt` seconds; `world` is the character's world matrix owner for the look direction. */
@@ -101,31 +105,32 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     if (c.far && pending < .1) return;
     const step = pending; pending = 0;
     if (unique) fade(c.opacity ?? 1);
-    const gt = gait(c.speed, gender);
-    const loco = c.air ? { idle: 0, walk: 0, run: 1 } : gt;
+    const gt = gait(c.speed, gender, !!actions.Sprint);
+    const loco = c.air ? { idle: 0, walk: 0, run: 1, sprint: 0 } : gt;
     const gestureClip = c.sit ? "Sit" : GESTURE_CLIP[c.gesture ?? "none"];
     const still = c.speed < .35;
     const g = gestureClip && (still || c.sit) ? 1 : 0;
     for (const name of CLIPS) target[name] = 0;
-    target.Idle = (1 - g) * loco.idle; target.Walk = (1 - g) * loco.walk; target.Run = (1 - g) * loco.run;
+    target.Idle = (1 - g) * loco.idle; target.Walk = (1 - g) * loco.walk; target.Run = (1 - g) * loco.run; target.Sprint = (1 - g) * loco.sprint;
     if (gestureClip && g) target[gestureClip] = 1;
     const k = 1 - Math.exp(-9 * step);
     for (const name of CLIPS) {
       const a = actions[name];
       if (!a) continue;
       const want = target[name] ?? 0;
-      if (want > 0 && weights[name] < .01 && (name === "Wave" || name === "Present" || name === "Talk" || name === "Look")) a.time = 0;
+      if (want > 0 && weights[name] < .01 && GESTURES.has(name)) a.time = 0;
       weights[name] += (want - weights[name]) * k;
       if (weights[name] < .002 && want === 0) weights[name] = 0;
       a.setEffectiveWeight(weights[name]);
     }
-    // Walk and run share one phase (cycles per second), so the stride lengthens with speed instead of the feet racing.
-    const st = STRIDE[gender];
-    phase = (phase + (c.air ? .35 / st.runDur : gt.rate) * step) % 1;
-    if (actions.Walk) { actions.Walk.timeScale = 0; actions.Walk.time = phase * st.walkDur; }
-    if (actions.Run) { actions.Run.timeScale = 0; actions.Run.time = ((phase + st.runPhase) % 1) * st.runDur; }
+    // The gaits share one phase that starts at the left heel strike, so blending never mixes a left step with a right one.
+    phase = (phase + (c.air ? .4 : gt.rate) * step) % 1;
+    const cycle = CYCLE[gender];
+    if (actions.Walk) { actions.Walk.timeScale = 0; actions.Walk.time = phase * cycle.walk; }
+    if (actions.Run) { actions.Run.timeScale = 0; actions.Run.time = phase * cycle.run; }
+    if (actions.Sprint) { actions.Sprint.timeScale = 0; actions.Sprint.time = phase * cycle.sprint; }
     mixer.update(step);
-    root.position.y = -SIT_DROP[gender] * (weights.Sit ?? 0);
+    if (phone) phone.visible = weights.Phone > .5;
     if (head && neck) {
       let wantYaw = 0, wantPitch = 0;
       if (c.look) {
@@ -150,16 +155,37 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
   return { root, update, dispose, gender };
 }
 
+/** In the hand bone, x runs along the fingers and y points out of the palm (metres). */
+const PHONE_GRIP = { at: [.085, .034, -.004], turn: [0, 0, .1] } as const;
+/** A handset in the right palm, shown while the phone clip plays. */
+function holdPhone(root: Object3D) {
+  const hand = root.getObjectByName("Bip01_R_Hand");
+  if (!hand) return null;
+  root.updateMatrixWorld(true);
+  const scale = 1 / hand.getWorldScale(v1).x;
+  const body = new Mesh(new BoxGeometry(.152, .009, .074), new MeshStandardMaterial({ color: "#14181c", roughness: .35, metalness: .4 }));
+  const screen = new Mesh(new BoxGeometry(.142, .001, .066), new MeshBasicMaterial({ color: "#bfe3ff" }));
+  screen.position.y = .005;
+  const phone = new Group();
+  phone.add(body, screen);
+  phone.scale.setScalar(scale);
+  phone.position.set(...PHONE_GRIP.at).multiplyScalar(scale);
+  phone.rotation.set(...PHONE_GRIP.turn);
+  phone.visible = false;
+  hand.add(phone);
+  return phone;
+}
+
 /** A rigged human with captured locomotion, gestures and a look-at. Add it inside a positioned group. */
-export function Human({ person, control, shadows = false, unique = false }: { person: PersonId; control: RefObject<HumanControl>; shadows?: boolean; unique?: boolean }) {
+export function Human({ person, control, shadows = false, unique = false, hero = false }: { person: PersonId; control: RefObject<HumanControl>; shadows?: boolean; unique?: boolean; /** Load the sprint and action clips as well. */ hero?: boolean }) {
   const spec = PEOPLE[person];
   const model = useGLTF(spec.url);
   const lodModel = useGLTF(spec.lodUrl);
-  const anims = useGLTF(ANIMATION_URL[spec.gender]);
+  const anims = useGLTF(hero ? [ANIMATION_URL[spec.gender], HERO_ANIMATION_URL] : [ANIMATION_URL[spec.gender]]);
   // Built in an effect (not useMemo) so React's development double-mount cannot dispose a mixer that is still in use.
   const [human, setHuman] = useState<ReturnType<typeof createHuman> | null>(null);
   useEffect(() => {
-    const h = createHuman(model.scene, anims.animations, spec.gender, shadows, unique, lodModel.scene);
+    const h = createHuman(model.scene, anims.flatMap((a) => a.animations), spec.gender, shadows, unique, lodModel.scene);
     setHuman(h);
     return () => { h.dispose(); setHuman(null); };
   }, [model, lodModel, anims, spec.gender, shadows, unique]);

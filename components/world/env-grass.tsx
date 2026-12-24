@@ -55,6 +55,10 @@ float growMask(vec2 p){
   if (length(p - vec2(${POND.x}., ${POND.z}.)) < ${POND.radius + 2}.) return 0.;
   if (p.y > 225. && abs(p.x) < 8.) return 0.;
   if (abs(p.x - ${(LANDMARKS.store.x + 1.8).toFixed(1)}) < 17. && abs(p.y - ${LANDMARKS.store.z.toFixed(1)}) < 23.4) return 0.; // market hall and its paving
+  if (length(p - vec2(73., 49.)) < 7.6) return 0.; // helipad
+  if (abs(p.x - 92.) < 6.6 && abs(p.y - 52.) < 5.6) return 0.; // vintage plane stand
+  if (abs(p.x + 76.) < 4.1 && abs(p.y - 57.) < 3.6) return 0.; // sculpture stand
+  if (abs(p.x - 87.) < 7.6 && abs(p.y + 85.) < 7.1) return 0.; // loft stand
   float verge = 1. - smoothstep(0., 14., rs - ${RING.roadWidth / 2 + 2.2});
   return .55 + .45 * verge;
 }`;

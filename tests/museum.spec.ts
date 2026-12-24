@@ -139,10 +139,10 @@ test("no travel point, camera or guide spot is inside an obstacle; every exhibit
 });
 
 test("adding a sample room to a copy of the registry yields valid walls and doors", () => {
-  const sample: Room = { id: "sample", name: "Sample", floor: 1, bounds: [48, -24, 60, -6], theme: "empty", doors: [{ to: "empty-e0" }], exhibits: [{ kind: "board", wall: "e", at: 0, lines: [["Hello"]] }] };
+  const sample: Room = { id: "sample", name: "Sample", floor: 1, bounds: [48, -24, 60, -6], theme: "empty", doors: [{ to: "apps" }], exhibits: [{ kind: "board", wall: "e", at: 0, lines: [["Hello"]] }] };
   const d = derive([...ROOMS, sample], STAIRS);
   expect(d.problems).toEqual([]);
-  const seg = d.WALLS.find((s) => s.rooms.includes("sample") && s.rooms.includes("empty-e0"));
+  const seg = d.WALLS.find((s) => s.rooms.includes("sample") && s.rooms.includes("apps"));
   expect(seg?.doors.length).toBe(1);
   expect(d.FRAMES.some((f) => f.room === "sample")).toBe(true);
   expect(d.COLLIDERS[1].length).toBeGreaterThan(0);

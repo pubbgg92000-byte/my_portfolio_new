@@ -38,10 +38,12 @@ art ticket, credits, camera, quality, season and weather.
 | Input | On foot | In the car |
 | --- | --- | --- |
 | **W A S D** | Walk, relative to the camera | Gas, brake and steer |
-| **Shift** / **Space** | Run / jump outdoors | – / drift |
+| **Shift** / **Space** | Sprint / jump outdoors | – / drift |
+| **1** to **6** | Wave, clap, cheer, look around, check phone, sit on a nearby bench | – |
+| **P** | Photo mode | Photo mode |
 | Drag, scroll | Look, zoom | Look around |
 | **E** | Open the nearby exhibit or enter the car | Get out when slow |
-| Touch | Joystick, drag to look | Steering pad, Gas, Brake, Drift |
+| Touch | Joystick, drag to look, round buttons for actions and photos | Steering pad, Gas, Brake, Drift |
 
 ## Mansion and tour
 
@@ -68,6 +70,7 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
 | Route and device checks | [Page](app/3d/page.tsx) and [StudioShell](components/studio/studio-shell.tsx) keep the directory on screen until the WebGL 2 and GPU checks pass. |
 | Scene, menu, panels | [World](components/world/world.tsx), [HUD](components/world/hud.tsx) (map, joystick, driving controls) and [styles](components/world/world.module.css). |
 | Hero and camera | [Player](components/world/player.tsx) with the tested physics in [people-player.ts](components/world/people-player.ts). It publishes [playerState](components/world/player-state.ts); read that, not the camera, for the visitor's position. |
+| Actions and photos | [hero-actions.ts](components/world/hero-actions.ts) holds the shared state, [photo.tsx](components/world/photo.tsx) the buttons, viewfinder and capture. |
 | People | [Human](components/world/people-human.tsx), [visitors](components/world/people.tsx), [ARIA](components/world/guide.tsx) and the [cats](components/world/people-cats.tsx). |
 | Mansion | `mansion-rooms.ts` (data), `mansion-derive.ts` (walls, doors, collisions), `mansion-*-geo.ts` (geometry) and [mansion.tsx](components/world/mansion.tsx). |
 | Vehicles | `traffic-sim.ts` (car following), `traffic-drive-physics.ts` (handling), `traffic-drive.tsx` (the visitor's car) and [driveState](components/world/drive-state.ts). |
@@ -85,6 +88,19 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
   without extra data. The beacon, compass and map point at its next waypoint.
 - [hosts.ts](components/world/hosts.ts) places the people inside the mansion.
   Run `tests/mission.spec.ts` after moving rooms, steps or hosts.
+
+### Actions and photo mode
+
+- Add an action to `ACTIONS` in `hero-actions.ts` with a free key, and a clip of the same gesture in `people-assets.ts`.
+  Moving ends any action. Sitting works within 4 m of a free bench in `BENCH_SPOTS`; visitors avoid that bench.
+- Photo mode turns the camera around the avatar, or works as a zoom lens. The picture is copied from the canvas right
+  after a frame is drawn and stays in the visitor's browser until they save or share it.
+
+### Keeping things on the ground
+
+- People stand at `groundHeight`. Keep visible ground level with it, including the beach.
+- Furniture gets a soft patch from `contact-shadow.tsx`. Small or hanging pieces are left out in `mansion-derive.ts`.
+- If a download hovers, look for stray parts below it, then use `drop` or `groundY` in `MODEL_FIXES` (`model.tsx`).
 
 ### Performance rules
 

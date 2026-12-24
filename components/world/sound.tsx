@@ -109,7 +109,8 @@ export function Ambience({ active }: { active: boolean }) {
       }
       if (!driveState.active && playerState.speed > .4) {
         walked += playerState.speed * dt;
-        const stride = playerState.speed > 3.2 ? 1.25 : .78;
+        // Half a gait cycle: one footstep.
+        const stride = playerState.speed > 4.8 ? 1.75 : playerState.speed > 1.9 ? 1.18 : .62;
         if (walked > stride) { walked %= stride; step(indoors); }
       }
     }, 60);

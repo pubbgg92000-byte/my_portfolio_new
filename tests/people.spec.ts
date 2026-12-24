@@ -1,7 +1,11 @@
 import { expect, test } from "@playwright/test";
 import { groundHeight, insideHall, resolvePosition } from "../components/world/layout";
+import { readFileSync } from "node:fs";
+import { AnimationMixer, Vector3 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { gait, locomotionWeights, STRIDE } from "../components/world/people-assets";
-import { castArm, type Env, MOVE, newBody, stepBody } from "../components/world/people-player";
+import { castArm, shoulderRoom, type Env, MOVE, newBody, stepBody } from "../components/world/people-player";
 
 const env: Env = { ground: groundHeight, resolve: resolvePosition, indoor: insideHall };
 const run = (b: ReturnType<typeof newBody>, seconds: number, input: Parameters<typeof stepBody>[1], fast = false, onStep?: () => void) => {
@@ -20,7 +24,7 @@ test("walking reaches the spec speeds with acceleration, indoors and out", () =>
   const out = newBody(0, 0, 80);
   run(out, .1, { dx: 0, dz: -1, run: false, jump: false });
   expect(out.speed).toBeGreaterThan(1.3);
-  expect(out.speed).toBeLessThan(2.01);
+  expect(out.speed).toBeLessThan(MOVE.outdoor.walk + .01);
   run(out, 1, { dx: 0, dz: -1, run: false, jump: false });
   expect(out.speed).toBeCloseTo(MOVE.outdoor.walk, 1);
   run(out, 1.5, { dx: 0, dz: -1, run: true, jump: false });
@@ -81,20 +85,65 @@ test("the spring arm stops short of walls and stays fully out in the open", () =
   }
 });
 
+test("hugging a wall never puts the over-shoulder camera inside it", () => {
+  const [ox, oz] = openIndoor(), f = 1.5;
+  for (let a = 0; a < Math.PI * 2; a += .3) {
+    // Walk until something stops the body, then look every way.
+    let x = ox, z = oz;
+    for (let i = 0; i < 600; i++) [x, z] = resolvePosition(x + Math.sin(a) * .05, z + Math.cos(a) * .05, MOVE.indoor.radius, f);
+    for (let yaw = 0; yaw < Math.PI * 2; yaw += .4) {
+      const side = shoulderRoom(env, x, z, yaw, .35, .28, f), px = x + Math.cos(yaw) * side, pz = z - Math.sin(yaw) * side;
+      const [rx, rz] = resolvePosition(px, pz, .28, f);
+      expect(Math.hypot(rx - px, rz - pz), `${x.toFixed(1)},${z.toFixed(1)} yaw ${yaw.toFixed(1)}`).toBeLessThan(.02);
+    }
+  }
+});
+
 test("animation blend weights sum to one and keep the stride in step with the ground", () => {
-  for (const g of ["f", "m"] as const) for (let v = 0; v <= 6; v += .25) {
-    const w = locomotionWeights(v, g);
-    expect(w.idle + w.walk + w.run).toBeCloseTo(1, 6);
-    expect(Math.min(w.idle, w.walk, w.run)).toBeGreaterThanOrEqual(0);
+  for (const g of ["f", "m"] as const) for (const sprint of [false, true]) for (let v = 0; v <= 8; v += .25) {
+    const w = locomotionWeights(v, g, sprint);
+    expect(w.idle + w.walk + w.run + w.sprint).toBeCloseTo(1, 6);
+    expect(Math.min(w.idle, w.walk, w.run, w.sprint)).toBeGreaterThanOrEqual(0);
   }
   expect(locomotionWeights(0).idle).toBe(1);
-  expect(locomotionWeights(5).run).toBe(1);
-  // The feet keep pace with the ground and the cadence stays natural (about 2 steps a second up to a brisk walk).
-  for (const g of ["f", "m"] as const) for (let v = .5; v <= 6; v += .25) {
-    const x = gait(v, g), s = STRIDE[g];
-    const w = x.run / (x.walk + x.run), stride = s.walk + w * (s.run - s.walk);
-    expect(x.rate * stride / v, `${g} ${v}`).toBeCloseTo(1, 1);
-    if (v <= 2.1 && v >= 1.2) expect(x.rate, `${g} ${v} cadence`).toBeLessThan(1.3);
+  // The visitor's normal pace and sprint each play one captured gait, not a mix of two.
+  expect(locomotionWeights(MOVE.outdoor.walk, "m", true).run).toBe(1);
+  expect(locomotionWeights(MOVE.indoor.walk, "m", true).run).toBe(1);
+  expect(locomotionWeights(MOVE.outdoor.run, "m", true).sprint).toBe(1);
+  for (const g of ["f", "m"] as const) for (let v = .5; v <= 8; v += .25) {
+    const x = gait(v, g, g === "m"), s = STRIDE[g], moving = 1 - x.idle;
+    const stride = (x.walk * s.walk + x.run * s.run + x.sprint * s.sprint) / moving;
+    expect(x.rate * stride / v, `${g} ${v}`).toBeCloseTo(1, 2);
+  }
+});
+
+test("captured gaits bend the knees forwards and keep the feet on the ground", async () => {
+  // Regression: clips copied between skeletons with different rest poses once bent one knee backwards.
+  (globalThis as { self?: unknown }).self ??= globalThis;
+  for (const [file, clips] of [["male", ["Walk", "Run"]], ["female", ["Walk", "Run"]], ["hero", ["Sprint"]]] as const) {
+    const bytes = readFileSync(`public/models/people/anim-${file}-v3.glb`);
+    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(new Uint8Array(bytes).buffer, "");
+    const at = (bone: string) => gltf.scene.getObjectByName(`Bip01_${bone}`)!.getWorldPosition(new Vector3());
+    for (const name of clips) {
+      const clip = gltf.animations.find((c) => c.name === name)!;
+      const mixer = new AnimationMixer(gltf.scene);
+      mixer.clipAction(clip).play();
+      let knee = Infinity, low = Infinity, hipLow = Infinity, hipHigh = 0;
+      for (let i = 0; i < 48; i++) {
+        mixer.setTime(i / 48 * clip.duration); gltf.scene.updateMatrixWorld(true);
+        for (const side of ["L", "R"]) {
+          const hip = at(`${side}_Thigh`), bend = at(`${side}_Calf`), foot = at(`${side}_Foot`);
+          const u = bend.clone().sub(hip).dot(foot.clone().sub(hip)) / foot.distanceToSquared(hip);
+          knee = Math.min(knee, bend.z - (hip.z + (foot.z - hip.z) * u));
+          low = Math.min(low, at(`${side}_Toe0`).y);
+        }
+        const y = at("Pelvis").y; hipLow = Math.min(hipLow, y); hipHigh = Math.max(hipHigh, y);
+      }
+      expect(knee, `${file} ${name} knee`).toBeGreaterThan(-.01);
+      expect(Math.abs(low), `${file} ${name} lowest toe`).toBeLessThan(.03);
+      expect(hipHigh - hipLow, `${file} ${name} hip bounce`).toBeGreaterThan(.02);
+      mixer.stopAllAction(); mixer.uncacheRoot(gltf.scene);
+    }
   }
 });
 

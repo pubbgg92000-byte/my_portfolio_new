@@ -65,11 +65,11 @@
 }
 .footer > span { pointer-events: auto; font-size: 12px; padding: 9px 12px; border-radius: 10px; background: var(--paper); border: 1px solid var(--line); color: var(--muted); }
 .footer div { display: flex; gap: 8px; pointer-events: auto; }
-.footer a {
-  padding: 11px 16px; border-radius: 11px; font-size: 14px; font-weight: 600; text-decoration: none;
+.footer :is(a, button) {
+  display: inline-flex; align-items: center; min-height: 44px; padding: 10px 16px; border-radius: 11px; font: inherit; font-size: 14px; font-weight: 600; text-decoration: none;
   background: var(--paper); border: 1px solid var(--line); color: var(--ink);
 }
-.footer a.cta { background: var(--ink); color: #fbf6ea; border-color: var(--ink); }
+.footer .cta { background: var(--ink); color: #fbf6ea; border-color: var(--ink); }
 
 .welcome {
   position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(480px, calc(100% - 32px));
@@ -95,7 +95,7 @@
   position: relative; width: min(920px, 100%); max-height: calc(100svh - 32px); overflow: auto;
   background: #faf7f0; border-radius: 20px; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(15, 35, 45, 0.3);
 }
-.close { position: sticky; top: 12px; float: right; margin: 12px 12px 0 0; width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); z-index: 1; }
+.close { position: sticky; top: 12px; float: right; margin: 12px 12px 0 0; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink); z-index: 1; }
 
 .credits { padding: 32px; }
 .credits h2 { font-family: var(--font-geist), sans-serif; margin: 0 0 6px; }
@@ -358,7 +358,7 @@
 .missionCard p span { display: block; font-size: 12px; color: var(--muted); }
 .missionCard em { font: 600 13px var(--font-mono), monospace; white-space: nowrap; min-width: 48px; text-align: right; }
 .missionCard button { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--ink); color: #fbf6ea; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.missionCard .missionHide { width: 40px; padding: 0; background: transparent; color: var(--ink); }
+.missionCard .missionHide { width: 44px; padding: 0; background: transparent; color: var(--ink); }
 .missionDone { pointer-events: auto; padding: 18px 20px; border-radius: 16px; background: #f3e4c9; border: 2px dashed rgba(23, 35, 43, .25); box-shadow: 0 18px 40px rgba(15, 35, 45, .22); }
 .missionDone small { letter-spacing: .2em; font-weight: 700; font-size: 11px; color: #a63a24; }
 .missionDone h2 { font-family: var(--font-geist), sans-serif; font-size: 22px; margin: 6px 0; }
@@ -398,14 +398,14 @@
   --glass-dark: linear-gradient(160deg, #34505c, #17232b 46%, #101a20);
   --glass-blur: blur(16px) saturate(1.5);
 }
-.world :is(.hud .brand, .hud nav, .missionCard, .prompt, .tour, .hostLine, .dashActions button, .footer > span, .footer a) {
+.world :is(.hud .brand, .hud nav, .missionCard, .prompt, .tour, .hostLine, .dashActions button, .footer > span, .footer :is(a, button)) {
   --muted: #333f46; --gold: #5e4210;
   background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow);
 }
 /* Only what is always on screen, or opens alone, blurs the live picture. */
 .world :is(.hud .brand, .hud nav, .missionCard, .prompt, .tour, .footer > span) { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 .missionCard p small { color: #5e4210; }
-.world :is(.footer a.cta, .missionCard button:not(.missionHide), .tour button:not(.ghost), .prompt kbd) {
+.world :is(.footer .cta, .missionCard button:not(.missionHide), .tour button:not(.ghost), .prompt kbd) {
   background: var(--glass-dark); border: 1px solid rgba(255, 255, 255, .16); color: #fbf6ea;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 4px 12px rgba(15, 35, 45, .25);
 }
@@ -422,11 +422,11 @@
 .joystick span { background: radial-gradient(circle at 36% 24%, #fff, rgba(238, 232, 219, .92)); }
 
 @media (prefers-reduced-motion: no-preference) {
-  .world :is(.hud nav > button, .footer a, .missionCard button, .prompt, .dashActions button) { transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease; }
-  .world :is(.footer a, .missionCard button, .dashActions button:not(:disabled)):active { transform: scale(.96); }
+  .world :is(.hud nav > button, .footer :is(a, button), .missionCard button, .prompt, .dashActions button) { transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease; }
+  .world :is(.footer :is(a, button), .missionCard button, .dashActions button:not(:disabled)):active { transform: scale(.96); }
   .prompt { animation: promptIn .28s cubic-bezier(.2, .9, .3, 1.2); }
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) { .world .footer a:hover { transform: translateY(-2px); } }
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .world .footer :is(a, button):hover { transform: translateY(-2px); } }
 @keyframes promptIn { from { opacity: 0; transform: translateX(-50%) translateY(10px) scale(.97); } }
 
 /* Phones and the low quality setting keep the look without blurring the picture again on every frame. */
@@ -477,3 +477,58 @@
 .toast button { flex: none; max-width: 160px; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--ink); color: #fbf6ea; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
 .world[data-driving] .toast { bottom: 220px; }
 @media (pointer: coarse) and (max-width: 760px) { .toast { bottom: 274px; } .world[data-driving] .toast { bottom: 330px; } }
+
+/* Actions and photo mode. */
+.srOnly { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.actionBar { position: absolute; right: 16px; bottom: 236px; z-index: 9; display: flex; flex-direction: column; gap: 10px; }
+.actionBar > button { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--glass-edge); background: var(--glass); backdrop-filter: var(--glass-blur); color: var(--ink); box-shadow: 0 10px 24px rgba(15, 35, 45, .2); }
+.actionBar > button[aria-expanded="true"] { background: var(--ink); color: #fbf6ea; }
+.actionBar svg { width: 24px; height: 24px; }
+.actionList { position: absolute; right: 60px; bottom: 0; width: 200px; margin: 0; padding: 6px; list-style: none; border-radius: 16px; background: rgba(250, 247, 240, .97); border: 1px solid var(--line); box-shadow: 0 18px 40px rgba(15, 35, 45, .24); }
+.actionList button { width: 100%; min-height: 42px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 10px 8px 12px; border: 0; border-radius: 11px; background: none; color: var(--ink); font-size: 14px; font-weight: 600; text-align: left; }
+.actionList button:hover { background: rgba(23, 35, 43, .08); }
+.actionList button[aria-disabled] { color: var(--muted); font-weight: 500; }
+.actionList kbd { min-width: 24px; padding: 3px 6px; border-radius: 6px; background: rgba(23, 35, 43, .1); font: 700 11px var(--font-mono), monospace; text-align: center; }
+.world[data-photo] :is(.hud, .footer, .map, .mission, .compass, .roomLabel, .prompt, .dash, .wheel, .pedals) { display: none; }
+.photo { position: absolute; inset: 0; z-index: 16; pointer-events: none; }
+.photo :is(button, a) { pointer-events: auto; }
+.finder { position: absolute; inset: clamp(16px, 5vmin, 44px); bottom: 170px; }
+.finder i { position: absolute; width: 34px; height: 34px; border: 0 solid rgba(255, 255, 255, .92); filter: drop-shadow(0 0 3px rgba(0, 0, 0, .45)); }
+.finder i:nth-child(1) { top: 0; left: 0; border-width: 3px 0 0 3px; }
+.finder i:nth-child(2) { top: 0; right: 0; border-width: 3px 3px 0 0; }
+.finder i:nth-child(3) { bottom: 0; left: 0; border-width: 0 0 3px 3px; }
+.finder i:nth-child(4) { bottom: 0; right: 0; border-width: 0 3px 3px 0; }
+.photoBar { position: absolute; left: 0; right: 0; bottom: 0; padding: 26px 12px max(16px, env(safe-area-inset-bottom)); display: grid; justify-items: center; gap: 14px; background: linear-gradient(transparent, rgba(15, 28, 35, .62)); }
+.photoPoses { max-width: 100%; display: flex; gap: 8px; overflow-x: auto; padding: 4px; scrollbar-width: none; pointer-events: auto; }
+.photoPoses button { flex: none; }
+.photoPoses button, .photoMain button:not(.shutter), .photoCard :is(button, a) { min-height: 44px; min-width: 44px; padding: 8px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .5); background: rgba(15, 28, 35, .62); color: #fffaf0; font-size: 14px; font-weight: 600; white-space: nowrap; }
+.photoPoses button[aria-pressed="true"] { background: #fffaf0; color: var(--ink); }
+.photoMain { display: flex; align-items: center; gap: 16px; }
+.photoMain button:not(.shutter, .photoClose) { padding: 0; font-size: 22px; }
+.world .shutter { width: 70px; height: 70px; border-radius: 50%; border: 5px solid #fffaf0; background: var(--coral); box-shadow: 0 0 0 2px rgba(15, 28, 35, .5); }
+.shutter:active { transform: scale(.93); }
+.photoCard { position: absolute; inset: 0; margin: auto; width: min(760px, calc(100% - 24px)); height: max-content; max-height: calc(100% - 24px); padding: 12px 12px 14px; border-radius: 18px; background: #faf7f0; box-shadow: 0 30px 80px rgba(15, 28, 35, .5); pointer-events: auto; }
+.photoCard img { display: block; width: 100%; max-height: calc(100vh - 150px); object-fit: contain; border-radius: 10px; background: #17232b; }
+.photoCard div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.photoCard :is(button, a) { display: inline-flex; align-items: center; background: transparent; color: var(--ink); border-color: rgba(23, 35, 43, .25); text-decoration: none; }
+.photoCard a { background: var(--ink); color: #fbf6ea; }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: flash .32s ease-out; }
+@keyframes flash { from { opacity: .85; } to { opacity: 0; } }
+@media (max-width: 760px) { .actionBar { bottom: 184px; } }
+@media (pointer: coarse) { .actionList kbd { display: none; } .actionList button { min-height: 46px; } }
+.world:focus { outline: none; }
+.places h3 { margin: 10px 12px 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.places button { min-height: 44px; }
+.welcome > p:first-child { letter-spacing: .06em; font-size: 13px; color: #895016; }
+.detailLinks .copy { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+@media (pointer: coarse) { .dirList a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; } }
+/* A phone on its side: too low for a column of buttons, so they sit in a row beside the map. */
+@media (max-height: 480px) {
+  .map:not(.mapLarge) { width: 96px; height: 96px; bottom: 70px; }
+  .actionBar { flex-direction: row; right: 124px; bottom: 94px; }
+  .actionList { right: 0; bottom: 58px; width: 340px; max-height: calc(100svh - 170px); overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; }
+  .finder { bottom: 96px; }
+  .photoBar { grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-top: 12px; }
+  .world .shutter { width: 56px; height: 56px; }
+  .menu, .places { max-height: calc(100svh - 96px); }
+}

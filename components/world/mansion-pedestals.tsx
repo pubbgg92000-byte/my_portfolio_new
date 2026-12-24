@@ -24,15 +24,14 @@ function Showpiece({ spot }: { spot: (typeof PEDESTALS)[number] }) {
   const root = useRef<Group>(null);
   useFrame(({ clock }) => {
     if (!root.current) return;
-    const t = clock.elapsedTime + spot.x;
-    root.current.rotation.y = t * .25;
-    root.current.position.y = PEDESTAL_TOP + .07 + Math.sin(t * 1.1) * .025;
+    // Turns slowly on the spot, like a turntable. It stands on the pedestal and never hovers.
+    root.current.rotation.y = (clock.elapsedTime + spot.x) * .25;
   });
   // Clicks reach objects through walls, so far-away ones are ignored.
   const near = (event: ThreeEvent<MouseEvent | PointerEvent>) => event.distance < 14;
   return (
     <group position={[spot.x, spot.y, spot.z]}>
-      <group ref={root} position-y={PEDESTAL_TOP + .07}><MuseumModel object={spot.object} /></group>
+      <group ref={root} position-y={PEDESTAL_TOP}><MuseumModel object={spot.object} /></group>
       <mesh visible={false} position-y={.95}
         onClick={(event) => { if (near(event)) { event.stopPropagation(); openWorldPanel({ kind: "object", object: spot.object }); } }}
         onPointerOver={(event) => { if (near(event)) { event.stopPropagation(); document.body.style.cursor = "pointer"; } }}

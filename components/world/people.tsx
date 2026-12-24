@@ -1,11 +1,13 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef } from "react";
-import type { Group } from "three";
+import { Suspense, useEffect, useMemo, useRef } from "react";
+import { type Group, type InstancedMesh, Matrix4 } from "three";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { Batch } from "./batch";
+import { contactShade } from "./contact-shadow";
 import { type Agent, BENCHES, corridorsFor, createCrowd, type Hazard, stepCrowd } from "./people-crowd";
+import { crowdNow, hero, seatsTaken } from "./hero-actions";
 import { framedStop, TOUR } from "./tour";
 import { isPhone } from "./quality";
 import { playerState } from "./player-state";
@@ -54,10 +56,25 @@ function Benches() {
       <group key={i} position={[b.x, 0, b.z]} rotation-y={b.facing}>
         <mesh position={[0, .45, 0]} castShadow><boxGeometry args={[1.7, .07, .5]} /><meshStandardMaterial color="#8a5a35" roughness={.7} /></mesh>
         <mesh position={[0, .78, -.24]} rotation-x={-.12} castShadow><boxGeometry args={[1.7, .38, .05]} /><meshStandardMaterial color="#8a5a35" roughness={.7} /></mesh>
+        {[-.6, .6].map((x) => <mesh key={`back${x}`} position={[x, .68, -.25]} rotation-x={-.12} castShadow><boxGeometry args={[.07, .54, .05]} /><meshStandardMaterial color="#2c3238" roughness={.7} /></mesh>)}
         {[-.75, .75].map((x) => <mesh key={x} position={[x, .22, 0]} castShadow><boxGeometry args={[.07, .44, .46]} /><meshStandardMaterial color="#2c3238" roughness={.7} /></mesh>)}
       </group>
     ))}
   </Batch>;
+}
+
+const shade = contactShade();
+const matrix = new Matrix4();
+/** A soft patch under every visitor, in one draw call: real shadows stop 10 m from the camera. */
+function CrowdShades({ agents }: { agents: Agent[] }) {
+  const mesh = useRef<InstancedMesh>(null);
+  useFrame(() => {
+    const m = mesh.current;
+    if (!m) return;
+    agents.forEach((a, i) => m.setMatrixAt(i, matrix.makeScale(.8, 1, .8).setPosition(a.x, .035, a.z)));
+    m.instanceMatrix.needsUpdate = true;
+  });
+  return <instancedMesh ref={mesh} args={[shade.geometry, shade.material, agents.length]} frustumCulled={false} dispose={null} />;
 }
 
 /** Realistic human visitors strolling, chatting, looking at exhibits and sitting. They greet the player and step aside. */
@@ -66,6 +83,7 @@ export function Visitors() {
     const n = countForScreen();
     return n ? createCrowd(n, 2026, corridors()) : null;
   }, []);
+  useEffect(() => { crowdNow.people = crowd?.agents ?? []; return () => { crowdNow.people = []; }; }, [crowd]);
   const info = useRef({ x: 0, z: 0, y: 1.6 });
   const cars = useRef<Hazard[]>([]);
   useFrame((_, delta) => {
@@ -74,11 +92,15 @@ export function Visitors() {
     // The visitor's own car: its two body circles (empty unless driving).
     cars.current.length = 0;
     if (driveState.active) for (const o of driveObstacles) cars.current.push({ x: o.x, z: o.z, radius: o.radius, speed: Math.abs(driveState.speed) });
+    crowd.reserved = hero.seatIndex;
     stepCrowd(crowd, Math.min(delta, .1), info.current, cars.current);
+    seatsTaken.clear();
+    for (const a of crowd.agents) if (a.arrival.kind === "sit" || a.sit || a.seating) seatsTaken.add(a.arrival.bench);
   });
   if (!crowd) return null;
   return <>
     <Benches />
+    <CrowdShades agents={crowd.agents} />
     {crowd.agents.map((a) => <Visitor key={a.id} agent={a} />)}
   </>;
 }

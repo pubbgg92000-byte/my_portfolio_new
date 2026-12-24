@@ -14,44 +14,49 @@ export const PEOPLE: Record<PersonId, PersonSpec> = {
   victor: { id: "victor", name: "Victor", gender: "m", url: base + "victor-v2.glb", lodUrl: base + "victor-lod-v2.glb" },
 };
 export const VISITOR_IDS: PersonId[] = ["maya", "omar", "elena", "victor"];
-export const ANIMATION_URL: Record<Gender, string> = { f: base + "anim-female-v2.glb", m: base + "anim-male-v2.glb" };
+export const ANIMATION_URL: Record<Gender, string> = { f: base + "anim-female-v3.glb", m: base + "anim-male-v3.glb" };
+/** Extra clips only the visitor's avatar needs: a full sprint and the action menu. */
+export const HERO_ANIMATION_URL = base + "anim-hero-v3.glb";
 
 /** The visitor's own avatar. */
 export const HERO_ID: PersonId = "daniel";
 
-export const CLIPS = ["Idle", "Look", "Walk", "Run", "Talk", "Wave", "Sit", "Present"] as const;
+export const CLIPS = ["Idle", "Look", "Walk", "Run", "Talk", "Wave", "Sit", "Present", "Sprint", "Clap", "Cheer", "Phone"] as const;
 export type ClipName = typeof CLIPS[number];
-export type HumanGesture = "none" | "wave" | "talk" | "present" | "look";
-export const GESTURE_CLIP: Record<HumanGesture, ClipName | null> = { none: null, wave: "Wave", talk: "Talk", present: "Present", look: "Look" };
+export type HumanGesture = "none" | "wave" | "talk" | "present" | "look" | "clap" | "cheer" | "phone";
+export const GESTURE_CLIP: Record<HumanGesture, ClipName | null> = { none: null, wave: "Wave", talk: "Talk", present: "Present", look: "Look", clap: "Clap", cheer: "Cheer", phone: "Phone" };
 
 const smooth = (a: number, b: number, v: number) => { const x = Math.min(1, Math.max(0, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
 
-/** Stride per cycle (m) and cycle length (s) of the captured walk and run, from the pelvis travel. `runPhase` is where the run cycle matches the walk's feet (the male run starts on the other foot). */
-export const STRIDE: Record<Gender, { walk: number; run: number; walkDur: number; runDur: number; runPhase: number }> = {
-  f: { walk: 1.214 * 1.233, run: 3.157 * .867, walkDur: 1.233, runDur: .867, runPhase: 0 },
-  m: { walk: 1.012 * 1.233, run: 3.075 * .8, walkDur: 1.233, runDur: .8, runPhase: .5 },
+/** Metres covered by one cycle of each captured gait, from the pelvis travel. Every cycle starts at the left heel strike, so they share one phase. */
+export const STRIDE: Record<Gender, { walk: number; run: number; sprint: number }> = {
+  f: { walk: 1.457, run: 2.631, sprint: 2.631 },
+  m: { walk: 1.214, run: 2.357, sprint: 3.504 },
 };
-/** How far the hips drop (m) in the Sit clip: the capture stored the hip height on the armature object, which the export drops. */
-export const SIT_DROP: Record<Gender, number> = { f: .308, m: .303 };
-/** Natural cadence in cycles per second (2.4 steps/s) held while the stride lengthens into a run. */
-const CADENCE = 1.2;
-/** Stride per cycle when the run pose is mixed in at weight `w` (the two cycles are phase-matched). */
-const strideAt = (s: { walk: number; run: number }, w: number) => s.walk + w * (s.run - s.walk);
+/** Cycle lengths in seconds. */
+export const CYCLE: Record<Gender, { walk: number; run: number; sprint: number }> = {
+  f: { walk: 1.2, run: .8333, sprint: .8333 },
+  m: { walk: 1.2, run: .7667, sprint: .6 },
+};
+
+/** Ground speeds (m/s) where one gait hands over to the next. The bands are short because people do not hold a pose between a walk and a run. */
+export const GAIT_BANDS = { walkToRun: [1.55, 2.25], runToSprint: [4.1, 5.4] } as const;
 
 /**
- * Gait for a ground speed. Instead of racing the walk clip, the stride lengthens by blending in the run pose at a
- * natural cadence, so the feet keep pace with the ground. Walk and run share one phase advancing `rate` cycles per second.
- * The weights sum to 1.
+ * Gait for a ground speed: blend weights that sum to 1, and the shared phase rate in cycles per second. The rate comes
+ * from the blended stride, so the planted foot keeps pace with the ground.
  */
-export function gait(speed: number, gender: Gender = "f") {
+export function gait(speed: number, gender: Gender = "f", canSprint = false) {
   const s = STRIDE[gender];
-  const moving = smooth(.04, .55, speed);
-  const want = speed / CADENCE;
-  let lo = 0, hi = 1;
-  if (want <= s.walk) hi = 0; else if (want >= s.run) lo = 1;
-  else for (let i = 0; i < 14; i++) { const mid = (lo + hi) / 2; if (strideAt(s, mid) < want) lo = mid; else hi = mid; }
-  const toRun = hi === 0 ? 0 : lo;
-  return { idle: Math.max(0, 1 - moving), walk: moving * (1 - toRun), run: moving * toRun, rate: Math.max(.3, speed / strideAt(s, toRun)) };
+  const moving = smooth(.04, .45, speed);
+  const toRun = smooth(...GAIT_BANDS.walkToRun, speed);
+  const toSprint = canSprint ? smooth(...GAIT_BANDS.runToSprint, speed) : 0;
+  const walk = 1 - toRun, sprint = toRun * toSprint, run = toRun - sprint;
+  const stride = walk * s.walk + run * s.run + sprint * s.sprint;
+  return { idle: 1 - moving, walk: moving * walk, run: moving * run, sprint: moving * sprint, rate: Math.max(.25, speed / stride) };
 }
-/** Blend weights only (idle / walk / run). */
-export const locomotionWeights = (speed: number, gender: Gender = "f") => { const g = gait(speed, gender); return { idle: g.idle, walk: g.walk, run: g.run }; };
+/** Blend weights only (idle / walk / run / sprint). */
+export const locomotionWeights = (speed: number, gender: Gender = "f", canSprint = false) => {
+  const { idle, walk, run, sprint } = gait(speed, gender, canSprint);
+  return { idle, walk, run, sprint };
+};

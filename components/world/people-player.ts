@@ -6,11 +6,12 @@ export type Env = {
   indoor: (x: number, z: number) => boolean;
 };
 
+/** Metres per second. `walk` is an easy jog (the pace games use by default), `run` a sprint; a half-pushed stick gives a stroll. */
 export const MOVE = {
-  outdoor: { walk: 2, run: 5.2, accel: 14, decel: 18, radius: .32 },
-  indoor: { walk: 1.7, run: 3.8, accel: 12, decel: 18, radius: .3 },
+  outdoor: { walk: 3.1, run: 7.4, accel: 16, decel: 22, radius: .32 },
+  indoor: { walk: 2.5, run: 4.8, accel: 14, decel: 20, radius: .3 },
   /** First person covers the island, so it is a little quicker. */
-  first: { walk: 3.2, run: 6.5 },
+  first: { walk: 3.8, run: 8 },
   jump: 4.6, gravity: 15, airControl: .35, step: .22,
 } as const;
 
@@ -81,6 +82,15 @@ export function stepBody(b: Body, input: MoveInput, rawDt: number, env: Env, fas
     const g = env.ground(b.x, b.z, b.floor);
     if (b.y <= g && b.vy <= 0) { b.y = g; b.vy = 0; b.grounded = true; b.floor = g; b.landed = 1; }
   }
+}
+
+/** How far the camera may sit to the right of the body before it would enter a wall there (0 to `want`). */
+export function shoulderRoom(env: Env, x: number, z: number, yaw: number, want: number, radius: number, floor: number) {
+  for (let side = want; side > .01; side -= want / 7) {
+    const px = x + Math.cos(yaw) * side, pz = z - Math.sin(yaw) * side, [rx, rz] = env.resolve(px, pz, radius, floor);
+    if (Math.hypot(rx - px, rz - pz) < .01) return side;
+  }
+  return 0;
 }
 
 /**

@@ -7,13 +7,24 @@ import {
   Loader2,
   Bot,
   BriefcaseBusiness,
+  ChartCandlestick,
   ChevronDown,
+  Clapperboard,
+  Clock,
   Dumbbell,
+  FileText,
   Github,
   Image,
   Leaf,
   MailCheck,
+  MessagesSquare,
+  Mic,
+  PanelsTopLeft,
   PawPrint,
+  Snowflake,
+  Sprout,
+  Ticket,
+  Utensils,
 } from "lucide-react";
 import { experiments, projects } from "@/content/projects/projects";
 import { responsiveImage } from "@/lib/responsive-image";
@@ -27,6 +38,17 @@ const experimentIcons = {
   "desktop-organizer": Bot,
   "shoot-asset": Image,
   "fit-ai-pro": Dumbbell,
+  snowdesk: Snowflake,
+  openflow: Mic,
+  nexadesk: PanelsTopLeft,
+  "interview-coach": MessagesSquare,
+  "restaurant-os": Utensils,
+  studioflow: Clapperboard,
+  jobforge: FileText,
+  "stock-intelligence": ChartCandlestick,
+  "mood-clock": Clock,
+  "eden-nursery": Sprout,
+  "codes-locker": Ticket,
 } as const;
 
 const techIcons: Record<string, string> = {

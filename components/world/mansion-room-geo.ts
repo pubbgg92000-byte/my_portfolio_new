@@ -54,7 +54,8 @@ export function buildRoomGeometry(r: Room): RoomGeo {
 
   if (!open) {
     // Border inlay and rug.
-    const inset = 0.45, bw = 0.5, bc = lerpHex(th.accent, "#ffffff", 0.35);
+    // Wooden floors get a darker wood border. A pale tint of the accent colour looked like a gap under the wall.
+    const inset = 0.45, bw = 0.5, bc = th.floor === "parquet" || th.floor === "wood" ? "#8a5f3d" : lerpHex(th.accent, "#ffffff", 0.35);
     const fy = y0 + 0.006;
     B.box("trim", (x0 + x1) / 2, fy, z0 + inset + bw / 2, w - 2 * inset, 0.012, bw, bc);
     B.box("trim", (x0 + x1) / 2, fy, z1 - inset - bw / 2, w - 2 * inset, 0.012, bw, bc);

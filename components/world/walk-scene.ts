@@ -5,7 +5,9 @@ import { buildRig } from "./rig-motion";
 import { span } from "./walk-route";
 import { projects, experiments } from "../../content/projects/projects";
 
-export const collection = [...projects,...experiments];
+/** The lightweight walk has eight upstairs frames, grouped by room; the full list is in the directory. */
+const UPSTAIRS = ["forest-life","titan-temp-mail","3d-animal-world","auto-job-search-apply","iopaint-bulk","desktop-organizer","shoot-asset","fit-ai-pro"];
+export const collection = [...projects,...UPSTAIRS.flatMap(slug=>experiments.find(e=>e.slug===slug)??[])];
 export const rooms = ["Engineering","Design & web","Applications","Photography","Digital worlds","Trails & careers","Desktop tools","Creative AI"];
 
 export function buildScene() {

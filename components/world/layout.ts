@@ -91,6 +91,8 @@ export const PLACES: Place[] = [
   { id: "skills-room", label: "Skills room", ...frameView("skills", 1) },
   { id: "experiments", label: "Experiments gallery", ...frameView("experiments", 2) },
   { id: "ai-tools", label: "AI tools room", ...frameView("ai-tools", 1) },
+  { id: "apps", label: "Apps & AI gallery", ...frameView("apps", 1), description: "SnowDesk, OpenFlow and more" },
+  { id: "products", label: "Products gallery", ...frameView("products", 1), description: "Business apps" },
   { id: "sky-lounge", label: "Sky lounge", position: [0, -7.4], yaw: 0, floor: floorY(2), upper: true, description: "Top floor, above the portico" },
   { id: "long-gallery", label: "Long gallery", position: [0, -17.5], yaw: 0, floor: floorY(2), upper: true },
   { id: "dock", label: "Arrival dock", position: [0, 270], yaw: 0 },

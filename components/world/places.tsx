@@ -5,7 +5,7 @@ import { useTexture } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { Suspense, useMemo, useRef } from "react";
 import { type Group, type Mesh, type MeshStandardMaterial, SRGBColorSpace } from "three";
-import { experiments, projects } from "@/content/projects/projects";
+import { type Experiment, experiments, projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
 import { CONTACT_BOOTH, JOURNEY, LIGHTHOUSE, PROJECT_SLOTS, SKILLS } from "./layout";
 import { FRAMES, PEDESTALS } from "./mansion-derive";
@@ -35,6 +35,10 @@ const clickable = (open: () => void) => ({
 
 export const clickToOpen = clickable;
 
+/** The garden pavilion has room for eight stands. Everything else hangs in the mansion galleries. */
+const PAVILION = ["snowdesk", "openflow", "nexadesk", "interview-coach", "3d-animal-world", "forest-life", "mood-clock", "iopaint-bulk"]
+  .flatMap((slug) => experiments.find((e) => e.slug === slug) ?? []);
+
 /** Everything in the world with a details panel, used for the "Press E" proximity prompt. */
 export const INTERACTABLES: { upper?: boolean; /** Floor height in metres (prefer this over `upper`). */ floor?: number; x: number; z: number; label: string; panel: WorldPanel; /** Prompt distance in metres (default 9). */ reach?: number }[] = [
   ...PEDESTALS.map((p) => ({ floor: p.y, x: p.x, z: p.z, reach: 2.8, label: `Look at ${museumObject(p.object).title.toLowerCase()} · ${museumObject(p.object).theme}`, panel: { kind: "object" as const, object: p.object } })),
@@ -55,8 +59,8 @@ export const INTERACTABLES: { upper?: boolean; /** Floor height in metres (prefe
     if (e.kind === "contact") return [{ ...at, label: "About Arvind & contact", panel: { kind: "contact" as const } }];
     return [];
   }),
-  ...experiments.map((e, i) => {
-    const angle = (i / experiments.length) * Math.PI * 2;
+  ...PAVILION.map((e, i) => {
+    const angle = (i / PAVILION.length) * Math.PI * 2;
     return { floor: 0, x: 62 + Math.sin(angle) * 11, z: -22 + Math.cos(angle) * 11, label: `View experiment: ${e.title}`, panel: { kind: "experiment" as const, slug: e.slug } };
   }),
 ];
@@ -241,14 +245,13 @@ export function Lighthouse() {
 /* ---------- Experiments inside the pavilion ---------- */
 
 export function ExperimentStands() {
-  return <Batch>{experiments.map((experiment, i) => {
-    const angle = (i / experiments.length) * Math.PI * 2;
-    return <ExperimentStand key={experiment.slug} index={i} x={Math.sin(angle) * 6.4} z={Math.cos(angle) * 6.4} rotation={angle} />;
+  return <Batch>{PAVILION.map((experiment, i) => {
+    const angle = (i / PAVILION.length) * Math.PI * 2;
+    return <ExperimentStand key={experiment.slug} experiment={experiment} x={Math.sin(angle) * 6.4} z={Math.cos(angle) * 6.4} rotation={angle} />;
   })}</Batch>;
 }
 
-function ExperimentStand({ index, x, z, rotation }: { index: number; x: number; z: number; rotation: number }) {
-  const experiment = experiments[index];
+function ExperimentStand({ experiment, x, z, rotation }: { experiment: Experiment; x: number; z: number; rotation: number }) {
   const screen = useMemo(() => textTexture(512, 320, "#102029", [
     [experiment.title.toUpperCase(), 44, "#9fe3ff", 700, 2],
     [experiment.category, 26, "#b9c6cc", 500],

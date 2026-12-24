@@ -17,6 +17,7 @@ import { HomeScrollMemory } from "@/components/scroll/home-scroll-memory";
 export default function Home() {
   return (
     <>
+      <link rel="preload" as="image" href="/images/robot-frames/frame_000000.webp" type="image/webp" fetchPriority="high" />
       <HomeScrollMemory />
       <Hero />
       <FeaturedProjects />

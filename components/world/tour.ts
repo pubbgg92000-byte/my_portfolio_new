@@ -49,7 +49,7 @@ const exhibit = (title: string, text: string, id: string, room: string, index: n
 };
 
 export const TOUR: TourStop[] = [
-  stop("Welcome", `Hi, I’m ARIA! Welcome to ${profile.shortName}’s Portfolio World. I’ll walk you through his work. Follow me to the mansion.`, "entrance", 8, 3.4),
+  stop("Welcome", `Hi, I’m ARIA! Arvind is a ${profile.role}. In 13 short stops you’ll see the projects, skills and career. Follow me to the mansion.`, "entrance", 8, 3.4),
   stop("The Mansion", "Columns, a pediment and a green dome: every room inside holds a part of the portfolio.", "entrance", 10, 1.8, {}, { id: "tour-front", label: "Mansion", position: [0, 21], pitch: 0.28 }),
   stop("Entrance hall", "Marble floors, a guestbook and the way to every wing. Doors lead west, east and ahead to the grand hall.", "museum", 3.6, 1.3),
   stop("Grand Hall", "Mirrors, chandeliers and gilded panels. Galleries open to the west and east, the rotunda lies ahead.", "hall", 4.5, 1.6),

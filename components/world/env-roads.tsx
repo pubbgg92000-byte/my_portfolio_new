@@ -40,7 +40,7 @@ function avenueKerbs() {
 }
 function avenueWalls() {
   const parts = [];
-  for (const side of [-1, 1]) for (const [from, to] of AVENUE_WALL.stretches) parts.push(boxAt(AVENUE_WALL.width, .72, to - from, side * AVENUE_WALL.x, .42, (from + to) / 2));
+  for (const side of [-1, 1]) for (const [from, to] of AVENUE_WALL.stretches) parts.push(boxAt(AVENUE_WALL.width, .88, to - from, side * AVENUE_WALL.x, .34, (from + to) / 2));
   return merge(parts);
 }
 
@@ -63,7 +63,7 @@ export function Roads({ season }: { season: Season }) {
   }, []);
   useDispose(() => Object.values(g).forEach(x => x.dispose()), [g]);
 
-  const manholes = useMemo(() => [[4.2, 40], [-4, 150], [3.9, 212], [-3.8, 120.5], [-1.4, 78], [30, 112 + 3.2], [-52, 112 - 3.4], [120 - 3.3, -20], [-120 + 3.3, 40], [60, -112 + 3.3], [-80, -112 - 3.2]], []);
+  const manholes = useMemo(() => [[-4, 150], [3.9, 212], [-3.8, 120.5], [-1.4, 78], [30, 112 + 3.2], [-52, 112 - 3.4], [120 - 3.3, -20], [-120 + 3.3, 40], [60, -112 + 3.3], [-80, -112 - 3.2]], []);
   const holes = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const d = new Object3D();

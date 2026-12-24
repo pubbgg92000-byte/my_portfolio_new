@@ -2,15 +2,17 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { MathUtils, type PerspectiveCamera, Plane, Raycaster, Vector2, Vector3, type Group } from "three";
+import { MathUtils, type PerspectiveCamera, Plane, Raycaster, Vector2, Vector3, type Group, type Mesh } from "three";
 import { OrbitControls } from "@react-three/drei";
+import { contactShade } from "./contact-shadow";
 import { driveState } from "./drive-state";
+import { giveWay, hero, photo, relax, standSpot, zoomPhoto } from "./hero-actions";
 import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition } from "./layout";
 import { STOREY } from "./mansion-rooms";
 import { movementDelta } from "./motion";
 import { HERO_ID } from "./people-assets";
 import { Human, type HumanControl, newControl } from "./people-human";
-import { type Env, MOVE, castArm, damp, dampAngle, newBody, stepBody } from "./people-player";
+import { type Env, MOVE, castArm, shoulderRoom, damp, dampAngle, newBody, stepBody } from "./people-player";
 import { playerState } from "./player-state";
 
 export type CameraMode = "first" | "third" | "aerial";
@@ -26,9 +28,14 @@ const KEYS: Record<string, keyof MoveInput | "run" | "jump"> = {
 };
 const SIGN: Record<string, number> = { KeyW: 1, ArrowUp: 1, KeyS: -1, ArrowDown: -1, KeyA: -1, KeyD: 1, ArrowLeft: 1, ArrowRight: -1 };
 const env: Env = { ground: groundHeight, resolve: resolvePosition, indoor: insideHall };
+/** Someone sitting is inside the bench's collision box, so the camera must look past it. */
+const seatedEnv: Env = { ...env, resolve: (x, z, radius, previous) => hero.seat && Math.hypot(x - hero.seat.x, z - hero.seat.z) < 2.4 ? [x, z] : resolvePosition(x, z, radius, previous) };
 
 /** Third-person spring arm. */
 const ARM = { pivot: 1.55, shoulder: .35, outdoor: 5, indoor: 3, min: 2.2, max: 7, radius: .28, margin: .2, fov: 57, sprintFov: 62, pitchLo: -35 * Math.PI / 180, pitchHi: 55 * Math.PI / 180 };
+/** Photo mode sees further up and down, and looks at the chest instead of over the shoulder. */
+const PHOTO = { pivot: 1.32, fov: 42, pitchLo: -1.1, pitchHi: .75 };
+const shade = contactShade();
 const ground = new Plane(new Vector3(0, 1, 0), 0);
 const ray = new Raycaster();
 const hit = new Vector3();
@@ -61,13 +68,17 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
   const mouseMove = useRef({ forward: 0, strafe: 0 });
   const revision = useRef(bridge.current.inputRevision);
   const walkTo = useRef<{ x: number; z: number; stuck: number } | null>(null);
-  const rig = useRef({ yaw: start.yaw, pitch: -.12, pivot: new Vector3(), arm: .8, zoom: ARM.outdoor, snap: true, fov: 60, baseFov: (camera as PerspectiveCamera).fov || 60 });
-  const lastMode = useRef(mode);
+  const rig = useRef({ yaw: start.yaw, pitch: -.12, pivot: new Vector3(), arm: .8, shoulder: 0, zoom: ARM.outdoor, snap: true, fov: 60, baseFov: (camera as PerspectiveCamera).fov || 60 });
+  const lastMode = useRef<string>(mode);
+  const blob = useRef<Mesh>(null);
+  const seated = useRef<typeof hero.seat>(null);
 
   useEffect(() => {
     const isField = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.("input,textarea,select,[contenteditable]");
     const down = (event: KeyboardEvent) => {
       if (mode === "aerial" || driveState.active || !bridge.current.enabled || isField(event.target) || !(event.code in KEYS)) return;
+      // Space presses the control the keyboard is on. After a mouse click it still means jump.
+      if (event.code === "Space" && (event.target as HTMLElement | null)?.closest?.("button,a,summary")?.matches(":focus-visible")) return;
       if (event.code.startsWith("Arrow") || event.code === "Space") event.preventDefault();
       if (event.code === "Space") { if (!event.repeat) jumpQueued.current = true; }
       else pressed.current.add(event.code);
@@ -98,16 +109,18 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         mouseMove.current.forward += dy * .025;
       } else {
         // Drag right looks right, drag down looks down.
-        yaw.current -= dx * 0.0042;
-        const lo = mode === "third" ? ARM.pitchLo : -0.6, hi = mode === "third" ? ARM.pitchHi : 0.5;
-        pitch.current = MathUtils.clamp(pitch.current - dy * 0.003, lo, hi);
+        // A long lens turns more slowly.
+        const pace = photo.on && !photo.me ? photo.fov / 60 : 1;
+        yaw.current -= dx * 0.0042 * pace;
+        const lo = photo.on ? PHOTO.pitchLo : mode === "third" ? ARM.pitchLo : -0.6, hi = photo.on ? PHOTO.pitchHi : mode === "third" ? ARM.pitchHi : 0.5;
+        pitch.current = MathUtils.clamp(pitch.current - dy * 0.003 * pace, lo, hi);
       }
       last = [event.clientX, event.clientY];
     };
     const pointerUp = (event: PointerEvent) => {
       const wasClick = dragging && travelled < 6 && performance.now() - downAt < 350;
       dragging = false;
-      if (!wasClick || mode !== "third" || !bridge.current.enabled || driveState.active || event.target !== element) return;
+      if (!wasClick || photo.on || mode !== "third" || !bridge.current.enabled || driveState.active || event.target !== element) return;
       // Click open ground to walk there.
       const rect = element.getBoundingClientRect();
       ndc.set((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
@@ -121,6 +134,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       if (mode === "aerial" || driveState.active || !bridge.current.enabled) return;
       event.preventDefault();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
+      if (photo.on) { zoomPhoto(-MathUtils.clamp(event.deltaY * unit, -120, 120) * .008); return; }
       if (mode === "third") { rig.current.zoom = MathUtils.clamp(rig.current.zoom + MathUtils.clamp(event.deltaY * unit, -120, 120) * .006, ARM.min, ARM.max); return; }
       mouseMove.current.forward -= MathUtils.clamp(event.deltaY * unit * .012, -3, 3);
       mouseMove.current.forward = MathUtils.clamp(mouseMove.current.forward, -6, 6);
@@ -168,11 +182,15 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     }
     const delta = Math.min(rawDelta, 0.05);
     const state = bridge.current;
-    const third = mode === "third";
-    if (lastMode.current !== mode) {
-      lastMode.current = mode;
+    const shooting = photo.on;
+    const third = mode === "third" && !(shooting && !photo.me);
+    const view = `${mode}${shooting}${third}`;
+    if (lastMode.current !== view) {
+      lastMode.current = view;
+      if (shooting && third && hero.seat) yaw.current = r.yaw = hero.seat.facing; // open on the face, not the back of the bench
+
       pitch.current = MathUtils.clamp(pitch.current, third ? ARM.pitchLo : -.6, third ? ARM.pitchHi : .5);
-      r.snap = true; r.arm = .8;
+      r.snap = true; r.arm = shooting ? photo.arm : .8;
     }
     if (driveState.exit) {
       // Getting out: stand beside the door, facing as the car did. A travel request below still wins.
@@ -200,7 +218,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       const eye = third ? ARM.pivot : EYE_HEIGHT;
       const from = third ? new Vector3(camera.position.x, camera.position.y, camera.position.z) : new Vector3(b.x, b.y + EYE_HEIGHT, b.z);
       flight.current = { from, to: new Vector3(x, floorY + eye, z), fromYaw: yaw.current, toYaw: yaw.current + turn, fromPitch: pitch.current, toPitch: state.travel.pitch ?? -0.04, t: 0, floor: floorY };
-      state.travel = null; walkTo.current = null;
+      state.travel = null; walkTo.current = null; relax(); seated.current = null;
       pressed.current.clear(); jumpQueued.current = false;
       state.move = { forward: 0, strafe: 0, turn: 0 };
       mouseMove.current = { forward: 0, strafe: 0 };
@@ -275,9 +293,21 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       b.x = px; b.z = pz;
       mouse.forward *= (pending - amount) / pending; mouse.strafe *= (pending - amount) / pending;
     }
-    const jump = jumpQueued.current;
-    jumpQueued.current = false;
-    stepBody(b, { dx: dir.x, dz: dir.z, top, run: sprint, jump }, delta, env, !third);
+    const jump = (jumpQueued.current || hero.jump) && !shooting;
+    jumpQueued.current = false; hero.jump = false;
+    if (shooting) dir = { x: 0, z: 0 };
+    // Any movement ends a gesture and stands the visitor up.
+    if (jump || Math.hypot(dir.x, dir.z) > .05) {
+      relax();
+    }
+    if (hero.left > 0 && !shooting && (hero.left -= delta) <= 0) relax();
+    // However the sitting ended, step clear of the bench.
+    if (seated.current && !hero.seat) { [b.x, b.z] = standSpot(seated.current); b.floor = b.y = groundHeight(b.x, b.z, b.floor); }
+    seated.current = hero.seat;
+    if (hero.seat) { b.x = damp(b.x, hero.seat.x, 9, delta); b.z = damp(b.z, hero.seat.z, 9, delta); b.heading = dampAngle(b.heading, hero.seat.facing, 9, delta); b.vx = b.vz = b.speed = 0; }
+    else if (shooting && third) b.heading = dampAngle(b.heading, r.yaw, 7, delta); // face the camera
+    if (!hero.seat) stepBody(b, { dx: dir.x, dz: dir.z, top, run: sprint, jump }, delta, env, !third);
+    if (!hero.seat && Math.abs(b.y) < .5) [b.x, b.z] = resolvePosition(...giveWay(b.x, b.z), MOVE.outdoor.radius, b.floor);
     moving = b.speed > .15 || pending > .01;
     // Footstep-synced bob in first person (stride about 0.75 m); none for reduced motion.
     bob.current += b.speed * delta * (Math.PI * 2 / 0.75) * .5;
@@ -287,22 +317,24 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     if (third) {
       r.yaw = r.snap ? yaw.current : dampAngle(r.yaw, yaw.current, 14, delta);
       r.pitch = r.snap ? pitch.current : damp(r.pitch, pitch.current, 14, delta);
-      const ty = b.y + ARM.pivot;
+      const ty = b.y + (shooting ? PHOTO.pivot - (hero.seat ? .3 : 0) : ARM.pivot);
       if (r.snap) r.pivot.set(b.x, ty, b.z);
       else r.pivot.set(damp(r.pivot.x, b.x, 10, delta), damp(r.pivot.y, ty, 10, delta), damp(r.pivot.z, b.z, 10, delta));
       const cp = Math.cos(r.pitch);
       const fx = -Math.sin(r.yaw) * cp, fy = Math.sin(r.pitch), fz = -Math.cos(r.yaw) * cp;
-      const p0: [number, number, number] = [r.pivot.x + Math.cos(r.yaw) * ARM.shoulder, r.pivot.y, r.pivot.z - Math.sin(r.yaw) * ARM.shoulder];
+      const room = shooting ? 0 : shoulderRoom(env, r.pivot.x, r.pivot.z, r.yaw, ARM.shoulder, ARM.radius, b.floor);
+      const shoulder = r.shoulder = r.snap || room < r.shoulder ? room : damp(r.shoulder, room, 5, delta);
+      const p0: [number, number, number] = [r.pivot.x + Math.cos(r.yaw) * shoulder, r.pivot.y, r.pivot.z - Math.sin(r.yaw) * shoulder];
       const inside = insideHall(b.x, b.z);
-      const want = inside ? Math.min(r.zoom, ARM.indoor) : r.zoom;
-      const safe = castArm(env, p0, [-fx, -fy, -fz], want, ARM.radius, ARM.margin, b.floor, b.floor + STOREY);
+      const want = shooting ? photo.arm : inside ? Math.min(r.zoom, ARM.indoor) : r.zoom;
+      const safe = castArm(hero.seat ? seatedEnv : env, p0, [-fx, -fy, -fz], want, ARM.radius, ARM.margin, b.floor, b.floor + STOREY);
       // Pull in at once, return slowly.
-      r.arm = safe < r.arm ? (r.arm - safe > .4 ? safe : damp(r.arm, safe, 40, delta)) : damp(r.arm, safe, 2.5, delta);
+      r.arm = safe < r.arm ? (r.arm - safe > .4 ? safe : damp(r.arm, safe, 40, delta)) : damp(r.arm, safe, shooting ? 9 : 2.5, delta);
       r.arm = Math.min(r.arm, safe + .02);
       r.snap = false;
       camera.position.set(p0[0] - fx * r.arm, p0[1] - fy * r.arm, p0[2] - fz * r.arm);
       camera.rotation.set(r.pitch, r.yaw, 0, "YXZ");
-      const wantFov = !state.reducedMotion && sprint && b.speed > 3 ? ARM.sprintFov : ARM.fov;
+      const wantFov = shooting ? PHOTO.fov : !state.reducedMotion && sprint && b.speed > 3 ? ARM.sprintFov : ARM.fov;
       r.fov = damp(r.fov || ARM.fov, wantFov, 6, delta);
       const cam = camera as PerspectiveCamera;
       if (Math.abs(cam.fov - r.fov) > .02) { cam.fov = r.fov; cam.updateProjectionMatrix(); }
@@ -312,13 +344,18 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         avatar.current.rotation.y = b.heading;
         const dist = Math.hypot(camera.position.x - b.x, camera.position.y - (b.y + 1.5), camera.position.z - b.z);
         const c = control.current;
-        c.speed = b.speed; c.air = !b.grounded; c.opacity = MathUtils.clamp((dist - 1) / .35, 0, 1);
+        c.speed = b.speed; c.air = !b.grounded; c.opacity = MathUtils.clamp((dist - .9) / .35, 0, 1);
+        c.sit = !!hero.seat; c.gesture = hero.gesture;
+        c.look = shooting && hero.gesture !== "phone" ? camera.position : null;
+        // The sun does not reach indoors, so a soft patch keeps the feet on the floor there. It stays down during a jump.
+        if (blob.current) { blob.current.visible = inside; blob.current.position.y = b.floor - b.y + .035; }
       }
     } else {
       camera.position.set(b.x, head, b.z);
       camera.rotation.set(pitch.current, yaw.current, 0, "YXZ");
       const cam = camera as PerspectiveCamera;
-      if (Math.abs(cam.fov - r.baseFov) > .02) { cam.fov = damp(cam.fov, r.baseFov, 6, delta); cam.updateProjectionMatrix(); }
+      const lens = shooting ? photo.fov : r.baseFov;
+      if (Math.abs(cam.fov - lens) > .02) { cam.fov = damp(cam.fov, lens, 8, delta); cam.updateProjectionMatrix(); }
       r.fov = ARM.fov;
       if (avatar.current) avatar.current.visible = false;
     }
@@ -330,7 +367,8 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
   return <>
     {mode === "aerial" && <OrbitControls makeDefault enabled={bridge.current.enabled} target={[0, 0, 0]} minDistance={30} maxDistance={650} maxPolarAngle={Math.PI / 2 - .05} />}
     <group ref={avatar} visible={false}>
-      {mode === "third" && <Suspense fallback={null}><Human person={HERO_ID} control={control} unique shadows /></Suspense>}
+      {mode === "third" && <Suspense fallback={null}><Human person={HERO_ID} control={control} unique shadows hero /></Suspense>}
+      <mesh ref={blob} geometry={shade.geometry} material={shade.material} visible={false} scale={[.85, 1, .85]} dispose={null} />
     </group>
   </>;
 }

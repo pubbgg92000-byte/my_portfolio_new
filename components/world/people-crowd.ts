@@ -138,7 +138,7 @@ export type Agent = {
   /** True while stepping onto a bench seat. */ seating: boolean;
   sx: number; sz: number; sT: number;
 };
-export type Crowd = { agents: Agent[]; world: World; graph: Graph; rng: () => number; time: number };
+export type Crowd = { agents: Agent[]; world: World; graph: Graph; rng: () => number; time: number; /** Bench the player sits on, or -1. */ reserved?: number };
 export type PlayerInfo = { x: number; z: number; y?: number } | null;
 /** A moving or parked car (circle) the visitors give way to. */
 export type Hazard = { x: number; z: number; radius: number; speed: number };
@@ -208,7 +208,7 @@ export function pickNext(c: Crowd, a: Agent) {
         }
       }
     } else if (r < .58) {
-      const free = BENCHES.map((_, i) => i).filter((i) => !c.agents.some((o) => (o.arrival.kind === "sit" || o.sit || o.seating) && o.arrival.bench === i));
+      const free = BENCHES.map((_, i) => i).filter((i) => i !== c.reserved && !c.agents.some((o) => (o.arrival.kind === "sit" || o.sit || o.seating) && o.arrival.bench === i));
       const i = free[Math.floor(c.rng() * free.length)];
       if (i !== undefined) {
         const b = BENCHES[i];
