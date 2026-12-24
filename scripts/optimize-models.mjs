@@ -23,7 +23,6 @@ const MODELS = {
   plane: ["stylized_ww1_plane.glb", 1, 256],
   helicopter: ["mh-6_little_bird_helicopter_animated.glb", 0.04, 512],
   train: ["train_night_scene.glb", 0.08, 1024],
-  supercar: ["lamborghini_centenario_lp-770_interior_sdc.glb", 0.1, 512],
   bird: ["updated_bird_alex.glb", 1, 256],
   hummingbird: ["lowpoly_humming-bird_animated.glb", 1, 256],
   "flying-bird": ["flying_animated_bird.glb", 0.12, 256],
@@ -39,7 +38,6 @@ const MODELS = {
   "art-poplars": ["1958.32_two_poplars_in_the_alpilles.glb", 0.045, 2048],
   "fountain-sim": ["fountain_water_simulation.glb", 1, 1024],
   "retro-car": ["cicada_-_retro_cartoon_car.glb", 1, 512],
-  "dirty-car": ["dirty_car_061220.glb", 1, 512],
 };
 
 function assetExtras(file) {

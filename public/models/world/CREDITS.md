@@ -23,7 +23,6 @@ Credits panel. Update this table separately when models or attributions change.
 | plane.glb | Stylized WW1 Plane | AntijnvanderGun | CC-BY-4.0 | https://sketchfab.com/3d-models/stylized-ww1-plane-c4edeb0e410f46e8a4db320879f0a1db |
 | helicopter-v2.glb | MH-6 Little Bird Helicopter Animated | OmegaRedZA | SKETCHFAB Standard | https://sketchfab.com/3d-models/mh-6-little-bird-helicopter-animated-ff51e655d05d4a05b2c0d9b274c00ed7 |
 | train.glb | Train night scene | Pasha | CC-BY-4.0 | https://sketchfab.com/3d-models/train-night-scene-a5433c493fb24a3793e3d130e9e6bc54 |
-| supercar.glb | Lamborghini Centenario LP-770 Interior SDC | SDC PERFORMANCE™️ | CC-BY-4.0 | https://sketchfab.com/3d-models/lamborghini-centenario-lp-770-interior-sdc-d679af35b5694301a185c7454a700c73 |
 | bird.glb | Updated Bird Alex | ahitch3 | CC-BY-4.0 | https://sketchfab.com/3d-models/updated-bird-alex-d498f6b08b0648268eac9f15b77acb92 |
 | hummingbird.glb | LowPoly humming-bird animated | alexi.smnd | CC-BY-4.0 | https://sketchfab.com/3d-models/lowpoly-humming-bird-animated-abc35c5c30fc44c282188c3065a6daf0 |
 | flying-bird-v2.glb | flying animated bird | sarvjeet | CC-BY-4.0 | https://sketchfab.com/3d-models/flying-animated-bird-44a80a59bde840cc8faabc8a89c787ca |
@@ -39,7 +38,6 @@ Credits panel. Update this table separately when models or attributions change.
 | art-poplars-v2.glb | 1958.32 Two Poplars in the Alpilles | Cleveland Museum of Art | CC0-1.0 | https://sketchfab.com/3d-models/195832-two-poplars-in-the-alpilles-e89d1437be394b238a85adba5cd8067a |
 | fountain-sim.glb | fountain water simulation | UJJWAL CHAUHAN | CC-BY-4.0 | https://sketchfab.com/3d-models/fountain-water-simulation-d6c0f03a8287427692078398cfda4ff1 |
 | retro-car.glb | Cicada - Retro Cartoon Car | RCC Design | CC-BY-4.0 | https://sketchfab.com/3d-models/cicada-retro-cartoon-car-135b16b4f77249d8ad13185270f94251 |
-| dirty-car.glb | Dirty_car_061220 | 3D Error 404 | CC-BY-4.0 | https://sketchfab.com/3d-models/dirty-car-061220-890c5f098d8e4edfaf67aa837705fd99 |
 
 ## Related credits
 

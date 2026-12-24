@@ -23,7 +23,6 @@ export const MODEL_URLS = {
   plane: `${WORLD}/plane.glb`,
   helicopter: `${WORLD}/helicopter-v2.glb`,
   train: `${WORLD}/train.glb`,
-  supercar: `${WORLD}/supercar.glb`,
   bird: `${WORLD}/bird.glb`,
   hummingbird: `${WORLD}/hummingbird.glb`,
   "flying-bird": `${WORLD}/flying-bird-v2.glb`,
@@ -42,7 +41,6 @@ export const MODEL_URLS = {
   "fountain-sim": `${WORLD}/fountain-sim.glb`,
   "concept-car": "/models/vehicles/concept-car-v1.glb",
   "retro-car": `${WORLD}/retro-car.glb`,
-  "dirty-car": `${WORLD}/dirty-car.glb`,
 } as const;
 
 export type ModelName = keyof typeof MODEL_URLS;

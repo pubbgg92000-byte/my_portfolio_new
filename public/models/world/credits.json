@@ -83,13 +83,6 @@
     "source": "https://sketchfab.com/3d-models/train-night-scene-a5433c493fb24a3793e3d130e9e6bc54",
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
-  "supercar": {
-    "file": "supercar.glb",
-    "title": "Lamborghini Centenario LP-770 Interior SDC",
-    "author": "SDC PERFORMANCE™️ (https://sketchfab.com/3Duae)",
-    "source": "https://sketchfab.com/3d-models/lamborghini-centenario-lp-770-interior-sdc-d679af35b5694301a185c7454a700c73",
-    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
-  },
   "bird": {
     "file": "bird.glb",
     "title": "Updated Bird Alex",
@@ -214,13 +207,6 @@
     "title": "Cicada - Retro Cartoon Car",
     "author": "RCC Design (https://sketchfab.com/retrovalorem)",
     "source": "https://sketchfab.com/3d-models/cicada-retro-cartoon-car-135b16b4f77249d8ad13185270f94251",
-    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
-  },
-  "dirty-car": {
-    "file": "dirty-car.glb",
-    "title": "Dirty_car_061220",
-    "author": "3D Error 404 (https://sketchfab.com/3DError404)",
-    "source": "https://sketchfab.com/3d-models/dirty-car-061220-890c5f098d8e4edfaf67aa837705fd99",
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   }
 }

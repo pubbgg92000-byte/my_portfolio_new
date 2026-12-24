@@ -7,8 +7,8 @@ import credits from "@/public/models/world/credits.json";
 import { Model, type ModelName } from "./model";
 import styles from "./world.module.css";
 
-/** Robots and branded cars stay out of the public collection. */
-const EXCLUDED = new Set<string>(["biped-robot", "sweeper", "supercar"]);
+/** Robots stay out of the public collection. */
+const EXCLUDED = new Set<string>(["biped-robot", "sweeper"]);
 const entries = (Object.entries(credits) as [ModelName, { title: string; author: string; source: string; license: string }][])
   .filter(([name]) => !EXCLUDED.has(name));
 const destinations: Partial<Record<ModelName, string>> = {

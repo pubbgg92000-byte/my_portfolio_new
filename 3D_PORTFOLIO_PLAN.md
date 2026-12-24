@@ -139,11 +139,10 @@ and [museum materials](public/textures/museum/CREDITS.md) have separate records.
 
 The October 2026 plan kept the downloaded collection with creator credits,
 including models without a landscape placement. Keep its open concerns visible
-when reviewing distribution: Sketchfab Standard downloads, the `supercar` file
-(a real car, hidden from the collection) and the provenance of the racing-game
-mountain. Do not add film or game characters, real brands or non-commercial
+when reviewing distribution: Sketchfab Standard downloads and the
+provenance of the racing-game mountain. Do not add film or game characters, real brands or non-commercial
 licences. Removed in December 2026: the Star Wars and Halo models, a real
-supermarket, a real sports car and a CC BY-NC rhino. Their replacements:
+supermarket, three real cars and a CC BY-NC rhino. Their replacements:
 
 - **Car to drive.** The Khronos concept car without its logos. See
   [vehicle credits](public/models/vehicles/CREDITS.md).

@@ -36,6 +36,6 @@ test("a deer stops and watches a visitor who comes close, then moves on", () => 
 test("every credited model has its file, and the branded ones are gone", () => {
   for (const [name, credit] of Object.entries(credits as Record<string, { file: string; title: string }>)) {
     expect(["world", "animals", "vehicles", "studio"].some((folder) => existsSync(`public/models/${folder}/${credit.file}`)), name).toBe(true);
-    expect(`${name} ${credit.title}`).not.toMatch(/woolworths|big w|porsche|carrera|rhino/i);
+    expect(`${name} ${credit.title}`).not.toMatch(/woolworths|big w|porsche|carrera|lamborghini|dirty_car|rhino/i);
   }
 });
