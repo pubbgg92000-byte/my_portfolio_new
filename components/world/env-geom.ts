@@ -27,7 +27,7 @@ export function ringPoints() {
   return cache;
 }
 
-export type RibbonOptions = { skip?: (x: number, z: number) => boolean; dash?: [number, number] };
+export type RibbonOptions = { skip?: (x: number, z: number) => boolean; dash?: [number, number]; /** Offset at which `skip` is asked, instead of on the centre line. */ at?: number };
 /** Strip along the ring road at a lateral offset: flat decal (height 0) or an extruded kerb with side faces. */
 export function ribbon(offset: number, width: number, y0: number, height: number, o: RibbonOptions = {}) {
   const pts = ringPoints(), pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
@@ -37,13 +37,13 @@ export function ribbon(offset: number, width: number, y0: number, height: number
   for (let i = 0; i < pts.length; i++) {
     const a = pts[i];
     let b = pts[(i + 1) % pts.length];
-    const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
-    if (o.skip?.(mx, mz)) continue;
+    const skipped = (p: typeof a, q: typeof a) => o.skip?.((p.x + q.x) / 2 - p.tz * (o.at ?? 0), (p.z + q.z) / 2 + p.tx * (o.at ?? 0));
+    if (skipped(a, b)) continue;
     if (o.dash && i % (o.dash[0] + o.dash[1]) >= o.dash[0]) continue;
     // Straight stretches need one long piece, not one per point.
     if (!o.dash) for (let c = i + 2; c < pts.length && a.tx * b.tx + a.tz * b.tz > .999999; c++) {
       const p = pts[c];
-      if (a.tx * p.tx + a.tz * p.tz < .999999 || o.skip?.((b.x + p.x) / 2, (b.z + p.z) / 2)) break;
+      if (a.tx * p.tx + a.tz * p.tz < .999999 || skipped(b, p)) break;
       b = p; i++;
     }
     const [ax0, az0] = side(a, -1), [ax1, az1] = side(a, 1), [bx0, bz0] = side(b, -1), [bx1, bz1] = side(b, 1);

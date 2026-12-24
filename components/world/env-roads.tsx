@@ -6,6 +6,7 @@ import { type BufferAttribute, type BufferGeometry, Color, Float32BufferAttribut
 import { boxAt, cylAt, merge, ribbon, ringPoints } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { signal } from "./env-state";
+import { bayAt, KERB_BAYS } from "./car-route";
 import { AVENUE, AVENUE_WALL, MAKER_STREET, MEDIAN, RING } from "./layout";
 import type { Season } from "./climate";
 import { TreeField, type TreeSpot } from "./env-trees";
@@ -35,10 +36,31 @@ function avenueKerbs() {
   const parts = [];
   const north = [AVENUE.from, RING.halfDepth - RING.roadWidth / 2 - 2], start = RING.halfDepth + RING.roadWidth / 2 + 2;
   for (const [side, from, to] of [[-1, ...north], [1, ...north], [-1, start, AVENUE.to], [1, start, MAKER_STREET.z - 5], [1, MAKER_STREET.z + 5, AVENUE.to]]) {
-    parts.push(boxAt(2.1, .34, to - from, side * (AVENUE.width / 2 + 1.05), .23, (from + to) / 2));
+    // The kerb stops at each parking bay and goes on behind it.
+    const cuts = KERB_BAYS.filter((b) => Math.abs(b.x) < 10 && Math.sign(b.x) === side && b.z > from && b.z < to).sort((a, b) => a.z - b.z);
+    let at = from;
+    for (const end of [...cuts.map((b) => b.z - b.length / 2), to]) {
+      parts.push(boxAt(2.1, .34, end - at, side * (AVENUE.width / 2 + 1.05), .23, (at + end) / 2));
+      at = end + KERB_BAYS[0].length;
+    }
   }
   return merge(parts);
 }
+/** A box in a bay's own axes: `along` metres ahead of its middle, `left` metres to the left. */
+const inBay = (b: typeof KERB_BAYS[number], w: number, h: number, d: number, left: number, y: number, along: number) =>
+  boxAt(w, h, d, b.x + Math.cos(b.heading) * left + Math.sin(b.heading) * along, y, b.z - Math.sin(b.heading) * left + Math.cos(b.heading) * along, b.heading);
+/** Asphalt of the parking bays, level with the road. */
+const bayFloors = () => KERB_BAYS.map((b) => inBay(b, b.width, .02, b.length, 0, ROAD_Y - .01, 0));
+/** Outline and a painted P, read by a driver coming up the lane. */
+const bayMarks = () => KERB_BAYS.flatMap((b) => {
+  const y = ROAD_Y + .012, w = b.width / 2 - .15, l = b.length / 2 - .5;
+  return [
+    ...[-1, 1].map((s) => inBay(b, b.width - .3, .01, .12, 0, y, s * l)), ...[-1, 1].map((s) => inBay(b, .12, .01, l * 2, s * w, y, 0)),
+    inBay(b, .16, .01, 1.5, .4, y, -2.6), inBay(b, .8, .01, .16, 0, y, -1.93), inBay(b, .8, .01, .16, 0, y, -2.6), inBay(b, .16, .01, .8, -.4, y, -2.26),
+  ];
+});
+/** The ring road's kerb is cut in steps of a few metres, so a block closes each end of the gap. */
+const bayEnds = () => KERB_BAYS.filter((b) => Math.abs(b.x) > 10 || b.z < 0).flatMap((b) => [-1, 1].map((s) => inBay(b, b.width, .225, 2.7, 0, .1125, s * (b.length / 2 + 1.35))));
 /** Footpaths behind the avenue walls, where people walk past the project boards. */
 function footpaths() {
   const ring = RING.halfDepth, clear = RING.roadWidth / 2 + 2.6;
@@ -59,12 +81,13 @@ export function Roads({ season }: { season: Season }) {
   const g = useMemo(() => {
     const gap = nearAvenue(MEDIAN.gap - AVENUE.width / 2), gapWide = nearAvenue(1.5);
     const edge = RING.roadWidth / 2 - .5;
+    const cut = (x: number, z: number) => gapWide(x, z) || !!bayAt(x, z, 1.3);
     return {
       // One mesh per surface: every extra mesh is an extra draw call from almost anywhere outdoors.
-      asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0), new PlaneGeometry(AVENUE.width, AVENUE.to - AVENUE.from).rotateX(-Math.PI / 2).translate(AVENUE.x, ROAD_Y, (AVENUE.from + AVENUE.to) / 2)]),
+      asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0), new PlaneGeometry(AVENUE.width, AVENUE.to - AVENUE.from).rotateX(-Math.PI / 2).translate(AVENUE.x, ROAD_Y, (AVENUE.from + AVENUE.to) / 2), ...bayFloors()]),
       stone: merge([ribbon(0, MEDIAN.half * 2, ROAD_Y, .3, { skip: gap }), avenueWalls()]),
-      paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { skip: gapWide }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { skip: gapWide }), avenueKerbs(), footpaths()]),
-      white: merge([avenueMarks(), ribbon(3.4, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-3.4, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: gap }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: gap })]),
+      paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { skip: cut, at: RING.roadWidth / 2 + 1.35 }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { skip: cut, at: -RING.roadWidth / 2 - 1.35 }), ...bayEnds(), avenueKerbs(), footpaths()]),
+      white: merge([avenueMarks(), ...bayMarks(), ribbon(3.4, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-3.4, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: gap }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: gap })]),
       medianLines: merge([ribbon(.95, .12, ROAD_Y + .012, 0, { skip: gap }), ribbon(-.95, .12, ROAD_Y + .012, 0, { skip: gap })]),
     };
   }, []);
@@ -119,10 +142,11 @@ function AvenueSignals() {
     const poles: BufferGeometry[] = [], sets: Record<LampName, BufferGeometry[]> = { red: [], amber: [], green: [], pedR: [], pedG: [] };
     for (const [z, face] of [[ZEBRA.stopNorth - 1.2, -1], [ZEBRA.stopSouth + 1.2, 1]] as const) for (const side of [-1, 1]) {
       const x = side * 6.1;
-      poles.push(cylAt(.07, .09, 3.6, x, 1.8, z, 8), boxAt(.42, 1.15, .32, x, 3.55, z), boxAt(.5, .5, .1, x, 2.5, z + face * .12));
+      poles.push(cylAt(.07, .09, 3.6, x, 1.8, z, 8), boxAt(.42, 1.15, .32, x, 3.55, z), boxAt(.24, .56, .38, x, 2.5, z));
       const dz = z + face * .2;
       for (const [name, y] of [["red", 3.9], ["amber", 3.55], ["green", 3.2]] as const) { const d = cylAt(.12, .12, .05, 0, 0, 0, 14); d.rotateX(Math.PI / 2); d.translate(x, y, dz); sets[name].push(d); }
-      sets.pedR.push(boxAt(.26, .2, .04, x, 2.58, z + face * .18)); sets.pedG.push(boxAt(.26, .2, .04, x, 2.38, z + face * .18));
+      // The walking lights look across the road, so a driver never sees red and green on one pole.
+      sets.pedR.push(boxAt(.04, .2, .26, x - side * .14, 2.6, z)); sets.pedG.push(boxAt(.04, .2, .26, x - side * .14, 2.38, z));
     }
     // All lamps share one mesh; each lamp group owns a range of vertex colours.
     const ranges = {} as Record<LampName, [number, number]>;

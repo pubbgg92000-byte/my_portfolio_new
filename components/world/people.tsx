@@ -91,7 +91,7 @@ export function Shoppers() {
     if (Math.hypot(playerState.x - 55, playerState.z - 192) > 130) return;
     info.current.x = playerState.x; info.current.z = playerState.z; info.current.y = playerState.y + 1.6;
     cars.current.length = 0;
-    if (driveState.active) for (const o of driveObstacles) cars.current.push({ x: o.x, z: o.z, radius: o.radius, speed: Math.abs(driveState.speed) });
+    if (driveState.moving) for (const o of driveObstacles) cars.current.push({ x: o.x, z: o.z, radius: o.radius, speed: Math.abs(driveState.speed) });
     stepCrowd(crowd, Math.min(delta, .1), info.current, cars.current);
   });
   return <>
@@ -112,9 +112,9 @@ export function Visitors() {
   useFrame((_, delta) => {
     if (!crowd) return;
     info.current.x = playerState.x; info.current.z = playerState.z; info.current.y = playerState.y + 1.6;
-    // The visitor's own car: its two body circles (empty unless driving).
+    // The visitor's own car: its two body circles (empty while parked).
     cars.current.length = 0;
-    if (driveState.active) for (const o of driveObstacles) cars.current.push({ x: o.x, z: o.z, radius: o.radius, speed: Math.abs(driveState.speed) });
+    if (driveState.moving) for (const o of driveObstacles) cars.current.push({ x: o.x, z: o.z, radius: o.radius, speed: Math.abs(driveState.speed) });
     crowd.reserved = hero.seatIndex;
     stepCrowd(crowd, Math.min(delta, .1), info.current, cars.current);
     seatsTaken.clear();

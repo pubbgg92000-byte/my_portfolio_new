@@ -6,6 +6,7 @@ import { AVENUE, HALL, insideHall, ISLAND_RADIUS, MAKER_STREET, MANSION_ROOMS, P
 import { FLOOR_NAMES, type Whereabouts, whereabouts } from "./mansion-guide";
 import { floorY, STOREY } from "./mansion-rooms";
 import { DRIVE_EVENT, driveState } from "./drive-state";
+import { CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, useTrip } from "./car-trip";
 import { waypoint } from "./mission";
 import { playerState } from "./player-state";
 import type { PlayerBridge } from "./player";
@@ -98,14 +99,21 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
   /** Storey the visitor is on, or null outdoors. */
   const [storey, setStorey] = useState<number | null>(null);
   const here = useRoom()?.id;
-  const marker = useRef<SVGGElement>(null), goal = useRef<SVGCircleElement>(null);
+  const marker = useRef<SVGGElement>(null), goal = useRef<SVGCircleElement>(null), way = useRef<SVGPolylineElement>(null);
   const size = storey === null ? 1 : PLAN.halfX / ISLAND.halfX;
   useEffect(() => {
     const timer = window.setInterval(() => {
       marker.current?.setAttribute("transform", `translate(${at(viewer.x)} ${at(viewer.z)}) rotate(${-viewer.yaw * 180 / Math.PI}) scale(${size})`);
+      // The car's destination, or else the next step of the mission.
+      const { goal: end, route } = trip.get(), target = end ?? (waypoint.on ? waypoint : null);
       if (goal.current) {
-        goal.current.style.display = waypoint.on ? "" : "none";
-        goal.current.setAttribute("cx", String(at(waypoint.x))); goal.current.setAttribute("cy", String(at(waypoint.z)));
+        goal.current.style.display = target ? "" : "none";
+        if (target) { goal.current.setAttribute("cx", String(at(target.x))); goal.current.setAttribute("cy", String(at(target.z))); }
+      }
+      if (way.current) {
+        let line = "";
+        if (route) for (let i = Math.round(tripProgress.at); i < route.n; i += 4) line += `${at(route.x[i]).toFixed(1)},${at(route.z[i]).toFixed(1)} `;
+        way.current.setAttribute("points", line);
       }
       const inside = !driveState.active && insideHall(viewer.x, viewer.z, playerState.y);
       setStorey(inside ? Math.max(0, Math.round((playerState.y - floorY(0)) / STOREY)) : null);
@@ -149,6 +157,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         <line x1="0" x2="0" y1={at(PIER.from)} y2={at(PIER.to)} stroke="#a77b52" strokeWidth={at(PIER.width)} />
         <rect x={at(HALL.minX)} y={at(HALL.minZ)} width={at(HALL.maxX - HALL.minX)} height={at(HALL.maxZ - HALL.minZ)} fill="#fffaf0" stroke="#c9973f" strokeWidth={size} />
         {rooms.map(({ id, bounds: [x0, z0, x1, z1] }) => <rect key={id} x={at(x0)} y={at(z0)} width={at(x1 - x0)} height={at(z1 - z0)} fill={id === here ? "#f2cf85" : "#fffaf0"} stroke="#a88a4e" strokeWidth={at(.35)} />)}
+        <polyline ref={way} fill="none" stroke="#2f6df0" strokeWidth={2.6 * size} strokeLinecap="round" strokeLinejoin="round" />
         <circle ref={goal} r={5.5 * size} fill="#ffc247" stroke="#17232b" strokeWidth={1.4 * size} />
         <g ref={marker}><path d="M0 -8 L5.5 6 L0 3 L-5.5 6 Z" fill="#c4492f" stroke="#fff" strokeWidth="1.2" /></g>
       </svg>
@@ -197,6 +206,17 @@ const DIAL = 2 * Math.PI * 42 * .75;
 
 /** Speed, exit, sound and, on touch screens, steering and pedals. */
 export function DriveHud() {
+  const riding = useTrip().mode === "riding";
+  const [seat, setSeat] = useState(driveState.seat);
+  const view = () => { driveState.seat = !driveState.seat; setSeat(driveState.seat); };
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => {
+      if (event.code !== "KeyV" || event.repeat || (event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
+      driveState.seat = !driveState.seat; setSeat(driveState.seat);
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
   const speed = useRef<HTMLElement>(null);
   const arc = useRef<SVGCircleElement>(null);
   const [slow, setSlow] = useState(true);
@@ -240,18 +260,22 @@ export function DriveHud() {
           <b ref={speed}>0</b><small>km/h</small>
         </div>
         <div className={styles.dashActions}>
-          <button type="button" disabled={!slow} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>{slow ? "Get out" : "Slow down to get out"}</button>
+          {riding ? <>
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(CAR_SKIP_EVENT))}>Skip the ride</button>
+            <button type="button" onClick={() => window.dispatchEvent(new CustomEvent(CAR_WHEEL_EVENT))}>Take the wheel</button>
+          </> : <button type="button" disabled={!slow} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>{slow ? "Get out" : "Slow down to get out"}</button>}
+          <button type="button" aria-pressed={seat} onClick={view}><kbd>V</kbd>{seat ? "Rear view" : "Seat view"}</button>
           <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? "Sound on" : "Sound off"}</button>
         </div>
       </section>
-      <div className={styles.wheel} role="application" aria-label="Steering: drag left or right"
+      {riding ? null : <><div className={styles.wheel} role="application" aria-label="Steering: drag left or right"
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); steer(event); }}
         onPointerMove={steer} onPointerUp={straighten} onPointerCancel={straighten} onLostPointerCapture={straighten}><span /></div>
       <div className={styles.pedals}>
         <button type="button" {...hold(() => { driveInput.handbrake = true; }, () => { driveInput.handbrake = false; })}>Drift</button>
         <button type="button" {...hold(() => { driveInput.throttle = -1; }, () => { driveInput.throttle = 0; })}>Brake</button>
         <button type="button" className={styles.gas} {...hold(() => { driveInput.throttle = 1; }, () => { driveInput.throttle = 0; })}>Gas</button>
-      </div>
+      </div></>}
     </>
   );
 }

@@ -6,6 +6,7 @@ import { ACTIONS, act, type ActionId, hero, nearestSeat, photo, relax, zoomPhoto
 import { whereabouts } from "./mansion-guide";
 import { playerState } from "./player-state";
 import { TOAST_EVENT } from "./secrets";
+import { callCar } from "./car-trip";
 import styles from "./world.module.css";
 
 const say = (title: string, text: string) => window.dispatchEvent(new CustomEvent(TOAST_EVENT, { detail: { title, text } }));
@@ -43,6 +44,7 @@ function caption(canvas: HTMLCanvasElement) {
 
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 const CAMERA = "M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z";
+const CAR = "M4 16v-3l2-5.2A2 2 0 0 1 7.9 6.5h8.2A2 2 0 0 1 18 7.8l2 5.2v5h-3v-2H7v2H4zM4.5 13h15M7.5 13.2v.01M16.5 13.2v.01";
 const SMILE = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5c1.8 2.2 5.2 2.2 7 0M9 9.5v.01M15 9.5v.01";
 
 function useNearSeat(active: boolean) {
@@ -63,7 +65,7 @@ export function doAction(id: ActionId) {
   say("No free seat nearby", "Walk up to a bench, sofa or armchair, then sit.");
 }
 
-/** Round buttons beside the map: actions and camera. */
+/** Round buttons beside the map: car, actions and camera. */
 export function ActionBar({ onPhoto, onAct, refocus }: { onPhoto: () => void; onAct: () => void; /** Set when photo mode closes, so the keyboard returns to the camera button. */ refocus: RefObject<boolean> }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null), camera = useRef<HTMLButtonElement>(null);
@@ -78,6 +80,7 @@ export function ActionBar({ onPhoto, onAct, refocus }: { onPhoto: () => void; on
   const run = (id: ActionId) => { onAct(); doAction(id); setOpen(false); };
   return (
     <div ref={root} className={styles.actionBar}>
+      <button type="button" aria-label="Bring my car here" title="Bring my car here (C)" onClick={callCar}><Icon d={CAR} /></button>
       {open ? (
         <ul id="hero-actions" className={styles.actionList} aria-label="Actions">
           {ACTIONS.map((a) => <li key={a.id}><button type="button" aria-disabled={a.id === "sit" && !near || undefined} onClick={() => run(a.id)}>{a.label}<kbd>{a.hint}</kbd></button></li>)}

@@ -45,7 +45,8 @@ art ticket, credits, camera, quality, season and weather.
 | --- | --- |
 | Guided tour | Next and Back move a first-person camera between 13 stops with ARIA. `framedStop` steps back for portrait screens. Visitors can leave at any point. |
 | Free exploration | Third person by default; **V** switches to first person. The camera sits on a spring arm that shortens before walls. Click the ground to walk there. |
-| Driving | Walk to the car on the plaza and press **E** or tap **Drive the car**. A speedometer, exit and sound button appear; touch screens get steering and pedals. |
+| Driving | Walk to the car in its bay beside the avenue and press **E** or tap **Drive the car**. Press **C** or the car button to have it drive up to you. A speedometer, exit and sound button appear; touch screens get steering and pedals. |
+| Car rides | Choosing a place outdoors in **Places** or on the map sends the visitor there by car. The map shows the route, and **V** switches to the driver's seat. **Skip the ride** jumps to the end, any driving key takes the wheel, and **Straight there** in Places turns rides off. Rooms and places within 60 m are reached at once. |
 | Map | **M** opens the island map, or the plan of the current floor inside the mansion. Marked places are quick travel. |
 | Directory | [Directory](components/world/directory.tsx) lists all content as HTML. It is what visitors get for `/3d?fallback=1`, reduced motion, missing WebGL, a lost context or a tier-zero device, and it works without JavaScript. |
 | Model collection | Preview downloaded models. Film and game characters are left out. |
@@ -253,6 +254,25 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 - Avoid materials with `transmission`: a single one in view makes three.js draw the whole scene twice.
 
 Heavy downloads whose split normals defeat the normal optimizer can go through `scripts/simplify-model.mjs`.
+
+## How the car drives itself
+
+`components/world/car-route.ts` holds the roads, the parking bays and the
+autopilot as plain functions. `car-trip.ts` holds the current ride, and
+`traffic-drive.tsx` runs it.
+
+- Each road is a loop that starts and ends at the junction of the avenue and the
+  ring road. Traffic keeps left, and no route needs a U-turn.
+- Bays are chosen from the positions in `PLACES`, so a new place outdoors gets one
+  without extra work. `env-roads.tsx` cuts the kerb and paints it. A bay must stay
+  more than 3 m from every lane, or traffic will wait behind the parked car.
+- The car stops for traffic, the visitor and a red crossing light. If it has waited
+  5 seconds for another car it drives on, and if it is stuck for 25 seconds it
+  continues from the next clear stretch.
+- A car called from far away appears 60 m up the road and drives the rest.
+
+`tests/car-route.spec.ts` drives between the home bay and every other bay, and
+fails if the car touches anything, leaves its lane or does not arrive.
 
 ## What stops the car
 

@@ -19,9 +19,12 @@ import { Fireworks, MissionBeacon } from "./mission-beacon";
 import { MissionHud } from "./mission-hud";
 import { Hosts } from "./people-hosts";
 import { IndoorPeople } from "./people-indoor-view";
-import { DriveHud, Joystick, leaveCar, MiniMap, RoomLabel, useDriving, ViewerProbe } from "./hud";
+import { driveState } from "./drive-state";
+import { DriveHud, Joystick, leaveCar, MiniMap, RoomLabel, useDriving, viewer, ViewerProbe } from "./hud";
 import { Lighting } from "./lighting";
-import { HALL, PLACES, type Place } from "./layout";
+import { HALL, insideHall, PLACES, type Place } from "./layout";
+import { TripCard } from "./car-hud";
+import { callCar, rideTo, trip, useTrip } from "./car-trip";
 import { STOREY } from "./mansion-rooms";
 import { Museum } from "./museum";
 import { DetailPanel } from "./detail-panel";
@@ -227,6 +230,8 @@ function NearbyPrompt() {
 const NavIcon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 
 export function PortfolioWorld() {
+  const [byCar, setByCar] = useState(true);
+  const tripMode = useTrip().mode;
   const [cameraMode, setCameraMode] = useState<CameraMode>("third");
   const [time, setTime] = useState(worldTime);
   const [seasonChoice, setSeasonChoice] = useState<Season | "auto">("auto");
@@ -313,7 +318,8 @@ export function PortfolioWorld() {
   useEffect(() => {
     const view = (event: KeyboardEvent) => {
       if (event.code !== "KeyV" || event.repeat || !bridge.current.enabled || (event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
-      setCameraMode((mode) => mode === "first" ? "third" : "first");
+      // In the car, V switches between the seat and the view from behind; the dash does the switching.
+      if (!driveState.active) setCameraMode((mode) => mode === "first" ? "third" : "first");
     };
     window.addEventListener("keydown", view);
     return () => window.removeEventListener("keydown", view);
@@ -342,6 +348,7 @@ export function PortfolioWorld() {
     if (shooting || tourStep !== null) return;
     const key = (event: KeyboardEvent) => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || !bridge.current.enabled || (event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
+      if (event.code === "KeyC" && !driving) { callCar(); return; }
       if (event.code === "KeyP") { shortcuts.current.openPhoto(); return; }
       const action = ACTIONS.find((a) => a.code === event.code);
       if (action && !driving) { shortcuts.current.showSelf(); doAction(action.id); }
@@ -377,6 +384,7 @@ export function PortfolioWorld() {
 
   const travel = (to: string | Place) => {
     leaveCar();
+    if (trip.get().mode === "there") trip.clear();
     setStep(null); setTourStep(null);
     setCameraMode((mode) => mode === "aerial" ? "third" : mode);
     bridge.current.travel = typeof to === "string" ? PLACES.find((p) => p.id === to) ?? null : to;
@@ -384,9 +392,17 @@ export function PortfolioWorld() {
     setPanel(null);
   };
 
+  /** A place picked from the list or the map: the car drives there, unless it is indoors or close by. */
+  const go = (id: string) => {
+    const place = PLACES.find((p) => p.id === id);
+    const far = place && Math.hypot(place.position[0] - viewer.x, place.position[1] - viewer.z) > 60;
+    if (!byCar || !entered || !far || insideHall(place.position[0], place.position[1], place.floor)) { travel(id); return; }
+    setStep(null); setTourStep(null); setPanel(null);
+    rideTo(id);
+  };
   goRef.current = travel;
   return (
-    <main ref={main} tabIndex={-1} className={styles.world} data-touring={tourStep !== null || undefined} data-driving={driving || undefined} data-photo={shooting || undefined} data-plain={tier === "low" || undefined}>
+    <main ref={main} tabIndex={-1} className={styles.world} data-touring={tourStep !== null || undefined} data-driving={driving || undefined} data-riding={tripMode === "riding" || undefined} data-photo={shooting || undefined} data-plain={tier === "low" || undefined}>
       <Canvas
         className={styles.canvas} onPointerDown={() => setMenuOpen(false)} shadows="percentage" dpr={1} gl={{ antialias: true, powerPreference: "high-performance" }}
         frameloop={hidden || panel !== null ? "never" : "always"}
@@ -430,11 +446,15 @@ export function PortfolioWorld() {
 
       {panel === "places" ? (
         <ul className={styles.places}>
+          <li className={styles.byCar} role="group" aria-label="How to get around the island">
+            <button type="button" aria-pressed={byCar} onClick={() => setByCar(true)}>By car</button>
+            <button type="button" aria-pressed={!byCar} onClick={() => setByCar(false)}>Straight there</button>
+          </li>
           <li><h3>Start here</h3></li>
           {BEST_WORK.map((project) => <li key={project.slug}><button type="button" onClick={() => openDetail({ kind: "project", slug: project.slug })}>{project.title}<small>{project.technologies.slice(0, 3).join(" · ")}</small></button></li>)}
           {PLACE_GROUPS.map(({ title, places }) => <Fragment key={title}>
             <li><h3>{title}</h3></li>
-            {places.map((place) => <li key={place.id}><button type="button" onClick={() => travel(place.id)}>{place.label}{place.description ? <small>{place.description}</small> : null}</button></li>)}
+            {places.map((place) => <li key={place.id}><button type="button" onClick={() => go(place.id)}>{place.label}{place.description ? <small>{place.description}</small> : null}</button></li>)}
           </Fragment>)}
         </ul>
       ) : null}
@@ -480,17 +500,18 @@ export function PortfolioWorld() {
         </button>
       ) : null}
 
-      {entered && panel === null && tourStep === null ? <MissionHud onTravel={travel} onProjects={() => openPanel("directory")} /> : null}
+      {entered && panel === null && tourStep === null && tripMode !== "off" ? <TripCard /> : null}
+      {entered && panel === null && tourStep === null && tripMode === "off" ? <MissionHud onTravel={travel} onProjects={() => openPanel("directory")} /> : null}
 
       {entered && panel === null && tourStep === null && !driving && !shooting && !menuOpen ? <ActionBar onPhoto={openPhoto} onAct={showSelf} refocus={refocusCamera} /> : null}
       {entered && shooting && panel === null ? <PhotoMode driving={driving} onClose={closePhoto} /> : null}
 
       {entered ? <SecretToast active={panel === null && tourStep === null} /> : null}
       {entered && panel === null && !driving ? <RoomLabel /> : null}
-      {entered && panel === null ? <MiniMap onTravel={travel} /> : null}
+      {entered && panel === null ? <MiniMap onTravel={go} /> : null}
 
       <footer className={styles.footer}>
-        <span>{driving ? "W/S: gas and brake · A/D: steer · Space: drift · drag: look around · E: get out" : "WASD: walk · Shift: run · drag: look · E: open or drive · P: photo · 1 to 6: actions · V: view · M: map"}</span>
+        <span>{tripMode === "riding" ? "The car is driving · drag: look around · V: view · W/A/S/D: take the wheel" : driving ? "W/S: gas and brake · A/D: steer · Space: drift · drag: look around · V: view · E: get out" : "WASD: walk · Shift: run · drag: look · E: open or drive · P: photo · 1 to 6: actions · V: view · C: car · M: map"}</span>
         <div>
           <a href={profile.resumeUrl} download>Résumé</a>
           <button type="button" className={styles.cta} onClick={openContact}>Contact me</button>

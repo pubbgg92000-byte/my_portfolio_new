@@ -1,7 +1,7 @@
 "use client";
 
 // The car the visitor can drive. Mounted by <Traffic>. Contract with the rest of the world:
-//  - parked beside the plaza (PARKED); within ~5.5 m the window event DRIVE_PROMPT_EVENT carries
+//  - parked in its bay beside the avenue (PARKED); within ~5.5 m the window event DRIVE_PROMPT_EVENT carries
 //    { near: true, label: "Press E to drive" }; E, a click on the car, or window event DRIVE_TOGGLE_EVENT enters it
 //  - while driving `driveState.active` is true, the car owns the camera and `driveState` holds x, z, heading, speed (m/s)
 //  - leaving sets `driveState.exit` to a clear spot beside the door and fires DRIVE_EVENT { active: false }
@@ -10,10 +10,10 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, type BufferGeometry, CanvasTexture, Color, type Group, InstancedMesh, Matrix4, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry, type PerspectiveCamera, Sphere, SRGBColorSpace, type Texture, Vector3 } from "three";
-import { PIER, resolvePosition, ringDistance } from "./layout";
+import { PIER, PLACES, resolvePosition, ringDistance } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { playerState } from "./player-state";
-import { envState } from "./env-state";
+import { envState, signal } from "./env-state";
 import { isPhone, worldQuality } from "./quality";
 import { STARS, useStars } from "./secrets";
 import {
@@ -21,6 +21,8 @@ import {
 } from "./traffic-drive-physics";
 import { bakeVehicle, batchShapes, GLB_CARS, useDeferredDispose } from "./traffic-vehicles";
 import type { TrafficSim } from "./traffic-sim";
+import { type Ahead, bayAt, nearestStop, newPilot, onRoad, type Pilot, pilot, planRoute, remaining, type Route, routeTo, type Stop } from "./car-route";
+import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress } from "./car-trip";
 import { glowing } from "./glow";
 
 /** The car's texture with its green paint turned gold. Leather, chrome and lamps keep their colours. */
@@ -51,6 +53,7 @@ const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos
  */
 function surfaceY(x: number, z: number) {
   const ax = Math.abs(x);
+  if (bayAt(x, z)) return 0.1;
   if (z > 230 && ax < PIER.width / 2) return 0.4;
   if (z > 58 && z < 240 && ax < 8.8) return ax < 5.0 ? 0.1 : 0.24;
   const sdf = Math.abs(ringDistance(x, z));
@@ -75,6 +78,9 @@ function glowTexture() {
   t.colorSpace = SRGBColorSpace;
   return t;
 }
+
+/** The driver's eyes, in metres right of, above and ahead of the middle of the car. */
+const SEAT = { x: 0, y: 1.17, z: -.3 };
 
 const typingTarget = (e: Event) => {
   const t = e.target as HTMLElement | null;
@@ -123,6 +129,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     body: newBody(PARKED.x, PARKED.z, PARKED.heading),
     keys: new Set<string>(),
     near: false, driving: false, paused: false, fov: 62,
+    /** The autopilot, the bay it is heading for, the place beyond it and the traffic it watches. */
+    auto: null as Pilot | null, stop: null as Stop | null, ahead: [] as Ahead[], noProgress: 0, reached: 0,
     camYaw: PARKED.heading as number, look: { yaw: 0, pitch: 0, drag: false, last: -10 },
     dist: 7, look3: new Vector3(), ready: false,
     pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0, brake: 0, y: 0.1,
@@ -154,10 +162,11 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     st.audio = null;
   };
 
-  const enter = () => {
+  const enter = (anywhere = false) => {
     if (driveState.active) return;
     const d = Math.hypot(playerState.x - st.body.x, playerState.z - st.body.z);
-    if (d > 6) return;
+    if (d > 6 && !anywhere) return;
+    st.auto = null; trip.clear();
     st.fov = (camera as PerspectiveCamera).fov;
     st.camYaw = st.body.heading; st.ready = false;
     driveState.active = true; driveState.exit = null;
@@ -165,10 +174,73 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     setPrompt(false, true);
     window.dispatchEvent(new CustomEvent(DRIVE_EVENT, { detail: { active: true } }));
   };
+  /** Stand the car somewhere else, at rest. */
+  const place = (x: number, z: number, heading: number) => {
+    const distance = st.body.distance;
+    Object.assign(st.body, newBody(x, z, heading), { distance });
+    st.y = surfaceY(x, z); st.camYaw = heading; st.ready = false;
+  };
+  const setOff = (route: Route, stop: Stop) => {
+    st.auto = newPilot(route); st.stop = stop; st.noProgress = 0; st.reached = 0;
+    tripProgress.at = 0; tripProgress.left = route.n;
+  };
+  /** Bring the empty car to the kerb nearest to the visitor. From far away it turns up round the corner. */
+  const call = () => {
+    if (driveState.active) return;
+    const stop = nearestStop(playerState.x, playerState.z);
+    if (Math.hypot(stop.x - st.body.x, stop.z - st.body.z) < 10 || Math.hypot(playerState.x - st.body.x, playerState.z - st.body.z) < 9) {
+      trip.set({ mode: "here", label: "Your car", goal: { x: st.body.x, z: st.body.z }, route: null });
+      return;
+    }
+    let route = planRoute(st.body, stop);
+    const near = 60;
+    if (route.n > near + 25 || !onRoad(st.body)) {
+      const from = Math.max(0, route.n - near), next = Math.min(route.n - 1, from + 1);
+      place(route.x[from], route.z[from], Math.atan2(route.x[next] - route.x[from], route.z[next] - route.z[from]) || stop.heading);
+      route = planRoute(st.body, stop);
+    }
+    setOff(route, stop);
+    trip.set({ mode: "coming", label: "Your car", goal: { x: stop.x, z: stop.z }, route });
+  };
+  /** Take the visitor to a place, starting from the kerb nearest to them. */
+  const ride = (id: string) => {
+    const to = PLACES.find((p) => p.id === id);
+    if (!to) return;
+    if (!driveState.active) {
+      if (Math.hypot(playerState.x - st.body.x, playerState.z - st.body.z) > 9 || !onRoad(st.body)) {
+        const kerb = nearestStop(playerState.x, playerState.z);
+        place(kerb.x, kerb.z, kerb.heading);
+      }
+      enter(true);
+    } else if (!onRoad(st.body)) { const kerb = nearestStop(st.body.x, st.body.z); place(kerb.x, kerb.z, kerb.heading); }
+    const { stop, route } = routeTo(id, st.body);
+    setOff(route, stop);
+    trip.set({ mode: "riding", label: to.label, goal: { x: to.position[0], z: to.position[1] }, route });
+    if (Math.hypot(stop.x - st.body.x, stop.z - st.body.z) < 10) arrive();
+  };
+  const arrive = () => {
+    const now = trip.get(), body = st.body;
+    st.auto = null; body.vx = body.vz = body.vf = body.vl = 0;
+    if (now.mode === "coming") { trip.set({ ...now, mode: "here", route: null }); return; }
+    if (now.mode !== "riding" || !now.goal) { trip.clear(); return; }
+    leave(true);
+    const exit = driveState.exit!;
+    // Step out facing the place.
+    exit.yaw = Math.atan2(exit.x - now.goal.x, exit.z - now.goal.z);
+    trip.set({ ...now, mode: "there", route: null });
+  };
+  const skip = () => {
+    if (!st.auto || !st.stop) return;
+    place(st.stop.x, st.stop.z, st.stop.heading);
+    arrive();
+  };
+  const takeWheel = () => { if (!st.auto) return; st.auto = null; trip.clear(); };
+
   const leave = (force = false) => {
     if (!driveState.active || (!force && Math.abs(st.body.vf) > 3)) return;
     const spot = exitSpot(st.body, worldFromLayout, (x, z) => sim.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 2.5));
     st.body.vx = 0; st.body.vz = 0; st.body.vf = 0; st.body.vl = 0;
+    st.auto = null; trip.clear();
     st.keys.clear(); driveInput.throttle = 0; driveInput.steer = 0; driveInput.handbrake = false;
     driveState.exit = spot;
     driveState.active = false;
@@ -182,8 +254,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   };
 
   // Always reach the latest closures from long-lived listeners.
-  const api = useRef({ enter, leave });
-  api.current = { enter, leave };
+  const api = useRef({ enter, leave, call, ride, skip, takeWheel });
+  api.current = { enter, leave, call, ride, skip, takeWheel };
 
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
@@ -199,7 +271,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
         return;
       }
       if (!driveState.active) return;
-      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) { st.keys.add(k); e.preventDefault(); e.stopPropagation(); }
+      if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) { st.keys.add(k); api.current.takeWheel(); e.preventDefault(); e.stopPropagation(); }
     };
     const up = (e: KeyboardEvent) => { st.keys.delete(e.key.toLowerCase()); };
     const clear = () => { st.keys.clear(); driveInput.throttle = 0; driveInput.steer = 0; driveInput.handbrake = false; };
@@ -215,6 +287,11 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       if (st.paused) { void st.audio?.ctx.suspend(); } else if (driveState.active) { void st.audio?.ctx.resume(); }
     };
     window.addEventListener("world:drive-pause", pause);
+    const requests: [string, (e: Event) => void][] = [
+      [CAR_CALL_EVENT, () => api.current.call()], [CAR_RIDE_EVENT, (e) => api.current.ride((e as CustomEvent<string>).detail)],
+      [CAR_SKIP_EVENT, () => api.current.skip()], [CAR_WHEEL_EVENT, () => api.current.takeWheel()],
+    ];
+    for (const [name, run] of requests) window.addEventListener(name, run);
     const element = gl.domElement;
     const pdown = (e: PointerEvent) => { if (driveState.active) { st.look.drag = true; st.look.last = performance.now() / 1000; element.setPointerCapture?.(e.pointerId); } };
     const pmove = (e: PointerEvent) => {
@@ -241,6 +318,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       document.removeEventListener("visibilitychange", clear);
       window.removeEventListener(DRIVE_TOGGLE_EVENT, toggle);
       window.removeEventListener("world:drive-pause", pause);
+      for (const [name, run] of requests) window.removeEventListener(name, run);
+      trip.clear(); driveState.moving = false;
       element.removeEventListener("pointerdown", pdown);
       window.removeEventListener("pointermove", pmove);
       window.removeEventListener("pointerup", pup);
@@ -269,6 +348,31 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     return () => { painted.forEach((b, i) => { b.material.map = before[i]; }); texture.dispose(); };
   }, [gold, rig]);
 
+  /** One frame of the autopilot: watch the traffic and the visitor, stop at the crossing, arrive. */
+  const autopilot = (p: Pilot, dt: number) => {
+    const list = st.ahead;
+    let n = 0;
+    const add = (x: number, z: number, radius: number, vx = 0, vz = 0) => { const o = (list[n++] ??= { x: 0, z: 0, radius: 0, vx: 0, vz: 0 }); o.x = x; o.z = z; o.radius = radius; o.vx = vx; o.vz = vz; };
+    for (const c of sim.cars) {
+      if (Math.hypot(c.x - st.body.x, c.z - st.body.z) > 45) continue;
+      const s = Math.sin(c.heading), h = Math.cos(c.heading);
+      for (const o of [-1.4, 0, 1.4]) add(c.x + s * o, c.z + h * o, .95, s * c.v, h * c.v);
+    }
+    if (!driveState.active && playerState.y < 1.5) add(playerState.x, playerState.z, .5);
+    list.length = n;
+    const input = pilot(p, st.body, dt, list, signal.cars !== "green");
+    tripProgress.at = p.at; tripProgress.left = remaining(p);
+    if (!input) { arrive(); return { throttle: 0, steer: 0, handbrake: true }; }
+    // Wedged for good (say, against a car it cannot pass): carry on from the next clear stretch of the route.
+    if (p.at > st.reached + 2) { st.reached = p.at; st.noProgress = 0; } else if (signal.cars === "green" || p.stuck) st.noProgress += dt;
+    if (st.noProgress > 25) {
+      const i = Math.min(p.route.n - 2, p.at + 8);
+      place(p.route.x[i], p.route.z[i], Math.atan2(p.route.x[i + 1] - p.route.x[i], p.route.z[i + 1] - p.route.z[i]));
+      p.at = i; p.ghost = 5; st.noProgress = 0;
+    }
+    return input;
+  };
+
   // ---- Frame -------------------------------------------------------------------------------
   useFrame(({ clock }, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -280,9 +384,10 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const k = st.keys;
     const keyThrottle = (k.has("w") || k.has("arrowup") ? 1 : 0) - (k.has("s") || k.has("arrowdown") ? 1 : 0);
     const keySteer = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0);
-    const input = active
+    const auto = st.auto ? autopilot(st.auto, dt) : null;
+    const input = auto ?? (active
       ? { throttle: clamp(keyThrottle + driveInput.throttle, -1, 1), steer: clamp(keySteer + driveInput.steer, -1, 1), handbrake: k.has(" ") || driveInput.handbrake }
-      : { throttle: 0, steer: 0, handbrake: true };
+      : { throttle: 0, steer: 0, handbrake: true });
 
     // Traffic as circles, two per car.
     const circles = st.noTraffic;
@@ -292,12 +397,14 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       circles[n * 3] = c.x + sx; circles[n * 3 + 1] = c.z + sz; circles[n * 3 + 2] = 0.95; n++;
       circles[n * 3] = c.x - sx; circles[n * 3 + 1] = c.z - sz; circles[n * 3 + 2] = 0.95; n++;
     }
-    if (active || Math.hypot(b.vx, b.vz) > 0.01) {
+    const awake = active || !!st.auto;
+    driveState.moving = awake;
+    if (awake || Math.hypot(b.vx, b.vz) > 0.01) {
       st.acc += dt;
       let guard = 12;
       while (st.acc >= STEP && guard-- > 0) {
         stepDrive(b, input, STEP, worldFromLayout);
-        collideCircles(b, circles, n);
+        if (!st.auto?.ghost) collideCircles(b, circles, n);
         st.acc -= STEP;
       }
       if (guard <= 0) st.acc = 0;
@@ -346,7 +453,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const night = envState.night;
     const lightsOn = night > 0.12 || envState.overcast > 0.65;
     rig.head.opacity = lightsOn ? clamp(0.2 + night * 0.25, 0, 0.5) : 0;
-    const braking = active && ((input.throttle < -0.1 && b.vf > 0.5) || input.handbrake || b.accel < -4);
+    const braking = awake && ((input.throttle < -0.1 && b.vf > 0.5) || input.handbrake || b.accel < -4);
     st.brake += ((braking ? 1 : 0) - st.brake) * Math.min(1, dt * 12);
     rig.lamps.forEach((m) => { m.emissiveIntensity = lightsOn ? 1.6 + night : 0.1; });
     rig.tails.forEach((m) => { m.emissiveIntensity = (lightsOn ? 1.0 : 0.15) + st.brake * 2.6; });
@@ -394,6 +501,15 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const yaw = st.camYaw + st.look.yaw;
     const wantDist = 6.6 + (st.reduced ? 0 : Math.min(speed, 28) / 28 * 1.2);
     const hx = b.x, hz = b.z;
+    if (driveState.seat) {
+      // From behind the wheel, which this car has in the middle.
+      const s = Math.sin(b.heading), c = Math.cos(b.heading), look = b.heading + st.look.yaw;
+      camera.position.set(b.x + s * SEAT.z - c * SEAT.x, st.y + SEAT.y, b.z + c * SEAT.z + s * SEAT.x);
+      st.look3.set(camera.position.x + Math.sin(look) * 10, camera.position.y - .3 - st.look.pitch * 8, camera.position.z + Math.cos(look) * 10);
+      camera.lookAt(st.look3);
+      st.ready = false;
+      return;
+    }
     // Largest distance (up to wantDist) at which the camera stays clear of buildings, trees and the shore.
     let clear = wantDist;
     for (let f = 1; f >= 0.2; f -= 0.2) {

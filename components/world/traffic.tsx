@@ -105,7 +105,7 @@ function useTrafficSim(tier: QualityTier) {
         const type = order[k % order.length];
         const sp = TYPE_SPEC[type];
         const s = (i / count) * lanes[lane].length + lane * 31 + ((k * 37) % 17);
-        sim.spawn({ lane, s, v: 4, v0: lane === 2 ? 5 : 6 + ((k * 5) % 4), length: sp.length, width: sp.width, wheelbase: sp.wheelbase, wheelRadius: sp.wheelRadius, accel: 1.6 + (k % 4) * 0.25, headway: 0.9 + (k % 3) * 0.2, tag: type * 100 + (k * 7) % PAINTS.length });
+        sim.spawn({ lane, s, v: 4, v0: lane === 2 ? 6 : 9 + ((k * 5) % 4), length: sp.length, width: sp.width, wheelbase: sp.wheelbase, wheelRadius: sp.wheelRadius, accel: 1.6 + (k % 4) * 0.25, headway: 0.9 + (k % 3) * 0.2, tag: type * 100 + (k * 7) % PAINTS.length });
       }
     }
     return sim;

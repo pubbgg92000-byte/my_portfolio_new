@@ -18,7 +18,8 @@ export const driveObstacles: { x: number; z: number; radius: number }[] = [];
 export const CAR = { wheelbase: 2.6, length: 4.35, width: 1.9, maxSpeed: 28, reverseSpeed: 8, circleOffset: 1.35, circleRadius: 1.0 };
 /** Nose, tail and middle: together the circles cover the body with no hole a post could slip into. */
 const CIRCLES = [CAR.circleOffset, -CAR.circleOffset, 0];
-export const PARKED = { x: -7, z: 47, heading: 0.24 } as const;
+/** The car's own bay beside the avenue, where visitors arrive (HOME in car-route.ts). */
+export const PARKED = { x: -5.7, z: 80, heading: Math.PI } as const;
 
 export type DriveBody = {
   x: number; z: number; heading: number;
