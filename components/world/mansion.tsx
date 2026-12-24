@@ -17,6 +17,7 @@ import { Pedestals } from "./mansion-pedestals";
 import { buildLabelSheet, labelItemsFor } from "./mansion-labels";
 import { setMansionState } from "./mansion-state";
 import { disposeMansionMaterials, getMansionMaterials, mansionFill } from "./mansion-materials";
+import { EntranceDoors } from "./entrance-doors";
 import { buildRoomGeometry, type RoomGeo } from "./mansion-room-geo";
 import { PROPS, ROOMS, floorY, propUrl, type PropKey } from "./mansion-rooms";
 import { Model, toFloat } from "./model";
@@ -334,6 +335,7 @@ export function Mansion() {
   return (
     <group>
       <Exterior />
+      <EntranceDoors />
       {stable.length > 0 && <MergedShell ids={stable} />}
       {stable.map((id) => <RoomLabels key={id} id={id} />)}
       {stable.map((id) => <RoomArt key={id} id={id} />)}

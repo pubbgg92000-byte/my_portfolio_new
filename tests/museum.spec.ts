@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 import { BASE, UPPER } from "../components/world/architecture";
 import { cat, pets } from "../components/world/companions";
 import { groundHeight, insideHall, PLACES, resolvePosition } from "../components/world/layout";
-import { derive, DOORS, FRAMES, PLACED, problems, roomAt, ANCHORS, DOOR_SIGNS, WALLS } from "../components/world/mansion-derive";
+import { derive, DOORS, FRAMES, PLACED, problems, roomAt, ANCHORS, DOOR_SIGNS, WALLS, wallSpans } from "../components/world/mansion-derive";
+import { buildExterior } from "../components/world/mansion-exterior-geo";
 import { FLOOR_GUIDE, GUIDES, roomSummary, roomWork, whereabouts } from "../components/world/mansion-guide";
 import { STARS } from "../components/world/secrets";
 import { experiments } from "../content/projects/projects";
@@ -228,4 +229,22 @@ test("experiments: every one hangs in exactly one room, and pictures have their 
     expect(e.image.alt.length, e.slug).toBeGreaterThan(20);
   }
   for (const e of experiments) expect(Boolean(e.liveUrl || e.githubUrl), `${e.slug} links nowhere`).toBe(true);
+});
+
+test("outside doors: nothing in the facade crosses a doorway below its arch", () => {
+  const { stone } = buildExterior();
+  const at = stone.getAttribute("position"), index = stone.index!;
+  const outside = DOORS.filter((d) => d.to === "out");
+  expect(outside.length).toBeGreaterThan(4);
+  for (const d of outside) {
+    const y0 = floorY(d.floor) + .1, y1 = y0 + 2, half = d.w / 2 - .1;
+    for (let i = 0; i < index.count; i += 3) {
+      const p = [0, 1, 2].map((k) => index.getX(i + k));
+      const along = p.map((v) => (d.axis === "x" ? at.getX(v) : at.getZ(v)) - d.c), off = p.map((v) => (d.axis === "x" ? at.getZ(v) : at.getX(v)) - d.line).map((v) => v * d.seg.outward), up = p.map((v) => at.getY(v));
+      // Trim that stands out from the wall over the middle of the opening blocks the way. Door surrounds hug the sides.
+      const blocks = Math.max(...along) > -half * .7 && Math.min(...along) < half * .7 && Math.max(...up) > y0 && Math.min(...up) < y1 && Math.max(...off) < .8 && Math.max(...off) > d.seg.t / 2 + .05;
+      if (blocks) expect(along, `${d.room} ${d.edge}`).toEqual([]);
+    }
+  }
+  for (const s of WALLS) for (const [a, b] of wallSpans(s)) for (const d of s.doors) expect(b <= d.c - d.w / 2 || a >= d.c + d.w / 2).toBe(true);
 });

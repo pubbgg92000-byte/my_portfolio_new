@@ -307,6 +307,16 @@ const PEDESTALS = ROOMS.flatMap((r) => (r.pedestals ?? []).map((p) => {
 }));
 for (const p of PEDESTALS) FURNITURE.push({ floor: p.floor, box: box(p.x - .5, p.z - .5, p.x + .5, p.z + .5) });
 for (const r of ROOMS) if (r.empty) for (const e of emptyFurniture(r)) FURNITURE.push({ floor: r.floor, box: box(e.x - e.w / 2, e.z - e.d / 2, e.x + e.w / 2, e.z + e.d / 2) });
+/** Double front doors, on walls that run east to west. `y` and `z` are the hinge line; open leaves stand inside the room, clear of the opening. */
+const FRONT_DOORS = DOORS.filter((d) => d.kind === "front" && d.axis === "x").map((d) => {
+  const inner = d.line - d.seg.outward * (d.seg.t / 2 - 0.06), opening = d.seg.doors.find((o) => o.c === d.c)!;
+  const hinge = d.w / 2 - 0.03, leaf = hinge - 0.01;
+  for (const side of [-1, 1]) {
+    const edge = d.c + side * hinge, tip = inner - d.seg.outward * leaf;
+    FURNITURE.push({ floor: d.floor, box: box(Math.min(edge, edge + side * 0.25), Math.min(inner, tip), Math.max(edge, edge + side * 0.25), Math.max(inner, tip)) });
+  }
+  return { x: d.c, y: floorY(d.floor), z: inner, hinge, leaf, height: opening.h - opening.w / 2 };
+});
 for (const f of FURNITURE) at(f.floor).push(f.box);
 
 const COLLIDERS: readonly Box[][] = sets;
@@ -406,7 +416,7 @@ function inside(r: Room, x: number, z: number, pad = 0) {
 const outline = ROOMS.filter((r) => !(r.open && !r.parent) && r.floor === 0).map((r) => r.bounds);
 const MANSION_OUTLINE = ROOMS.filter(isReal).map((r) => ({ id: r.id, name: r.name, floor: r.floor, bounds: r.bounds }));
 
-  return { room, roomById, isReal, covers, centre, ceilingY, WALLS, DOORS, problems, FRAMES, RAILS, PLACED, SHADES, PEDESTALS, FURNITURE, COLLIDERS, rampHeight, floorsAt, FOOTPRINT, roomAt, LINKS, mountSet, ANCHORS, DOOR_SIGNS, inside, outline, MANSION_OUTLINE };
+  return { room, roomById, isReal, covers, centre, ceilingY, WALLS, DOORS, problems, FRAMES, RAILS, PLACED, SHADES, PEDESTALS, FURNITURE, FRONT_DOORS, COLLIDERS, rampHeight, floorsAt, FOOTPRINT, roomAt, LINKS, mountSet, ANCHORS, DOOR_SIGNS, inside, outline, MANSION_OUTLINE };
 }
 
 const D = derive(ROOMS_REG, STAIRS_REG);
@@ -425,6 +435,7 @@ export const PLACED = D.PLACED;
 export const SHADES = D.SHADES;
 export const PEDESTALS = D.PEDESTALS;
 export const FURNITURE = D.FURNITURE;
+export const FRONT_DOORS = D.FRONT_DOORS;
 export const COLLIDERS = D.COLLIDERS;
 export const rampHeight = D.rampHeight;
 export const floorsAt = D.floorsAt;
@@ -439,3 +450,15 @@ export const outline = D.outline;
 export const MANSION_OUTLINE = D.MANSION_OUTLINE;
 export const ROOMS = ROOMS_REG;
 export const STAIRS = STAIRS_REG;
+
+/** Stretches of a wall between its doorways, leaving room for the door surrounds. For trim that must not cross a doorway. */
+export function wallSpans(s: WallSeg, clear = 0.45): [number, number][] {
+  const spans: [number, number][] = [];
+  let from = s.a;
+  for (const d of [...s.doors].sort((p, q) => p.c - q.c)) {
+    if (d.c - d.w / 2 - clear > from) spans.push([from, d.c - d.w / 2 - clear]);
+    from = Math.max(from, d.c + d.w / 2 + clear);
+  }
+  if (s.b > from) spans.push([from, s.b]);
+  return spans;
+}

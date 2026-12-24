@@ -277,7 +277,6 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         if (d < .35) walkTo.current = null;
         else {
           dir = { x: dx / d * Math.min(1, d / 1.5), z: dz / d * Math.min(1, d / 1.5) };
-          sprint = d > 14;
           target.stuck = b.speed < .2 ? target.stuck + delta : 0;
           if (target.stuck > 1.2) walkTo.current = null;
         }

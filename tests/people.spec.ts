@@ -106,9 +106,9 @@ test("animation blend weights sum to one and keep the stride in step with the gr
     expect(Math.min(w.idle, w.walk, w.run, w.sprint)).toBeGreaterThanOrEqual(0);
   }
   expect(locomotionWeights(0).idle).toBe(1);
-  // The visitor's normal pace and sprint each play one captured gait, not a mix of two.
-  expect(locomotionWeights(MOVE.outdoor.walk, "m", true).run).toBe(1);
-  expect(locomotionWeights(MOVE.indoor.walk, "m", true).run).toBe(1);
+  // The visitor walks by default and runs with Shift; each plays one captured gait, not a mix of two.
+  expect(locomotionWeights(MOVE.outdoor.walk, "m", true).walk).toBe(1);
+  expect(locomotionWeights(MOVE.indoor.walk, "m", true).walk).toBe(1);
   expect(locomotionWeights(MOVE.outdoor.run, "m", true).sprint).toBe(1);
   for (const g of ["f", "m"] as const) for (let v = .5; v <= 8; v += .25) {
     const x = gait(v, g, g === "m"), s = STRIDE[g], moving = 1 - x.idle;

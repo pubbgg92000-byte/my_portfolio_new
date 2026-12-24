@@ -38,7 +38,7 @@ art ticket, credits, camera, quality, season and weather.
 | Input | On foot | In the car |
 | --- | --- | --- |
 | **W A S D** | Walk, relative to the camera | Gas, brake and steer |
-| **Shift** / **Space** | Sprint / jump outdoors | – / drift |
+| **Shift** / **Space** | Run / jump outdoors | – / drift |
 | **1** to **6** | Wave, clap, cheer, look around, check phone, sit on a nearby bench | – |
 | **P** | Photo mode | Photo mode |
 | Drag, scroll | Look, zoom | Look around |

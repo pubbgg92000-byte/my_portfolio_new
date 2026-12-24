@@ -134,7 +134,7 @@ function Loading({ onEnter, onSkip, onContact, onTour, ready }: { onEnter: () =>
         <a href="/3d?fallback=1">2D version</a>
         <a href="/3d/walk">Lightweight walk</a>
       </p>
-      <small className={styles.keysHint}><kbd>W A S D</kbd> move · <kbd>Shift</kbd> sprint · <kbd>drag</kbd> look · <kbd>E</kbd> open or drive · <kbd>P</kbd> photo · <kbd>M</kbd> map</small>
+      <small className={styles.keysHint}><kbd>W A S D</kbd> move · <kbd>Shift</kbd> run · <kbd>drag</kbd> look · <kbd>E</kbd> open or drive · <kbd>P</kbd> photo · <kbd>M</kbd> map</small>
       <small className={styles.touchHint}>Left thumb walks · drag the view to look · tap an exhibit or the car</small>
     </div>
   );
@@ -452,7 +452,7 @@ export function PortfolioWorld() {
       {entered && panel === null ? <MiniMap onTravel={travel} /> : null}
 
       <footer className={styles.footer}>
-        <span>{driving ? "W/S: gas and brake · A/D: steer · Space: drift · drag: look around · E: get out" : "WASD: move · Shift: sprint · drag: look · E: open or drive · P: photo · 1 to 6: actions · V: view · M: map"}</span>
+        <span>{driving ? "W/S: gas and brake · A/D: steer · Space: drift · drag: look around · E: get out" : "WASD: walk · Shift: run · drag: look · E: open or drive · P: photo · 1 to 6: actions · V: view · M: map"}</span>
         <div>
           <a href={profile.resumeUrl} download>Résumé</a>
           <button type="button" className={styles.cta} onClick={openContact}>Contact me</button>

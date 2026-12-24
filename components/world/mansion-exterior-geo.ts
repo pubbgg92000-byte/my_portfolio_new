@@ -2,7 +2,7 @@
 import { BufferGeometry, Float32BufferAttribute, Path, Shape } from "three";
 import { Builder } from "./mansion-build";
 import { addRail, ROTUNDA_DOME } from "./mansion-room-geo";
-import { RAILS, WALLS } from "./mansion-derive";
+import { RAILS, WALLS, wallSpans } from "./mansion-derive";
 import { FLOOR_BASE, STOREY, floorY } from "./mansion-rooms";
 
 const STONE = "#f4ecd9", STONE2 = "#e6dcc3", GREEN = "#1f5a4d", GOLD = "#d9b46a", TOP = floorY(2) + STOREY; // 22.5
@@ -44,12 +44,14 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
     B.wallFace("stone", s, y0, out * (s.t / 2), out, STOREY, STONE, 3);
     B.reveals("stone", s, y0, STONE);
     // Floor-line string course and a plinth band under the windows.
-    sillAt(s, (s.a + s.b) / 2, y0 + 0.15, 0.2, s.b - s.a, 0.3, STONE2);
-    if (s.floor === 0) sillAt(s, (s.a + s.b) / 2, y0 + 0.5, 0.1, s.b - s.a, 1.0, "#e9dfc8");
+    for (const [a, b] of wallSpans(s)) {
+      sillAt(s, (a + b) / 2, y0 + 0.15, 0.2, b - a, 0.3, STONE2);
+      if (s.floor === 0) sillAt(s, (a + b) / 2, y0 + 0.5, 0.1, b - a, 1.0, "#e9dfc8");
+    }
     // Pilasters between bays.
     const centres = s.windows.map((w) => w.c).sort((p, q) => p - q);
     const marks = [s.a + 0.3, ...centres.slice(0, -1).map((c, i) => (c + centres[i + 1]) / 2), s.b - 0.3];
-    if (centres.length > 1) for (const c of marks) sillAt(s, c, y0 + STOREY / 2, 0.22, 0.5, STOREY - 0.4, STONE);
+    if (centres.length > 1) for (const c of marks) if (s.doors.every((d) => Math.abs(c - d.c) > d.w / 2 + 0.8)) sillAt(s, c, y0 + STOREY / 2, 0.22, 0.5, STOREY - 0.4, STONE);
     for (const w of s.windows) {
       const off = out * (s.t / 2 + 0.03);
       B.archStrip("stone", s, y0, w, off, out, 0.38, STONE);
@@ -74,7 +76,14 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
       const off = out * (s.t / 2 + 0.03);
       B.archStrip("stone", s, y0, d, off, out, 0.5, STONE);
       B.archStrip("gold", s, y0, { ...d, w: d.w + 0.3, h: d.h + 0.15 }, off + out * 0.01, out, 0.07, GOLD);
-      // A fanlight above the doorway and warm lanterns beside it.
+      if (d.style === "front" && s.axis === "x") {
+        // A fanlight over the double doors, which are in entrance-doors.tsx.
+        const spring = d.h - d.w / 2, z = s.line - out * (s.t / 2 - 0.06);
+        B.pane("glass", s, y0, { ...d, bottom: spring, h: d.w / 2 }, -out * (s.t / 2 - 0.06), out, "#ffffff");
+        B.box("green", d.c, y0 + spring + 0.05, z, d.w, 0.14, 0.12, GREEN);
+        for (const k of [-0.25, 0, 0.25]) { const tall = Math.sqrt(0.25 - k * k) * d.w; B.box("green", d.c + k * d.w, y0 + spring + tall / 2, z, 0.07, tall, 0.07, GREEN); }
+      }
+      // Warm lanterns beside the doorway.
       if (d.style === "front" || d.style === "garden") {
         const lx = [d.c - d.w / 2 - 0.9, d.c + d.w / 2 + 0.9];
         for (const c of lx) {
