@@ -7,7 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Season } from "./climate";
 import { NOISE } from "./env-glsl";
 import { envUniforms } from "./env-state";
-import { ISLAND_RADIUS, PLAZA, POND, RING } from "./layout";
+import { ISLAND_RADIUS, LANDMARKS, PLAZA, POND, RING } from "./layout";
 import { useDispose } from "./use-dispose";
 import { useFrame } from "@react-three/fiber";
 import { openings } from "./outdoors";
@@ -54,6 +54,7 @@ float growMask(vec2 p){
   if (length(p) > ${ISLAND_RADIUS - 5}.) return 0.;
   if (length(p - vec2(${POND.x}., ${POND.z}.)) < ${POND.radius + 2}.) return 0.;
   if (p.y > 225. && abs(p.x) < 8.) return 0.;
+  if (abs(p.x - ${(LANDMARKS.store.x + 1.8).toFixed(1)}) < 17. && abs(p.y - ${LANDMARKS.store.z.toFixed(1)}) < 23.4) return 0.; // market hall and its paving
   float verge = 1. - smoothstep(0., 14., rs - ${RING.roadWidth / 2 + 2.2});
   return .55 + .45 * verge;
 }`;

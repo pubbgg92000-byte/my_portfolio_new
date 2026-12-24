@@ -171,7 +171,7 @@ export const BUILDINGS: Building[] = (() => {
 
 /** Landmark models placed on reserved lots: [x, z, rotationY, footprint]. */
 export const LANDMARKS = {
-  store: { x: -162, z: -12, rotation: Math.PI / 2, length: 46 },
+  store: { x: -162, z: -12, rotation: Math.PI / 2 },
   tower: { x: 162, z: -16, rotation: -Math.PI / 2, height: 42 },
   simple: { x: 160, z: 30, rotation: -Math.PI / 2, height: 38 },
   office: { x: -160, z: 34, rotation: Math.PI / 2, length: 26 },
@@ -201,7 +201,7 @@ export const OBSTACLES: Box[] = [
   // Portico columns.
   ...[-15, -9, -3, 3, 9, 15].map((x) => box(x, -1.8, 1.9, 1.9)),
   ...BUILDINGS.map((b) => box(b.x, b.z, b.width + 1, b.depth + 1)),
-  box(LANDMARKS.store.x, LANDMARKS.store.z, 36, 50),
+  box(LANDMARKS.store.x - .9, LANDMARKS.store.z, 27.2, 45.6), // market hall and its stalls
   box(LANDMARKS.tower.x, LANDMARKS.tower.z, 30, 30),
   box(LANDMARKS.simple.x, LANDMARKS.simple.z, 18, 18),
   box(LANDMARKS.office.x, LANDMARKS.office.z, 22, 26),

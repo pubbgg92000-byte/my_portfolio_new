@@ -9,6 +9,8 @@ import { facingAlong } from "./motion";
 import { CONTACT_BOOTH, LANDMARKS, LIGHTHOUSE, POND } from "./layout";
 import { Model, type ModelName, Near } from "./model";
 import { isPhone } from "./quality";
+import { DeerHerd } from "./deer";
+import { MarketHall } from "./market-hall";
 import { textTexture } from "./textures";
 import { FacadeBuildings } from "./env-buildings";
 import { boxAt, merge, painted } from "./env-geom";
@@ -53,12 +55,13 @@ function WildlifeRoute({ name, points, speed, height, phase = 0, facing = 0 }: W
 }
 
 function Wildlife() {
-  const rhinoPath = useMemo(() => [[-91, -1], [-70, 2], [-53, -13], [-54, -39], [-76, -48], [-98, -35]] as [number, number][], []);
+  // Round the pond, at least 1.1 m clear of every tree trunk.
+  const deerPath = useMemo(() => [[-90, -3.5], [-76, -1.5], [-62, -7.5], [-54, -20], [-56, -36], [-69, -47], [-85, -47], [-96, -37], [-99.5, -24], [-96, -10]] as [number, number][], []);
   const creaturePath = useMemo(() => [[-91, 50], [-83, 68], [-67, 72], [-58, 56], [-69, 43]] as [number, number][], []);
   // Phones load the animals later: they are heavy, and tiny on a small screen from far away.
   const reach = isPhone() ? .6 : 1;
   return <>
-    <Near x={POND.x} z={POND.z} radius={90 * reach}><WildlifeRoute name="rhino" height={1.7} speed={1.15} points={rhinoPath} /></Near>
+    <Near x={POND.x} z={POND.z} radius={90 * reach}><DeerHerd points={deerPath} /></Near>
     <Near x={-76} z={57} radius={85 * reach}><WildlifeRoute name="bird-monster" height={2.25} speed={.72} phase={.45} points={creaturePath} /></Near>
   </>;
 }
@@ -130,7 +133,7 @@ export function City() {
       <Near x={LIGHTHOUSE.x} z={LIGHTHOUSE.z} radius={170}><Lighthouse /></Near>
       {/* West landmarks. */}
       <Near x={-162} z={10} radius={150}>
-        <Model name="store-building" length={LANDMARKS.store.length} position={[LANDMARKS.store.x, 0, LANDMARKS.store.z]} rotation-y={LANDMARKS.store.rotation} />
+        <MarketHall />
         <Model name="office" length={LANDMARKS.office.length} position={[LANDMARKS.office.x, 0, LANDMARKS.office.z]} rotation-y={LANDMARKS.office.rotation} />
       </Near>
       {/* East landmarks. */}

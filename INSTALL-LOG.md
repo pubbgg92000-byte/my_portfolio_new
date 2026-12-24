@@ -58,3 +58,11 @@
 - No npm packages were added. `bvhecctrl`, `ecctrl` and Rapier were considered
   again for the third-person camera; walls and stairs already have simple
   analytic colliders, which cost less than a mesh or physics engine.
+
+## 24 December 2026 · Unbranded car, market hall and deer
+
+- `CarConcept.glb` from KhronosGroup/glTF-Sample-Assets (CC BY 4.0, logos not
+  covered and removed), and two deer from OpenGameArt by CDmir (CC0). The Blender
+  files were opened with scripts disabled.
+- They replace a real sports car and a CC BY-NC rhino. The branded supermarket is
+  replaced by a building drawn in code. No npm packages were added.

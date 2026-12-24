@@ -138,11 +138,22 @@ and [museum materials](public/textures/museum/CREDITS.md) have separate records.
 ### Asset decisions to preserve
 
 The October 2026 plan kept the downloaded collection with creator credits,
-including models without a landscape placement. It flagged the rhino’s
-CC BY-NC terms, Sketchfab Standard downloads, branded vehicles and signage,
-and the provenance of the racing-game mountain. The Star Wars and Halo fan
-models were removed in December 2026. Do not add film or game characters.
-Keep those concerns visible when reviewing distribution or replacing assets.
+including models without a landscape placement. Keep its open concerns visible
+when reviewing distribution: Sketchfab Standard downloads, the `supercar` file
+(a real car, hidden from the collection) and the provenance of the racing-game
+mountain. Do not add film or game characters, real brands or non-commercial
+licences. Removed in December 2026: the Star Wars and Halo models, a real
+supermarket, a real sports car and a CC BY-NC rhino. Their replacements:
+
+- **Car to drive.** The Khronos concept car without its logos. See
+  [vehicle credits](public/models/vehicles/CREDITS.md).
+- **Market hall.** `market-hall.tsx` draws it in code, so there is no download or
+  licence. Shop names are plain words; keep them that way.
+- **Deer.** `deer-herd.ts` decides when they walk, graze and look up, and
+  `deer.tsx` draws them. If a walk clip changes, update `NATURAL` so the hooves
+  do not slide. Keep the path clear of tree trunks.
+
+The Blender scripts for the car and deer are in `scripts/blender/`.
 The original source inventory and optimization notes are in Git revision `d7070df`.
 
 ## Verification and remaining work
@@ -158,7 +169,7 @@ The original source inventory and optimization notes are in Git revision `d7070d
 - **Targets.** 60 fps on desktop, at least 30 on a mid-range phone, and at most
   15 MB for the first load. Measure on real devices. The Lighthouse script
   excludes `/3d`.
-- **Open work.** Theatre footage, a guestbook and an interactive tour test in WebGL.
+- **Open work.** Theatre footage and an interactive tour test in WebGL.
 
 ## Objects on pedestals
 

@@ -13,8 +13,8 @@ const entries = (Object.entries(credits) as [ModelName, { title: string; author:
   .filter(([name]) => !EXCLUDED.has(name));
 const destinations: Partial<Record<ModelName, string>> = {
   tree: "plaza", island: "coast",
-  "store-building": "city", "tower-building": "city", "simple-building": "city", office: "city",
-  "bird-monster": "sculpture", rhino: "park", "flying-bird": "park", hummingbird: "park", plane: "aviation",
+  "tower-building": "city", "simple-building": "city", office: "city",
+  "bird-monster": "sculpture", stag: "park", doe: "park", "flying-bird": "park", hummingbird: "park", plane: "aviation", "concept-car": "plaza",
   helicopter: "aviation", museum: "architecture", "loft-16": "architecture", turbine: "skills",
 };
 

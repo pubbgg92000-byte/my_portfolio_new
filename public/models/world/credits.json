@@ -27,13 +27,6 @@
     "source": "https://sketchfab.com/3d-models/free-sm-simplebuilding-1a-public-domain-83d2711fe26d4ee8b9d0e7b5b06bbe1c",
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
-  "store-building": {
-    "file": "store-building-v2.glb",
-    "title": "Woolworths Big W Australian Commercial Building",
-    "author": "JoTrain The Aussie 🇦🇺 (https://sketchfab.com/Jotrain)",
-    "source": "https://sketchfab.com/3d-models/woolworths-big-w-australian-commercial-building-7a006ce2d8a641e38133388ef9071ff2",
-    "license": "SKETCHFAB Standard (https://sketchfab.com/licenses)"
-  },
   "tower-building": {
     "file": "tower-building.glb",
     "title": "Building",
@@ -125,12 +118,19 @@
     "source": "https://sketchfab.com/3d-models/bird-monster-71c4885107df4337ab0c61164d147c0c",
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
-  "rhino": {
-    "file": "rhino-v2.glb",
-    "title": "Model 56A - Southern White Rhino",
-    "author": "DigitalLife3D (https://sketchfab.com/DigitalLife3D)",
-    "source": "https://sketchfab.com/3d-models/model-56a-southern-white-rhino-8e97b62a90f44ce19ea9e3fd421f55b4",
-    "license": "CC-BY-NC-4.0 (http://creativecommons.org/licenses/by-nc/4.0/)"
+  "stag": {
+    "file": "stag-v1.glb",
+    "title": "Old Deer Male",
+    "author": "Čestmír Dammer (https://opengameart.org)",
+    "source": "https://opengameart.org/content/old-deer-male",
+    "license": "CC0-1.0 (http://creativecommons.org/publicdomain/zero/1.0/)"
+  },
+  "doe": {
+    "file": "doe-v1.glb",
+    "title": "Deer Female",
+    "author": "Čestmír Dammer (https://opengameart.org)",
+    "source": "https://opengameart.org/content/deer-female",
+    "license": "CC0-1.0 (http://creativecommons.org/publicdomain/zero/1.0/)"
   },
   "food-stand": {
     "file": "food-stand.glb",
@@ -202,11 +202,11 @@
     "source": "https://sketchfab.com/3d-models/fountain-water-simulation-d6c0f03a8287427692078398cfda4ff1",
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
-  "sports-car": {
-    "file": "sports-car.glb",
-    "title": "Cartoon Sports Car",
-    "author": "RCC Design (https://sketchfab.com/retrovalorem)",
-    "source": "https://sketchfab.com/3d-models/cartoon-sports-car-0fd87559642a41b7a7924876ad3e9399",
+  "concept-car": {
+    "file": "concept-car-v1.glb",
+    "title": "Car Concept",
+    "author": "Eric Chadwick, Darmstadt Graphics Group (https://github.com/KhronosGroup/glTF-Sample-Assets)",
+    "source": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
   "retro-car": {

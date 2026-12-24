@@ -15,7 +15,6 @@ const MODELS = {
   island: ["tropical_island.glb", 0.12, 1024],
   "city-block": ["street_city_buildings_8.glb", 0.5, 1024],
   "simple-building": ["free_-_sm_simplebuilding_1a_-_public_domain.glb", 1, 512],
-  "store-building": ["woolworths_big_w_australian_commercial_building.glb", 0.6, 512],
   "tower-building": ["building.glb", 1, 512],
   office: ["office.glb", 1, 256],
   mountain: ["gt_racing_2_-_mount_rainier.glb", 0.3, 1024],
@@ -29,7 +28,6 @@ const MODELS = {
   hummingbird: ["lowpoly_humming-bird_animated.glb", 1, 256],
   "flying-bird": ["flying_animated_bird.glb", 0.12, 256],
   "bird-monster": ["bird_monster.glb", 1, 256],
-  rhino: ["model_56a_-_southern_white_rhino.glb", 0.09, 512],
   "food-stand": ["elizabeths_food_stand.glb", 0.5, 512],
   staircase: ["staircase_modular_frame_-_steel.glb", 0.4, 512],
   sweeper: ["autonomous_robot_sweeper.glb", 1, 256],
@@ -40,7 +38,6 @@ const MODELS = {
   "interior-14": ["the_interior_14_is_spacious..glb", 1, 1024],
   "art-poplars": ["1958.32_two_poplars_in_the_alpilles.glb", 0.045, 2048],
   "fountain-sim": ["fountain_water_simulation.glb", 1, 1024],
-  "sports-car": ["cartoon_sports_car.glb", 1, 512],
   "retro-car": ["cicada_-_retro_cartoon_car.glb", 1, 512],
   "dirty-car": ["dirty_car_061220.glb", 1, 512],
 };
@@ -60,7 +57,7 @@ const run = (...args) => execFileSync(CLI, args, { stdio: ["ignore", "ignore", "
 const mb = (file) => (statSync(file).size / 1048576).toFixed(1) + " MB";
 
 // Models are cached hard by browsers, so a changed one gets a new file name. Keep this in step with MODEL_URLS.
-const VERSION = { rhino: 2, "store-building": 2, "flying-bird": 2, helicopter: 2, island: 2, "art-poplars": 2 };
+const VERSION = { "flying-bird": 2, helicopter: 2, island: 2, "art-poplars": 2 };
 const fileOf = (name) => `${name}${VERSION[name] ? `-v${VERSION[name]}` : ""}.glb`;
 
 mkdirSync(OUT, { recursive: true });

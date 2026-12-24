@@ -15,7 +15,6 @@ Credits panel. Update this table separately when models or attributions change.
 | island-v2.glb | Tropical Island | Elin | CC-BY-4.0 | https://sketchfab.com/3d-models/tropical-island-f91862f8c38b481aa19edccac851eefb |
 | city-block.glb | street city buildings (8) | dasy444 | SKETCHFAB Standard | https://sketchfab.com/3d-models/street-city-buildings-8-873c5f14ec464966a11a4d772d187270 |
 | simple-building.glb | FREE - SM_SimpleBuilding_1A - public domain | Unity Fan youtube channel | CC-BY-4.0 | https://sketchfab.com/3d-models/free-sm-simplebuilding-1a-public-domain-83d2711fe26d4ee8b9d0e7b5b06bbe1c |
-| store-building-v2.glb | Woolworths Big W Australian Commercial Building | JoTrain The Aussie 🇦🇺 | SKETCHFAB Standard | https://sketchfab.com/3d-models/woolworths-big-w-australian-commercial-building-7a006ce2d8a641e38133388ef9071ff2 |
 | tower-building.glb | Building | abhayexe | SKETCHFAB Standard | https://sketchfab.com/3d-models/building-71d0bf5dfd134c53a0d436bff0cb29b2 |
 | office.glb | Office | VertexForge | CC-BY-4.0 | https://sketchfab.com/3d-models/office-eba2f30a692d41f29be10706b970d883 |
 | mountain.glb | gt racing 2 - mount rainier | amogusstrikesback2 | CC-BY-4.0 | https://sketchfab.com/3d-models/gt-racing-2-mount-rainier-c4efa86f4b7b4cd5b897fd6c67645a32 |
@@ -29,7 +28,6 @@ Credits panel. Update this table separately when models or attributions change.
 | hummingbird.glb | LowPoly humming-bird animated | alexi.smnd | CC-BY-4.0 | https://sketchfab.com/3d-models/lowpoly-humming-bird-animated-abc35c5c30fc44c282188c3065a6daf0 |
 | flying-bird-v2.glb | flying animated bird | sarvjeet | CC-BY-4.0 | https://sketchfab.com/3d-models/flying-animated-bird-44a80a59bde840cc8faabc8a89c787ca |
 | bird-monster.glb | Bird Monster | Amzar Raif | CC-BY-4.0 | https://sketchfab.com/3d-models/bird-monster-71c4885107df4337ab0c61164d147c0c |
-| rhino-v2.glb | Model 56A - Southern White Rhino | DigitalLife3D | CC-BY-NC-4.0 | https://sketchfab.com/3d-models/model-56a-southern-white-rhino-8e97b62a90f44ce19ea9e3fd421f55b4 |
 | food-stand.glb | Elizabeth's Food Stand | bpcrews | CC-BY-4.0 | https://sketchfab.com/3d-models/elizabeths-food-stand-2f5369d4ba6448f39ea02d90163b4afa |
 | staircase.glb | Staircase Modular Frame - Steel | brandon_grey | CC-BY-4.0 | https://sketchfab.com/3d-models/staircase-modular-frame-steel-c4c326966b4a43c88ad50f5da52d0df9 |
 | sweeper.glb | Autonomous Robot Sweeper | Janis Zeps | CC-BY-4.0 | https://sketchfab.com/3d-models/autonomous-robot-sweeper-0d285c3d015a4573ae1100d298935cb9 |
@@ -40,12 +38,13 @@ Credits panel. Update this table separately when models or attributions change.
 | interior-14.glb | The interior (14) is spacious. | dasy444 | SKETCHFAB Standard | https://sketchfab.com/3d-models/the-interior-14-is-spacious-79262bfc39d54fd2a0edc9d80fafdb6d |
 | art-poplars-v2.glb | 1958.32 Two Poplars in the Alpilles | Cleveland Museum of Art | CC0-1.0 | https://sketchfab.com/3d-models/195832-two-poplars-in-the-alpilles-e89d1437be394b238a85adba5cd8067a |
 | fountain-sim.glb | fountain water simulation | UJJWAL CHAUHAN | CC-BY-4.0 | https://sketchfab.com/3d-models/fountain-water-simulation-d6c0f03a8287427692078398cfda4ff1 |
-| sports-car.glb | Cartoon Sports Car | RCC Design | CC-BY-4.0 | https://sketchfab.com/3d-models/cartoon-sports-car-0fd87559642a41b7a7924876ad3e9399 |
 | retro-car.glb | Cicada - Retro Cartoon Car | RCC Design | CC-BY-4.0 | https://sketchfab.com/3d-models/cicada-retro-cartoon-car-135b16b4f77249d8ad13185270f94251 |
 | dirty-car.glb | Dirty_car_061220 | 3D Error 404 | CC-BY-4.0 | https://sketchfab.com/3d-models/dirty-car-061220-890c5f098d8e4edfaf67aa837705fd99 |
 
 ## Related credits
 
+- [Animals](../animals/CREDITS.md): the stag and does in the park.
+- [Vehicles](../vehicles/CREDITS.md): the car you can drive and the retro cars in traffic.
 - [Studio models](../studio/CREDITS.md) include RobotExpressive and the traffic sedan.
 - [City building](../city/CREDITS.md) records the original Simple Building download.
 - [Ground textures](../../textures/ground/CREDITS.md) and [museum materials](../../textures/museum/CREDITS.md) list the Poly Haven sources.
