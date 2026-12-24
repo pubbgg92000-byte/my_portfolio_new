@@ -9,7 +9,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { profile } from "@/content/profile";
-import { projects } from "@/content/projects/projects";
+import { experiments, projects } from "@/content/projects/projects";
 import { ContactShadows } from "./contact-shadow";
 import { ANCHORS, DOORS, FRAMES, PLACED, SHADES, mountSet, roomAt, type Frame, type Placed } from "./mansion-derive";
 import { buildExterior, faceInView, splitByFace, TITLE } from "./mansion-exterior-geo";
@@ -122,15 +122,12 @@ function RoomLabels({ id }: { id: string }) {
 }
 
 /* ---------------------------- pictures / art ---------------------------- */
-function ProjectPicture({ frame, slug }: { frame: Frame; slug: string }) {
-  const project = projects.find((p) => p.slug === slug);
-  const src = project?.image?.src;
-  const map = useTexture(src ?? "/images/profile/Arvind_profile.webp");
+function WorkPicture({ frame, src, onOpen }: { frame: Frame; src: string; onOpen: () => void }) {
+  const map = useTexture(src);
   map.colorSpace = SRGBColorSpace;
-  if (!src) return null;
   const h = frame.w * 0.5625;
   return <mesh position={[frame.x + Math.sin(frame.rotY) * 0.08, frame.y, frame.z + Math.cos(frame.rotY) * 0.08]} rotation-y={frame.rotY}
-    onClick={(e) => { e.stopPropagation(); openWorldPanel({ kind: "project", slug }); }}
+    onClick={(e) => { e.stopPropagation(); onOpen(); }}
     onPointerOver={() => { document.body.style.cursor = "pointer"; }} onPointerOut={() => { document.body.style.cursor = ""; }}>
     <planeGeometry args={[frame.w, h]} /><meshBasicMaterial map={map} toneMapped={false} />
   </mesh>;
@@ -175,7 +172,11 @@ function RoomArt({ id }: { id: string }) {
   const frames = FRAMES.filter((f) => f.room === id);
   return <>{frames.map((f) => {
     const e = f.exhibit;
-    if (e.kind === "project") return <Suspense key={f.id} fallback={null}><ProjectPicture frame={f} slug={e.slug} /></Suspense>;
+    if (e.kind === "project" || e.kind === "experiment") {
+      const { kind, slug } = e;
+      const src = (kind === "project" ? projects : experiments).find((w) => w.slug === slug)?.image?.src;
+      return src ? <Suspense key={f.id} fallback={null}><WorkPicture frame={f} src={src} onOpen={() => openWorldPanel({ kind, slug })} /></Suspense> : null;
+    }
     if (e.kind === "painting") return <Suspense key={f.id} fallback={null}><Painting frame={f} src={e.src} /></Suspense>;
     if (e.kind === "screen") return <Suspense key={f.id} fallback={null}><Slideshow frame={f} /></Suspense>;
     if (e.kind === "image") return <Suspense key={f.id} fallback={null}><Portrait frame={f} src={e.src} /></Suspense>;

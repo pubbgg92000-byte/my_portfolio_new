@@ -81,8 +81,9 @@ export function Directory({ standalone = false }: { standalone?: boolean }) {
           {experiments.map((experiment) => (
             <li key={experiment.slug}>
               <strong>{experiment.title}</strong> — {experiment.summary}{" "}
-              <a aria-label={`${experiment.title} source code`} href={experiment.githubUrl} target="_blank" rel="noreferrer">Source</a>
-              {experiment.liveUrl ? <> · <a aria-label={`Visit ${experiment.title}`} href={experiment.liveUrl} target="_blank" rel="noreferrer">Live</a></> : null}
+              {experiment.githubUrl ? <a aria-label={`${experiment.title} source code`} href={experiment.githubUrl} target="_blank" rel="noreferrer">Source</a> : null}
+              {experiment.githubUrl && experiment.liveUrl ? " · " : null}
+              {experiment.liveUrl ? <a aria-label={`Visit ${experiment.title}`} href={experiment.liveUrl} target="_blank" rel="noreferrer">Live</a> : null}
             </li>
           ))}
         </ul>

@@ -32,19 +32,19 @@ export const OBJECTS = {
   board: {
     file: "circuit_board-v1", size: .8, tilt: 50, title: "The circuit board", theme: "Backend", skill: 1,
     story: "The part nobody sees: APIs, data and access rules behind the screen.",
-    projects: ["staffly"], experiments: ["titan-temp-mail"],
+    projects: ["staffly"], experiments: ["nexadesk"],
     credit: from("circuit_board", "Circuit Board", "Benny Weimer"),
   },
   radio: {
     file: "vintage_radio_transceiver-v1", size: .85, title: "The radio", theme: "AI tools", skill: 2,
     story: "Talking to a machine once took a handset. Now it takes a good prompt and a well-planned agent.",
-    experiments: ["iopaint-bulk", "auto-job-search-apply", "fit-ai-pro"],
+    experiments: ["openflow", "interview-coach"],
     credit: from("vintage_radio_transceiver", "Vintage Radio Transceiver", "Mateusz Sadek"),
   },
   toolbox: {
     file: "metal_toolbox-v1", size: .8, title: "The toolbox", theme: "Automation", skill: 3,
-    story: "Small tools that take over repeated work, from sorting files to handling job applications.",
-    experiments: ["desktop-organizer", "auto-job-search-apply"],
+    story: "Apps that take over repeated work, from sending job updates to keeping orders and bills in one place.",
+    experiments: ["studioflow", "nexadesk"],
     credit: from("metal_toolbox", "Metal Toolbox", "Mateusz Sadek"),
   },
   compass: {
@@ -60,8 +60,8 @@ export const OBJECTS = {
   },
   camera: {
     file: "vintage_video_camera-v1", size: .72, title: "The film camera", theme: "Creative work",
-    story: "Showcases for creative businesses, and the tools that keep their images in order.",
-    projects: ["pro-shoot", "sculpt-verse"], experiments: ["shoot-asset"],
+    story: "Showcases for creative businesses, and an app that runs the studio behind them.",
+    projects: ["pro-shoot", "sculpt-verse"], experiments: ["studioflow"],
     credit: from("vintage_video_camera", "Vintage Video Camera", "James Ray Cock, Jenelle van Heerden"),
   },
 } as const satisfies Record<string, MuseumObject>;

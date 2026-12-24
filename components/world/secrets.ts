@@ -12,7 +12,7 @@ const project = (i: number): WorldPanel => ({ kind: "project", slug: projects[i 
 export const STARS: Star[] = [
   { id: "theatre", x: 46.9, z: -22.9, floor: floorY(0), hint: "In a corner of the Video Theatre", panel: project(0) },
   { id: "conservatory", x: -46.9, z: -48.9, floor: floorY(0), hint: "In the far corner of the Conservatory", panel: { kind: "skill", index: 0 } },
-  { id: "ai-tools", x: 22.9, z: -48.9, floor: floorY(1), hint: "Upstairs, in the AI Tools Room", panel: { kind: "experiment", slug: "iopaint-bulk" } },
+  { id: "ai-tools", x: 22.9, z: -48.9, floor: floorY(1), hint: "Upstairs, in the AI Tools Room", panel: { kind: "experiment", slug: "interview-coach" } },
   { id: "bedroom", x: -22.9, z: -7.1, floor: floorY(2), hint: "On the top floor, in the Master Bedroom", panel: project(2) },
   { id: "journey", x: -80, z: -83.2, floor: 0, hint: "Behind a board on the Journey Walk", panel: { kind: "journey", index: profile.journey.length - 1 } },
   { id: "lighthouse", x: 145, z: 181, floor: 0, hint: "Around the back of the lighthouse", panel: project(4) },

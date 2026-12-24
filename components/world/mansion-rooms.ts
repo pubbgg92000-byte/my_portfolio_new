@@ -113,7 +113,8 @@ export const THEMES: Record<Theme, { floor: "marble" | "parquet" | "wood" | "car
   landing: { floor: "marble", wall: "#efe6d2", trim: "#fff8e4", accent: "#c9a45c", light: "#ffe0a0" },
 };
 
-const exp = (slug: string) => experiments.find((e) => e.slug === slug) ? slug : experiments[0].slug;
+/** An experiment on a wall. The frame is cut for a 16:9 picture; one without a picture shows its name instead. */
+const tryout = (slug: string, wall: Edge, at: number, w: number): Exhibit => ({ kind: "experiment", slug, wall, at, w, h: w * 0.5625 + 0.2 });
 const emptyBoard = (name: string, at: number): Exhibit => ({ kind: "board", wall: "n", at, w: 5, h: 1.6, y: 2.4, lines: [["SPACE FOR NEW WORK", 50], [name, 28]], accent: "#c9a45c" });
 /** Public-domain painting (Met Open Access, CC0). `ratio` = width / height of the image. */
 const ART = {
@@ -235,19 +236,15 @@ export const ROOMS: Room[] = [
     props: [{ m: "bed", at: [2, -3], r: 0 }, { m: "nightstand", at: [5, -4.6] }, { m: "nightstand", at: [-4.2, -4.6] }, { m: "armchair", at: [-3.6, 2.4], r: 160 }, { m: "plant", at: [5, 3.8] }, { m: "lamp", at: [0, 0] }] },
   { id: "experiments", name: "Experiments Gallery", floor: 1, bounds: [12, -42, 24, -16], theme: "gallery",
     pedestals: [{ object: "gamepad", at: [-2.4, 6] }],
-    exhibits: ["forest-life", "titan-temp-mail", "3d-animal-world", "desktop-organizer", "shoot-asset"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "e", at: -10 + i * 5, w: 4 })),
+    exhibits: ["forest-life", "3d-animal-world", "mood-clock"].map((slug, i) => tryout(slug, "e", -7.6 + i * 7.6, 5.4)),
     props: [{ m: "sofa", at: [-2.8, 0], r: 90 }, { m: "chandelier", at: [0, -6] }, { m: "chandelier", at: [0, 6] }, { m: "plant", at: [-4.6, -11.6] }] },
   { id: "ai-tools", name: "AI Tools Room", floor: 1, bounds: [12, -50, 24, -42], theme: "salon",
-    exhibits: ["iopaint-bulk", "auto-job-search-apply", "fit-ai-pro"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "n", at: -4.2 + i * 4.2, w: 3.6, h: 2.3 })),
+    exhibits: [tryout("interview-coach", "n", -2.7, 4.4), tryout("openflow", "n", 2.7, 4.4)],
     props: [{ m: "ottoman", at: [0, 0] }, { m: "plant", at: [-4.6, 2.6] }] },
-  { id: "apps", name: "Apps & AI Gallery", floor: 1, bounds: [24, -24, 48, -6], theme: "gallery", doors: [{ to: "products", w: 2.4 }],
-    exhibits: [...["snowdesk", "openflow", "mood-clock"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "s", at: -7.5 + i * 7.5, w: 4 })),
-      ...["interview-coach", "jobforge", "stock-intelligence"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "e", at: -5.6 + i * 5.6, w: 4 }))],
+  { id: "apps", name: "Apps Gallery", floor: 1, bounds: [24, -24, 48, -6], theme: "gallery", doors: [{ to: "empty-e1", w: 2.4 }],
+    exhibits: [tryout("studioflow", "s", -5, 5.4), tryout("nexadesk", "s", 5, 5.4), tryout("snowdesk", "e", 0, 5.4)],
     props: [{ m: "sofa", at: [0, 0], r: 0 }, { m: "coffee", at: [0, -2.2] }, { m: "chandelier", at: [-6, 0] }, { m: "chandelier", at: [6, 0] }, { m: "plant", at: [-10.6, 7.6] }, { m: "plant", at: [10.6, 7.6] }, { m: "plant", at: [10.6, -7.6] }] },
-  { id: "products", name: "Products Gallery", floor: 1, bounds: [24, -36, 48, -24], theme: "gallery", doors: [{ to: "empty-e2", at: 6, w: 2.4 }],
-    exhibits: [...["nexadesk", "restaurant-os", "studioflow"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "n", at: -8 + i * 5.2, w: 4 })),
-      ...["eden-nursery", "codes-locker"].map((slug, i): Exhibit => ({ kind: "experiment", slug: exp(slug), wall: "e", at: -2.6 + i * 5.2, w: 4 }))],
-    props: [{ m: "sofa", at: [-3, 1], r: 0 }, { m: "chandelier", at: [0, 0] }, { m: "plant", at: [-10.6, 4.6] }, { m: "plant", at: [10.6, 4.6] }] },
+  { id: "empty-e1", name: "Future Gallery E1", floor: 1, bounds: [24, -36, 48, -24], theme: "empty", empty: true, doors: [{ to: "empty-e2", at: 6, w: 2.4 }], exhibits: [emptyBoard("Future gallery E1", -8)] },
   { id: "empty-e2", name: "Future Gallery E2", floor: 1, bounds: [24, -50, 48, -36], theme: "empty", empty: true, exhibits: [emptyBoard("Future gallery E2", -8)] },
 
   /* ------------------------------- second floor ----------------------------- */

@@ -5,50 +5,30 @@ import Link, { useLinkStatus } from "next/link";
 import {
   ArrowUpRight,
   Loader2,
-  Bot,
-  BriefcaseBusiness,
-  ChartCandlestick,
   ChevronDown,
   Clapperboard,
   Clock,
-  Dumbbell,
-  FileText,
+  FlaskConical,
   Github,
-  Image,
   Leaf,
-  MailCheck,
   MessagesSquare,
   Mic,
   PanelsTopLeft,
   PawPrint,
   Snowflake,
-  Sprout,
-  Ticket,
-  Utensils,
 } from "lucide-react";
 import { experiments, projects } from "@/content/projects/projects";
 import { responsiveImage } from "@/lib/responsive-image";
 
 const experimentIcons = {
   "forest-life": Leaf,
-  "titan-temp-mail": MailCheck,
   "3d-animal-world": PawPrint,
-  "auto-job-search-apply": BriefcaseBusiness,
-  "iopaint-bulk": Image,
-  "desktop-organizer": Bot,
-  "shoot-asset": Image,
-  "fit-ai-pro": Dumbbell,
   snowdesk: Snowflake,
   openflow: Mic,
   nexadesk: PanelsTopLeft,
   "interview-coach": MessagesSquare,
-  "restaurant-os": Utensils,
   studioflow: Clapperboard,
-  jobforge: FileText,
-  "stock-intelligence": ChartCandlestick,
   "mood-clock": Clock,
-  "eden-nursery": Sprout,
-  "codes-locker": Ticket,
 } as const;
 
 const techIcons: Record<string, string> = {
@@ -105,7 +85,7 @@ const filters: { key: FilterKey; label: string; match: (technologies: string[], 
     key: "automation",
     label: "Automation & AI",
     match: (technologies, category) =>
-      technologies.some((item) => /automation|playwright|selenium|python|n8n|hugging face|telegram|^cli$/i.test(item)) ||
+      technologies.some((item) => /automation|playwright|selenium|python|n8n|hugging face|telegram|whatsapp|whisper|gemini|^cli$/i.test(item)) ||
       /automation|\bai\b|job-search|tooling/i.test(category),
   },
 ];
@@ -258,10 +238,15 @@ export function FeaturedProjects() {
         <div className="experiment-grid">
           {visibleExperiments.map((experiment) => {
             const isOpen = openExperiment === experiment.slug;
-            const Icon = experimentIcons[experiment.slug as keyof typeof experimentIcons] ?? Image;
+            const Icon = experimentIcons[experiment.slug as keyof typeof experimentIcons] ?? FlaskConical;
             const cardId = `experiment-${experiment.slug}`;
             return (
               <article className={`experiment-card${isOpen ? " open" : ""}`} key={experiment.slug} id={cardId}>
+                {experiment.image ? (
+                  <img className="experiment-media" {...responsiveImage(experiment.image.src)} sizes="(max-width: 780px) 100vw, (max-width: 1100px) 50vw, 25vw" width={1280} height={720} alt={experiment.image.alt} loading="lazy" decoding="async" />
+                ) : (
+                  <div className="experiment-media" aria-hidden="true"><Icon /></div>
+                )}
                 <button
                   className="experiment-toggle"
                   type="button"
@@ -278,7 +263,9 @@ export function FeaturedProjects() {
                 <span>{experiment.summary}</span>
                 <div className="project-tags">{experiment.technologies.map((item) => <TechTag key={item} name={item} />)}</div>
                 <div className="experiment-links">
-                  <a href={experiment.githubUrl} target="_blank" rel="noreferrer" aria-label={`${experiment.title} source code`}><Github /></a>
+                  {experiment.githubUrl ? (
+                    <a href={experiment.githubUrl} target="_blank" rel="noreferrer" aria-label={`${experiment.title} source code`}><Github /></a>
+                  ) : null}
                   {experiment.liveUrl ? (
                     <a href={experiment.liveUrl} target="_blank" rel="noreferrer" aria-label={`${experiment.title} live website`}><ArrowUpRight /></a>
                   ) : null}

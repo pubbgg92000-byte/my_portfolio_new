@@ -132,6 +132,7 @@ function cardFor(f: Frame, notes: WallNote[]): { item: Omit<LabelItem, "x" | "y"
     }
     case "experiment": {
       const e = experiments.find((q) => q.slug === ex.slug); if (!e) return null;
+      if (e.image) return { offY: -f.h / 2 - 0.55, item: { w: Math.min(f.w, 4), h: 0.72, frame: f, draw: (c, w, h) => lines(c, w, h, INK, [[e.title.toUpperCase(), 34, CREAM, 700, 2], [e.category, 21, "#b9c6cc", 500]]) } };
       return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => lines(c, w, h, GREEN, [[e.category.toUpperCase(), 9, GOLD, 600, 2], [e.title, 17, CREAM, 700], [e.technologies.slice(0, 3).join("  ·  "), 9, CREAM, 500], ["Press E for details", 8, GOLD, 600]]) } };
     }
     case "skill": {

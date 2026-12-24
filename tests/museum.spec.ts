@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { BASE, UPPER } from "../components/world/architecture";
 import { cat, humanoid, pets } from "../components/world/companions";
@@ -5,6 +6,7 @@ import { groundHeight, insideHall, PLACES, resolvePosition } from "../components
 import { derive, DOORS, FRAMES, PLACED, problems, roomAt, ANCHORS, DOOR_SIGNS, WALLS } from "../components/world/mansion-derive";
 import { FLOOR_GUIDE, GUIDES, roomSummary, roomWork, whereabouts } from "../components/world/mansion-guide";
 import { STARS } from "../components/world/secrets";
+import { experiments } from "../content/projects/projects";
 import { PROPS, ROOMS, STAIRS, floorY, type Room } from "../components/world/mansion-rooms";
 
 const real = ROOMS.filter((r) => !r.open && !r.parent);
@@ -215,4 +217,15 @@ test("room labels: the current room follows the visitor's position and floor", (
   expect(whereabouts(0, floorY(1), -48)?.id).toBe("landing-1");
   expect(whereabouts(0, floorY(2), -33)?.id).toBe("landing-2");
   expect(whereabouts(0, 0.2, 60)).toBeNull();
+});
+
+test("experiments: every one hangs in exactly one room, and pictures have their three sizes", () => {
+  const hung = ROOMS.flatMap((r) => r.exhibits ?? []).flatMap((e) => (e.kind === "experiment" ? [e.slug] : []));
+  expect(hung.sort()).toEqual(experiments.map((e) => e.slug).sort());
+  for (const e of experiments) {
+    if (!e.image) continue;
+    for (const size of ["", "-800", "-1200"]) expect(existsSync(`public${e.image.src.replace(".webp", `${size}.webp`)}`), `${e.slug}${size}`).toBe(true);
+    expect(e.image.alt.length, e.slug).toBeGreaterThan(20);
+  }
+  for (const e of experiments) expect(Boolean(e.liveUrl || e.githubUrl), `${e.slug} links nowhere`).toBe(true);
 });

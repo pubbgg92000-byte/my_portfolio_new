@@ -25,7 +25,7 @@ Check the working tree before editing and preserve unrelated changes.
 
 | Change | Check together |
 | --- | --- |
-| Projects and experiments | Edit `content/projects/projects.ts`. Keep slugs unique and stable. Projects generate case studies and sitemap entries. Experiments link to live sites or source. Check filters, galleries, pagination and the command palette. |
+| Projects and experiments | Edit `content/projects/projects.ts`. Keep slugs unique and stable. Projects generate case studies and sitemap entries. Experiments link to live sites or source. Hang each one in a room with `tryout()` in `mansion-rooms.ts`; pictures are 16:9 in `public/images/experiments/`. Check filters, galleries, pagination and the command palette. |
 | Profile, skills and journey | Start with `content/profile.ts`. Check `components/sections/portfolio-sections.tsx`, `components/experience/experience-evolution.tsx`, hero copy and `app/layout.tsx` for separately maintained text. Keep personal claims and dates grounded in supplied content. |
 | Navigation and routes | Check `components/nav/site-header.tsx`, `components/command/palette-items.ts`, footer links, `app/sitemap.ts` and page metadata. Preserve existing deep links and home scroll restoration. |
 | Contact and GitHub | Check `app/actions/contact.ts` and `lib/github.ts`. Keep validation, the honeypot and error handling. Use `.env.local` for private settings. Never put secrets in client code, public assets or demo credentials. |

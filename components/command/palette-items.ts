@@ -42,7 +42,7 @@ export function buildPaletteItems(): PaletteItem[] {
     label: experiment.title,
     hint: experiment.liveUrl ? "Live site" : "Source on GitHub",
     group: "Experiments",
-    href: experiment.liveUrl ?? experiment.githubUrl,
+    href: experiment.liveUrl ?? experiment.githubUrl ?? "/#projects",
     external: true,
     keywords: `${experiment.category} ${experiment.technologies.join(" ")}`,
   }));

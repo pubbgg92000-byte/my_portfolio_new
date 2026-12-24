@@ -6,9 +6,9 @@ import { span } from "./walk-route";
 import { projects, experiments } from "../../content/projects/projects";
 
 /** The lightweight walk has eight upstairs frames, grouped by room; the full list is in the directory. */
-const UPSTAIRS = ["forest-life","titan-temp-mail","3d-animal-world","auto-job-search-apply","iopaint-bulk","desktop-organizer","shoot-asset","fit-ai-pro"];
+const UPSTAIRS = ["forest-life","3d-animal-world","studioflow","nexadesk","snowdesk","mood-clock","interview-coach","openflow"];
 export const collection = [...projects,...UPSTAIRS.flatMap(slug=>experiments.find(e=>e.slug===slug)??[])];
-export const rooms = ["Engineering","Design & web","Applications","Photography","Digital worlds","Trails & careers","Desktop tools","Creative AI"];
+export const rooms = ["Engineering","Design & web","Applications","Photography","Digital worlds","Business apps","Screens & desktops","AI tools"];
 
 export function buildScene() {
   const scene=new T.Scene();
@@ -70,7 +70,8 @@ export function buildScene() {
     ctx.fillStyle=colors[room];ctx.fillRect(0,0,c.width,c.height);
     ctx.strokeStyle="#efcd88";ctx.lineWidth=3;ctx.strokeRect(9,9,750,c.height-18);
     ctx.textAlign="center";
-    if(index>=0) {
+    const img=index>=0?collection[index]?.image?.src:null;
+    if(index>=0 && !img) {
       for(let j=0;j<9;j++) {
         ctx.strokeStyle=j%2?"#fad699":"#9adfd1";ctx.lineWidth=5;
         ctx.beginPath();ctx.ellipse(384,159,90+j*18,107-j*8,index*.5+j*.25,0,Math.PI*2);ctx.stroke();
@@ -79,7 +80,6 @@ export function buildScene() {
     ctx.fillStyle="#f8d691";ctx.font="600 23px sans-serif";ctx.fillText(subtitle,384,c.height-100,700);
     ctx.fillStyle="#fff9eb";ctx.font="bold 46px Georgia";ctx.fillText(title,384,c.height-43,710);
     const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;
-    const img=index>=0?projects[index]?.image?.src:null;
     if(img) {
       const image=new Image();
       image.onload=()=>{

@@ -130,14 +130,15 @@ function Experiment({ slug }: { slug: string }) {
   if (!experiment) return null;
   return (
     <article className={styles.detail}>
+      {experiment.image ? <Image src={experiment.image.src} alt={experiment.image.alt} width={960} height={540} sizes="(max-width: 760px) 100vw, 860px" priority /> : null}
       <small>EXPERIMENT · {experiment.category}</small>
       <h2>{experiment.title}</h2>
       <p className={styles.lead}>{experiment.summary}</p>
       <h3>Built with</h3>
       <span className={styles.chips}>{experiment.technologies.map((t) => <i key={t}>{t}</i>)}</span>
       <div className={styles.detailLinks}>
-        <a href={experiment.githubUrl} target="_blank" rel="noreferrer">Source code</a>
         {experiment.liveUrl ? <a href={experiment.liveUrl} target="_blank" rel="noreferrer">Live demo</a> : null}
+        {experiment.githubUrl ? <a href={experiment.githubUrl} target="_blank" rel="noreferrer">Source code</a> : null}
       </div>
     </article>
   );

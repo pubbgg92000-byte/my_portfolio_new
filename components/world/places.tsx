@@ -36,7 +36,7 @@ const clickable = (open: () => void) => ({
 export const clickToOpen = clickable;
 
 /** The garden pavilion has room for eight stands. Everything else hangs in the mansion galleries. */
-const PAVILION = ["snowdesk", "openflow", "nexadesk", "interview-coach", "3d-animal-world", "forest-life", "mood-clock", "iopaint-bulk"]
+const PAVILION = ["snowdesk", "openflow", "nexadesk", "interview-coach", "3d-animal-world", "forest-life", "mood-clock", "studioflow"]
   .flatMap((slug) => experiments.find((e) => e.slug === slug) ?? []);
 
 /** Everything in the world with a details panel, used for the "Press E" proximity prompt. */

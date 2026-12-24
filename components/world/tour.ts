@@ -59,7 +59,7 @@ export const TOUR: TourStop[] = [
   stop("Video theatre", "A stage and a wide screen showing recent projects.", "theatre", 4, 1.5),
   stop("Art salon", "Upstairs, Van Gogh’s Two Poplars in the Alpilles hangs beside Arvind’s portrait and certifications.", "art-salon", 3.6, 1.3),
   exhibit("Timeline corridor", `From ${profile.journey[0].title.toLowerCase()} to ${profile.journey[profile.journey.length - 1].title.toLowerCase()}: four steps that shaped how Arvind builds.`, "timeline", "timeline", 1, 2.2),
-  exhibit("Experiments gallery", "Smaller builds and experiments. Select one to see how it works.", "experiments", "experiments", 2, 2.2),
+  exhibit("Experiments gallery", "Smaller builds and experiments. Select one to see how it works.", "experiments", "experiments", 1, 2.2),
   stop("Skills Garden", "Behind the mansion, each pillar is a skill group. Open one to see which projects use it.", "skills", 4.5, 1.6, { panel: { kind: "skill", index: 0 } }),
   stop("Contact Pier", `That’s the tour! Arvind is ${profile.availability.toLowerCase()}. Let’s build something together.`, "contact", 9, 2.2, { panel: { kind: "contact" } }),
 ];
