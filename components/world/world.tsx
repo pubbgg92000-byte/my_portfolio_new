@@ -179,6 +179,8 @@ function NearbyPrompt() {
   return null;
 }
 
+const NavIcon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
+
 export function PortfolioWorld() {
   const [cameraMode, setCameraMode] = useState<CameraMode>("third");
   const [time, setTime] = useState(worldTime);
@@ -294,7 +296,7 @@ export function PortfolioWorld() {
   };
 
   return (
-    <main className={styles.world} data-touring={tourStep !== null || undefined} data-driving={driving || undefined}>
+    <main className={styles.world} data-touring={tourStep !== null || undefined} data-driving={driving || undefined} data-plain={tier === "low" || undefined}>
       <Canvas
         className={styles.canvas} onPointerDown={() => setMenuOpen(false)} shadows="percentage" dpr={1} gl={{ antialias: true, powerPreference: "high-performance" }}
         frameloop={hidden || panel !== null ? "never" : "always"}
@@ -309,9 +311,9 @@ export function PortfolioWorld() {
       <header className={styles.hud}>
         <span className={styles.brand}>ARVIND M <small>PORTFOLIO WORLD · <time suppressHydrationWarning>{time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></small></span>
         <nav aria-label="World menu">
-          <button type="button" onClick={() => { setMenuOpen(false); goToStep(tourStep === null ? 0 : null); }}>{tourStep === null ? "Tour" : "End tour"}</button>
-          <button type="button" aria-expanded={panel === "places"} onClick={() => openPanel(panel === "places" ? null : "places")}>Places</button>
-          <button type="button" aria-expanded={menuOpen} aria-controls="world-menu" onClick={() => { setPanel(null); setMenuOpen(!menuOpen); }}>Menu</button>
+          <button type="button" onClick={() => { setMenuOpen(false); goToStep(tourStep === null ? 0 : null); }}><NavIcon d={tourStep === null ? "M5 4v16M5 5h12l-3 4 3 4H5" : "M6 6l12 12M18 6L6 18"} />{tourStep === null ? "Tour" : "End tour"}</button>
+          <button type="button" aria-expanded={panel === "places"} onClick={() => openPanel(panel === "places" ? null : "places")}><NavIcon d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />Places</button>
+          <button type="button" aria-expanded={menuOpen} aria-controls="world-menu" onClick={() => { setPanel(null); setMenuOpen(!menuOpen); }}><NavIcon d="M4 7h16M4 12h16M4 17h10" />Menu</button>
           {menuOpen ? (
             <div id="world-menu" className={styles.menu}>
               <button type="button" onClick={() => openPanel("directory")}>Directory</button>

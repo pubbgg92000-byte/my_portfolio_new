@@ -32,8 +32,7 @@
 }
 /* Two small pills leave the middle of the view free for the artwork. */
 .hud .brand, .hud nav {
-  pointer-events: auto; border-radius: 14px; background: var(--paper); border: 1px solid var(--line);
-  backdrop-filter: blur(14px); box-shadow: 0 10px 30px rgba(20, 40, 50, 0.12);
+  pointer-events: auto; border-radius: 16px;
 }
 .hud .brand { padding: 12px 16px; white-space: nowrap; }
 .hud nav { position: relative; display: flex; gap: 2px; align-items: center; padding: 3px; }
@@ -386,3 +385,53 @@
 .viewerButtons { position: absolute; inset: auto 0 10px; display: flex; justify-content: center; align-items: center; gap: 10px; pointer-events: none; font-size: 13px; color: #4c4a42; }
 .viewerButtons button { pointer-events: auto; width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--ink); color: #fbf6ea; font-size: 18px; cursor: pointer; }
 .viewerNote { padding: 24px; }
+
+/*
+ * Glass HUD. One recipe for everything that floats over the view: a bright top edge, a soft inner glow and a blurred
+ * backdrop. The tint never drops below 66%, so dark text keeps a 4.5:1 contrast even over a black night sky.
+ * Long lists, sheets and the menu stay solid, because they are for reading.
+ */
+.world {
+  --glass: linear-gradient(140deg, rgba(255, 255, 255, .86), rgba(250, 247, 240, .66) 48%, rgba(250, 247, 240, .78));
+  --glass-edge: rgba(255, 255, 255, .72);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), inset 0 -10px 18px -12px rgba(255, 255, 255, .8), 0 1px 2px rgba(15, 35, 45, .14), 0 12px 32px rgba(15, 35, 45, .2);
+  --glass-dark: linear-gradient(160deg, #34505c, #17232b 46%, #101a20);
+  --glass-blur: blur(16px) saturate(1.5);
+}
+.world :is(.hud .brand, .hud nav, .missionCard, .prompt, .tour, .hostLine, .dashActions button, .footer > span, .footer a) {
+  --muted: #333f46; --gold: #5e4210;
+  background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow);
+}
+/* Only what is always on screen, or opens alone, blurs the live picture. */
+.world :is(.hud .brand, .hud nav, .missionCard, .prompt, .tour, .footer > span) { -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.missionCard p small { color: #5e4210; }
+.world :is(.footer a.cta, .missionCard button:not(.missionHide), .tour button:not(.ghost), .prompt kbd) {
+  background: var(--glass-dark); border: 1px solid rgba(255, 255, 255, .16); color: #fbf6ea;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 4px 12px rgba(15, 35, 45, .25);
+}
+.hud nav { padding: 4px; }
+.hud nav > button { display: inline-flex; align-items: center; gap: 7px; }
+.hud nav > button svg { width: 16px; height: 16px; flex: none; }
+.hud nav > button:hover, .hud nav > button[aria-expanded="true"] { background: rgba(255, 255, 255, .72); box-shadow: inset 0 1px 0 #fff, 0 2px 8px rgba(15, 35, 45, .16); }
+.compass { background: linear-gradient(180deg, rgba(52, 80, 92, .78), rgba(16, 26, 32, .74)); }
+.dial { background: radial-gradient(circle at 34% 22%, rgba(92, 126, 140, .9), rgba(16, 26, 32, .88) 62%); box-shadow: inset 0 1px 1px rgba(255, 255, 255, .5), 0 12px 30px rgba(15, 35, 45, .3); }
+.map { border-color: rgba(255, 255, 255, .88); box-shadow: 0 0 0 1px rgba(23, 35, 43, .14), 0 12px 32px rgba(15, 35, 45, .28); }
+/* A curved highlight across the top of the round map. It never takes a click. */
+.map:not(.mapLarge)::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: radial-gradient(ellipse 76% 46% at 50% 2%, rgba(255, 255, 255, .5), transparent 72%); box-shadow: inset 0 2px 5px rgba(255, 255, 255, .65), inset 0 -4px 10px rgba(15, 35, 45, .22); }
+.joystick { background: radial-gradient(circle at 36% 24%, rgba(255, 255, 255, .62), rgba(250, 247, 240, .34) 62%); box-shadow: inset 0 1px 2px rgba(255, 255, 255, .9), 0 8px 24px rgba(15, 35, 45, .2); }
+.joystick span { background: radial-gradient(circle at 36% 24%, #fff, rgba(238, 232, 219, .92)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .world :is(.hud nav > button, .footer a, .missionCard button, .prompt, .dashActions button) { transition: transform .18s ease, box-shadow .18s ease, background-color .18s ease; }
+  .world :is(.footer a, .missionCard button, .dashActions button:not(:disabled)):active { transform: scale(.96); }
+  .prompt { animation: promptIn .28s cubic-bezier(.2, .9, .3, 1.2); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) { .world .footer a:hover { transform: translateY(-2px); } }
+@keyframes promptIn { from { opacity: 0; transform: translateX(-50%) translateY(10px) scale(.97); } }
+
+/* Phones and the low quality setting keep the look without blurring the picture again on every frame. */
+.world[data-plain] { --glass: linear-gradient(140deg, rgba(255, 255, 255, .95), rgba(250, 247, 240, .84) 48%, rgba(250, 247, 240, .9)); --glass-blur: none; }
+@media (pointer: coarse) { .world { --glass: linear-gradient(140deg, rgba(255, 255, 255, .95), rgba(250, 247, 240, .84) 48%, rgba(250, 247, 240, .9)); --glass-blur: none; } }
+@media (prefers-reduced-transparency: reduce) { .world, .world[data-plain] { --glass: #faf7f0; --glass-edge: rgba(23, 35, 43, .2); --glass-blur: none; } .compass { background: #17232b; } }
+@media (prefers-contrast: more) { .world, .world[data-plain] { --glass: #fff; --glass-edge: #17232b; --glass-blur: none; } }
+@media (max-width: 760px) { .hud nav > button svg { display: none; } }

@@ -177,3 +177,20 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 - Avoid materials with `transmission`: a single one in view makes three.js draw the whole scene twice.
 
 Heavy downloads whose split normals defeat the normal optimizer can go through `scripts/simplify-model.mjs`.
+
+## Glass HUD
+
+The floating controls share one glass style, defined by the `--glass*` variables
+in the "Glass HUD" block at the end of `components/world/world.module.css`.
+Change the look there rather than on single controls. The main actions use dark
+glass. The menu, places list and detail panels stay solid because people read
+longer text in them.
+
+- Blur is used only on devices with a mouse at medium or high quality. Touch
+  devices and the low tier (`data-plain` on `<main>`) get a more opaque tint.
+- Reduced transparency and higher contrast settings get solid backgrounds.
+  Reduced motion turns the press and entrance effects off.
+- Keep text at 4.5:1 or better over the night scene, which is the hardest case.
+
+The style was inspired by the MIT-licensed Vengeance UI. The CSS is our own, and
+no code or dependency was taken from that project.
