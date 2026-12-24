@@ -26,6 +26,8 @@ import { STOREY } from "./mansion-rooms";
 import { Museum } from "./museum";
 import { DetailPanel } from "./detail-panel";
 import { framedStop, isPortrait, TOUR, setTourStep } from "./tour";
+import { ROOF } from "./mansion-derive";
+import { floorY } from "./mansion-rooms";
 import { INTERACTABLES, openWorldPanel, type WorldPanel } from "./places";
 import { playerState } from "./player-state";
 import { ActionBar, doAction, PhotoCapture, PhotoMode } from "./photo";
@@ -177,10 +179,15 @@ function Ticket({ onTravel }: { onTravel: () => void }) {
 }
 
 /** Announces the nearest thing with details so the HUD can offer "Press E". */
-type Nearby = { label: string; panel?: WorldPanel };
+type Nearby = { label: string; panel?: WorldPanel; go?: string };
 /** What E does without a panel: sit down. */
 const SEAT_PROMPT: Nearby = { label: "Sit down" };
-const activate = (item: Nearby) => { if (item.panel) openWorldPanel(item.panel); else doAction("sit"); };
+/** The spiral stair between the sky lounge and the roof. */
+const ROOF_STAIR = [
+  { y: floorY(2), prompt: { label: "Go up to the roof", go: "rooftop" } as Nearby },
+  { y: ROOF.y, prompt: { label: "Go down to the sky lounge", go: "sky-lounge" } as Nearby },
+];
+const activate = (item: Nearby) => { if (item.go) window.dispatchEvent(new CustomEvent("world:go", { detail: item.go })); else if (item.panel) openWorldPanel(item.panel); else doAction("sit"); };
 
 function NearbyPrompt() {
   const elapsed = useRef(0);
@@ -206,6 +213,7 @@ function NearbyPrompt() {
       const d = found ? Math.hypot(found.seat.x - playerState.x, found.seat.z - playerState.z) : Infinity;
       if (d < 1.7 && d < bestScore) best = SEAT_PROMPT;
     }
+    if (Math.hypot(playerState.x - ROOF.door.x, playerState.z - ROOF.door.z) < 2.4) best = ROOF_STAIR.find((s) => Math.abs(s.y - playerState.y) < 1)?.prompt ?? best;
     const key = best?.label ?? null;
     if (key === current.current) return;
     current.current = key;
@@ -354,6 +362,13 @@ export function PortfolioWorld() {
     return () => window.removeEventListener("world:tour-start", start);
   }, []);
 
+  const goRef = useRef<(to: string) => void>(() => {});
+  useEffect(() => {
+    const go = (event: Event) => goRef.current((event as CustomEvent<string>).detail);
+    window.addEventListener("world:go", go);
+    return () => window.removeEventListener("world:go", go);
+  }, []);
+
   if (failed || reduced) return <main className={styles.fallback}><Directory standalone /></main>;
 
   const travel = (to: string | Place) => {
@@ -365,6 +380,7 @@ export function PortfolioWorld() {
     setPanel(null);
   };
 
+  goRef.current = travel;
   return (
     <main ref={main} tabIndex={-1} className={styles.world} data-touring={tourStep !== null || undefined} data-driving={driving || undefined} data-photo={shooting || undefined} data-plain={tier === "low" || undefined}>
       <Canvas

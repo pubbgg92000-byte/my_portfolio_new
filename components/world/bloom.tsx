@@ -64,7 +64,7 @@ export function Bloom() {
   }, [gl]);
   // A priority above 0 makes this component draw the frame.
   useFrame(({ scene, camera }, delta) => {
-    const level = insideHall(camera.position.x, camera.position.z) ? 0 : envState.night;
+    const level = insideHall(camera.position.x, camera.position.z, camera.position.y) ? 0 : envState.night;
     // Fades over about half a second at the front door.
     kit.level += (level - kit.level) * Math.min(1, delta * 6);
     glowLevel.value = kit.level < 0.03 ? 0 : kit.level;

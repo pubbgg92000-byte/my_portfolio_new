@@ -71,6 +71,18 @@ export class Builder {
     else this.quad(key, [[x0, y, z0], [x1, y, z0], [x1, y, z1], [x0, y, z1]], [0, -1, 0], color, [[x0 / tile, z0 / tile], [x1 / tile, z0 / tile], [x1 / tile, z1 / tile], [x0 / tile, z1 / tile]]);
   }
 
+  /** Any geometry, painted one colour. */
+  geometry(key: string, g: BufferGeometry, color: string | number) {
+    const b = this.bucket(key), base = b.pos.length / 3, { position, normal, uv } = g.attributes;
+    tmp.set(color);
+    for (let i = 0; i < position.count; i++) {
+      b.pos.push(position.getX(i), position.getY(i), position.getZ(i)); b.nor.push(normal.getX(i), normal.getY(i), normal.getZ(i));
+      b.uv.push(uv.getX(i), uv.getY(i)); b.col.push(tmp.r, tmp.g, tmp.b);
+    }
+    for (let i = 0; i < (g.index?.count ?? position.count); i++) b.idx.push(base + (g.index ? g.index.getX(i) : i));
+    g.dispose();
+  }
+
   /** Vertical cylinder-ish column with n sides. */
   column(key: string, cx: number, y0: number, cz: number, r: number, h: number, color: string | number, sides = 16, r1 = r) {
     for (let i = 0; i < sides; i++) {

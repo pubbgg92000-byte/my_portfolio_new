@@ -39,8 +39,8 @@ import { profile } from "@/content/profile";
 import type { ObjectKey } from "./mansion-objects";
 
 export type Edge = "n" | "s" | "e" | "w";
-export const FLOOR_BASE = 1.5;
-export const STOREY = 7;
+export const FLOOR_BASE = 3;
+export const STOREY = 8;
 export const floorY = (k: number) => FLOOR_BASE + STOREY * k;
 
 export type Theme =
@@ -132,7 +132,7 @@ const pr = (i: number) => projects[i]?.slug ?? projects[0].slug;
 export const ROOMS: Room[] = [
   /* ------------------------------ ground floor ------------------------------ */
   { id: "vestibule", name: "Entrance Hall", floor: 0, bounds: [-12, -16, 12, -6], theme: "foyer",
-    doors: [{ to: "out", edge: "s", w: 4.6, kind: "front" }, { to: "hall", w: 5.2, kind: "arch" }, { to: "lounge" }, { to: "reception" }],
+    doors: [{ to: "out", edge: "s", w: 5.6, kind: "front" }, { to: "hall", w: 5.2, kind: "arch" }, { to: "lounge" }, { to: "reception" }],
     exhibits: [
       { kind: "board", wall: "n", at: -7.5, w: 5, h: 2.5, y: 2.6, lines: [["WELCOME", 56], [`${profile.shortName} · Portfolio Mansion`, 28], ["Walk up to any frame and press E", 24]] },
       { kind: "contact", wall: "n", at: 7.5, w: 5, h: 2.5, y: 2.6 },

@@ -17,7 +17,7 @@ const OUT: Hole[] = DOORS.filter((d) => d.to === "out" || d.to === "terrace" || 
 const PANES: Hole[] = [...OUT, ...WALLS.flatMap((s) => s.windows.map((o) => ({ rooms: s.rooms, floor: s.floor, axis: s.axis, line: s.line, c: o.c, w: o.w })))];
 const PAD = 0.12;
 /** The solid block of the house (the portico is left out) and a height that is safely below its roof line. */
-const HOUSE = { minX: -47.5, maxX: 47.5, minZ: -49.5, maxZ: -6.5, top: 20 };
+const HOUSE = { minX: -47.5, maxX: 47.5, minZ: -49.5, maxZ: -6.5, top: 26 };
 const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** True when a straight line on one floor crosses no wall (doorways are gaps). */

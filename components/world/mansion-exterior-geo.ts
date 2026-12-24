@@ -1,36 +1,76 @@
 /** The mansion shell seen from outside: plinth, facade with arched windows, portico, pediment, cornice, balustrades and dome. */
-import { BufferGeometry, Float32BufferAttribute, Path, Shape } from "three";
+import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, LatheGeometry, Path, Shape, Vector2 } from "three";
 import { Builder } from "./mansion-build";
 import { addRail, ROTUNDA_DOME } from "./mansion-room-geo";
 import { RAILS, WALLS, wallSpans } from "./mansion-derive";
+import { PLINTH, PORTICO, STEPS } from "./layout";
+import { nameLetters } from "./name-letters";
+import { ROOF } from "./mansion-derive";
 import { FLOOR_BASE, STOREY, floorY } from "./mansion-rooms";
 
-const STONE = "#f4ecd9", STONE2 = "#e6dcc3", GREEN = "#1f5a4d", GOLD = "#d9b46a", TOP = floorY(2) + STOREY; // 22.5
+const STONE = "#f4ecd9", STONE2 = "#e6dcc3", GREEN = "#1f5a4d", GOLD = "#d9b46a", TOP = floorY(2) + STOREY;
 const X0 = -48.4, X1 = 48.4, Z0 = -50.4, Z1 = -5.6;
-export const TITLE = { y: 16.35, z: -0.98, width: 27 };
 
 /** `light` spaces out and simplifies the small stonework, for phones. */
 export function buildExterior(light = false): Record<string, BufferGeometry> {
   const B = new Builder();
 
   /* plinth and steps */
-  B.box("stone", 0, 0.7, -26, 100, 1.4, 56, STONE2, 4); // under everything
-  B.slab("marble", -50, -54, 50, 2, FLOOR_BASE, true, "#e9e0cc", 3);
+  const P = FLOOR_BASE, F = STEPS.front;
+  B.box("stone", 0, (P - .1) / 2, -26, 100, P - .1, 56, STONE2, 4); // under everything
+  B.slab("marble", -50, -54, 50, 2, P, true, "#e9e0cc", 3);
   // The building footprint sits a hair lower so room floors never fight with it.
-  B.box("stone", 0, 1.45, -28, 96.8, 0.1, 44.8, STONE2, 4);
-  // A kerb round the edge, open where the steps arrive.
-  B.box("stone", 50, 1.65, -26, 0.5, 0.3, 56, STONE, 3);
-  for (const [z0, z1] of [[-54, -34], [-26, 2]]) B.box("stone", -50, 1.65, (z0 + z1) / 2, 0.5, 0.3, z1 - z0, STONE, 3);
-  for (const [z, half] of [[2, 15], [-54, 8]]) for (const side of [-1, 1]) B.box("stone", side * (50 + half) / 2, 1.65, z, 50 - half, 0.3, 0.5, STONE, 3);
-  const steps = (cx: number, cz: number, width: number, dir: "s" | "n" | "w") => {
-    for (let i = 0; i < 9; i++) {
-      const h = (FLOOR_BASE * (9 - i)) / 9, d = 3.3 / 9;
-      if (dir === "s") B.box("marble", cx, h / 2, 2 + (i + 0.5) * d, width, h, d, "#f1eadb", 3);
-      else if (dir === "n") B.box("marble", cx, h / 2, -54 - (i + 0.5) * d, width, h, d, "#f1eadb", 3);
-      else B.box("marble", -50 - (i + 0.5) * d, h / 2, cz, d, h, width, "#f1eadb", 3);
+  B.box("stone", 0, P - .05, -28, 96.8, 0.1, 44.8, STONE2, 4);
+  // Rusticated courses and a moulding round the base.
+  for (const y of [P * .25, P * .5, P * .75]) for (const [x, z, w, d] of [[0, 2.02, 100.1, .04], [0, -54.02, 100.1, .04], [50.02, -26, .04, 56.1], [-50.02, -26, .04, 56.1]] as const) B.box("stone", x, y, z, w, .05, d, "#c9bda0");
+  // A stone rail round the edge, open where the steps arrive.
+  const rail = (x0: number, z0: number, x1: number, z1: number) => {
+    const alongX = z0 === z1, len = alongX ? x1 - x0 : z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    B.box("stone", cx, P + .1, cz, alongX ? len : .5, .2, alongX ? .5 : len, STONE, 3);
+    B.box("stone", cx, P + 1.02, cz, alongX ? len : .5, .16, alongX ? .5 : len, STONE, 3);
+    const n = Math.floor(len / (light ? 1.4 : .62));
+    for (let i = 0; i < n; i++) { const t = (i + .5) / n * len; B.column("stone", alongX ? x0 + t : cx, P + .2, alongX ? cz : z0 + t, .1, .75, STONE, light ? 4 : 6, .07); }
+    for (const t of [0, len]) B.box("stone", alongX ? x0 + t : cx, P + .6, alongX ? cz : z0 + t, .7, 1.2, .7, STONE2);
+  };
+  rail(50, -54, 50, 2); rail(-50, -54, -50, STEPS.west.at - STEPS.west.half); rail(-50, STEPS.west.at + STEPS.west.half, -50, 2);
+  for (const side of [-1, 1]) {
+    const run = (z: number, half: number) => rail(Math.min(side * half, side * 50), z, Math.max(side * half, side * 50), z);
+    run(2, F.half + 1.4); run(-54, STEPS.back.half);
+  }
+  const RISERS = 18;
+  const steps = (centre: number, width: number, run: number, dir: "s" | "n" | "w") => {
+    for (let i = 0; i < RISERS; i++) {
+      const h = (P * (RISERS - i)) / RISERS, d = run / RISERS, out = (i + .5) * d;
+      if (dir === "s") B.box("stone", centre, h / 2, PLINTH.maxZ + out, width, h, d, "#fffaf0", 3);
+      else if (dir === "n") B.box("stone", centre, h / 2, PLINTH.minZ - out, width, h, d, "#fffaf0", 3);
+      else B.box("stone", PLINTH.minX - out, h / 2, centre, d, h, width, "#fffaf0", 3);
+      // The red carpet runs up the middle of the front steps to the doors.
+      if (dir === "s") { B.box("velvet", 0, h + .012, PLINTH.maxZ + out, 4.2, .024, d, "#9c1c2c"); B.box("velvet", 0, h - P / RISERS / 2 + .01, PLINTH.maxZ + out + d / 2 + .012, 4.2, P / RISERS, .024, "#7d1422"); B.box("gold", 0, h + .035, PLINTH.maxZ + out - d / 2 + .03, 4.3, .035, .035, GOLD); }
     }
   };
-  steps(0, 0, 30, "s"); steps(0, 0, 16, "n"); steps(0, -30, 8, "w");
+  steps(0, F.half * 2, F.run, "s"); steps(0, STEPS.back.half * 2, STEPS.back.run, "n"); steps(STEPS.west.at, STEPS.west.half * 2, STEPS.west.run, "w");
+  B.box("velvet", 0, P + .02, -2.4, 4.2, .024, 8.8, "#9c1c2c");
+  for (const x of [-2, 2]) B.box("gold", x, P + .034, -2.4, .07, .01, 8.8, GOLD);
+  // Walls beside the front steps, stepping down to big urns and lamps.
+  for (const side of [-1, 1]) {
+    const x = side * (F.half + .7);
+    for (const [from, to, y] of [[0, .36, P + .55], [.36, .7, P * .72 + .5], [.7, 1, P * .4 + .5]] as const) {
+      const z = PLINTH.maxZ + F.run * (from + to) / 2, d = F.run * (to - from);
+      B.box("stone", x, y / 2, z, 1.4, y, d, STONE, 3); B.box("stone", x, y + .08, z, 1.62, .16, d + .16, STONE2);
+    }
+    const foot = P * .4 + .66, end = PLINTH.maxZ + F.run * .85;
+    B.geometry("stone", new LatheGeometry([[.42, 0], [.42, .12], [.16, .28], [.2, .5], [.62, .95], [.78, 1.5], [.92, 1.62], [.7, 1.62]].map(([r, y]) => new Vector2(r, y)), light ? 10 : 18).translate(x, foot, end), STONE);
+    B.dome("green", x, end, foot + 1.5, .78, .62, "#3f7a45", 10, 4);
+    const top = P + .63, lz = PLINTH.maxZ + F.run * .18;
+    B.column("green", x, top, lz, .16, .5, "#23302c", 10, .1); B.column("green", x, top + .5, lz, .07, 2, "#23302c", 8);
+    for (const [ox, oy] of [[0, 2.75], [-.5, 2.3], [.5, 2.3]]) { B.dome("lamp", x + ox, lz, top + oy, .2, .22, "#ffe0a4", 10, 4); B.column("lamp", x + ox, top + oy - .2, lz, .1, .2, "#ffe0a4", 8, .2); if (ox) B.box("green", x + ox / 2, top + oy - .16, lz, .5, .06, .06, "#23302c"); }
+    // Rope posts along the carpet.
+    for (let i = 0; i < 4; i++) {
+      const px = side * 2.7, pz = 1.6 - i * 2;
+      B.column("gold", px, P, pz, .19, .05, GOLD, 12); B.column("gold", px, P + .05, pz, .035, .95, GOLD, 8); B.dome("gold", px, pz, P + 1, .07, .07, GOLD, 8, 3);
+      if (i) for (let k = 0; k < 6; k++) { const at = (t: number) => P + .92 - Math.sin(t / 6 * Math.PI) * .26; B.bar("velvet", [px, at(k), pz + 2 - k / 3], [px, at(k + 1), pz + 2 - (k + 1) / 3], .05, .05, "#8d1a2b"); }
+    }
+  }
 
   /* facade walls, window frames, glass and interior cards */
   const sillAt = (s: (typeof WALLS)[number], c: number, y: number, depth: number, w: number, h: number, color: string) => {
@@ -47,13 +87,52 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
     // Floor-line string course and a plinth band under the windows.
     for (const [a, b] of wallSpans(s)) {
       sillAt(s, (a + b) / 2, y0 + 0.15, 0.2, b - a, 0.3, STONE2);
-      if (s.floor === 0) sillAt(s, (a + b) / 2, y0 + 0.5, 0.1, b - a, 1.0, "#e9dfc8");
+      if (s.floor === 0) {
+        sillAt(s, (a + b) / 2, y0 + 0.5, 0.1, b - a, 1.0, "#e9dfc8");
+        // Cut-stone courses give the ground floor its weight.
+        for (let y = 1.75; y < STOREY - .4; y += .82) sillAt(s, (a + b) / 2, y0 + y, 0.035, b - a, 0.05, "#cfc3a6");
+      }
     }
     // Pilasters between bays.
     const centres = s.windows.map((w) => w.c).sort((p, q) => p - q);
     const marks = [s.a + 0.3, ...centres.slice(0, -1).map((c, i) => (c + centres[i + 1]) / 2), s.b - 0.3];
-    if (centres.length > 1) for (const c of marks) if (s.doors.every((d) => Math.abs(c - d.c) > d.w / 2 + 0.8)) sillAt(s, c, y0 + STOREY / 2, 0.22, 0.5, STOREY - 0.4, STONE);
+    if (centres.length > 1) for (const c of marks) if (s.doors.every((d) => Math.abs(c - d.c) > d.w / 2 + 0.8)) {
+      if (s.floor === 0) { sillAt(s, c, y0 + STOREY / 2, 0.2, 0.9, STOREY, STONE); continue; }
+      // Tall pilasters run through the two upper floors, with a base and a capital.
+      sillAt(s, c, y0 + STOREY / 2, 0.3, 0.8, STOREY, "#fbf5e6");
+      if (s.floor === 1) sillAt(s, c, y0 + .45, 0.4, 1.05, .9, STONE2);
+      else { sillAt(s, c, y0 + STOREY - .55, 0.42, 1.05, .5, STONE2); sillAt(s, c, y0 + STOREY - .95, 0.36, .9, .12, GOLD); }
+    }
+    // Bays with work on the inside get a niche with an urn, so no stretch of wall is blank.
+    for (const c of s.blind) {
+      const o = { c, w: 2.2, bottom: 1.1, h: 4.6, arch: true, kind: "window" as const }, off = out * (s.t / 2 + .012);
+      B.pane("stone", s, y0, o, off, out, "#b9ad92");
+      B.archStrip("stone", s, y0, o, off + out * .02, out, .36, STONE);
+      sillAt(s, c, y0 + .98, .5, 3, .24, STONE);
+      const at = s.line + out * (s.t / 2 + .3), [ux, uz] = s.axis === "x" ? [c, at] : [at, c];
+      if (!light) B.geometry("stone", new LatheGeometry([[.24, 0], [.24, .1], [.1, .24], [.12, .42], [.36, .85], [.42, 1.25], [.3, 1.5], [.34, 1.62], [0, 1.9]].map(([r, y]) => new Vector2(r, y)), 12).translate(ux, y0 + 1.1, uz), "#fbf5e6");
+    }
     for (const w of s.windows) {
+      // Hoods over the first-floor windows, pointed and flat in turn, with a small balcony under each on the front and back.
+      if (s.floor === 1) {
+        const y = y0 + w.bottom + w.h + .62, pointed = Math.round(w.c / 6) % 2 === 0;
+        sillAt(s, w.c, y, .5, w.w + 1.5, .2, STONE); sillAt(s, w.c, y - .2, .3, w.w + 1.1, .22, STONE2);
+        for (const k of [-1, 1]) sillAt(s, w.c + k * (w.w / 2 + .5), y - .55, .34, .26, .6, STONE);
+        if (s.axis === "x") {
+          const z = s.line + out * (s.t / 2);
+          if (pointed) B.prism("stone", w.c, y + .1, Math.min(z, z + out * .45), Math.max(z, z + out * .45), w.w + 1.5, .8, STONE);
+          if (Math.abs(w.c) > 16) {
+            const bz = z + out * .55, wide = w.w + 1.3;
+            B.box("stone", w.c, y0 + .55, bz, wide, .2, 1.1, STONE);
+            for (const k of [-1, 1]) B.box("stone", w.c + k * (wide / 2 - .3), y0 + .2, z + out * .35, .26, .5, .7, STONE2);
+            B.box("stone", w.c, y0 + 1.5, z + out * 1, wide, .12, .16, STONE);
+            const n = light ? 6 : 12;
+            for (let i = 0; i <= n; i++) B.column("stone", w.c - wide / 2 + .1 + (wide - .2) * i / n, y0 + .65, z + out * 1, .06, .8, STONE, light ? 4 : 6, .045);
+            for (const k of [-1, 1]) B.box("stone", w.c + k * (wide / 2 - .06), y0 + 1.5, z + out * .5, .12, .12, 1, STONE);
+          }
+        }
+      } else if (s.floor === 2) { sillAt(s, w.c, y0 + w.bottom + w.h + .3, .34, w.w + .9, .18, STONE); }
+      sillAt(s, w.c, y0 + w.bottom + w.h + .1, .42, .42, .62, STONE2); // keystone
       const off = out * (s.t / 2 + 0.03);
       B.archStrip("stone", s, y0, w, off, out, 0.38, STONE);
       B.archStrip("gold", s, y0, { ...w, w: w.w + 0.2, h: w.h + 0.1 }, off + out * 0.01, out, 0.05, GOLD);
@@ -142,28 +221,79 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
     deck.moveTo(X0, Z0); deck.lineTo(X1, Z0); deck.lineTo(X1, Z1); deck.lineTo(X0, Z1); deck.closePath();
     const hole = new Path(); hole.absarc(ROTUNDA_DOME.x, ROTUNDA_DOME.z, ROTUNDA_DOME.radius + 0.9, 0, Math.PI * 2, true); deck.holes.push(hole);
     B.planeShape("stone", deck, TOP + 0.4, 1, STONE2, 4);
+    // The spiral stair from the sky lounge comes up inside a small domed pavilion.
+    const { x, z } = ROOF.stair, y = ROOF.y;
+    B.box("stone", x, y + 1.4, z, 3.1, 2.8, 3.1, STONE, 3); B.box("stone", x, y + 2.95, z, 3.6, .3, 3.6, STONE2); B.box("gold", x, y + 3.13, z, 3.5, .06, 3.5, GOLD);
+    B.dome("green", x, z, y + 3.15, 1.5, 1.1, "#3c8a77", 20, 6); B.column("gold", x, y + 4.2, z, .08, .6, GOLD, 8, .02);
+    B.box("stone", x, y + 1.25, z + 1.56, 1.6, 2.5, .1, STONE2); B.box("green", x, y + 1.15, z + 1.6, 1.25, 2.3, .1, GREEN); B.box("gold", x + .45, y + 1.1, z + 1.68, .06, .3, .06, GOLD);
+    // Somewhere to sit and look out over the front.
+    for (const bx of [-9, -3.5, 3.5]) { B.box("stone", bx, y + .42, -7.6, 2.2, .12, .6, STONE); for (const k of [-.8, .8]) B.box("stone", bx + k, y + .18, -7.6, .24, .36, .5, STONE2); }
   }
 
-  /* portico: balcony slab, columns, entablature, pediment */
-  const px0 = -15.8, px1 = 15.8, pz0 = -6, pz1 = -0.9;
-  B.box("stone", 0, floorY(1) - 0.2, (-6 - 1.5) / 2, 31, 0.4, 4.5, STONE2, 3);
-  for (const rl of RAILS) if (rl.room === "terrace") addRail(B, rl, floorY(1), STONE);
-  for (const x of [-15, -9, -3, 3, 9, 15]) {
-    B.box("stone", x, FLOOR_BASE + 0.3, -1.8, 2.3, 0.6, 2.3, STONE2);
-    B.column("stone", x, FLOOR_BASE + 0.6, -1.8, 0.85, 13.3, STONE, 24, 0.78);
-    B.box("stone", x, floorY(2) + 0.35 - 1, -1.8, 2.1, 0.5, 2.1, STONE2);
-    B.column("gold", x, floorY(2) - 1.0 + 0.55, -1.8, 0.95, 0.12, GOLD, 24);
+  /* corner quoins */
+  for (const [x, z] of [[X0, Z0], [X1, Z0], [X0, Z1], [X1, Z1]]) for (let i = 0, y = FLOOR_BASE; y < TOP - .6; i++, y += .86) {
+    const long = i % 2 ? 1.5 : .95, sx = Math.sign(x), sz = z === Z1 ? 1 : -1;
+    B.box("stone", x - sx * (long / 2 - .1), y + .4, z + sz * .06, long, .78, .3, "#fbf5e6"); B.box("stone", x + sx * .06, y + .4, z - sz * ((i % 2 ? .95 : 1.5) / 2 - .1), .3, .78, i % 2 ? .95 : 1.5, "#fbf5e6");
   }
-  const ey = floorY(2) - 0.2;
-  B.box("stone", 0, ey + 0.8, (pz0 + pz1) / 2, px1 - px0 + 1, 1.6, pz1 - pz0, STONE, 3);
-  B.box("gold", 0, ey + 1.65, (pz0 + pz1) / 2, px1 - px0 + 1.3, 0.1, pz1 - pz0 + 0.3, GOLD);
-  B.box("stone", 0, ey + 1.85, (pz0 + pz1) / 2, px1 - px0 + 1.8, 0.3, pz1 - pz0 + 0.5, STONE2);
-  B.prism("stone", 0, ey + 2.0, pz0, pz1 + 0.2, px1 - px0 + 1.8, 5.0, STONE);
-  B.prism("stone", 0, ey + 2.5, pz1 + 0.18, pz1 + 0.24, px1 - px0 - 2.6, 3.0, "#e6d5ae");
-  B.column("gold", 0, ey + 3.9, pz1 + 0.3, 1.2, 0.08, GOLD, 24);
-  // Behind the colonnade, tall portico windows echo the reference (a recessed green transom).
-  B.box("green", 0, floorY(1) + 3.5, -5.5, 6, 7, 0.1, "#194b48");
-  for (let i = -2; i <= 2; i++) B.box("gold", i, floorY(1) + 3.5, -5.42, 0.09, 7, 0.07, GOLD);
+
+  /* portico: balcony slab, columns, entablature with the name, pediment */
+  const px0 = -16.4, px1 = 16.4, pz0 = -6, pz1 = -0.5;
+  B.box("stone", 0, floorY(1) - 0.225, (-6 - 1.5) / 2, 31, 0.4, 4.5, STONE2, 3);
+  for (const rl of RAILS) if (rl.room === "terrace") addRail(B, rl, floorY(1), STONE);
+  const ey = floorY(2) - 1, base = FLOOR_BASE;
+  // Flutes: a thin ridge every other side of the shaft.
+  const shaft = (x: number, z: number, y: number, h: number, r: number) => {
+    B.column("stone", x, y, z, r, h, STONE, light ? 16 : 32, r * .86);
+    if (!light) for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2, c = Math.cos(a), k = Math.sin(a), t = .055;
+      const at = (rr: number, yy: number, o: number): [number, number, number] => [x + c * rr - k * o, yy, z + k * rr + c * o];
+      B.quadAuto("stone", [at(r + .045, y + .3, -t), at(r + .045, y + .3, t), at(r * .86 + .045, y + h - .3, t), at(r * .86 + .045, y + h - .3, -t)], [c, 0, k], "#fffaf0");
+    }
+  };
+  for (const x of PORTICO) {
+    const z = -1.8;
+    B.box("stone", x, base + .25, z, 2.3, .5, 2.3, STONE2);
+    B.column("stone", x, base + .5, z, 1.08, .22, STONE, 24); B.column("stone", x, base + .72, z, .92, .16, STONE2, 24); B.column("stone", x, base + .88, z, 1, .18, STONE, 24);
+    shaft(x, z, base + 1.06, ey - base - 2.16, .84);
+    // Ionic capital: a collar, a scroll at each side, and a square slab.
+    const cy = ey - .72;
+    B.column("gold", x, ey - 1.12, z, .8, .1, GOLD, 24); B.box("stone", x, cy + .14, z, 1.9, .34, 1.5, STONE);
+    for (const k of [-1, 1]) {
+      B.geometry("stone", new CylinderGeometry(.42, .42, 1.62, light ? 10 : 18).rotateX(Math.PI / 2).translate(x + k * .86, cy - .06, z), "#fbf5e6");
+      for (const f of [-1, 1]) B.geometry("gold", new CylinderGeometry(.15, .15, .06, 10).rotateX(Math.PI / 2).translate(x + k * .86, cy - .06, z + f * .83), GOLD);
+    }
+    B.box("stone", x, ey - .17, z, 2.2, .34, 2.1, STONE2);
+  }
+  const w = px1 - px0, cz = (pz0 + pz1) / 2, d = pz1 - pz0;
+  B.box("stone", 0, ey + .35, cz, w + .6, .7, d, STONE, 3);
+  B.box("gold", 0, ey + .73, cz, w + .8, .08, d + .16, GOLD);
+  B.box("stone", 0, ey + 1.87, cz, w + .5, 2.2, d - .1, "#fbf5e6", 3);
+  // The name of the house, raised in gold on the frieze.
+  B.geometry("gold", nameLetters("ARVIND", 1.6, .2, .5).translate(0, ey + 1.08, pz1 - .04), "#c8963a");
+  for (const k of [-1, 1]) for (let i = 0; i < 3; i++) { const x = k * (9.4 + i * 2.6); B.geometry("stone", new CylinderGeometry(.62, .62, .1, 20).rotateX(Math.PI / 2).translate(x, ey + 1.87, pz1), STONE2); B.geometry("gold", new CylinderGeometry(.3, .3, .16, 12).rotateX(Math.PI / 2).translate(x, ey + 1.87, pz1), GOLD); }
+  B.box("stone", 0, ey + 3.1, cz, w + 1.2, .3, d + .7, STONE2); B.box("gold", 0, ey + 3.29, cz, w + 1.5, .08, d + 1, GOLD); B.box("stone", 0, ey + 3.48, cz, w + 1.9, .3, d + 1.2, STONE);
+  const dent = light ? 24 : 56;
+  for (let i = 0; i < dent; i++) B.box("stone", px0 + (i + .5) * w / dent, ey + 2.86, pz1 + .2, .3, .22, .3, STONE);
+  const gy = ey + 3.63, gable = w + 1.9, rise = 5.6;
+  B.prism("stone", 0, gy, pz0, pz1 + .1, gable - .4, rise - .1, "#e9dfc8");
+  // Raking cornices stand proud of the field, which holds a laurel and a round window.
+  for (const k of [-1, 1]) for (const [y, t, depth, color] of [[0, .5, .75, STONE], [-.42, .22, .5, STONE2]] as const) {
+    const a: [number, number] = [k * gable / 2, gy + y + .1], b: [number, number] = [0, gy + rise + y + .1], z0 = pz1, z1 = pz1 + depth;
+    const q = (p: [number, number], up: number, z: number): [number, number, number] => [p[0], p[1] + up, z];
+    B.quadAuto("stone", [q(a, 0, z1), q(b, 0, z1), q(b, t, z1), q(a, t, z1)], [0, 0, 1], color);
+    B.quadAuto("stone", [q(a, t, z0 - 5), q(b, t, z0 - 5), q(b, t, z1), q(a, t, z1)], [k * .3, .95, 0], color);
+    B.quadAuto("stone", [q(a, 0, z0), q(b, 0, z0), q(b, 0, z1), q(a, 0, z1)], [-k * .3, -.95, 0], color);
+  }
+  const my = gy + 2.05, mz = pz1 + .12;
+  B.geometry("gold", new CylinderGeometry(1.35, 1.35, .16, 32).rotateX(Math.PI / 2).translate(0, my, mz), GOLD);
+  B.geometry("green", new CylinderGeometry(1.15, 1.15, .22, 32).rotateX(Math.PI / 2).translate(0, my, mz), "#1f5a4d");
+  B.geometry("gold", nameLetters("A", 1.25, .12).translate(0, my - .62, mz + .1), GOLD);
+  for (const k of [-1, 1]) for (let i = 0; i < 9; i++) { const t = i / 9, x = k * (1.8 + t * 5.4), y = my - .75 + Math.sin(t * 2.4) * .35 - t * .55; B.geometry("gold", new CylinderGeometry(.05, .3 * (1 - t * .5), .9, 5).scale(1, 1, .4).rotateZ(-k * (1.1 + (i % 2 ? .55 : -.45))).translate(x, y, mz), GOLD); }
+  // Urns stand on the three corners of the gable.
+  for (const [x, y] of [[-gable / 2 + .5, gy + .5], [gable / 2 - .5, gy + .5], [0, gy + rise + .5]]) B.geometry("stone", new LatheGeometry([[.5, 0], [.5, .3], [.2, .5], [.3, .8], [.62, 1.3], [.5, 1.7], [.2, 2], [0, 2.3]].map(([r, h]) => new Vector2(r, h)), 12).translate(x, y, pz1 - .4), "#fbf5e6");
+  // The front door case: two half columns and a gable of its own.
+  for (const k of [-1, 1]) { B.box("stone", k * 3.75, base + .2, -5.35, .9, .4, .7, STONE2); B.column("stone", k * 3.75, base + .4, -5.4, .36, 5.7, "#fffaf0", 16, .3); B.box("stone", k * 3.75, base + 6.25, -5.35, .95, .3, .75, STONE2); }
+  B.box("stone", 0, base + 6.9, -5.4, 8.9, .5, .5, STONE); B.box("gold", 0, base + 7.18, -5.35, 9, .06, .6, GOLD);
 
   /* dome */
   const { x: dx, z: dz, radius } = ROTUNDA_DOME;

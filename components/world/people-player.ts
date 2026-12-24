@@ -3,7 +3,7 @@
 export type Env = {
   ground: (x: number, z: number, previous: number) => number;
   resolve: (x: number, z: number, radius: number, previous: number) => [number, number];
-  indoor: (x: number, z: number) => boolean;
+  indoor: (x: number, z: number, y?: number) => boolean;
   /** Whether a camera at this height would be inside something. Without it, everything counts as full height. */
   blocked?: (x: number, y: number, z: number, radius: number, floor: number) => boolean;
 };
@@ -44,7 +44,7 @@ export const dampAngle = (a: number, b: number, rate: number, dt: number) => a +
 /** Advance the body by `dt` seconds. */
 export function stepBody(b: Body, input: MoveInput, rawDt: number, env: Env, fast = false) {
   const dt = Math.min(rawDt, .05);
-  const inside = env.indoor(b.x, b.z);
+  const inside = env.indoor(b.x, b.z, b.y);
   const set = inside ? MOVE.indoor : MOVE.outdoor;
   const top = input.top ?? (fast ? (input.run ? MOVE.first.run : MOVE.first.walk) : input.run ? set.run : set.walk);
   const mag = Math.min(1, Math.hypot(input.dx, input.dz));

@@ -2,6 +2,7 @@ import { projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
 import { FRAMES } from "./mansion-derive";
 import { PLACES, resolvePosition, type Place } from "./layout";
+import { floorY } from "./mansion-rooms";
 import type { WorldPanel } from "./places";
 
 export type TourStop = {
@@ -26,7 +27,7 @@ const place = (id: string): Place => {
 /** A spot ahead of and slightly beside the camera, so ARIA stands in shot. */
 const beside = (p: Place, ahead: number, side: number): [number, number] => {
   const [x, z] = p.position;
-  const fl = p.floor ?? (p.upper ? 10.5 : 0);
+  const fl = p.floor ?? (p.upper ? floorY(1) : 0);
   const [rx, rz] = resolvePosition(x - Math.sin(p.yaw) * ahead + Math.cos(p.yaw) * side, z - Math.cos(p.yaw) * ahead - Math.sin(p.yaw) * side, 0.3, fl);
   return [rx, rz];
 };

@@ -56,7 +56,7 @@ function makeMirror() {
   if (dot(mN, mV) > 0.0) mN = -mN;
   vec3 mR = reflect(mV, mN);
   // One bounce against the hall box: where does the reflected ray land?
-  vec3 bmin = vec3(-12.0, 1.5, -32.0), bmax = vec3(12.0, 15.5, -16.0);
+  vec3 bmin = vec3(-12.0, 3.0, -32.0), bmax = vec3(12.0, 19.0, -16.0);
   vec3 o = vWP + mN * 0.02;
   vec3 t1 = (bmin - o) / mR, t2 = (bmax - o) / mR;
   vec3 tf = max(t1, t2);
@@ -81,7 +81,7 @@ function makeMirror() {
   } else {
     float u = (tf.x < tf.z) ? hp.z : hp.x;
     float cell = fract(u / 4.2 + 0.5);
-    float y = hp.y - 1.5;
+    float y = hp.y - 3.0;
     bool pan = abs(cell - 0.5) < 0.32 && y > 1.4 && y < 5.9;
     bool frm = abs(cell - 0.5) < 0.36 && y > 1.25 && y < 6.1;
     env = vec3(0.93, 0.89, 0.8);

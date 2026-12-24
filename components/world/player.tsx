@@ -263,7 +263,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     const stick = Math.min(1, Math.hypot(state.move.forward, state.move.strafe));
     if (!keyed && stick > 0.02 && !third) top = MOVE.first.walk + (MOVE.first.run - MOVE.first.walk) * Math.max(0, (stick - .75) / .25);
     else if (!keyed && stick > 0.02) {
-      const s = insideHall(b.x, b.z) ? MOVE.indoor : MOVE.outdoor;
+      const s = insideHall(b.x, b.z, b.y) ? MOVE.indoor : MOVE.outdoor;
       top = stick < .75 ? s.walk * stick / .75 : s.walk + (s.run - s.walk) * (stick - .75) / .25;
       sprint = stick > .9;
     }
@@ -332,7 +332,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       const room = shooting ? 0 : shoulderRoom(env, r.pivot.x, r.pivot.z, r.yaw, ARM.shoulder, ARM.radius, b.floor);
       const shoulder = r.shoulder = r.snap || room < r.shoulder ? room : damp(r.shoulder, room, 5, delta);
       const p0: [number, number, number] = [r.pivot.x + Math.cos(r.yaw) * shoulder, r.pivot.y, r.pivot.z - Math.sin(r.yaw) * shoulder];
-      const inside = insideHall(b.x, b.z);
+      const inside = insideHall(b.x, b.z, b.y);
       const want = shooting ? photo.arm : inside ? Math.min(r.zoom, ARM.indoor) : r.zoom;
       const safe = castArm(hero.seat ? seatedEnv : env, p0, [-fx, -fy, -fz], want, ARM.radius, ARM.margin, b.floor, Infinity);
       // Pull in at once, return slowly.

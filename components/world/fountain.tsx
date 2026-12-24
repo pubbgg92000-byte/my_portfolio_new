@@ -173,7 +173,8 @@ export function Fountain() {
   }, []);
 
   return (
-    <group position={[PLAZA.x, 0, PLAZA.z]}>
+    // Kept low, so the front doors show over it from the avenue.
+    <group position={[PLAZA.x, 0, PLAZA.z]} scale-y={.66}>
       {/* Pool wall, carved rim, step and three tiers: the same stone settings throughout, so they draw as one mesh. */}
       <Batch>
         <mesh position-y={0.12} castShadow receiveShadow><cylinderGeometry args={[7.4, 7.6, 0.24, 64]} /><meshStandardMaterial color={STONE_DARK} roughness={0.75} side={DoubleSide} /></mesh>

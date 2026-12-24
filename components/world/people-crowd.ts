@@ -1,6 +1,6 @@
 // Pure crowd behaviour for the visitors: where they may stand, where they go and what they do there.
 // No three.js and no React, so tests/people.spec.ts can simulate ten minutes in a few seconds.
-import { AVENUE, BENCH_SPOTS, MAKER_STREET, PLAZA, PROJECT_SLOTS, RING, resolvePosition, SHOPS, shopSpot } from "./layout";
+import { AVENUE, BENCH_SPOTS, MAKER_STREET, PLAZA, PLINTH, PROJECT_SLOTS, RING, resolvePosition, SHOPS, shopSpot, STEPS } from "./layout";
 import { OUTFITS, VISITOR_IDS, type HumanGesture, type Look, type PersonId } from "./people-assets";
 
 export type Pt = [number, number];
@@ -41,10 +41,11 @@ export const CHAT_SPOTS: { a: Pt; b: Pt }[] = [
 
 /** Ground where visitors walk: plaza, museum front, the avenue pavements and the zebra crossing. The carriageway is never walkable. */
 function inZone(x: number, z: number) {
+  if (Math.abs(x) < STEPS.front.half + 1.8 && z < PLINTH.maxZ + STEPS.front.run + .4) return false; // the front steps
   if (Math.hypot(x - PLAZA.x, z - PLAZA.z) < 27) return true;
   if (Math.abs(x) <= 30 && z >= 6 && z <= 22) return true;
   const ax = Math.abs(x);
-  if (ax >= PAVEMENT.from && ax <= PAVEMENT.to && z >= 56 && z <= ZEBRA.z + ZEBRA.depth / 2 + .4) return true;
+  if (ax >= PAVEMENT.from && ax <= PAVEMENT.to && z >= 50 && z <= ZEBRA.z + ZEBRA.depth / 2 + .4) return true;
   return ax <= PAVEMENT.to && Math.abs(z - ZEBRA.z) <= ZEBRA.depth / 2 - .1;
 }
 /** True on asphalt: the avenue carriageway (apart from the zebra) or the ring road. */

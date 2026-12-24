@@ -1,7 +1,7 @@
 // World layout in metres. North is -z; the visitor spawns south of the museum facing north.
 import { CatmullRomCurve3, Vector3 } from "three";
 
-import { COLLIDERS, FRAMES, MANSION_OUTLINE, floorsAt, rampHeight } from "./mansion-derive";
+import { COLLIDERS, FRAMES, MANSION_OUTLINE, ROOF, floorsAt, rampHeight } from "./mansion-derive";
 import { FLOOR_BASE, STAIRS, STOREY, floorY } from "./mansion-rooms";
 
 export const ISLAND_RADIUS = 236;
@@ -53,30 +53,33 @@ export const CONTACT_BOOTH = { x: 0, z: 296 } as const;
 export const LIGHTHOUSE = { x: 150, z: 175 } as const;
 
 /** The mansion footprint in world coordinates (outer wall faces). `floor` is the ground-floor level. */
-export const HALL = { minX: -48.4, maxX: 48.4, minZ: -50.4, maxZ: -5.6, floor: FLOOR_BASE, door: 4.6 } as const;
-export const insideHall = (x: number, z: number) => x > HALL.minX && x < HALL.maxX && z > HALL.minZ && z < HALL.maxZ;
+export const HALL = { minX: -48.4, maxX: 48.4, minZ: -50.4, maxZ: -5.6, floor: FLOOR_BASE, door: 5.6 } as const;
+/** Within the walls. Pass a height to tell the rooms from the open roof above them. */
+export const insideHall = (x: number, z: number, y = 0) => x > HALL.minX && x < HALL.maxX && z > HALL.minZ && z < HALL.maxZ && y < ROOF.y - .7;
 /** Room outlines for the minimap and tooling: [minX, minZ, maxX, maxZ] per room with its floor. */
 export const MANSION_ROOMS = MANSION_OUTLINE;
 
-/** The raised stone plinth the mansion stands on, and its steps (all y = 1.5 m at the top). */
+/** The raised stone plinth the mansion stands on. Its top is the ground floor. */
 export const PLINTH = { minX: -50, maxX: 50, minZ: -54, maxZ: 2 } as const;
+/** Flights up to the plinth: half-width and how far they reach out from it (m). `at` is the middle of the west one. */
+export const STEPS = { front: { half: 15, run: 6.4 }, back: { half: 8, run: 5.2 }, west: { at: -30, half: 4, run: 5.2 } } as const;
 const inPlinth = (x: number, z: number) => x > PLINTH.minX && x < PLINTH.maxX && z > PLINTH.minZ && z < PLINTH.maxZ;
-const storeyOf = (previous: number) => Math.max(0, Math.min(2, Math.round((previous - FLOOR_BASE) / STOREY)));
+const storeyOf = (previous: number) => Math.max(0, Math.min(3, Math.round((previous - FLOOR_BASE) / STOREY)));
 
 /** Walkable surface height: floors, landings and continuous stair ramps of the mansion, plinth and steps, pier deck. */
 export function groundHeight(x: number, z: number, previous: number = FLOOR_BASE) {
   const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 2;
   if (onPier) return 0.4;
-  if (x < -53.5 || x > 53.5 || z < -57.5 || z > 5.4) return 0;
+  if (x < PLINTH.minX - STEPS.west.run || x > PLINTH.maxX + 1 || z < PLINTH.minZ - STEPS.back.run || z > PLINTH.maxZ + STEPS.front.run) return 0;
   let ramp: number | null = null;
   for (const st of STAIRS) {
     const h = rampHeight(st, x, z);
     if (h !== null && Math.abs(h - previous) <= 0.9 && (ramp === null || Math.abs(h - previous) < Math.abs(ramp - previous))) ramp = h;
   }
   if (ramp !== null) return ramp;
-  if (Math.abs(x) < 15 && z >= PLINTH.maxZ && z < 5.3) return FLOOR_BASE * (5.3 - z) / 3.3;
-  if (Math.abs(x) < 8 && z <= PLINTH.minZ && z > -57.3) return FLOOR_BASE * (z + 57.3) / 3.3;
-  if (x <= PLINTH.minX && x > -53.3 && Math.abs(z + 30) < 4) return FLOOR_BASE * (x + 53.3) / 3.3;
+  if (Math.abs(x) < STEPS.front.half && z >= PLINTH.maxZ) return FLOOR_BASE * (1 - (z - PLINTH.maxZ) / STEPS.front.run);
+  if (Math.abs(x) < STEPS.back.half && z <= PLINTH.minZ) return FLOOR_BASE * (1 - (PLINTH.minZ - z) / STEPS.back.run);
+  if (x <= PLINTH.minX && Math.abs(z - STEPS.west.at) < STEPS.west.half) return FLOOR_BASE * (1 - (PLINTH.minX - x) / STEPS.west.run);
   const surfaces = floorsAt(x, z);
   if (inPlinth(x, z)) surfaces.push(FLOOR_BASE);
   if (!surfaces.length) return 0;
@@ -95,7 +98,7 @@ const frameView = (room: string, index = 0, upper = false): Pick<Place, "positio
 };
 /** Quick-travel spots. yaw is the camera heading in radians (0 = looking north). `floor` is the floor height in metres. */
 export const PLACES: Place[] = [
-  { id: "entrance", label: "Mansion entrance", position: [0, 60], yaw: 0 },
+  { id: "entrance", label: "Mansion entrance", position: [0, 88], yaw: 0 },
   { id: "museum", label: "Entrance hall", position: [0, -8.6], yaw: 0, floor: FLOOR_BASE, description: "Marble foyer with the front doors behind you" },
   { id: "hall", label: "Grand Hall of Mirrors", position: [0, -18.4], yaw: 0, floor: FLOOR_BASE, description: "Double-height hall, chandeliers and mirrors" },
   { id: "rotunda", label: "Rotunda & double staircase", position: [0, -36.6], yaw: 0, floor: FLOOR_BASE, description: "Under the green dome; stairs climb to three floors" },
@@ -114,6 +117,7 @@ export const PLACES: Place[] = [
   { id: "ai-tools", label: "AI tools room", ...frameView("ai-tools", 0), description: "Interview Coach and OpenFlow" },
   { id: "apps", label: "Apps gallery", ...frameView("apps", 0), description: "StudioFlow, NexaDesk and SnowDesk" },
   { id: "sky-lounge", label: "Sky lounge", position: [0, -7.4], yaw: 0, floor: floorY(2), upper: true, description: "Top floor, above the portico" },
+  { id: "rooftop", label: "Rooftop terrace", position: [0, -9], yaw: Math.PI, floor: ROOF.y, upper: true, description: "The whole city from above the front doors" },
   { id: "long-gallery", label: "Long gallery", position: [0, -17.5], yaw: 0, floor: floorY(2), upper: true },
   { id: "dock", label: "Arrival dock", position: [0, 270], yaw: 0 },
   { id: "clock", label: "Clock tower · live local time", position: [8, 53], yaw: -.976, pitch: .16, description: "Shows your own local time" },
@@ -214,6 +218,11 @@ const benchBox = (b: { x: number; z: number; facing: number }) => {
 const STREET_FURNITURE_Z = [72, 88, 138, 160, 182, 204, 244];
 const STREET_FURNITURE: Box[] = [-1, 1].flatMap((side) => STREET_FURNITURE_Z.flatMap((z) => [box(side * 12.25, z, 1.2, 2.8), box(side * 12, z - 4 * side, 2.1, 3.4)]));
 
+/** Portico columns: x of each, all on z = -1.8. The widest gap frames the front doors. */
+export const PORTICO = [-15, -9.6, -4.2, 4.2, 9.6, 15] as const;
+/** The estate gate across the avenue (drawn in gate.tsx): two piers a side with a path between them, then a fence. */
+export const GATE = { z: 65, piers: [-13, -6.6, 6.6, 13], fenceTo: 36 } as const;
+
 export const OBSTACLES: Box[] = [
   ...[230,121,62].map(z=>box(11.5,z,.25,.25)), // signposts (museum.tsx)
   box(42, 30, 6.4, 6.4), // clock tower
@@ -224,15 +233,18 @@ export const OBSTACLES: Box[] = [
   box(-32.5, 2.4, 35, 0.8), box(32.5, 2.4, 35, 0.8),
   box(-29, -54.4, 42, 0.8), box(29, -54.4, 42, 0.8),
   box(50.4, -26, 0.8, 56), box(-50.4, -44, 0.8, 20), box(-50.4, -12, 0.8, 28),
-  // Portico columns.
-  ...[-15, -9, -3, 3, 9, 15].map((x) => box(x, -1.8, 1.9, 1.9)),
+  // Walls beside the front steps, the portico columns, and the piers and fence of the estate gate.
+  ...[-1, 1].map((side) => box(side * (STEPS.front.half + .7), PLINTH.maxZ + STEPS.front.run / 2, 1.4, STEPS.front.run)),
+  ...PORTICO.map((x) => box(x, -1.8, 1.9, 1.9)),
+  ...GATE.piers.map((x) => box(x, GATE.z, 1.9, 1.9)),
+  ...[-1, 1].map((side) => box(side * (GATE.piers[3] + GATE.fenceTo) / 2, GATE.z, GATE.fenceTo - GATE.piers[3], .3)),
   ...BUILDINGS.map((b) => box(b.x, b.z, b.width + 1, b.depth + 1)),
   box(LANDMARKS.store.x - .9, LANDMARKS.store.z, 27.2, 45.6), // market hall and its stalls
   box(LANDMARKS.tower.x, LANDMARKS.tower.z, 30, 30),
   box(LANDMARKS.simple.x, LANDMARKS.simple.z, 18, 18),
   box(LANDMARKS.office.x, LANDMARKS.office.z, 22, 26),
   box(PLAZA.x, PLAZA.z, 15.5, 15.5), // fountain
-  box(-15, 12, 5, 4), // ticket booth
+  box(-20, 13, 5, 4.4), // ticket pavilion
   box(62, -22, 24, 22), // pavilion
   box(73, 49, 17, 12), // helicopter display
   box(92, 52, 14, 12), // vintage plane
@@ -309,7 +321,8 @@ const CAR_BOXES: Box[] = [
   ...AVENUE_WALL.stretches.map(([side, from, to]) => box(side * AVENUE_WALL.x, (from + to) / 2, AVENUE_WALL.width, to - from)),
   // The mansion plinth with its front, rear and west steps.
   { minX: PLINTH.minX, maxX: PLINTH.maxX, minZ: PLINTH.minZ, maxZ: PLINTH.maxZ },
-  { minX: -15, maxX: 15, minZ: 0, maxZ: 5.3 }, { minX: -8, maxX: 8, minZ: -57.3, maxZ: -52 }, { minX: -53.3, maxX: -48, minZ: -34, maxZ: -26 },
+  { minX: -STEPS.front.half, maxX: STEPS.front.half, minZ: 0, maxZ: PLINTH.maxZ + STEPS.front.run }, { minX: -STEPS.back.half, maxX: STEPS.back.half, minZ: PLINTH.minZ - STEPS.back.run, maxZ: -52 },
+  { minX: PLINTH.minX - STEPS.west.run, maxX: -48, minZ: STEPS.west.at - STEPS.west.half, maxZ: STEPS.west.at + STEPS.west.half },
   // Pier rails.
   ...[-1, 1].map((side) => box(side * (PIER.width / 2 - 0.1), 265, 0.2, 70)),
 ];

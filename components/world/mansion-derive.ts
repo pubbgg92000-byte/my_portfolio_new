@@ -17,6 +17,7 @@ export type WallSeg = {
   axis: "x" | "z"; line: number; a: number; b: number; floor: number; t: number;
   rooms: [string, string | null]; exterior: boolean; outward: 1 | -1;
   doors: Opening[]; windows: Opening[];
+  /** Bays with no window because work hangs inside: the facade puts a niche there. */ blind: number[];
 };
 
 export type Frame = {
@@ -81,7 +82,7 @@ function across(r: Room, e: Edge, k: number) {
   return out.sort((p, q) => p.lo - q.lo);
 }
 
-type Raw = Omit<WallSeg, "doors" | "windows">;
+type Raw = Omit<WallSeg, "doors" | "windows" | "blind">;
 const raws: Raw[] = [];
 for (const r of ROOMS) {
   if (!isReal(r)) continue;
@@ -102,7 +103,7 @@ for (const r of ROOMS) {
   }
 }
 
-const WALLS: WallSeg[] = raws.map((s) => ({ ...s, doors: [], windows: [] }));
+const WALLS: WallSeg[] = raws.map((s) => ({ ...s, doors: [], windows: [], blind: [] }));
 
 /* ------------------------------- doors ------------------------------- */
 const DOORS: ResolvedDoor[] = [];
@@ -141,7 +142,7 @@ for (const r of ROOMS) {
     if (c - w / 2 < seg.a - EPS || c + w / 2 > seg.b + EPS) { problems.push(`${r.id}: door to ${d.to} does not fit its wall segment`); continue; }
     if (seg.doors.some((o) => Math.abs(o.c - c) < (o.w + w) / 2 + 0.3)) continue; // the other room already declared this doorway
     const kind = d.kind ?? (d.to === "out" ? "arch" : "arch");
-    const tall = kind === "front" ? 5 : kind === "garden" || kind === "double" ? 4.2 : w > 3 ? 4.4 : 3.5;
+    const tall = kind === "front" ? 6.6 : kind === "garden" || kind === "double" ? 4.2 : w > 3 ? 4.4 : 3.5;
     seg.doors.push({ c, w, bottom: 0, h: tall, arch: true, kind: "door", style: kind, to: d.to });
     DOORS.push({ room: r.id, to: toId, floor: r.floor, axis: m.axis, line: m.line, c, w, edge: edge!, kind, seg });
   }
@@ -199,14 +200,20 @@ for (const s of WALLS) {
   for (let i = 0; i < Math.max(n, 1); i++) {
     const c = s.a + step * (i + 0.5);
     if (len < 3.4) continue;
-    if (blocked.some(([lo, hi]) => c + 1.2 > lo && c - 1.2 < hi)) continue;
+    if (blocked.some(([lo, hi]) => c + 1.2 > lo && c - 1.2 < hi)) { if (s.doors.every((d) => Math.abs(c - d.c) > d.w / 2 + 2)) s.blind.push(c); continue; }
     s.windows.push({ c, w: 2.4, bottom: 1.1, h: 4.6, arch: s.floor < 2, kind: "window" });
   }
 }
 
 /* ------------------------------ colliders ---------------------------- */
-const sets: Box[][] = [[], [], []];
+const sets: Box[][] = [[], [], [], []];
 const at = (k: number) => sets[Math.max(0, Math.min(2, k))];
+/** The roof deck: its height, and where the spiral stair from the sky lounge comes up (through a small pavilion). */
+const ROOF = { y: floorY(3) + 0.4, stair: { x: 9.6, z: -14, radius: 1.3 }, door: { x: 9.6, z: -11.6 } } as const;
+// The fourth storey is the open roof: its balustrade, the stair pavilion and the drum of the dome.
+sets[3].push(box(-49, -51, 49, -49.9), box(-49, -6.1, 49, -5), box(-49, -51, -47.9, -5), box(47.9, -51, 49, -5), box(8, -15.6, 11.2, -12.4));
+for (let i = 0; i < 12; i++) { const z = -9.4 + (18.8 * (i + 0.5)) / 12, half = Math.sqrt(9.4 ** 2 - z * z); sets[3].push(box(-half, -41 + z - 0.8, half, -41 + z + 0.8)); }
+sets[2].push(box(8.5, -15.1, 10.7, -12.9));
 
 for (const s of WALLS) {
   const solids: [number, number][] = [];
@@ -341,6 +348,7 @@ function floorsAt(x: number, z: number): number[] {
       if (!out.includes(h)) out.push(h);
     }
   }
+  if (x > FOOTPRINT.minX && x < FOOTPRINT.maxX && z > FOOTPRINT.minZ && z < FOOTPRINT.maxZ) out.push(ROOF.y);
   return out;
 }
 
@@ -418,7 +426,7 @@ function inside(r: Room, x: number, z: number, pad = 0) {
 const outline = ROOMS.filter((r) => !(r.open && !r.parent) && r.floor === 0).map((r) => r.bounds);
 const MANSION_OUTLINE = ROOMS.filter(isReal).map((r) => ({ id: r.id, name: r.name, floor: r.floor, bounds: r.bounds }));
 
-  return { room, roomById, isReal, covers, centre, ceilingY, WALLS, DOORS, problems, FRAMES, RAILS, PLACED, SHADES, PEDESTALS, FURNITURE, FRONT_DOORS, COLLIDERS, rampHeight, floorsAt, FOOTPRINT, roomAt, LINKS, mountSet, ANCHORS, DOOR_SIGNS, inside, outline, MANSION_OUTLINE };
+  return { room, roomById, isReal, covers, centre, ceilingY, WALLS, DOORS, problems, FRAMES, RAILS, PLACED, SHADES, PEDESTALS, FURNITURE, FRONT_DOORS, COLLIDERS, ROOF, rampHeight, floorsAt, FOOTPRINT, roomAt, LINKS, mountSet, ANCHORS, DOOR_SIGNS, inside, outline, MANSION_OUTLINE };
 }
 
 const D = derive(ROOMS_REG, STAIRS_REG);
@@ -443,6 +451,7 @@ export const rampHeight = D.rampHeight;
 export const floorsAt = D.floorsAt;
 export const FOOTPRINT = D.FOOTPRINT;
 export const roomAt = D.roomAt;
+export const ROOF = D.ROOF;
 export const LINKS = D.LINKS;
 export const mountSet = D.mountSet;
 export const ANCHORS = D.ANCHORS;

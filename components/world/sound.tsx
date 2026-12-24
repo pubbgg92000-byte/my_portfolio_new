@@ -97,7 +97,7 @@ export function Ambience({ active }: { active: boolean }) {
       master.gain.setTargetAtTime(running.current ? .5 : 0, t, .3);
       if (!running.current || context.state !== "running") return;
       const x = driveState.active ? driveState.x : playerState.x, z = driveState.active ? driveState.z : playerState.z;
-      const indoors = insideHall(x, z), open = indoors ? .12 : 1;
+      const indoors = insideHall(x, z, driveState.active ? 0 : playerState.y), open = indoors ? .12 : 1;
       const shore = Math.max(0, 1 - Math.max(0, ISLAND_RADIUS - Math.hypot(x, z)) / 130);
       surf.setTargetAtTime(open * (.05 + shore * .5) * (.7 + .3 * Math.sin(now / 2100)), t, .4);
       wind.setTargetAtTime(open * (.12 + .06 * Math.sin(now / 3700)), t, .6);

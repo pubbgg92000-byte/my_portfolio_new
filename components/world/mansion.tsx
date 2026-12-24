@@ -5,14 +5,16 @@ import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BufferGeometry, type Group, type InstancedMesh, type MeshBasicMaterial, type MeshPhysicalMaterial, type Material, type Mesh, type PointLight, type Object3D,
-  Box3, Frustum, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color,
+  Box3, BoxGeometry, Frustum, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { profile } from "@/content/profile";
 import { experiments, projects } from "@/content/projects/projects";
 import { ContactShadows } from "./contact-shadow";
-import { ANCHORS, DOORS, FRAMES, PLACED, SHADES, mountSet, roomAt, type Frame, type Placed } from "./mansion-derive";
-import { buildExterior, faceInView, splitByFace, TITLE } from "./mansion-exterior-geo";
+import { ANCHORS, DOORS, FRAMES, PLACED, SHADES, mountSet, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
+import { buildExterior, faceInView, splitByFace } from "./mansion-exterior-geo";
+import { insideHall } from "./layout";
+import { Builder } from "./mansion-build";
 import { Pedestals } from "./mansion-pedestals";
 import { buildLabelSheet, labelItemsFor } from "./mansion-labels";
 import { roomsDrawn, setMansionState } from "./mansion-state";
@@ -21,6 +23,7 @@ import { EntranceDoors } from "./entrance-doors";
 import { buildRoomGeometry, type RoomGeo } from "./mansion-room-geo";
 import { PROPS, ROOMS, floorY, propUrl, type PropKey } from "./mansion-rooms";
 import { Model, toFloat } from "./model";
+import { playerState } from "./player-state";
 import { openWorldPanel } from "./places";
 import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
 import { textTexture } from "./textures";
@@ -74,11 +77,10 @@ function Exterior() {
   const parts = useMemo(() => Object.entries(buildExterior(phone)).flatMap(([k, g]) => (phone && k !== "card" ? splitByFace(g) : [{ face: null, geometry: g }]).map((p) => ({ k, ...p }))), [phone]);
   const faces = useRef<Group>(null);
   const cards = useRef<Mesh>(null);
-  const title = useMemo(() => textTexture(2048, 90, "#194b48", [[`${profile.shortName.toUpperCase()}   ·   PORTFOLIO MUSEUM`, 56, "#f3e6c8", 700, 10]]), []);
-  useDispose(() => { parts.forEach((p) => p.geometry.dispose()); title.dispose(); }, [parts, title]);
+  useDispose(() => { parts.forEach((p) => p.geometry.dispose()); }, [parts]);
   useStats("exterior", parts.length + 1, parts.reduce((n, p) => n + trisOf(p.geometry), 2));
   useFrame(({ camera }) => {
-    const inside = camera.position.x > -48 && camera.position.x < 48 && camera.position.z < -6 && camera.position.z > -50.4;
+    const inside = camera.position.x > -48 && camera.position.x < 48 && camera.position.z < -6 && camera.position.z > -50.4 && camera.position.y < ROOF.y;
     if (cards.current) cards.current.visible = !inside;
     if (phone) faces.current?.children.forEach((m, i) => { const face = parts[i].face; m.visible = !face || faceInView(face, camera.position); });
   });
@@ -86,8 +88,27 @@ function Exterior() {
     <group ref={faces}>{parts.map(({ k, face, geometry }) => (
       <mesh key={k + face} ref={k === "card" ? cards : undefined} geometry={geometry} material={mats[k] ?? mats.stone} matrixAutoUpdate={false} renderOrder={k === "glass" ? 2 : 0} />
     ))}</group>
-    <mesh position={[0, TITLE.y, TITLE.z]}><planeGeometry args={[TITLE.width, 1.2]} /><meshBasicMaterial map={title} toneMapped={false} /></mesh>
   </>;
+}
+
+/** Iron spiral stair in the sky lounge, up to the roof. */
+function SpiralStair() {
+  const mats = getMansionMaterials();
+  const root = useRef<Group>(null);
+  const parts = useMemo(() => {
+    const B = new Builder(), { x, z, radius } = ROOF.stair, y = floorY(2), rise = ROOF.y - y, n = 26;
+    B.column("green", x, y, z, .09, rise, "#23302c", 10);
+    for (let i = 0; i < n; i++) {
+      const a = Math.PI / 2 + i / 12 * Math.PI * 2, h = y + (i + 1) * rise / n;
+      B.geometry("marble", new BoxGeometry(radius - .1, .06, .46).translate(radius / 2, 0, 0).rotateY(-a).translate(x, h, z), "#f1eadb");
+      B.column("green", x + Math.cos(a) * (radius - .08), h, z + Math.sin(a) * (radius - .08), .018, .95, "#23302c", 5);
+      B.geometry("gold", new BoxGeometry(.05, .05, .7).rotateY(-a).translate(x + Math.cos(a) * (radius - .08), h + .97, z + Math.sin(a) * (radius - .08)), "#d9b46a");
+    }
+    return Object.entries(B.build());
+  }, []);
+  useDispose(() => parts.forEach(([, g]) => g.dispose()), [parts]);
+  useFrame(() => { if (root.current) root.current.visible = Math.abs(playerState.y - floorY(2)) < 2 && playerState.z > -34; });
+  return <group ref={root} visible={false}>{parts.map(([k, g]) => <mesh key={k} geometry={g} material={mats[k] ?? mats.stone} />)}</group>;
 }
 
 /* ------------------------------ labels ------------------------------ */
@@ -285,7 +306,7 @@ function RoomLights({ ids }: { ids: string[] }) {
   const goal = useMemo(() => new Vector3(), []);
   const anchors = useMemo(() => ANCHORS.filter((a) => ids.includes(a.room)), [ids]);
   useFrame(({ camera }, delta) => {
-    const inside = camera.position.x > -48 && camera.position.x < 48 && camera.position.z < -6 && camera.position.z > -50.4;
+    const inside = camera.position.x > -48 && camera.position.x < 48 && camera.position.z < -6 && camera.position.z > -50.4 && camera.position.y < ROOF.y;
     const ranked = anchors
       .map((a) => ({ a, d: Math.hypot(a.x - camera.position.x, a.z - camera.position.z) + Math.abs(a.y - camera.position.y) * 1.5 }))
       .sort((p, q) => p.d - q.d);
@@ -314,7 +335,7 @@ export function Mansion() {
     elapsed.current = 0;
     const { x, y, z } = camera.position;
     let set: Set<string>;
-    const inside = x > -48.4 && x < 48.4 && z < -5.6 && z > -50.4;
+    const inside = insideHall(x, z, y);
     const here = roomAt(x, z, y - 1.7);
     setMansionState(inside, here?.id ?? "", !!here?.open);
     if (inside || (here && Math.abs(x) < 17 && z > -9)) set = mountSet(here?.id ?? "vestibule");
@@ -336,6 +357,7 @@ export function Mansion() {
   return (
     <group>
       <Exterior />
+      <SpiralStair />
       <EntranceDoors />
       {stable.length > 0 && <MergedShell ids={stable} />}
       {stable.map((id) => <RoomLabels key={id} id={id} />)}

@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 import { BASE, UPPER } from "../components/world/architecture";
 import { cat, pets } from "../components/world/companions";
 import { groundHeight, insideHall, PLACES, resolvePosition } from "../components/world/layout";
-import { derive, DOORS, FRAMES, PLACED, problems, roomAt, ANCHORS, DOOR_SIGNS, WALLS, wallSpans } from "../components/world/mansion-derive";
+import { derive, DOORS, FRAMES, PLACED, problems, ROOF, roomAt, ANCHORS, DOOR_SIGNS, WALLS, wallSpans } from "../components/world/mansion-derive";
 import { buildExterior } from "../components/world/mansion-exterior-geo";
 import { FLOOR_GUIDE, GUIDES, roomSummary, roomWork, whereabouts } from "../components/world/mansion-guide";
 import { STARS } from "../components/world/secrets";
 import { experiments } from "../content/projects/projects";
-import { PROPS, ROOMS, STAIRS, floorY, type Room } from "../components/world/mansion-rooms";
+import { FLOOR_BASE, PROPS, ROOMS, STAIRS, floorY, type Room } from "../components/world/mansion-rooms";
 
 const real = ROOMS.filter((r) => !r.open && !r.parent);
 
@@ -255,7 +255,7 @@ test("the kerb round the mansion is open at the top of every flight of outside s
   const onKerb = (x: number, z: number) => {
     for (let i = 0; i < index.count; i += 3) {
       const p = [0, 1, 2].map((k) => index.getX(i + k)), xs = p.map((v) => at.getX(v)), ys = p.map((v) => at.getY(v)), zs = p.map((v) => at.getZ(v));
-      if (Math.min(...ys) > 1.79 && Math.max(...ys) < 1.81 && Math.min(...xs) <= x && Math.max(...xs) >= x && Math.min(...zs) <= z && Math.max(...zs) >= z) return true;
+      if (Math.min(...ys) > FLOOR_BASE + 1.09 && Math.max(...ys) < FLOOR_BASE + 1.11 && Math.min(...xs) <= x && Math.max(...xs) >= x && Math.min(...zs) <= z && Math.max(...zs) >= z) return true;
     }
     return false;
   };
@@ -263,4 +263,18 @@ test("the kerb round the mansion is open at the top of every flight of outside s
   for (const x of [-7, 0, 7]) expect(onKerb(x, -54), `back ${x}`).toBe(false);
   for (const z of [-33, -30, -27]) expect(onKerb(-50, z), `west ${z}`).toBe(false);
   expect(onKerb(20, 2) && onKerb(-20, -54) && onKerb(-50, -10) && onKerb(50, -30)).toBe(true);
+});
+
+test("the roof is a walkable floor with the balustrade, stair pavilion and dome closed off", () => {
+  expect(groundHeight(0, -9, ROOF.y)).toBe(ROOF.y);
+  expect(groundHeight(0, -9, floorY(2))).toBe(floorY(2));
+  expect(insideHall(0, -9, ROOF.y)).toBe(false);
+  expect(insideHall(0, -9, floorY(2))).toBe(true);
+  expect(resolvePosition(0, -9, 0.3, ROOF.y)).toEqual([0, -9]);
+  for (const [x, z] of [[0, -5.5], [48.2, -20], [-48.2, -20], [0, -50.3], [0, -41], [ROOF.stair.x, ROOF.stair.z]]) {
+    const [rx, rz] = resolvePosition(x, z, 0.3, ROOF.y);
+    expect(Math.hypot(rx - x, rz - z), `${x},${z}`).toBeGreaterThan(0.1);
+  }
+  // Both ends of the stair can be reached on foot.
+  for (const y of [floorY(2), ROOF.y]) expect(resolvePosition(ROOF.door.x, ROOF.door.z, 0.3, y)).toEqual([ROOF.door.x, ROOF.door.z]);
 });

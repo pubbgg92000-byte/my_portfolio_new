@@ -11,6 +11,13 @@ performance targets. See the [README](README.md) for setup and
 
 ## Direction
 
+- Visitors arrive outside the estate gate ([gate.tsx](components/world/gate.tsx)), with the mansion framed behind it.
+  Eighteen steps lead up to the portico. The name on the gate and the frieze is
+  drawn from hand-made letter shapes in [name-letters.ts](components/world/name-letters.ts).
+- `FLOOR_BASE` and `STOREY` in `mansion-rooms.ts` set the height of the building. `STEPS`, `PORTICO` and `GATE` in
+  `layout.ts` drive the drawing, the colliders and the camera together.
+- The roof is a fourth walkable level (`ROOF` in `mansion-derive.ts`). A spiral stair in the sky lounge leads up
+  with E, and Places has a rooftop entry. Pass a height to `insideHall` to tell the roof from the rooms below.
 - The landmark is a three-storey mansion with room to grow. Rooms, doors,
   collisions, signs and the floor plan all come from one registry.
 - Everyone in the world is human. Do not add robots or film and game characters.

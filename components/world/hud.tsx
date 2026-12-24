@@ -14,7 +14,7 @@ import { setSound, useSound } from "./sound";
 import styles from "./world.module.css";
 
 /** Where the visitor is and which way they look, written by the canvas and read by the map. */
-export const viewer = { x: 0, z: 60, yaw: 0 };
+export const viewer = { x: 0, z: 88, yaw: 0 };
 
 export function ViewerProbe() {
   const get = useThree((state) => state.get);
@@ -65,7 +65,7 @@ const at = (value: number) => value * SCALE;
 /** Map windows in world metres: the island, or one storey of the mansion. */
 const ISLAND = { x: 0, z: 0, halfX: ISLAND_RADIUS + 70, halfZ: ISLAND_RADIUS + 70 };
 const PLAN = { x: 0, z: (HALL.minZ + HALL.maxZ) / 2, halfX: 52, halfZ: 27 };
-const indoors = ({ position: [x, z] }: (typeof PLACES)[number]) => insideHall(x, z);
+const indoors = ({ position: [x, z], floor }: (typeof PLACES)[number]) => insideHall(x, z, floor);
 
 /** The room the visitor is standing in, or null outdoors. */
 function useRoom() {
@@ -107,7 +107,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         goal.current.style.display = waypoint.on ? "" : "none";
         goal.current.setAttribute("cx", String(at(waypoint.x))); goal.current.setAttribute("cy", String(at(waypoint.z)));
       }
-      const inside = !driveState.active && insideHall(viewer.x, viewer.z);
+      const inside = !driveState.active && insideHall(viewer.x, viewer.z, playerState.y);
       setStorey(inside ? Math.max(0, Math.round((playerState.y - floorY(0)) / STOREY)) : null);
     }, 100);
     return () => window.clearInterval(timer);
