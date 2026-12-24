@@ -2,6 +2,7 @@ import * as T from "three";
 import { BASE, UPPER } from "./architecture";
 import { animateRig } from "./rig-motion";
 import { pets } from "./companions";
+import { createGuide } from "./walk-guide";
 import { buildScene, collection, rooms } from "./walk-scene";
 import { interfaceHTML } from "./walk-ui";
 import { point, walk, route, span, onStairs, type Point } from "./walk-route";
@@ -37,11 +38,13 @@ export function mountWalk(root:HTMLElement) {
   }
   const renderer=new T.WebGLRenderer({canvas:rendererCanvas,context});
   el("#arvindWalk").append(rendererCanvas);
-  const {scene,characters}=buildScene();
+  const {scene,cats,guideShadow}=buildScene();
+  const aria=createGuide(matchMedia("(pointer: coarse)").matches);
+  scene.add(aria.group);
   const camera=new T.PerspectiveCamera(68,1,.08,165);
   const ray=new T.Raycaster();
   const keys=new Set<string>();
-  let visitor=point(0,-8),robot=point(0,-11),yaw=0,pitch=-.04,time=0;
+  let visitor=point(0,-8),guideAt=point(0,-11),yaw=0,pitch=-.04,time=0,waveUntil=4;
   let steps:Point[]=[],lead:Point[]=[],target=-1,auto=false,turnTo:number|null=null;
   let joyX=0,joyY=0,petIndex=0;
   function resize() {
@@ -71,9 +74,9 @@ export function mountWalk(root:HTMLElement) {
   }
   function stop() {steps=[];lead=[];auto=false;turnTo=null;target=-1;}
   function positionGuide(){
-    robot=walk(visitor,-Math.sin(yaw)*2.6,-Math.cos(yaw)*2.6);
-    if(distance(visitor,robot)<1) robot=walk(visitor,Math.cos(yaw)*2, -Math.sin(yaw)*2);
-    characters[0].until=time+2;
+    guideAt=walk(visitor,-Math.sin(yaw)*2.6,-Math.cos(yaw)*2.6);
+    if(distance(visitor,guideAt)<1) guideAt=walk(visitor,Math.cos(yaw)*2, -Math.sin(yaw)*2);
+    waveUntil=time+2;
   }
   function jump(index:number){
     stop();
@@ -104,7 +107,7 @@ export function mountWalk(root:HTMLElement) {
     steps=route(visitor,dest.p);
     if(!steps.length) {show("ARIA","Let’s regroup","Use direct travel to reach this room.",["Go there",()=>jump(index)]);return;}
     target=index;auto=true;lead=steps.slice();
-    robot=advance(visitor,lead,2.4);
+    guideAt=advance(visitor,lead,2.4);
     if(steps.length && distance(visitor,steps[0])>.1) yaw=heading(visitor,steps[0]);
     show("ARIA  /  Guided walk","To "+dest.name,
       Math.abs(dest.p.y-visitor.y)>4?"Follow me along the stairway. Move manually at any point to take over.":"I’ll lead the way. You can take over with the joystick or keyboard.",
@@ -125,12 +128,12 @@ export function mountWalk(root:HTMLElement) {
   }
   function pet(i:number) {
     stop();
-    const c=characters[i+1];c.until=time+2.5;petIndex=i;
+    const c=cats[i];c.until=time+2.5;petIndex=i;
     show("LOBBY  /  Museum cats",i?"The tuxedo cat":"The ginger cat","A little hop, a head tilt and a wagging tail.",
       ["Pet again",()=>pet(i)],["Other cat",()=>visitPet(1-i)]);
   }
   function visitPet(i:number) {
-    stop();visitor=point(pets[i].x,-8.8);yaw=0;pitch=-.38;robot=point(0,-12);pet(i);
+    stop();visitor=point(pets[i].x,-8.8);yaw=0;pitch=-.38;guideAt=point(0,-12);pet(i);
   }
   function help(){
     show("VISITOR GUIDE","Getting around","Drag to look. Tap the floor to walk or use WASD and arrow keys. Shift runs. Use the joystick on touch screens. Tap an exhibit, ARIA or a cat, or aim the centre dot and press E. Go to… skips the stairs.",["Back to lobby",()=>jump(0)]);
@@ -203,16 +206,17 @@ export function mountWalk(root:HTMLElement) {
       const speed=(key("ShiftLeft")||key("ShiftRight")?10:5)*dt/span/Math.max(1,Math.hypot(forward,right));
       visitor=walk(visitor,speed*(right*Math.cos(yaw)-forward*Math.sin(yaw)),speed*(-forward*Math.cos(yaw)-right*Math.sin(yaw)));
     } else if(steps.length) {
-      const step=dt*4.4;
+      // The guided walk is slower, so ARIA jogs ahead at a natural pace.
+      const step=dt*(auto?2.6:4.4);
       if(auto && !drag && distance(visitor,steps[0])>.1) {
         turnTo=heading(visitor,steps[0]);
         pitch=T.MathUtils.damp(pitch,onStairs(visitor)?(steps[0].z<visitor.z?.21:-.37):-.06,5,dt);
       }
       visitor=advance(visitor,steps,step);
-      if(auto)robot=advance(robot,lead,step);
+      if(auto)guideAt=advance(guideAt,lead,step);
       if(!steps.length && auto) {
         const index=target;stop();turnTo=destinations[index].angle;pitch=.07;
-        robot=walk(visitor,1.8*Math.cos(turnTo)-2*Math.sin(turnTo),-1.8*Math.sin(turnTo)-2*Math.cos(turnTo));
+        guideAt=walk(visitor,1.8*Math.cos(turnTo)-2*Math.sin(turnTo),-1.8*Math.sin(turnTo)-2*Math.cos(turnTo));
         describe(index);
       }
     }
@@ -221,12 +225,19 @@ export function mountWalk(root:HTMLElement) {
     camera.rotation.set(pitch,yaw,0,"YXZ");
     const label=onStairs(visitor)?"Grand staircase":visitor.y===UPPER?"Upper floor":"Ground floor";
     if(el("#location").textContent!==label)el("#location").textContent=label;
-    characters.forEach(({mesh,rig,shadow,until},i)=>{
-      const p=i?{...pets[i-1],y:BASE}:robot;
+    const from=aria.group.position, x=guideAt.x*span, z=guideAt.z*span;
+    // A jump to another room is not a stride.
+    const moved=Math.hypot(x-from.x,z-from.z), speed=dt>0 && moved<.6?moved/dt:0;
+    from.set(x,guideAt.y+.02,z);
+    guideShadow.position.set(x,guideAt.y+.04,z);
+    const facing=lead.length?heading(lead[0],guideAt):heading(visitor,guideAt), turned=aria.group.rotation.y;
+    aria.group.rotation.y+=Math.atan2(Math.sin(facing-turned),Math.cos(facing-turned))*(1-Math.exp(-dt*10));
+    aria.update(dt,speed,time<waveUntil?"Wave":card.hidden?null:"Talk");
+    cats.forEach(({mesh,rig,shadow,until},i)=>{
+      const p={...pets[i],y:BASE};
       mesh.position.set(p.x*span,p.y+.04,p.z*span);
       shadow.position.copy(mesh.position);
-      if(!i)mesh.rotation.y=lead.length?heading(lead[0],robot):heading(visitor,robot);
-      animateRig(rig,mesh,camera,time,time<until,lead.length?"Walking":"Wave");
+      animateRig(rig,mesh,camera,time,time<until);
     });
     renderer.render(scene,camera);
     frame=requestAnimationFrame(tick);
@@ -234,6 +245,7 @@ export function mountWalk(root:HTMLElement) {
   frame=requestAnimationFrame(tick);
   return ()=>{
     controller.abort();cancelAnimationFrame(frame);
+    scene.remove(aria.group);aria.dispose();
     scene.traverse(obj=>{
       if(obj instanceof T.Mesh) {
         obj.geometry.dispose();obj.material.map?.dispose();obj.material.dispose();

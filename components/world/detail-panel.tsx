@@ -1,7 +1,7 @@
-import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
 import { experiments, projects } from "@/content/projects/projects";
+import { responsiveImage } from "@/lib/responsive-image";
 import { profile, profileEmailUrl } from "@/content/profile";
 import { Guestbook } from "./guestbook";
 import { museumObject, type ObjectKey } from "./mansion-objects";
@@ -40,7 +40,7 @@ function ProjectCase({ slug }: { slug: string }) {
   const doneList = project.detail?.responsibilities ?? project.contributions ?? [];
   return (
     <article className={styles.detail}>
-      {project.image ? <Image src={project.image.src} alt={project.image.alt} width={960} height={540} sizes="(max-width: 760px) 100vw, 860px" priority /> : null}
+      {project.image ? <img {...responsiveImage(project.image.src)} alt={project.image.alt} width={960} height={540} sizes="(max-width: 760px) 100vw, 860px" /> : null}
       <small>{project.category} · {project.year} · {project.status}</small>
       <h2>{project.title}</h2>
       <p className={styles.lead}>{project.summary}</p>
@@ -55,7 +55,7 @@ function ProjectCase({ slug }: { slug: string }) {
           <div className={styles.gallery}>
             {project.gallery.map((shot) => (
               <figure key={shot.src}>
-                <Image src={shot.src} alt={shot.alt} width={480} height={300} sizes="(max-width: 760px) 50vw, 280px" />
+                <img {...responsiveImage(shot.src)} loading="lazy" decoding="async" alt={shot.alt} width={480} height={300} sizes="(max-width: 760px) 50vw, 280px" />
                 <figcaption>{shot.caption}</figcaption>
               </figure>
             ))}
@@ -130,7 +130,7 @@ function Experiment({ slug }: { slug: string }) {
   if (!experiment) return null;
   return (
     <article className={styles.detail}>
-      {experiment.image ? <Image src={experiment.image.src} alt={experiment.image.alt} width={960} height={540} sizes="(max-width: 760px) 100vw, 860px" priority /> : null}
+      {experiment.image ? <img {...responsiveImage(experiment.image.src)} alt={experiment.image.alt} width={960} height={540} sizes="(max-width: 760px) 100vw, 860px" /> : null}
       <small>EXPERIMENT · {experiment.category}</small>
       <h2>{experiment.title}</h2>
       <p className={styles.lead}>{experiment.summary}</p>

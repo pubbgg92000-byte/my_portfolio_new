@@ -117,6 +117,11 @@ test("guestbook in the 3D directory rejects empty notes and links, and keeps wha
   await expect(book.getByLabel("Your note")).toHaveValue("See https://example.com");
 });
 
+// Next's image resizer can lock up for a picture when a visitor leaves while it loads, so pages ship pictures already sized.
+test("no page asks the server to resize a picture", async ({ request }) => {
+  for (const path of ["/", "/3d", "/projects/staffly", "/certifications", "/resume"]) expect(await (await request.get(path)).text(), path).not.toContain("/_next/image");
+});
+
 test.describe("Museum directory without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 

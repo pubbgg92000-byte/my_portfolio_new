@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { BASE, UPPER } from "../components/world/architecture";
-import { cat, humanoid, pets } from "../components/world/companions";
+import { cat, pets } from "../components/world/companions";
 import { groundHeight, insideHall, PLACES, resolvePosition } from "../components/world/layout";
 import { derive, DOORS, FRAMES, PLACED, problems, roomAt, ANCHORS, DOOR_SIGNS, WALLS } from "../components/world/mansion-derive";
 import { FLOOR_GUIDE, GUIDES, roomSummary, roomWork, whereabouts } from "../components/world/mansion-guide";
@@ -151,7 +151,7 @@ test("adding a sample room to a copy of the registry yields valid walls and door
 });
 
 test("each companion has a connected joint hierarchy", () => {
-  for (const rig of [humanoid(),...pets.map(cat)]) {
+  for (const rig of pets.map(cat)) {
     const names = new Set([""]);
     for (const bone of rig.bones) {
       expect(names.has(bone.parent)).toBe(true);

@@ -8,6 +8,7 @@ export const interfaceHTML = `
 #arvindWalk option{background:#143735;color:white}
 #arvindWalk button:hover,#arvindWalk button:focus-visible{background:#ffffff33}
 #arvindWalk .go{background:#f8d394;color:#203632}
+#arvindWalk .go:hover,#arvindWalk .go:focus-visible{background:#ffe3b0}
 #arvindWalk .bar,#arvindWalk .card,#arvindWalk .pad{position:absolute;z-index:1;background:#103936f5;box-shadow:0 10px 24px #132b2726;border:1px solid #ffffff42;border-radius:20px}
 #arvindWalk .bar{top:16px;left:16px;right:16px;padding:10px 16px;display:flex;align-items:center;gap:8px}
 #arvindWalk .brand{margin-right:auto;font:22px Georgia,serif}

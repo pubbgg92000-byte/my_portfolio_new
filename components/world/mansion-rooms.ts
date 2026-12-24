@@ -34,7 +34,7 @@
  *   `props: [{ m: "name", at: [dx, dz] }]` relative to the room centre) or use an exhibit
  *   { kind: "model", glb: "/models/mansion/name-v2.glb", wall, at, w, h, title }.
  */
-import { experiments, projects } from "@/content/projects/projects";
+import { projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
 import type { ObjectKey } from "./mansion-objects";
 

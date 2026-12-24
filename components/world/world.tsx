@@ -11,7 +11,7 @@ import { City } from "./city";
 import { Climate, calendarSeason, skyColor, type Season, type Weather } from "./climate";
 import { Directory } from "./directory";
 import { Bloom } from "./bloom";
-import { MuseumPets } from "./companion-rig";
+import { GlbCats } from "./people-cats";
 import { Outdoors } from "./outdoors";
 import { Guide } from "./guide";
 import { MISSION, mission, useMission } from "./mission";
@@ -91,7 +91,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       </Outdoors>
       <Museum onTicket={onTicket} />
       <Guide />
-      <MuseumPets />
+      <GlbCats />
       <Player bridge={bridge} mode={cameraMode} />
       <NearbyPrompt />
       {bloom && tier === "high" && <Bloom />}

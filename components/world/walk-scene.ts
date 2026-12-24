@@ -1,6 +1,6 @@
 import * as T from "three";
 import { BASE, UPPER, parts } from "./architecture";
-import { humanoid, pets, cat } from "./companions";
+import { pets, cat } from "./companions";
 import { buildRig } from "./rig-motion";
 import { span } from "./walk-route";
 import { projects, experiments } from "../../content/projects/projects";
@@ -110,14 +110,18 @@ export function buildScene() {
       item.title,item.category.toUpperCase(),room,i);
   });
   const sphere=new T.SphereGeometry(.5,14,10);
-  const characters=[humanoid(),...pets.map(cat)].map((data,i)=>{
-    const rig=buildRig(data);
-    const mesh=new T.InstancedMesh(sphere,new T.MeshStandardMaterial({roughness:i?.9:.32,metalness:i?0:.3}),rig.parts.length);
-    mesh.userData.actor=i;mesh.scale.setScalar(i?1.42:1.17);
+  const blob=()=>{
     const shadow=new T.Mesh(new T.CircleGeometry(.45,24),new T.MeshBasicMaterial({color:0x403328,transparent:true,opacity:.17}));
     shadow.rotation.x=-Math.PI/2;
-    scene.add(mesh,shadow);
-    return {mesh,rig,shadow,until:0};
+    scene.add(shadow);
+    return shadow;
+  };
+  const cats=pets.map(cat).map((data,i)=>{
+    const rig=buildRig(data);
+    const mesh=new T.InstancedMesh(sphere,new T.MeshStandardMaterial({roughness:.9}),rig.parts.length);
+    mesh.userData.actor=i+1;mesh.scale.setScalar(1.42);
+    scene.add(mesh);
+    return {mesh,rig,shadow:blob(),until:0};
   });
-  return {scene,characters};
+  return {scene,cats,guideShadow:blob()};
 }

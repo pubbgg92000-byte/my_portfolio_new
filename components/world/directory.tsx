@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import { experiments, projects } from "@/content/projects/projects";
+import { responsiveImage } from "@/lib/responsive-image";
 import { profile, profileEmailUrl } from "@/content/profile";
 import { Guestbook } from "./guestbook";
 import styles from "./world.module.css";
@@ -61,7 +61,7 @@ export function Directory({ standalone = false }: { standalone?: boolean }) {
         <ul className={styles.dirGrid}>
           {ordered.map((project) => (
             <li key={project.slug}>
-              {project.image ? <Image src={project.image.src} alt={project.image.alt} width={640} height={360} sizes="(max-width: 760px) 100vw, 320px" /> : null}
+              {project.image ? <img {...responsiveImage(project.image.src)} loading="lazy" decoding="async" alt={project.image.alt} width={640} height={360} sizes="(max-width: 760px) 100vw, 320px" /> : null}
               <small>{project.category} · {project.year}</small>
               <h3>{project.title}</h3>
               <p>{project.summary}</p>
@@ -119,7 +119,7 @@ export function Directory({ standalone = false }: { standalone?: boolean }) {
       </section>
 
       <section id="about" className={styles.dirSection}>
-        <Image src={profile.portraitUrl} alt={profile.name} width={96} height={96} className={styles.portrait} />
+        <img {...responsiveImage(profile.portraitUrl)} sizes="96px" loading="lazy" decoding="async" alt={profile.name} width={96} height={96} className={styles.portrait} />
         <h2>{profile.name}</h2>
         <p>{profile.availability}</p>
         <div className={styles.dirActions}>

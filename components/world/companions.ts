@@ -13,52 +13,7 @@ function rig() {
   }
   return {data,bone};
 }
-const pearl="#f1f3ec", carbon="#222d37", visor="#091621", glow="#4fffe4", gold="#d1974f";
-export function humanoid() {
-  const {data,bone}=rig();
-  const hips=bone("hips","",0,.96,0);
-  hips(carbon,.39,.25,.26);
-  hips(pearl,.34,.19,.22,0,0,.055);
-  const spine=bone("spine","hips",0,.1,0);
-  for(let i=0;i<4;i++) spine(carbon,.3+i*.014,.12,.25,0,i*.064);
-  const chest=bone("chest","spine",0,.24,0);
-  chest(pearl,.54,.41,.33,0,.064);
-  chest(carbon,.24,.08,.045,0,.1,.153);
-  chest(glow,.15,.023,.03,0,.1,.172);
-  bone("neck","chest",0,.265,0)(carbon,.15,.21,.15);
-  const head=bone("head","neck",0,.17,0);
-  head(pearl,.31,.365,.32);
-  head(visor,.302,.304,.241,0,-.014,.069);
-  head(glow,.208,.019,.041,0,.004,.185);
-  for(const s of [-1,1]) {
-    head(gold,.041,.12,.12,s*.153);
-    const arm=bone("arm"+s,"chest",s*.319,.133,0);
-    arm(carbon,.175,.18,.18);
-    arm(pearl,.17,.318,.174,0,-.096);
-    const elbow=bone("elbow"+s,"arm"+s,0,-.308,0);
-    elbow(carbon,.135,.15,.15);
-    elbow(pearl,.149,.284,.165,0,-.157);
-    const wrist=bone("wrist"+s,"elbow"+s,0,-.302,0);
-    wrist(carbon,.09,.1,.093);
-    wrist(pearl,.117,.135,.077,0,-.06);
-    for(let i=0;i<5;i++) {
-      const thumb=i===4;
-      const digit=bone("digit"+s+"_"+i,"wrist"+s,thumb?-s*.064:(i-1.5)*.028,thumb?-.065:-.117,thumb?.018:0);
-      digit(carbon,.026,thumb?.074:.096,.029,0,-.026);
-    }
-    const leg=bone("leg"+s,"hips",s*.12,0,0);
-    leg(carbon,.175,.18,.18);
-    leg(pearl,.203,.423,.227,0,-.21);
-    const knee=bone("knee"+s,"leg"+s,0,-.437,0);
-    knee(carbon,.157,.175,.185);
-    knee(pearl,.16,.398,.19,0,-.206);
-    const foot=bone("foot"+s,"knee"+s,0,-.423,0);
-    foot(carbon,.133,.14,.14);
-    foot(pearl,.174,.135,.303,0,-.015,.048);
-    foot(visor,.18,.064,.314,0,-.068,.048);
-  }
-  return data;
-}
+const visor="#091621";
 
 export const pets = [
   {coat:"#cf783b",bib:"#fff3dd",x:-2.3,z:-11},
