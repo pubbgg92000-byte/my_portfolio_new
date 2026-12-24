@@ -280,3 +280,11 @@ shop signs, headlights, the lighthouse and the lanterns.
 - It runs outdoors after dark, at high quality, on devices without a touch
   screen. It costs one copy of the frame and two draw calls. Indoors, by day, on
   phones and at lower quality it costs nothing.
+
+## Search and link previews
+
+`lib/world-metadata.ts` holds the title, description, address and share image for
+`/3d` and `/3d/walk`. Pages without their own values inherit the home page's.
+The share image, `public/images/3d/share-card-v1.jpg` (1200 x 630), is a photo of
+the real world with a caption. Save a new one under a new file name, because
+images are cached for a year. `/3d` also lists the projects as structured data.

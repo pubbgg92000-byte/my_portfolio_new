@@ -54,6 +54,29 @@ test("open graph image renders for a project", async ({ request }) => {
   expect(response.headers()["content-type"]).toContain("image/png");
 });
 
+test("3D pages have their own search and link preview details", async ({ request }) => {
+  const titles = new Set<string>();
+  for (const path of ["/3d", "/3d/walk"]) {
+    const html = await (await request.get(path)).text();
+    const meta = (name: string) => html.match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`))?.[1] ?? "";
+    expect(html).toMatch(new RegExp(`<link rel="canonical" href="[^"]*${path}"`));
+    expect(meta("og:url")).toMatch(new RegExp(`${path}$`));
+    expect(meta("og:title")).toBe(meta("twitter:title"));
+    expect(meta("og:description")).toBe(meta("description"));
+    expect(meta("description").length).toBeLessThanOrEqual(160);
+    for (const name of ["og:image", "twitter:image"]) expect(meta(name)).toContain("/images/3d/share-card");
+    expect(html.match(/property="og:image" /g)).toHaveLength(1);
+    titles.add(meta("og:title"));
+    const image = await request.get(new URL(meta("og:image")).pathname);
+    expect(image.headers()["content-type"]).toBe("image/jpeg");
+  }
+  expect(titles.size).toBe(2);
+  const html = await (await request.get("/3d")).text();
+  const blocks = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  expect(blocks.find((b) => b["@type"] === "CollectionPage").mainEntity.itemListElement).toHaveLength(7);
+  expect(await (await request.get("/sitemap.xml")).text()).toContain("/3d/walk</loc>");
+});
+
 test("3D portfolio exposes accessible navigation and existing project content", async ({ page }) => {
   await page.goto("/3d?fallback=1");
   await expect(page.getByRole("heading", { level: 1 })).toContainText(/building interfaces/i);

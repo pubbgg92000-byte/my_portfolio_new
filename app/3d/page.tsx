@@ -1,18 +1,36 @@
-import type { Metadata } from "next";
 import { StudioShell } from "@/components/studio/studio-shell";
 import { Directory } from "@/components/world/directory";
 import styles from "@/components/world/world.module.css";
+import { profile } from "@/content/profile";
+import { projects } from "@/content/projects/projects";
+import { worldMetadata } from "@/lib/world-metadata";
 
-export const metadata: Metadata = {
-  title: "3D Portfolio",
-  description: "Explore Arvind's projects, skills, journey, experiments, and contact details through a cinematic interactive 3D portfolio.",
-  alternates: { canonical: "/3d" },
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://arvind-dev.in";
+const description = "Walk or drive through Arvind's portfolio: a 3D mansion on an island with projects, skills, career and résumé. A plain page version is included.";
+
+export const metadata = worldMetadata({ title: "3D Portfolio World", description, path: "/3d" });
+
+/** Tells search engines that this page is a collection of the project case studies. */
+const collectionJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  name: "3D Portfolio World",
+  description,
+  url: `${siteUrl}/3d`,
+  author: { "@type": "Person", name: profile.name, url: siteUrl },
+  mainEntity: {
+    "@type": "ItemList",
+    itemListElement: projects.map((project, i) => ({ "@type": "ListItem", position: i + 1, name: project.title, url: `${siteUrl}/projects/${project.slug}` })),
+  },
 };
 
 export default function StudioPage() {
   return (
-    <StudioShell>
-      <main className={styles.fallback}><Directory standalone /></main>
-    </StudioShell>
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd).replace(/</g, "\\u003c") }} />
+      <StudioShell>
+        <main className={styles.fallback}><Directory standalone /></main>
+      </StudioShell>
+    </>
   );
 }
