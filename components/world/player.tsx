@@ -228,11 +228,11 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     if (flight.current) {
       const f = flight.current;
       const indoor = insideHall(f.from.x, f.from.z) || insideHall(f.to.x, f.to.z);
-      f.t = state.reducedMotion || indoor ? 1 : Math.min(1, f.t + delta / 1.6);
+      f.t = state.reducedMotion || indoor ? 1 : Math.min(1, f.t + delta / 1.2);
       const ease = f.t < 0.5 ? 4 * f.t ** 3 : 1 - (-2 * f.t + 2) ** 3 / 2;
       camera.position.lerpVectors(f.from, f.to, ease);
       // Stay low indoors so the camera never pops through the roof.
-      camera.position.y += Math.sin(f.t * Math.PI) * (indoor ? 0 : Math.min(60, f.from.distanceTo(f.to) * 0.3));
+      camera.position.y += Math.sin(f.t * Math.PI) * (indoor ? 0 : Math.min(26, f.from.distanceTo(f.to) * 0.2));
       yaw.current = MathUtils.lerp(f.fromYaw, f.toYaw, ease);
       pitch.current = MathUtils.lerp(f.fromPitch, f.toPitch, ease);
       camera.rotation.set(pitch.current, yaw.current, 0, "YXZ");

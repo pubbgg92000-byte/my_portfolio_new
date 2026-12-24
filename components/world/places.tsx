@@ -1,19 +1,22 @@
 "use client";
 
 import { Batch } from "./batch";
-import { useTexture } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
-import { Suspense, useMemo, useRef } from "react";
-import { type Group, type Mesh, type MeshStandardMaterial, SRGBColorSpace } from "three";
+import { useMemo, useRef } from "react";
+import { type Group, type Mesh, type MeshStandardMaterial } from "three";
 import { type Experiment, experiments, projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
-import { CONTACT_BOOTH, JOURNEY, LIGHTHOUSE, PROJECT_SLOTS, SKILLS } from "./layout";
+import { merge } from "./env-geom";
+import { useWorldMaterial } from "./env-materials";
+import { CONTACT_BOOTH, JOURNEY, LIGHTHOUSE, PROJECT_SLOTS, projectSpot, SHOPS, shopSpot, SKILLS } from "./layout";
 import { FRAMES, PEDESTALS } from "./mansion-derive";
 import { GUIDES } from "./mansion-guide";
 import { museumObject, type ObjectKey } from "./mansion-objects";
 import { floorY } from "./mansion-rooms";
 import { Near } from "./model";
-import { textTexture } from "./textures";
+import { type AtlasCell, type AtlasLayout, atlasPanel, coverPicture, fitText, signPicture, usePictureAtlas } from "./picture-atlas";
+import { bodyFont, displayFont, textTexture } from "./textures";
+import { useDispose } from "./use-dispose";
 import { glowRef } from "./glow";
 
 export type WorldPanel =
@@ -40,12 +43,13 @@ const PAVILION = ["snowdesk", "openflow", "nexadesk", "interview-coach", "3d-ani
   .flatMap((slug) => experiments.find((e) => e.slug === slug) ?? []);
 
 /** Everything in the world with a details panel, used for the "Press E" proximity prompt. */
-export const INTERACTABLES: { upper?: boolean; /** Floor height in metres (prefer this over `upper`). */ floor?: number; x: number; z: number; label: string; panel: WorldPanel; /** Prompt distance in metres (default 9). */ reach?: number }[] = [
+export const INTERACTABLES: { upper?: boolean; /** Floor height in metres (prefer this over `upper`). */ floor?: number; x: number; z: number; label: string; panel: WorldPanel; /** Prompt distance in metres (default 9). */ reach?: number; /** Size of the ring of light on the floor (default 1). */ ring?: number }[] = [
   ...PEDESTALS.map((p) => ({ floor: p.y, x: p.x, z: p.z, reach: 2.8, label: `Look at ${museumObject(p.object).title.toLowerCase()} · ${museumObject(p.object).theme}`, panel: { kind: "object" as const, object: p.object } })),
-  ...PROJECT_SLOTS.flatMap((slot, i) => projects[i] ? [{ floor: 0, x: slot.x, z: slot.z, label: `Read ${projects[i].title} case study`, panel: { kind: "project" as const, slug: projects[i].slug } }] : []),
-  ...SKILLS.pillars.map((p, i) => ({ floor: 0, x: p.x, z: p.z, label: `See ${profile.skillGroups[i].title} skills & proof`, panel: { kind: "skill" as const, index: i } })),
-  ...JOURNEY.stops.map((x, i) => ({ floor: 0, x, z: JOURNEY.z, label: `Read ${profile.journey[i].period}: ${profile.journey[i].title}`, panel: { kind: "journey" as const, index: i } })),
-  { floor: 0, x: CONTACT_BOOTH.x, z: CONTACT_BOOTH.z, label: "Contact Arvind", panel: { kind: "contact" } },
+  ...PROJECT_SLOTS.flatMap((slot, i) => projects[i] ? [{ floor: 0, ...projectSpot(slot), reach: 7, label: `Read ${projects[i].title} case study`, panel: { kind: "project" as const, slug: projects[i].slug } }] : []),
+  ...SHOPS.flatMap((shop, i) => experiments[i] ? [{ floor: 0, ...shopSpot(shop), reach: 6, label: `Open ${experiments[i].title}`, panel: { kind: "experiment" as const, slug: experiments[i].slug } }] : []),
+  ...SKILLS.pillars.map((p, i) => ({ floor: 0, x: p.x, z: p.z, ring: 1.9, label: `See ${profile.skillGroups[i].title} skills & proof`, panel: { kind: "skill" as const, index: i } })),
+  ...JOURNEY.stops.map((x, i) => ({ floor: 0, x, z: JOURNEY.z + 3, label: `Read ${profile.journey[i].period}: ${profile.journey[i].title}`, panel: { kind: "journey" as const, index: i } })),
+  { floor: 0.4, x: CONTACT_BOOTH.x, z: CONTACT_BOOTH.z - 5, label: "Contact Arvind", panel: { kind: "contact" } },
   ...GUIDES.map((f) => ({ floor: floorY(f.floor), x: f.view[0], z: f.view[1], reach: 3, label: "Choose a room to visit", panel: { kind: "guide" as const } })),
   // Mansion exhibits: the prompt point is the viewing spot in front of each work, derived from the room registry.
   ...FRAMES.flatMap((f): { upper: boolean; floor: number; x: number; z: number; label: string; panel: WorldPanel }[] => {
@@ -70,50 +74,57 @@ const CREAM = "#f3e6c8";
 
 /* ---------- Project Avenue: one display per project along the main avenue ---------- */
 
-function ProjectScreen({ src }: { src: string }) {
-  const image = useTexture(src);
-  image.colorSpace = SRGBColorSpace;
-  return <mesh position={[0, 3.3, 0.09]}><planeGeometry args={[5.6, 3.15]} /><meshBasicMaterial map={image} toneMapped={false} /></mesh>;
-}
+/** Cell: a 16:9 picture (1024 x 576) above a label (1024 x 300). */
+const BOARD: AtlasLayout = { width: 1024, height: 876, columns: 2, count: PROJECT_SLOTS.length };
+const BOARDS: AtlasCell[] = projects.slice(0, PROJECT_SLOTS.length).map((project) => ({
+  src: project.image ? signPicture(project.image.src) : undefined,
+  draw: (g, picture) => {
+    g.fillStyle = INK; g.fillRect(0, 0, BOARD.width, BOARD.height);
+    if (picture) coverPicture(g, picture, 0, 0, 1024, 576);
+    g.textAlign = "left"; g.textBaseline = "alphabetic";
+    g.fillStyle = CREAM; fitText(g, project.title, 44, 672, 936, 82, 700, displayFont());
+    g.fillStyle = "#f0c274"; fitText(g, project.technologies.slice(0, 4).join("  ·  "), 44, 740, 936, 42, 600, bodyFont());
+    g.fillStyle = "#c3ced3"; fitText(g, `${project.category.split(" / ").pop()} · ${project.year}`, 44, 806, 936, 38, 500, bodyFont());
+  },
+}));
+const BOARD_WIDTH = 7.6, BOARD_HEIGHT = BOARD_WIDTH * BOARD.height / BOARD.width;
 
 const kioskProps = (index: number) => {
   const slot = PROJECT_SLOTS[index];
-  return { position: [slot.x, 0, slot.z] as [number, number, number], "rotation-y": slot.x < 0 ? Math.PI / 2 + 0.6 : -Math.PI / 2 - 0.6, ...clickable(() => openWorldPanel({ kind: "project", slug: projects[index].slug })) };
+  return { position: [slot.x, 0, slot.z] as [number, number, number], "rotation-y": slot.x < 0 ? Math.PI / 2 + 0.6 : -Math.PI / 2 - 0.6 };
 };
 
-/** Base, posts and board of every display, drawn together. The pictures load per display in ProjectKiosk. */
+/** Base, posts and frame of every display, drawn together. */
 function KioskFrames() {
-  return <Batch>{PROJECT_SLOTS.map((_, index) => projects[index] ? (
+  return <Batch>{BOARDS.map((_, index) => (
     <group key={index} {...kioskProps(index)}>
-      <mesh position-y={0.15} castShadow receiveShadow><boxGeometry args={[7, 0.3, 2.4]} /><meshStandardMaterial color="#e4ddcf" /></mesh>
-      {[-3.05, 3.05].map((x) => <mesh key={x} position={[x, 2.6, 0]} castShadow receiveShadow><boxGeometry args={[0.22, 5.2, 0.22]} /><meshStandardMaterial color="#2c3438" /></mesh>)}
-      <mesh position={[0, 3.3, 0]} castShadow receiveShadow><boxGeometry args={[6, 3.55, 0.16]} /><meshStandardMaterial color={INK} /></mesh>
-      <mesh position={[0, 5.25, 0]}><boxGeometry args={[6.3, 0.14, 0.3]} /><meshBasicMaterial color="#f2c46d" toneMapped={false} /></mesh>
+      <mesh position-y={0.15} castShadow receiveShadow><boxGeometry args={[8.4, 0.3, 2]} /><meshStandardMaterial color="#e4ddcf" /></mesh>
+      <mesh position={[0, .6 + BOARD_HEIGHT / 2, 0]} castShadow receiveShadow><boxGeometry args={[BOARD_WIDTH + .3, BOARD_HEIGHT + .3, 0.24]} /><meshStandardMaterial color="#2c3438" /></mesh>
+      <mesh position={[0, .86 + BOARD_HEIGHT, 0.1]}><boxGeometry args={[BOARD_WIDTH + .5, 0.16, 0.5]} /><meshBasicMaterial color="#f2c46d" toneMapped={false} /></mesh>
     </group>
-  ) : null)}</Batch>;
+  ))}</Batch>;
 }
 
-function ProjectKiosk({ index }: { index: number }) {
-  const project = projects[index];
-  const label = useMemo(() => textTexture(768, 200, INK, [
-    [project.title.toUpperCase(), 54, CREAM, 700, 3],
-    [`${project.category} · ${project.year}`, 28, "#b9c6cc", 500],
-    ["Click to open the case study", 24, "#e0b46a", 600, 2],
-  ]), [project]);
-  return (
-    <group {...kioskProps(index)}>
-      <Suspense fallback={null}>{project.image ? <ProjectScreen src={project.image.src} /> : null}</Suspense>
-      <mesh position={[0, 0.95, 0.12]}><planeGeometry args={[5.6, 1.46]} /><meshBasicMaterial map={label} toneMapped={false} /></mesh>
-    </group>
-  );
-}
-
+const boardClick = clickable(() => undefined);
+/** All pictures and labels in one draw call: they share one texture. */
 export function ProjectAvenue() {
+  const atlas = usePictureAtlas(BOARDS, BOARD);
+  const geometry = useMemo(() => {
+    const panels = BOARDS.map((_, i) => {
+      const { position: [x, , z], "rotation-y": turn } = kioskProps(i);
+      return atlasPanel(BOARD_WIDTH, BOARD_HEIGHT, BOARD, i, [0, 0, BOARD.width, BOARD.height]).translate(0, .6 + BOARD_HEIGHT / 2, .14).rotateY(turn).translate(x, 0, z);
+    });
+    return merge(panels);
+  }, []);
+  useDispose(() => geometry.dispose(), [geometry]);
+  const open = (event: ThreeEvent<MouseEvent>) => {
+    event.stopPropagation();
+    const i = PROJECT_SLOTS.findIndex((s) => Math.hypot(s.x - event.point.x, s.z - event.point.z) < 5);
+    if (projects[i]) openWorldPanel({ kind: "project", slug: projects[i].slug });
+  };
   return <>
     <KioskFrames />
-    {PROJECT_SLOTS.map((slot, index) => projects[index] ? (
-      <Near key={projects[index].slug} x={slot.x} z={slot.z} radius={90}><ProjectKiosk index={index} /></Near>
-    ) : null)}
+    <mesh geometry={geometry} onClick={open} onPointerOver={boardClick.onPointerOver} onPointerOut={boardClick.onPointerOut}><meshBasicMaterial map={atlas} toneMapped={false} /></mesh>
   </>;
 }
 
@@ -142,10 +153,11 @@ function SkillPillar({ index }: { index: number }) {
 
 export function SkillsGarden() {
   const sign = useMemo(() => textTexture(1024, 160, INK, [["SKILLS GARDEN", 76, CREAM, 700, 12]]), []);
+  const paving = useWorldMaterial("concrete_pavers", { scale: .5, vary: .16, wet: .8, gain: 2.4, color: "#efe2cb" });
   return (
     <Near x={SKILLS.x} z={SKILLS.z} radius={100}>
       <group>
-        <mesh rotation-x={-Math.PI / 2} position={[SKILLS.x, 0.05, SKILLS.z]} receiveShadow><circleGeometry args={[SKILLS.radius + 5, 48]} /><meshStandardMaterial color="#d9d1bf" /></mesh>
+        <mesh rotation-x={-Math.PI / 2} position={[SKILLS.x, 0.05, SKILLS.z]} receiveShadow><circleGeometry args={[SKILLS.radius + 5, 48]} /><primitive object={paving} attach="material" /></mesh>
         <mesh position={[SKILLS.x, 0.45, SKILLS.z + 10]} rotation-x={-0.5}><boxGeometry args={[6, 1, 0.3]} /><meshStandardMaterial color={INK} /></mesh>
         <mesh position={[SKILLS.x, 0.47, SKILLS.z + 10.17]} rotation-x={-0.5}><planeGeometry args={[5.7, 0.89]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
         {profile.skillGroups.map((g, i) => <SkillPillar key={g.title} index={i} />)}
@@ -207,8 +219,14 @@ export function ContactPier() {
   ]), []);
   return (
     <group position={[CONTACT_BOOTH.x, 0.4, CONTACT_BOOTH.z]} rotation-y={Math.PI} {...clickable(() => openWorldPanel({ kind: "contact" }))}>
-      <mesh position-y={1.3} castShadow><boxGeometry args={[4.6, 2.6, 2.4]} /><meshStandardMaterial color="#f4ece0" /></mesh>
-      <mesh position={[0, 2.8, 0.2]} rotation-x={0.15}><boxGeometry args={[5.4, 0.2, 3.2]} /><meshStandardMaterial color="#c4492f" /></mesh>
+      <Batch>
+        <mesh position={[0, 1.3, -.2]} castShadow><boxGeometry args={[4.6, 2.6, 2]} /><meshStandardMaterial color="#f4ece0" /></mesh>
+        {[-1.9, -.95, 0, .95, 1.9].map((x) => <mesh key={x} position={[x, .55, .83]}><boxGeometry args={[.86, .95, .08]} /><meshStandardMaterial color="#2f6d62" /></mesh>)}
+        <mesh position={[0, 1.12, 1.02]} castShadow><boxGeometry args={[4.9, .1, .6]} /><meshStandardMaterial color="#8a5a35" /></mesh>
+        {[-2.2, 2.2].map((x) => <mesh key={`post${x}`} position={[x, 1.85, .85]}><boxGeometry args={[.16, 1.5, .16]} /><meshStandardMaterial color="#8a5a35" /></mesh>)}
+        {Array.from({ length: 9 }, (_, i) => <mesh key={`cloth${i}`} position={[-2.4 + i * .6, 2.78, .35]} rotation-x={0.15} castShadow><boxGeometry args={[.6, 0.12, 3.2]} /><meshStandardMaterial color={i % 2 ? "#fbf3e2" : "#c4492f"} /></mesh>)}
+      </Batch>
+      <mesh position={[0, 1.86, .82]}><planeGeometry args={[4.2, 1.36]} /><meshBasicMaterial color="#ffd798" toneMapped={false} /></mesh>
       <mesh position={[0, 4.3, -0.3]}><planeGeometry args={[5.4, 1.6]} /><meshBasicMaterial map={sign} toneMapped={false} side={2} /></mesh>
       {[-2.6, 2.6].map((x) => <mesh key={x} position={[x, 3.7, -0.3]}><boxGeometry args={[0.14, 2.2, 0.14]} /><meshStandardMaterial color="#2c3438" /></mesh>)}
     </group>

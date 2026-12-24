@@ -1,12 +1,13 @@
 "use client";
 
-import { Visitors } from "./people";
+import { Shoppers, Visitors } from "./people";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { type BufferGeometry, Matrix4 } from "three";
 import { CatmullRomCurve3, type Group, Vector3 } from "three";
 import { facingAlong } from "./motion";
-import { CONTACT_BOOTH, LANDMARKS, LIGHTHOUSE, POND } from "./layout";
+import { CONTACT_BOOTH, LANDMARKS, LIGHTHOUSE, MAKER_STREET, POND } from "./layout";
+import { MakerStreet } from "./maker-street";
 import { Model, type ModelName, Near } from "./model";
 import { isPhone } from "./quality";
 import { DeerHerd } from "./deer";
@@ -126,7 +127,8 @@ export function City() {
       <StreetLamps />
       <NatureDetails />
       <Exhibits />
-      <ProjectAvenue />
+      <Near x={0} z={133} radius={170}><ProjectAvenue /></Near>
+      <Near x={55} z={MAKER_STREET.z} radius={120}><MakerStreet season={season} /><Shoppers /></Near>
       <SkillsGarden />
       <JourneyWalk />
       <Near x={CONTACT_BOOTH.x} z={CONTACT_BOOTH.z} radius={120}><ContactPier /></Near>

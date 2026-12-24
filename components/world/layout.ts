@@ -18,6 +18,27 @@ export const AVENUE = { x: 0, width: 10, from: 60, to: 238 } as const;
 
 /** Project Avenue displays, alternating sides of the avenue (avoids the ring-road crossing at z≈112). */
 export const PROJECT_SLOTS = [78, 92, 132, 146, 160, 174, 188].map((z, i) => ({ x: i % 2 ? 17 : -17, z }));
+/** Where to stand to read a display: on the pavement, a little before it. */
+export const projectSpot = (slot: { x: number; z: number }) => ({ x: Math.sign(slot.x) * 10, z: slot.z - 4 });
+
+/**
+ * Maker Street: runs east from the avenue between z 187 and 197 to a small café square. One shop per experiment, four a side.
+ * `experiments` in content/projects sets the order. Shops face the street; `rotation` turns a front that looks south.
+ */
+export const MAKER_STREET = { z: 192, halfWidth: 5, from: 8, to: 86, square: { x: 92, z: 192, radius: 9 }, gate: 15 } as const;
+export const SHOP = { width: 13, depth: 9 } as const;
+export const SHOPS = Array.from({ length: 8 }, (_, i) => {
+  const north = i % 2 === 0;
+  return { x: 27 + Math.floor(i / 2) * 14.2, z: MAKER_STREET.z + (north ? -1 : 1) * (MAKER_STREET.halfWidth + 1), rotation: north ? 0 : Math.PI };
+});
+/** In front of the shop window, which sits left of the door. */
+export const shopSpot = (shop: (typeof SHOPS)[number]) => ({ x: shop.x + (shop.rotation ? 1.9 : -1.9), z: shop.z + (shop.rotation ? -3 : 3) });
+/** Round tables on the café square, and its kiosk (facing west, towards the street). */
+export const CAFE_TABLES = [[88.5, 187.4], [88.5, 196.6], [93, 185.6], [93, 198.4]].map(([x, z]) => ({ x, z }));
+export const CAFE_KIOSK = { x: 97.4, z: 192, width: 5.4, depth: 3.4 } as const;
+/** Street lamps on alternate sides, between the shops. */
+export const MAKER_LAMPS = [20, 34.1, 48.3, 62.5, 76.7].map((x, i) => ({ x, z: MAKER_STREET.z + (i % 2 ? -1 : 1) * (MAKER_STREET.halfWidth - .2), north: i % 2 === 1 }));
+
 /** Skills Garden behind the museum: pillars on an arc facing the entry point to the south. */
 export const SKILLS = {
   x: 0, z: -72, radius: 15,
@@ -95,16 +116,17 @@ export const PLACES: Place[] = [
   { id: "sky-lounge", label: "Sky lounge", position: [0, -7.4], yaw: 0, floor: floorY(2), upper: true, description: "Top floor, above the portico" },
   { id: "long-gallery", label: "Long gallery", position: [0, -17.5], yaw: 0, floor: floorY(2), upper: true },
   { id: "dock", label: "Arrival dock", position: [0, 270], yaw: 0 },
-  { id: "clock", label: "Clock tower · live local time", position: [42, 40], yaw: 0 },
+  { id: "clock", label: "Clock tower · live local time", position: [8, 53], yaw: -.976, pitch: .16, description: "Shows your own local time" },
   { id: "plaza", label: "Fountain plaza", position: [11, 43], yaw: 0.7, description: "Three-tier fountain in front of the mansion" },
   { id: "park", label: "Pond park", position: [-56, 6], yaw: 0.9 },
   { id: "pavilion", label: "Experiments pavilion", position: [62, 16], yaw: 0 },
   { id: "city", label: "City district", position: [60, 124], yaw: -0.93, description: "Ring road traffic and the city skyline" },
   { id: "beach", label: "Beach & pier", position: [0, 226], yaw: Math.PI },
-  { id: "projects", label: "Project Avenue", position: [0, 70], yaw: Math.PI, description: "A display for every project along the avenue" },
+  { id: "projects", label: "Project Avenue", position: [9.2, 70], yaw: 2.67, description: "A display for every project along the avenue" },
+  { id: "makers", label: "Maker Street", position: [12, MAKER_STREET.z], yaw: -Math.PI / 2, description: "Eight shops, one for each experiment, and a café" },
   { id: "skills", label: "Skills Garden", position: [0, -58], yaw: 0, description: "One glowing pillar per skill group" },
   { id: "journey", label: "Journey Walk", position: [-72, -47], yaw: 0, description: "Career milestones along a lantern path" },
-  { id: "contact", label: "Contact Pier", position: [0, 280], yaw: Math.PI, description: "Email, résumé and socials at the end of the pier" },
+  { id: "contact", label: "Contact Pier", position: [0, 284], yaw: Math.PI, description: "Email, résumé and socials at the end of the pier" },
   { id: "lighthouse", label: "Lighthouse Point", position: [118, 139], yaw: -2.42, description: "Striped lighthouse with a rotating beam" },
   { id: "aviation", label: "Aviation lawn", position: [73, 71], yaw: 0, description: "Helicopter and vintage plane exhibits" },
   { id: "sculpture", label: "Sculpture grove", position: [-77, 75], yaw: 0, description: "Creatures among trees" },
@@ -194,7 +216,10 @@ const STREET_FURNITURE: Box[] = [-1, 1].flatMap((side) => STREET_FURNITURE_Z.fla
 
 export const OBSTACLES: Box[] = [
   ...[230,121,62].map(z=>box(11.5,z,.25,.25)), // signposts (museum.tsx)
-  box(42, 30, 5.6, 5.6), // clock tower
+  box(42, 30, 6.4, 6.4), // clock tower
+  ...SHOPS.map((s) => box(s.x, s.z + (s.rotation ? 1 : -1) * SHOP.depth / 2, SHOP.width + .4, SHOP.depth + .4)),
+  box(CAFE_KIOSK.x, CAFE_KIOSK.z, CAFE_KIOSK.depth, CAFE_KIOSK.width),
+  ...[-1, 1].map((side) => box(MAKER_STREET.gate, MAKER_STREET.z + side * (MAKER_STREET.halfWidth - .4), .7, .7)), // street gate
   // Plinth edges: front, rear and sides, with gaps for the steps.
   box(-32.5, 2.4, 35, 0.8), box(32.5, 2.4, 35, 0.8),
   box(-29, -54.4, 42, 0.8), box(29, -54.4, 42, 0.8),
@@ -214,7 +239,7 @@ export const OBSTACLES: Box[] = [
   box(-76, 57, 9, 8), // sculpture display
   box(62, -86, 20, 17), // gallery house
   box(87, -85, 16, 15), // loft display
-  ...PROJECT_SLOTS.map((s) => box(s.x, s.z, 2.6, 7.2)),
+  ...PROJECT_SLOTS.map((s) => box(s.x, s.z, 4.4, 7.4)),
   ...SKILLS.pillars.map((p) => box(p.x, p.z, 2, 2)),
   box(SKILLS.x, SKILLS.z + 10, 6.4, 1), // skills sign
   ...JOURNEY.stops.map((x) => box(x, JOURNEY.z, 6.8, 0.8)),
@@ -230,6 +255,8 @@ export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [
   ...[-1, 1].flatMap(side => [0, 1, 2].map(i => ({ x: side * (18 + i * 12) + 3, z: 234 - i * 4, radius: .65 }))),
   ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].flatMap(([x, z]) => [{ x, z, radius: 1 }, { x: x + 7, z: z - 9, radius: .8 }]),
   { x: POND.x, z: POND.z, radius: POND.radius + 0.5 },
+  ...CAFE_TABLES.map(({ x, z }) => ({ x, z, radius: 1.15 })),
+  ...MAKER_LAMPS.map(({ x, z }) => ({ x, z, radius: .16 })),
 ];
 
 /** Keep the visitor on land (or on the pier) and outside every obstacle, using the colliders of their storey. */
@@ -263,8 +290,12 @@ export function resolvePosition(x: number, z: number, radius = 0.45, previous: n
   return [x, z];
 }
 
-/** Low stone walls with a hedge on top, both sides of the avenue (drawn in env-roads). The zebra crossing and ring junction stay open. */
-export const AVENUE_WALL = { x: AVENUE.width / 2 + 2.35, width: 0.5, stretches: [[AVENUE.from, 97], [120, AVENUE.to]] } as const;
+/** Low stone walls with a hedge on top, both sides of the avenue (drawn in env-roads). The zebra crossing, ring junction and Maker Street stay open. */
+export const AVENUE_WALL = {
+  x: AVENUE.width / 2 + 2.35, width: 0.5,
+  /** [side, from, to]: side -1 is west. */
+  stretches: [[-1, AVENUE.from, 97], [-1, 120, AVENUE.to], [1, AVENUE.from, 97], [1, 120, MAKER_STREET.z - 5.4], [1, MAKER_STREET.z + 5.4, AVENUE.to]],
+} as const;
 /** Ten lamps around the plaza (drawn in env-lamps). */
 export const PLAZA_LAMPS = Array.from({ length: 10 }, (_, i) => {
   const angle = (i / 10) * Math.PI * 2;
@@ -275,7 +306,7 @@ export const MEDIAN = { half: 0.65, gap: 8 } as const;
 
 /** Things only a car must not cross: a visitor may climb the steps and step over the low walls. */
 const CAR_BOXES: Box[] = [
-  ...[-1, 1].flatMap((side) => AVENUE_WALL.stretches.map(([from, to]) => box(side * AVENUE_WALL.x, (from + to) / 2, AVENUE_WALL.width, to - from))),
+  ...AVENUE_WALL.stretches.map(([side, from, to]) => box(side * AVENUE_WALL.x, (from + to) / 2, AVENUE_WALL.width, to - from)),
   // The mansion plinth with its front, rear and west steps.
   { minX: PLINTH.minX, maxX: PLINTH.maxX, minZ: PLINTH.minZ, maxZ: PLINTH.maxZ },
   { minX: -15, maxX: 15, minZ: 0, maxZ: 5.3 }, { minX: -8, maxX: 8, minZ: -57.3, maxZ: -52 }, { minX: -53.3, maxX: -48, minZ: -34, maxZ: -26 },

@@ -17,9 +17,9 @@ const BLADE: Record<Season, string> = { spring: "#8fc24c", summer: "#74a63e", au
 function bladeTexture() {
   const c = document.createElement("canvas"); c.width = c.height = 128;
   const g = c.getContext("2d")!; let seed = 3; const r = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 26; i++) {
-    const x = 6 + r() * 116, h = 50 + r() * 74, w = 2 + r() * 3.5, lean = (r() - .5) * 26;
-    const grad = g.createLinearGradient(0, 128, 0, 128 - h); grad.addColorStop(0, "rgb(70,90,50)"); grad.addColorStop(1, `rgb(${200 + r() * 55},${225 + r() * 30},${150 + r() * 40})`);
+  for (let i = 0; i < 30; i++) {
+    const x = 8 + r() * 112, h = 44 + r() * 80, w = 1.3 + r() * 2, lean = (r() - .5) * 40;
+    const grad = g.createLinearGradient(0, 128, 0, 128 - h); grad.addColorStop(0, "rgb(128,152,92)"); grad.addColorStop(1, `rgb(${200 + r() * 55},${225 + r() * 30},${150 + r() * 40})`);
     g.fillStyle = grad; g.beginPath(); g.moveTo(x - w, 128); g.quadraticCurveTo(x - w * .4 + lean * .3, 128 - h * .6, x + lean, 128 - h); g.quadraticCurveTo(x + w * .4 + lean * .3, 128 - h * .6, x + w, 128); g.fill();
   }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t;
@@ -50,7 +50,7 @@ float growMask(vec2 p){
   if (rs < ${RING.roadWidth / 2 + 2.2}) return 0.;
   if (abs(p.x) < 56. && p.y > -58. && p.y < 18.) return 0.;
   if (length(p - vec2(${PLAZA.x}., ${PLAZA.z}.)) < ${(PLAZA.radius + 3.5).toFixed(1)}) return 0.;
-  if (abs(p.x) < 9.5 && p.y > 55.) return 0.;
+  if (abs(p.x) < 11.5 && p.y > 53.) return 0.;
   if (length(p) > ${ISLAND_RADIUS - 5}.) return 0.;
   if (length(p - vec2(${POND.x}., ${POND.z}.)) < ${POND.radius + 2}.) return 0.;
   if (p.y > 225. && abs(p.x) < 8.) return 0.;
@@ -59,6 +59,8 @@ float growMask(vec2 p){
   if (abs(p.x - 92.) < 6.6 && abs(p.y - 52.) < 5.6) return 0.; // vintage plane stand
   if (abs(p.x + 76.) < 4.1 && abs(p.y - 57.) < 3.6) return 0.; // sculpture stand
   if (abs(p.x - 87.) < 7.6 && abs(p.y + 85.) < 7.1) return 0.; // loft stand
+  if (p.x > 8. && p.x < 103. && abs(p.y - 192.) < 16.5) return 0.; // Maker Street
+  if (length(p - vec2(0., -72.)) < 20.6) return 0.; // Skills Garden
   float verge = 1. - smoothstep(0., 14., rs - ${RING.roadWidth / 2 + 2.2});
   return .55 + .45 * verge;
 }`;
@@ -66,7 +68,7 @@ float growMask(vec2 p){
 type Kind = "grass" | "flower";
 function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
   const uniforms = UniformsUtils.merge([ShaderLib.basic.uniforms]);
-  Object.assign(uniforms, { uMap: { value: map }, uBlade: { value: new Color() }, uRadius: { value: radius }, uSeasonGrow: { value: 1 }, uTime: envUniforms.uTime, uWind: envUniforms.uWind, uCam: envUniforms.uCam, uAmbient: envUniforms.uAmbient, uSunColor: envUniforms.uSunColor, uSunI: envUniforms.uSunI, uSnow: envUniforms.uSnow, uWet: envUniforms.uWet });
+  Object.assign(uniforms, { uMap: { value: map }, uBlade: { value: new Color() }, uRadius: { value: radius }, uSeasonGrow: { value: 1 }, uTime: envUniforms.uTime, uWind: envUniforms.uWind, uCam: envUniforms.uCam, uAmbient: envUniforms.uAmbient, uSunColor: envUniforms.uSunColor, uSunI: envUniforms.uSunI, uNight: envUniforms.uNight, uSnow: envUniforms.uSnow, uWet: envUniforms.uWet });
   return new ShaderMaterial({
     uniforms, side: DoubleSide, fog: true, transparent: false,
     vertexShader: /* glsl */ `
@@ -99,7 +101,7 @@ function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
         #include <fog_vertex>
       }`,
     fragmentShader: /* glsl */ `
-      uniform sampler2D uMap; uniform vec3 uBlade, uAmbient, uSunColor; uniform float uSunI, uSnow, uWet; varying vec2 vUv; varying float vShade; varying vec3 vW;
+      uniform sampler2D uMap; uniform vec3 uBlade, uAmbient, uSunColor; uniform float uSunI, uSnow, uWet, uNight; varying vec2 vUv; varying float vShade; varying vec3 vW;
       #include <fog_pars_fragment>
       void main(){
         vec4 t = texture2D(uMap, vUv);
@@ -108,7 +110,8 @@ function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
         ${kind === "flower" ? "float bloom = step(.9, min(t.r, t.b)); float pk = floor(vShade * 4.); vec3 pal = pk < 1. ? vec3(1., .82, .2) : pk < 2. ? vec3(.97, .95, .92) : pk < 3. ? vec3(.95, .42, .64) : vec3(.56, .48, .9); c = mix(c, c * pal * 1.5, bloom);" : "c *= uBlade * (.8 + .4 * vShade);"}
         c = mix(c, vec3(.85, .9, .93), uSnow * .5);
         c *= 1. - uWet * .2;
-        vec3 light = uAmbient * 1.15 + uSunColor * uSunI * .5 * (.55 + .45 * vUv.y);
+        // The lawn is lit by the moon as well; without its share the tufts turn black at night.
+        vec3 light = uAmbient * (1.15 + uNight * 1.1) + uSunColor * uSunI * .5 * (.55 + .45 * vUv.y);
         gl_FragColor = vec4(c * light, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -123,7 +126,7 @@ export function GrassField({ season }: { season: Season }) {
     const blade = bladeTexture(), flower = flowerTexture();
     const grassMat = makeMaterial("grass", blade, 20);
     const flowerMats = [makeMaterial("flower", flower, 18)];
-    return { blade, flower, grassMat, flowerMats, tuft: tuftGeometry(.5, .34), bloom: tuftGeometry(.55, .55) };
+    return { blade, flower, grassMat, flowerMats, tuft: tuftGeometry(.46, .27), bloom: tuftGeometry(.55, .55) };
   }, []);
   useDispose(() => { const a = assets; a.blade.dispose(); a.flower.dispose(); a.grassMat.dispose(); a.flowerMats.forEach(m => m.dispose()); a.tuft.dispose(); a.bloom.dispose(); }, [assets]);
   useEffect(() => {

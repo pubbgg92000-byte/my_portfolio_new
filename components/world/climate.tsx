@@ -3,10 +3,12 @@
 import { Ridge } from "./env-ridge";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BoxGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Matrix4, SphereGeometry, CanvasTexture, Color, Group, InstancedBufferAttribute, InstancedMesh, Object3D, ShaderMaterial } from "three";
+import { BoxGeometry, type BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Matrix4, MeshBasicMaterial, PlaneGeometry, RingGeometry, SphereGeometry, CanvasTexture, Color, Group, InstancedBufferAttribute, InstancedMesh, Object3D, ShaderMaterial } from "three";
 import { HALL } from "./layout";
 import { computeSky, envUniforms } from "./env-state";
-import { merge } from "./env-geom";
+import { boxAt, cylAt, merge, painted } from "./env-geom";
+import { useWorldMaterial } from "./env-materials";
+import { glowing } from "./glow";
 import { useDispose } from "./use-dispose";
 
 export type Season = "spring" | "summer" | "autumn" | "winter";
@@ -96,29 +98,56 @@ export function Windmill({ x, z, wind }: { x: number; z: number; wind: number })
   </group>;
 }
 
-/** Clock tower: body, roof, dials, ticks and hands as five draw calls in total. */
+const DIAL_Y = 14.2;
+/** Clock tower in stone with a copper spire: walls, trim, lit parts and the hands are four draw calls. */
 export function ClockTower({ time }: { time: Date }) {
-  const minutes = time.getMinutes() + time.getSeconds() / 60, hours = time.getHours() % 12 + minutes / 60;
-  const face = (side: number) => new Matrix4().makeRotationY(side * Math.PI / 2).multiply(new Matrix4().makeTranslation(0, 13, 2.55));
+  const minutes = time.getMinutes(), hours = time.getHours() % 12 + minutes / 60;
+  const stone = useWorldMaterial("large_sandstone_blocks", { scale: .32, wet: .3, vary: .2, gain: 3.6, color: "#f1e4ca" });
+  const side = (k: number, y: number, z: number) => new Matrix4().makeRotationY(k * Math.PI / 2).multiply(new Matrix4().makeTranslation(0, y, z));
   const fixed = useMemo(() => {
-    const dials = [0, 1, 2, 3].map(side => { const g = new CircleGeometry(1.8, 32); g.applyMatrix4(face(side)); return g; });
-    const ticks = [0, 1, 2, 3].flatMap(side => Array.from({ length: 12 }, (_, i) => { const g = new BoxGeometry(.08, .2, .03); g.rotateZ(-i * Math.PI / 6); g.translate(Math.sin(i * Math.PI / 6) * 1.5, Math.cos(i * Math.PI / 6) * 1.5, .03); g.applyMatrix4(face(side)); return g; }));
-    const body = new BoxGeometry(5, 16, 5); body.translate(0, 8, 0);
-    const roof = new ConeGeometry(4.3, 5, 4); roof.translate(0, 18, 0);
-    return { dials: merge(dials), ticks: merge(ticks), body, roof };
+    const four = (make: () => BufferGeometry[], y: number, z: number) => [0, 1, 2, 3].flatMap((k) => make().map((g) => { g.applyMatrix4(side(k, y, z)); return g; }));
+    const arch = (w: number, h: number) => { const top = new CylinderGeometry(w / 2, w / 2, .1, 20, 1, false, -Math.PI / 2, Math.PI); top.rotateX(Math.PI / 2); top.translate(0, h, 0); return [boxAt(w, h, .1, 0, h / 2, 0), top]; };
+    const flat = (list: BufferGeometry[]) => merge(list.map((g) => g.index ? g.toNonIndexed() : g));
+    const spire = new ConeGeometry(3.15, 7.2, 4); spire.rotateY(Math.PI / 4); spire.translate(0, 24.4, 0);
+    const ball = new SphereGeometry(.3, 14, 10); ball.translate(0, 28.2, 0);
+    const corners = (half: number, w: number, h: number, y: number) => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]) => boxAt(w, h, w, x * half, y, z * half));
+    const walls = flat([
+      boxAt(6.2, .5, 6.2, 0, .25, 0), boxAt(5.7, .9, 5.7, 0, .9, 0), boxAt(4.5, 10.6, 4.5, 0, 6.2, 0), ...corners(2.2, .75, 10.6, 6.2),
+      boxAt(5.2, 5, 5.2, 0, 14, 0), ...corners(2.55, .6, 5, 14),
+      // Belfry: four corner piers and arches, open in the middle.
+      boxAt(4.4, .5, 4.4, 0, 17.2, 0), ...corners(1.75, .9, 3, 18.9), boxAt(4.4, .7, 4.4, 0, 20, 0),
+    ]);
+    const trim = flat([
+      ...[[5.6, .3, 1.5], [5.7, .35, 11.5], [6, .4, 16.7], [5, .35, 20.5]].map(([w, h, y]) => painted(boxAt(w, h, w, 0, y, 0), "#f2ead8")),
+      painted(spire, "#4e8f80"), painted(ball, "#d6a546"), painted(cylAt(.05, .05, 1.2, 0, 28.9, 0, 6), "#d6a546"),
+      painted(boxAt(3.2, 3.2, 3.2, 0, 18.7, 0), "#2a2f33"), // shade inside the belfry
+      ...four(() => { const ring = new RingGeometry(1.86, 2.16, 40); ring.translate(0, 0, .06); return [painted(ring, "#c99b45")]; }, DIAL_Y, 2.62),
+      ...arch(1.9, 2.6).map((g) => painted(g.translate(0, .5, 2.9), "#f2ead8")), ...arch(1.5, 2.4).map((g) => painted(g.translate(0, .5, 2.95), "#5a3b26")),
+      ...four(() => [painted(boxAt(.95, 2.1, .08, 0, 0, 0), "#f2ead8")], 5.9, 2.27), ...four(() => [painted(boxAt(.95, 2.1, .08, 0, 0, 0), "#f2ead8")], 9.2, 2.27),
+    ]);
+    const lit = flat([
+      ...four(() => [painted(new CircleGeometry(1.88, 40), "#fff3d6")], DIAL_Y, 2.64),
+      ...four(() => [painted(new PlaneGeometry(.65, 1.8), "#ffc67a")], 5.9, 2.32), ...four(() => [painted(new PlaneGeometry(.65, 1.8), "#ffc67a")], 9.2, 2.32),
+    ]);
+    return { walls, trim, lit };
   }, []);
   const hands = useMemo(() => {
-    const list = [0, 1, 2, 3].flatMap(side => [{ a: minutes / 60, l: 1.25, z: .08 }, { a: hours / 12, l: .85, z: .12 }].map(h => { const g = new BoxGeometry(.1, h.l, .05); g.translate(0, h.l / 2, 0); g.rotateZ(-h.a * Math.PI * 2); g.translate(0, 0, h.z); g.applyMatrix4(face(side)); return g; }));
+    const list = [0, 1, 2, 3].flatMap((k) => {
+      const at = side(k, DIAL_Y, 2.66), out: BufferGeometry[] = [];
+      for (let i = 0; i < 12; i++) out.push(new BoxGeometry(i % 3 ? .07 : .13, i % 3 ? .2 : .32, .03).translate(0, 1.56, 0).rotateZ(-i * Math.PI / 6));
+      out.push(new BoxGeometry(.1, 1.5, .05).translate(0, .62, .05).rotateZ(-minutes / 60 * Math.PI * 2), new BoxGeometry(.16, 1, .05).translate(0, .4, .09).rotateZ(-hours / 12 * Math.PI * 2), new CylinderGeometry(.13, .13, .14, 14).rotateX(Math.PI / 2).translate(0, 0, .06));
+      return out.map((g) => g.applyMatrix4(at));
+    });
     return merge(list);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [Math.floor(minutes), Math.floor(hours * 60)]);
+  }, [minutes, hours]);
+  const glass = useMemo(() => glowing(new MeshBasicMaterial({ vertexColors: true }), .35), []);
+  useFrame(() => { glass.color.setScalar(.62 + envUniforms.uNight.value * .4); });
   useDispose(() => hands.dispose(), [hands]);
-  useDispose(() => Object.values(fixed).forEach(g => g.dispose()), [fixed]);
+  useDispose(() => { Object.values(fixed).forEach(g => g.dispose()); glass.dispose(); }, [fixed, glass]);
   return <group position={[42, 0, 30]}>
-    <mesh geometry={fixed.body} castShadow><meshStandardMaterial color="#cbbda5" /></mesh>
-    <mesh geometry={fixed.roof}><meshStandardMaterial color="#3c6467" /></mesh>
-    <mesh geometry={fixed.dials}><meshStandardMaterial color="#f6ecd6" emissive="#f6ecd6" emissiveIntensity={.3} /></mesh>
-    <mesh geometry={fixed.ticks}><meshBasicMaterial color="#243c48" /></mesh>
+    <mesh geometry={fixed.walls} material={stone} castShadow receiveShadow />
+    <mesh geometry={fixed.trim} castShadow><meshStandardMaterial vertexColors roughness={.7} /></mesh>
+    <mesh geometry={fixed.lit} material={glass} />
     <mesh geometry={hands}><meshBasicMaterial color="#243c48" /></mesh>
   </group>;
 }

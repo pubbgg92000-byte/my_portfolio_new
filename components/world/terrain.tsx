@@ -12,7 +12,7 @@ import { seasonStore } from "./env-state";
 import { TreeField, type TreeSpot } from "./env-trees";
 import { useWaterMaterial } from "./env-water";
 import { Near, Model } from "./model";
-import { BEACH_RADIUS, CIRCLE_OBSTACLES, ISLAND_RADIUS, OBSTACLES, PIER, PLAZA, POND, RING, random } from "./layout";
+import { BEACH_RADIUS, CIRCLE_OBSTACLES, ISLAND_RADIUS, OBSTACLES, PIER, PLAZA, POND, PROJECT_SLOTS, RING, random } from "./layout";
 import { Surface } from "./surface";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
@@ -30,6 +30,14 @@ function Water() {
   const sea = useWaterMaterial({ centre: [0, 0], shore: BEACH_RADIUS + 6, span: 70, foam: true });
   return <mesh rotation-x={-Math.PI / 2} position-y={-0.35} material={sea}><circleGeometry args={[1800, 96]} /></mesh>;
 }
+
+/** Ground kept free of trees so that the work and the sights stay in view: [minX, minZ, maxX, maxZ]. */
+const CLEARINGS = [
+  [8, 174, 104, 210], // Maker Street
+  [62, 42, 101, 74], [-86, 50, -66, 78], // aviation lawn and sculpture, with their viewpoints
+  ...PROJECT_SLOTS.map((s) => s.x < 0 ? [-24, s.z - 15, -8, s.z + 5] : [8, s.z - 15, 24, s.z + 5]),
+];
+const inClearing = ({ x, z }: { x: number; z: number }) => CLEARINGS.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
 
 /** Natural trees near walkways and the distant forest: one instanced batch per tree shape. */
 function useSpots() {
@@ -65,7 +73,7 @@ function useSpots() {
       if (Math.abs(x) < 12 && z > 200 || Math.abs(x) > 110 && Math.abs(z) < 30) continue;
       list.push({ x, z, kind: "palm", s: .85 + next() * .5 });
     }
-    return list;
+    return list.filter((t) => !inClearing(t));
   }, []);
 }
 

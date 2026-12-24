@@ -2,7 +2,7 @@
 
 import { useFrame, useThree } from "@react-three/fiber";
 import { type MouseEvent, type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
-import { AVENUE, HALL, insideHall, ISLAND_RADIUS, MANSION_ROOMS, PIER, PLACES, POND, RING } from "./layout";
+import { AVENUE, HALL, insideHall, ISLAND_RADIUS, MAKER_STREET, MANSION_ROOMS, PIER, PLACES, POND, RING } from "./layout";
 import { FLOOR_NAMES, type Whereabouts, whereabouts } from "./mansion-guide";
 import { floorY, STOREY } from "./mansion-rooms";
 import { DRIVE_EVENT, driveState } from "./drive-state";
@@ -145,6 +145,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         <circle cx={at(POND.x)} cy={at(POND.z)} r={at(POND.radius)} fill="#5fa9bd" />
         <rect x={at(-RING.halfWidth)} y={at(-RING.halfDepth)} width={at(RING.halfWidth * 2)} height={at(RING.halfDepth * 2)} rx={at(RING.corner)} fill="none" stroke="#5a6268" strokeWidth={at(RING.roadWidth)} />
         <line x1="0" x2="0" y1={at(AVENUE.from)} y2={at(AVENUE.to)} stroke="#5a6268" strokeWidth={at(AVENUE.width)} />
+        <line x1={at(MAKER_STREET.from)} x2={at(MAKER_STREET.square.x)} y1={at(MAKER_STREET.z)} y2={at(MAKER_STREET.z)} stroke="#e9dcc0" strokeWidth={at(MAKER_STREET.halfWidth * 2)} strokeLinecap="round" />
         <line x1="0" x2="0" y1={at(PIER.from)} y2={at(PIER.to)} stroke="#a77b52" strokeWidth={at(PIER.width)} />
         <rect x={at(HALL.minX)} y={at(HALL.minZ)} width={at(HALL.maxX - HALL.minX)} height={at(HALL.maxZ - HALL.minZ)} fill="#fffaf0" stroke="#c9973f" strokeWidth={size} />
         {rooms.map(({ id, bounds: [x0, z0, x1, z1] }) => <rect key={id} x={at(x0)} y={at(z0)} width={at(x1 - x0)} height={at(z1 - z0)} fill={id === here ? "#f2cf85" : "#fffaf0"} stroke="#a88a4e" strokeWidth={at(.35)} />)}

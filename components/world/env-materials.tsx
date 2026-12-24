@@ -81,7 +81,8 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, mix(.38, .05, puddle), clamp(wetAmt * 1.3, 0., 1.));`);
   };
-  mat.customProgramCacheKey = () => JSON.stringify(o);
+  // Colour and strength are uniforms: surfaces that differ only in those share one shader program.
+  mat.customProgramCacheKey = () => JSON.stringify([o.scale, o.detile, o.wet, o.vary, o.grass, o.patches]);
   return mat;
 }
 

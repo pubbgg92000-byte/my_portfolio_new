@@ -6,7 +6,7 @@ import { type BufferAttribute, type BufferGeometry, Color, Float32BufferAttribut
 import { boxAt, cylAt, merge, ribbon, ringPoints } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { signal } from "./env-state";
-import { AVENUE, AVENUE_WALL, MEDIAN, RING } from "./layout";
+import { AVENUE, AVENUE_WALL, MAKER_STREET, MEDIAN, RING } from "./layout";
 import type { Season } from "./climate";
 import { TreeField, type TreeSpot } from "./env-trees";
 import { useDispose } from "./use-dispose";
@@ -33,14 +33,21 @@ function avenueMarks() {
 }
 function avenueKerbs() {
   const parts = [];
-  for (const side of [-1, 1]) for (const [from, to] of [[AVENUE.from, RING.halfDepth - RING.roadWidth / 2 - 2], [RING.halfDepth + RING.roadWidth / 2 + 2, AVENUE.to]]) {
+  const north = [AVENUE.from, RING.halfDepth - RING.roadWidth / 2 - 2], start = RING.halfDepth + RING.roadWidth / 2 + 2;
+  for (const [side, from, to] of [[-1, ...north], [1, ...north], [-1, start, AVENUE.to], [1, start, MAKER_STREET.z - 5], [1, MAKER_STREET.z + 5, AVENUE.to]]) {
     parts.push(boxAt(2.1, .34, to - from, side * (AVENUE.width / 2 + 1.05), .23, (from + to) / 2));
   }
   return merge(parts);
 }
+/** Footpaths behind the avenue walls, where people walk past the project boards. */
+function footpaths() {
+  const ring = RING.halfDepth, clear = RING.roadWidth / 2 + 2.6;
+  return merge(([[-1, 55, ring - clear], [1, 55, ring - clear], [-1, ring + clear, 236], [1, ring + clear, MAKER_STREET.z - 6.1], [1, MAKER_STREET.z + 6.1, 236]] as const)
+    .map(([side, from, to]) => new PlaneGeometry(3.7, to - from).rotateX(-Math.PI / 2).translate(side * 9.45, .05, (from + to) / 2)));
+}
 function avenueWalls() {
   const parts = [];
-  for (const side of [-1, 1]) for (const [from, to] of AVENUE_WALL.stretches) parts.push(boxAt(AVENUE_WALL.width, .88, to - from, side * AVENUE_WALL.x, .34, (from + to) / 2));
+  for (const [side, from, to] of AVENUE_WALL.stretches) parts.push(boxAt(AVENUE_WALL.width, .88, to - from, side * AVENUE_WALL.x, .34, (from + to) / 2));
   return merge(parts);
 }
 
@@ -56,7 +63,7 @@ export function Roads({ season }: { season: Season }) {
       // One mesh per surface: every extra mesh is an extra draw call from almost anywhere outdoors.
       asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0), new PlaneGeometry(AVENUE.width, AVENUE.to - AVENUE.from).rotateX(-Math.PI / 2).translate(AVENUE.x, ROAD_Y, (AVENUE.from + AVENUE.to) / 2)]),
       stone: merge([ribbon(0, MEDIAN.half * 2, ROAD_Y, .3, { skip: gap }), avenueWalls()]),
-      paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { skip: gapWide }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { skip: gapWide }), avenueKerbs()]),
+      paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { skip: gapWide }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { skip: gapWide }), avenueKerbs(), footpaths()]),
       white: merge([avenueMarks(), ribbon(3.4, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-3.4, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: gap }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: gap })]),
       medianLines: merge([ribbon(.95, .12, ROAD_Y + .012, 0, { skip: gap }), ribbon(-.95, .12, ROAD_Y + .012, 0, { skip: gap })]),
     };
@@ -76,7 +83,7 @@ export function Roads({ season }: { season: Season }) {
     const pts = ringPointsForPlanting();
     for (const p of pts) spots.push({ x: p.x, z: p.z, s: .62, kind: "shrub", sx: 1.5, rot: Math.atan2(p.tx, p.tz) + Math.PI / 2, y: ROAD_Y + .3 });
     for (const side of [-1, 1]) for (const [from, to] of [[AVENUE.from + 2, ZEBRA.stopNorth - 5], [RING.halfDepth + RING.roadWidth / 2 + 4, AVENUE.to - 3]]) {
-      for (let z = from; z < to; z += 2.6) spots.push({ x: side * (AVENUE.width / 2 + 2.35), z, s: .7, kind: "shrub", sx: 1.7, rot: Math.PI / 2, y: .78 });
+      for (let z = from; z < to; z += 2.6) if (side < 0 || Math.abs(z - MAKER_STREET.z) > 6.4) spots.push({ x: side * (AVENUE.width / 2 + 2.35), z, s: .7, kind: "shrub", sx: 1.7, rot: Math.PI / 2, y: .78 });
     }
     return spots;
   }, []);

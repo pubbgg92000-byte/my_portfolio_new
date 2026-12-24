@@ -37,9 +37,10 @@ Check the working tree before editing and preserve unrelated changes.
    The professional filter matches category text. The tests currently expect
    four professional project rows and seven total. Change expectations only
    when the intended content changes.
-2. Review `PROJECT_SLOTS` in `components/world/layout.ts` (seven slots, array
-   order) and the `exhibits` in `components/world/mansion-rooms.ts`, which name
-   projects and experiments by slug. The directory sorts by `studio.order`.
+2. Review `PROJECT_SLOTS` (seven, one per project) and `SHOPS` (eight, one per
+   experiment) in `components/world/layout.ts`, both in array order, and the
+   `exhibits` in `components/world/mansion-rooms.ts`, which name projects and
+   experiments by slug. The directory sorts by `studio.order`.
 3. Check the detail targets in `tour.ts`. Keep the five skill pillars and four
    journey stops aligned with the corresponding profile arrays.
 4. Check `/`, the affected case study, the directory and the actual exhibits.

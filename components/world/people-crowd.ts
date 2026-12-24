@@ -1,6 +1,6 @@
 // Pure crowd behaviour for the visitors: where they may stand, where they go and what they do there.
 // No three.js and no React, so tests/people.spec.ts can simulate ten minutes in a few seconds.
-import { AVENUE, BENCH_SPOTS, PLAZA, PROJECT_SLOTS, RING, resolvePosition } from "./layout";
+import { AVENUE, BENCH_SPOTS, MAKER_STREET, PLAZA, PROJECT_SLOTS, RING, resolvePosition, SHOPS, shopSpot } from "./layout";
 import { VISITOR_IDS, type HumanGesture, type PersonId } from "./people-assets";
 
 export type Pt = [number, number];
@@ -62,10 +62,50 @@ function distToSegment(x: number, z: number, [[ax, az], [bx, bz]]: Segment) {
   return Math.hypot(x - (ax + t * dx), z - (az + t * dz));
 }
 
-export type World = { corridors: Segment[] };
+/** A part of the island with its own visitors: where they may walk, and what they do there. */
+export type Site = {
+  inZone: (x: number, z: number) => boolean;
+  looks: LookSpot[]; chats: { a: Pt; b: Pt }[]; nodes: Pt[]; benches: boolean;
+  /** Starting places: [share up to this value, random point]. */
+  spawn: [number, (r: () => number) => Pt][];
+  /** Somewhere across the street, for a visitor who wants to change sides. */
+  cross: (a: { x: number; z: number }, r: () => number) => Pt;
+};
+const PLAZA_SITE: Site = {
+  inZone, looks: LOOK_SPOTS, chats: CHAT_SPOTS, benches: true,
+  nodes: [
+    ...ring(PLAZA.x, PLAZA.z, 14, 12), ...ring(PLAZA.x, PLAZA.z, 21, 16, .2),
+    ...[-24, -16, -8, 0, 8, 16, 24].flatMap((x): Pt[] => [[x, 11], [x, 18]]),
+    ...[58, 64, 70, 76, 82, 88, 94, 100, ZEBRA.z].flatMap((z): Pt[] => [[-PAVEMENT.center, z], [PAVEMENT.center, z]]),
+    [-3, ZEBRA.z], [0, ZEBRA.z], [3, ZEBRA.z],
+  ],
+  // Spread starts across the plaza, the avenue and the museum front.
+  spawn: [
+    [.45, (r) => [PLAZA.x + (r() - .5) * 44, PLAZA.z + (r() - .5) * 44]],
+    [.8, (r) => [(r() < .5 ? -1 : 1) * (PAVEMENT.from + r() * (PAVEMENT.to - PAVEMENT.from)), 58 + r() * 42]],
+    [1, (r) => [(r() - .5) * 56, 7 + r() * 14]],
+  ],
+  cross: (a, r) => [a.x < 0 ? PAVEMENT.center : -PAVEMENT.center, 66 + r() * 30],
+};
+/** Shoppers on Maker Street: they stop at the windows, chat and wander to the café. They never go out to the avenue. */
+export const MAKER_SITE: Site = (() => {
+  const { z, halfWidth, square } = MAKER_STREET, x0 = 16.4, x1 = square.x - square.radius + 2;
+  return {
+    inZone: (x, zz) => (x > x0 && x < x1 && Math.abs(zz - z) < halfWidth + .4) || Math.hypot(x - square.x, zz - square.z) < square.radius - .8,
+    looks: SHOPS.map((shop) => { const p = shopSpot(shop); return { ...p, look: { x: p.x, y: 2.6, z: shop.z } }; }),
+    chats: [24, 41, 55.5, 70].map((x, i) => ({ a: [x - .55, z + (i % 2 ? 1 : -1)] as Pt, b: [x + .55, z + (i % 2 ? 1 : -1)] as Pt })),
+    nodes: [...Array.from({ length: 11 }, (_, i) => 18 + i * 6.4).flatMap((x): Pt[] => [[x, z - 2.4], [x, z + 2.4]]), ...ring(square.x, square.z, 4, 6)],
+    benches: false,
+    spawn: [[1, (r) => [x0 + r() * (x1 - x0), z + (r() - .5) * 8]]],
+    cross: (a, r) => [20 + r() * 58, z + (a.z < z ? 3 : -3)],
+  };
+})();
+
+/** `site` is the plaza, the mansion front and the avenue unless given. */
+export type World = { corridors: Segment[]; site?: Site };
 /** Whether an agent may stand here. `own` is the bench it is allowed to touch. */
 export function walkable(w: World, x: number, z: number, own = -2, radius = AGENT_RADIUS + .05) {
-  if (!inZone(x, z)) return false;
+  if (!(w.site ?? PLAZA_SITE).inZone(x, z)) return false;
   const mine = BLOCKS.find((b) => b.bench === own);
   const onOwn = !!mine && Math.abs(x - mine.x) < mine.hx + radius && Math.abs(z - mine.z) < mine.hz + radius;
   if (!onOwn) {
@@ -85,12 +125,7 @@ function clearLine(w: World, a: Pt, b: Pt, own = -2) {
 export type Graph = { nodes: Pt[]; links: number[][] };
 /** Navigation graph over hand-placed pavement nodes, linked where the straight line is clear. */
 export function buildGraph(w: World): Graph {
-  const raw: Pt[] = [...ring(PLAZA.x, PLAZA.z, 14, 12), ...ring(PLAZA.x, PLAZA.z, 21, 16, .2)];
-  for (let x = -24; x <= 24; x += 8) for (const z of [11, 18]) raw.push([x, z]);
-  for (let z = 58; z <= 100; z += 6) for (const s of [-1, 1]) raw.push([s * PAVEMENT.center, z]);
-  for (const s of [-1, 1]) raw.push([s * PAVEMENT.center, ZEBRA.z]);
-  raw.push([-3, ZEBRA.z], [0, ZEBRA.z], [3, ZEBRA.z]);
-  const nodes = raw.filter(([x, z]) => walkable(w, x, z));
+  const nodes = (w.site ?? PLAZA_SITE).nodes.filter(([x, z]) => walkable(w, x, z));
   const links = nodes.map(() => [] as number[]);
   for (let i = 0; i < nodes.length; i++) for (let j = i + 1; j < nodes.length; j++) {
     if (Math.hypot(nodes[i][0] - nodes[j][0], nodes[i][1] - nodes[j][1]) < 26 && clearLine(w, nodes[i], nodes[j])) { links[i].push(j); links[j].push(i); }
@@ -138,7 +173,7 @@ export type Agent = {
   /** True while stepping onto a bench seat. */ seating: boolean;
   sx: number; sz: number; sT: number;
 };
-export type Crowd = { agents: Agent[]; world: World; graph: Graph; rng: () => number; time: number; /** Bench the player sits on, or -1. */ reserved?: number };
+export type Crowd = { agents: Agent[]; world: World; site: Site; graph: Graph; rng: () => number; time: number; /** Bench the player sits on, or -1. */ reserved?: number };
 export type PlayerInfo = { x: number; z: number; y?: number } | null;
 /** A moving or parked car (circle) the visitors give way to. */
 export type Hazard = { x: number; z: number; radius: number; speed: number };
@@ -149,22 +184,16 @@ export function mulberry32(seed: number) {
 }
 const wrapPi = (a: number) => ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
 
-export function createCrowd(count: number, seed: number, corridors: Segment[] = []): Crowd {
-  const world: World = { corridors };
+export function createCrowd(count: number, seed: number, corridors: Segment[] = [], site: Site = PLAZA_SITE): Crowd {
+  const world: World = { corridors, site };
   const graph = buildGraph(world);
   const rng = mulberry32(seed);
-  const crowd: Crowd = { agents: [], world, graph, rng, time: 0 };
-  // Spread starts across the plaza, the avenue and the museum front.
-  const regions: [number, (r: () => number) => Pt][] = [
-    [.45, (r) => [PLAZA.x + (r() - .5) * 44, PLAZA.z + (r() - .5) * 44]],
-    [.8, (r) => [(r() < .5 ? -1 : 1) * (PAVEMENT.from + r() * (PAVEMENT.to - PAVEMENT.from)), 58 + r() * 42]],
-    [1, (r) => [(r() - .5) * 56, 7 + r() * 14]],
-  ];
+  const crowd: Crowd = { agents: [], world, site, graph, rng, time: 0 };
   for (let i = 0; i < count; i++) {
-    let spot: Pt = [PLAZA.x + 14, PLAZA.z];
+    let spot: Pt = graph.nodes[i % graph.nodes.length];
     for (let tries = 0; tries < 300; tries++) {
       const u = rng();
-      const p = regions.find(([w]) => u < w)![1](rng);
+      const p = site.spawn.find(([w]) => u < w)![1](rng);
       if (walkable(world, p[0], p[1]) && crowd.agents.every((a) => Math.hypot(a.x - p[0], a.z - p[1]) > 2.5)) { spot = p; break; }
     }
     crowd.agents.push({
@@ -193,12 +222,12 @@ export function pickNext(c: Crowd, a: Agent) {
   const r = c.rng();
   for (let attempt = 0; attempt < 8; attempt++) {
     if (r < .3 && attempt < 6) {
-      const s = LOOK_SPOTS[Math.floor(c.rng() * LOOK_SPOTS.length)];
+      const s = c.site.looks[Math.floor(c.rng() * c.site.looks.length)];
       const taken = c.agents.some((o) => o !== a && Math.hypot(o.arrival.pt[0] - s.x, o.arrival.pt[1] - s.z) < 1.5);
       if (!taken && go(c, a, [s.x, s.z], { kind: "look", look: s.look, face: Math.atan2(s.look.x - s.x, s.look.z - s.z) })) return;
     } else if (r < .45) {
       const free = c.agents.filter((o) => o !== a && o.partner < 0 && (o.state === "walk" || o.state === "wait") && o.arrival.kind !== "chat" && !o.seating);
-      const spot = CHAT_SPOTS[Math.floor(c.rng() * CHAT_SPOTS.length)];
+      const spot = c.site.chats[Math.floor(c.rng() * c.site.chats.length)];
       const other = free[Math.floor(c.rng() * free.length)];
       const busy = c.agents.some((o) => o.arrival.kind === "chat" && Math.hypot(o.arrival.pt[0] - spot.a[0], o.arrival.pt[1] - spot.a[1]) < 3);
       if (other && !busy && walkable(c.world, ...spot.a) && walkable(c.world, ...spot.b)) {
@@ -207,7 +236,7 @@ export function pickNext(c: Crowd, a: Agent) {
           a.partner = other.id; other.partner = a.id; other.gesture = "none"; other.sit = false; return;
         }
       }
-    } else if (r < .58) {
+    } else if (r < .58 && c.site.benches) {
       const free = BENCHES.map((_, i) => i).filter((i) => i !== c.reserved && !c.agents.some((o) => (o.arrival.kind === "sit" || o.sit || o.seating) && o.arrival.bench === i));
       const i = free[Math.floor(c.rng() * free.length)];
       if (i !== undefined) {
@@ -216,9 +245,8 @@ export function pickNext(c: Crowd, a: Agent) {
         if (go(c, a, front, { kind: "sit", bench: i, face: b.facing, pt: [b.x, b.z] })) return;
       }
     } else if (r < .7) {
-      // Cross the avenue at the zebra: aim for the pavement on the other side.
-      const to: Pt = [a.x < 0 ? PAVEMENT.center : -PAVEMENT.center, 66 + c.rng() * 30];
-      if (go(c, a, to, {})) return;
+      // Change sides; on the avenue the only way over is the zebra.
+      if (go(c, a, c.site.cross(a, c.rng), {})) return;
     }
     const n = c.graph.nodes[Math.floor(c.rng() * c.graph.nodes.length)];
     const to: Pt = [n[0] + (c.rng() - .5) * 3, n[1] + (c.rng() - .5) * 3];

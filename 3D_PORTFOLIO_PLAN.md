@@ -171,6 +171,19 @@ supermarket, three real cars and a CC BY-NC rhino. Their replacements:
 The Blender scripts for the car and deer are in `scripts/blender/`.
 The original source inventory and optimization notes are in Git revision `d7070df`.
 
+## Maker Street and the project boards
+
+Maker Street runs east from the avenue to a small café square. Each experiment has a shop with its picture in the window.
+
+- Shops follow the order of `experiments` in `content/projects/projects.ts`. There are eight; for more, raise the count
+  of `SHOPS` in `layout.ts` and check that the street still fits (`tests/maker-street.spec.ts`).
+- [maker-street.tsx](components/world/maker-street.tsx) builds the whole street as five meshes. Its pictures and signs,
+  and those of the project boards, share one texture each through [picture-atlas.ts](components/world/picture-atlas.ts).
+- [highlight.tsx](components/world/highlight.tsx) draws the blue rings that show where to stand. They come from
+  `INTERACTABLES` in `places.tsx`, so new work gets one without extra code. Give a wide object a larger `ring`.
+- `CLEARINGS` in `terrain.tsx` keeps trees out of the way of the work. Add new sights there.
+- A part of the island gets its own visitors through a `Site` in `people-crowd.ts`.
+
 ## Verification and remaining work
 
 - **Automated.** [Smoke tests](tests/smoke.spec.ts) cover the directory. The

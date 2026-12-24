@@ -6,7 +6,7 @@ import { type Group, type InstancedMesh, Matrix4 } from "three";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { Batch } from "./batch";
 import { contactShade } from "./contact-shadow";
-import { type Agent, BENCHES, corridorsFor, createCrowd, type Hazard, stepCrowd } from "./people-crowd";
+import { type Agent, BENCHES, corridorsFor, createCrowd, type Hazard, MAKER_SITE, stepCrowd } from "./people-crowd";
 import { crowdNow, hero, seatsTaken } from "./hero-actions";
 import { framedStop, TOUR } from "./tour";
 import { isPhone } from "./quality";
@@ -77,13 +77,43 @@ function CrowdShades({ agents }: { agents: Agent[] }) {
   return <instancedMesh ref={mesh} args={[shade.geometry, shade.material, agents.length]} frustumCulled={false} dispose={null} />;
 }
 
+const crowds = new Set<Agent[]>();
+/** Tells the visitor's avatar who is about, so it does not run through them. */
+function useSharedCrowd(agents: Agent[] | undefined) {
+  useEffect(() => {
+    if (!agents) return;
+    const share = () => { crowdNow.people = [...crowds].flat(); };
+    crowds.add(agents); share();
+    return () => { crowds.delete(agents); share(); };
+  }, [agents]);
+}
+
+/** Shoppers on Maker Street. Mounted with the street, and only moving while someone is close enough to see them. */
+export function Shoppers() {
+  const crowd = useMemo(() => createCrowd(PHONE() ? 3 : 7, 41, [], MAKER_SITE), []);
+  useSharedCrowd(crowd.agents);
+  const info = useRef({ x: 0, z: 0, y: 1.6 });
+  const cars = useRef<Hazard[]>([]);
+  useFrame((_, delta) => {
+    if (Math.hypot(playerState.x - 55, playerState.z - 192) > 130) return;
+    info.current.x = playerState.x; info.current.z = playerState.z; info.current.y = playerState.y + 1.6;
+    cars.current.length = 0;
+    if (driveState.active) for (const o of driveObstacles) cars.current.push({ x: o.x, z: o.z, radius: o.radius, speed: Math.abs(driveState.speed) });
+    stepCrowd(crowd, Math.min(delta, .1), info.current, cars.current);
+  });
+  return <>
+    <CrowdShades agents={crowd.agents} />
+    {crowd.agents.map((a) => <Visitor key={a.id} agent={a} />)}
+  </>;
+}
+
 /** Realistic human visitors strolling, chatting, looking at exhibits and sitting. They greet the player and step aside. */
 export function Visitors() {
   const crowd = useMemo(() => {
     const n = countForScreen();
     return n ? createCrowd(n, 2026, corridors()) : null;
   }, []);
-  useEffect(() => { crowdNow.people = crowd?.agents ?? []; return () => { crowdNow.people = []; }; }, [crowd]);
+  useSharedCrowd(crowd?.agents);
   const info = useRef({ x: 0, z: 0, y: 1.6 });
   const cars = useRef<Hazard[]>([]);
   useFrame((_, delta) => {

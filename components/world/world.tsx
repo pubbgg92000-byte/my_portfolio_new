@@ -32,6 +32,7 @@ import { ACTIONS } from "./hero-actions";
 import { Player, type PlayerBridge, type CameraMode } from "./player";
 import { detectTier, dprCap, savedQuality, saveQuality, setQuality, stepDown, type QualityChoice, type QualityTier, worldQuality } from "./quality";
 import { STARS, stars, useStars } from "./secrets";
+import { WorkRings } from "./highlight";
 import { HiddenStars } from "./secrets-stars";
 import { SecretToast } from "./secrets-toast";
 import { Ambience, setSound, useSound } from "./sound";
@@ -97,7 +98,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       {bloom && tier === "high" && <Bloom />}
       <ViewerProbe />
       <PhotoCapture />
-      {entered && <><Hosts /><MissionBeacon paused={touring || shooting} /><HiddenStars paused={touring || shooting} /><Fireworks /></>}
+      {entered && <><Hosts /><MissionBeacon paused={touring || shooting} /><HiddenStars paused={touring || shooting} /><WorkRings paused={touring || shooting} /><Fireworks /></>}
       {entered && <Outdoors>
         <Stage delay={300}><City /></Stage>
         <Stage delay={1400}><Traffic /></Stage>
@@ -178,16 +179,20 @@ function Ticket({ onTravel }: { onTravel: () => void }) {
 function NearbyPrompt() {
   const elapsed = useRef(0);
   const current = useRef<string | null>(null);
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     if ((elapsed.current += delta) < 0.25) return;
     elapsed.current = 0;
     let best: (typeof INTERACTABLES)[number] | null = null;
-    let bestDistance = 9;
+    let bestScore = Infinity;
+    // Between two shops, offer the one the visitor is looking at.
+    const m = camera.matrixWorld.elements, facing = Math.hypot(m[8], m[10]) || 1;
     for (const item of INTERACTABLES) {
       if (Math.abs((item.floor ?? 0) - playerState.y) > 2.5) continue;
       const distance = Math.hypot(playerState.x - item.x, playerState.z - item.z);
-      if (item.reach && distance > item.reach) continue;
-      if (distance < bestDistance) { best = item; bestDistance = distance; }
+      if (distance > (item.reach ?? 9)) continue;
+      const ahead = distance > .8 ? -((item.x - playerState.x) * m[8] + (item.z - playerState.z) * m[10]) / (distance * facing) : 1;
+      const score = distance + (1 - ahead) * 3;
+      if (score < bestScore) { best = item; bestScore = score; }
     }
     const key = best?.label ?? null;
     if (key === current.current) return;
