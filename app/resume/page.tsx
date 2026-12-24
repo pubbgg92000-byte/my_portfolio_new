@@ -1,14 +1,14 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { SiteHeader } from "@/components/nav/site-header";
 import { PortfolioFooter, ResumeSection } from "@/components/sections/portfolio-sections";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Resume",
   description: "Preview or download Arvind M's resume: frontend developer experience, education, and skills across React, Svelte, JavaScript, and AI automation.",
-  alternates: { canonical: "/resume" },
-};
+  path: "/resume",
+});
 
 export default function ResumePage() {
   return (

@@ -7,6 +7,7 @@ import { responsiveImage } from "@/lib/responsive-image";
 import { PortfolioFooter } from "@/components/sections/portfolio-sections";
 import { projects } from "@/content/projects/projects";
 import { ProjectBackButton } from "./project-back-button";
+import { pageMetadata } from "@/lib/page-metadata";
 
 type ProjectPageProps = {
   params: Promise<{ slug: string }>;
@@ -22,12 +23,8 @@ export async function generateMetadata({ params }: ProjectPageProps) {
 
   if (!project) return {};
 
-  return {
-    title: project.title,
-    description: project.summary,
-    alternates: { canonical: `/projects/${project.slug}` },
-    // Social card comes from opengraph-image.tsx in this segment.
-  };
+  // The share image comes from opengraph-image.tsx in this segment.
+  return pageMetadata({ title: project.title, description: project.summary, path: `/projects/${project.slug}`, image: null });
 }
 
 export default async function ProjectDetailPage({ params }: ProjectPageProps) {

@@ -1,14 +1,14 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { SiteHeader } from "@/components/nav/site-header";
 import { CertificationsSection, PortfolioFooter } from "@/components/sections/portfolio-sections";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Certifications",
   description: "Courses, training, and self-directed learning milestones from Arvind M across frontend development, automation testing, and AI tooling.",
-  alternates: { canonical: "/certifications" },
-};
+  path: "/certifications",
+});
 
 export default function CertificationsPage() {
   return (

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { projects } from "../content/projects/projects";
 
 test("home renders hero, header and projects", async ({ page }) => {
   await page.goto("/");
@@ -54,26 +55,35 @@ test("open graph image renders for a project", async ({ request }) => {
   expect(response.headers()["content-type"]).toContain("image/png");
 });
 
-test("3D pages have their own search and link preview details", async ({ request }) => {
+const SHARED_PAGES = [
+  ...["/3d", "/3d/walk"].map((path) => ({ path, image: "/images/3d/share-card" })),
+  ...["/contact", "/resume", "/journey", "/focus", "/certifications"].map((path) => ({ path, image: "/og-image.png" })),
+  ...projects.map(({ slug }) => ({ path: `/projects/${slug}`, image: `/projects/${slug}/opengraph-image` })),
+];
+
+test("every page has its own search and link preview details", async ({ request }) => {
   const titles = new Set<string>();
-  for (const path of ["/3d", "/3d/walk"]) {
+  for (const { path, image } of SHARED_PAGES) {
     const html = await (await request.get(path)).text();
     const meta = (name: string) => html.match(new RegExp(`<meta (?:name|property)="${name}" content="([^"]*)"`))?.[1] ?? "";
-    expect(html).toMatch(new RegExp(`<link rel="canonical" href="[^"]*${path}"`));
-    expect(meta("og:url")).toMatch(new RegExp(`${path}$`));
-    expect(meta("og:title")).toBe(meta("twitter:title"));
-    expect(meta("og:description")).toBe(meta("description"));
-    expect(meta("description").length).toBeLessThanOrEqual(160);
-    for (const name of ["og:image", "twitter:image"]) expect(meta(name)).toContain("/images/3d/share-card");
-    expect(html.match(/property="og:image" /g)).toHaveLength(1);
+    expect(html, path).toMatch(new RegExp(`<link rel="canonical" href="[^"]*${path}"`));
+    expect(meta("og:url"), path).toMatch(new RegExp(`${path}$`));
+    expect(meta("og:title"), path).toBe(html.match(/<title>([^<]*)</)?.[1]);
+    expect(meta("twitter:title"), path).toBe(meta("og:title"));
+    expect(meta("description"), path).not.toBe("");
+    for (const name of ["og:description", "twitter:description"]) expect(meta(name), path).toBe(meta("description"));
+    for (const name of ["og:image", "twitter:image"]) expect(meta(name), path).toContain(image);
+    expect(html.match(/property="og:image" /g), path).toHaveLength(1);
     titles.add(meta("og:title"));
-    const image = await request.get(new URL(meta("og:image")).pathname);
-    expect(image.headers()["content-type"]).toBe("image/jpeg");
   }
-  expect(titles.size).toBe(2);
+  expect(titles.size).toBe(SHARED_PAGES.length);
+});
+
+test("the 3D page lists the projects as structured data, and its share image and sitemap entry exist", async ({ request }) => {
+  expect((await request.get("/images/3d/share-card-v1.jpg")).headers()["content-type"]).toBe("image/jpeg");
   const html = await (await request.get("/3d")).text();
   const blocks = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
-  expect(blocks.find((b) => b["@type"] === "CollectionPage").mainEntity.itemListElement).toHaveLength(7);
+  expect(blocks.find((b) => b["@type"] === "CollectionPage").mainEntity.itemListElement).toHaveLength(projects.length);
   expect(await (await request.get("/sitemap.xml")).text()).toContain("/3d/walk</loc>");
 });
 

@@ -283,8 +283,9 @@ shop signs, headlights, the lighthouse and the lanterns.
 
 ## Search and link previews
 
-`lib/world-metadata.ts` holds the title, description, address and share image for
-`/3d` and `/3d/walk`. Pages without their own values inherit the home page's.
+Every page except home builds its title, description, address and share image with
+`pageMetadata` in `lib/page-metadata.ts`. A page that skips it is shared with the
+home page's title and link. `/3d` and `/3d/walk` pass `worldImage`.
 The share image, `public/images/3d/share-card-v1.jpg` (1200 x 630), is a photo of
 the real world with a caption. Save a new one under a new file name, because
 images are cached for a year. `/3d` also lists the projects as structured data.

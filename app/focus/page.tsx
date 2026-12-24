@@ -1,14 +1,14 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { SiteHeader } from "@/components/nav/site-header";
 import { CurrentFocusSection, LearningNowSection, PortfolioFooter } from "@/components/sections/portfolio-sections";
+import { pageMetadata } from "@/lib/page-metadata";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Current focus",
   description: "What Arvind M is learning and building right now: React, Next.js, AI agents, automation workflows, and interactive web products.",
-  alternates: { canonical: "/focus" },
-};
+  path: "/focus",
+});
 
 export default function FocusPage() {
   return (

@@ -3,12 +3,12 @@ import { Directory } from "@/components/world/directory";
 import styles from "@/components/world/world.module.css";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects/projects";
-import { worldMetadata } from "@/lib/world-metadata";
+import { pageMetadata, worldImage } from "@/lib/page-metadata";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://arvind-dev.in";
 const description = "Walk or drive through Arvind's portfolio: a 3D mansion on an island with projects, skills, career and résumé. A plain page version is included.";
 
-export const metadata = worldMetadata({ title: "3D Portfolio World", description, path: "/3d" });
+export const metadata = pageMetadata({ title: "3D Portfolio World", description, path: "/3d", image: worldImage });
 
 /** Tells search engines that this page is a collection of the project case studies. */
 const collectionJsonLd = {
