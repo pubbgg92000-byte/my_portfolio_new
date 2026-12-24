@@ -2,6 +2,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { experiments, projects } from "@/content/projects/projects";
 import { responsiveImage } from "@/lib/responsive-image";
+import { DemoVideo, LiveDemoCanvas } from "./demo-media";
 import { profile, profileEmailUrl } from "@/content/profile";
 import { Guestbook } from "./guestbook";
 import { museumObject, type ObjectKey } from "./mansion-objects";
@@ -40,7 +41,7 @@ function ProjectCase({ slug }: { slug: string }) {
   const doneList = project.detail?.responsibilities ?? project.contributions ?? [];
   return (
     <article className={styles.detail}>
-      {project.image ? <img {...responsiveImage(project.image.src)} alt={project.image.alt} width={960} height={540} sizes="(max-width: 760px) 100vw, 860px" /> : null}
+      {project.demo ? <DemoVideo demo={project.demo} title={project.title} /> : project.image ? <img {...responsiveImage(project.image.src)} alt={project.image.alt} width={960} height={540} sizes="(max-width: 760px) 100vw, 860px" /> : null}
       <small>{project.category} · {project.year} · {project.status}</small>
       <h2>{project.title}</h2>
       <p className={styles.lead}>{project.summary}</p>
@@ -130,7 +131,7 @@ function Experiment({ slug }: { slug: string }) {
   if (!experiment) return null;
   return (
     <article className={styles.detail}>
-      {experiment.image ? <img {...responsiveImage(experiment.image.src)} alt={experiment.image.alt} width={960} height={540} sizes="(max-width: 760px) 100vw, 860px" /> : null}
+      {experiment.live ? <LiveDemoCanvas demo={experiment.live} title={experiment.title} /> : experiment.demo ? <DemoVideo demo={experiment.demo} title={experiment.title} /> : experiment.image ? <img {...responsiveImage(experiment.image.src)} alt={experiment.image.alt} width={960} height={540} sizes="(max-width: 760px) 100vw, 860px" /> : null}
       <small>EXPERIMENT · {experiment.category}</small>
       <h2>{experiment.title}</h2>
       <p className={styles.lead}>{experiment.summary}</p>

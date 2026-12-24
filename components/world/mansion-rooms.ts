@@ -188,7 +188,7 @@ export const ROOMS: Room[] = [
   { id: "theatre", name: "Video Theatre", floor: 0, bounds: [24, -24, 48, -6], theme: "theatre",
     doors: [{ to: "dining", at: -8, w: 3 }, { to: "out", edge: "s", at: 10, w: 2.4, kind: "garden" }],
     pedestals: [{ object: "camera", at: [4, -6] }],
-    exhibits: [{ kind: "screen", wall: "e", at: 0, w: 11, h: 6.2, y: 3.6, title: "SHOWREEL", caption: "Project screenshots" }],
+    exhibits: [{ kind: "screen", wall: "e", at: 0, w: 11, h: 6.2, y: 3.6, title: "SHOWREEL", caption: "Recordings of the live projects" }],
     props: [...[-3, 0, 3].flatMap((dz) => [-10, -7, -4, -1].map((dx): Prop => ({ m: "armchair", at: [dx, dz], r: 90, s: 0.9 }))), { m: "plant", at: [-1, -8] }, { m: "plant", at: [-1, 8] }, { m: "lamp", at: [-4, 0] }] },
   { id: "dining", name: "Dining Room", floor: 0, bounds: [24, -36, 48, -24], theme: "dining",
     doors: [{ to: "study", at: 8, w: 3 }, { to: "out", edge: "e", at: 0, w: 2.8, kind: "garden" }],

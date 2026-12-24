@@ -24,6 +24,7 @@ import { buildRoomGeometry, type RoomGeo } from "./mansion-room-geo";
 import { PROPS, ROOMS, floorY, propUrl, type PropKey } from "./mansion-rooms";
 import { Model, toFloat } from "./model";
 import { playerState } from "./player-state";
+import { LiveScreen, VideoScreen } from "./live-screens";
 import { openWorldPanel } from "./places";
 import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
 import { textTexture } from "./textures";
@@ -172,7 +173,7 @@ function Painting({ frame, src }: { frame: Frame; src: string }) {
   </mesh>;
 }
 const SHOW = projects.map((p) => p.image?.src).filter((x): x is string => !!x);
-/** Theatre screen: cycles real project screenshots until a video exists. */
+/** Theatre screen: project screenshots, under the recordings once those play. */
 function Slideshow({ frame }: { frame: Frame }) {
   const maps = useTexture(SHOW);
   const list = useMemo(() => (Array.isArray(maps) ? maps : [maps]), [maps]);
@@ -190,17 +191,25 @@ function Slideshow({ frame }: { frame: Frame }) {
     <planeGeometry args={[w, h]} /><meshBasicMaterial ref={mat} toneMapped={false} />
   </mesh>;
 }
+const REEL = [...projects, ...experiments].flatMap((p) => p.demo ? [p.demo.video] : []);
+const spotOf = (f: Frame) => ({ position: [f.x + Math.sin(f.rotY) * 0.08, f.y, f.z + Math.cos(f.rotY) * 0.08] as [number, number, number], rotY: f.rotY, room: f.room });
 function RoomArt({ id }: { id: string }) {
   const frames = FRAMES.filter((f) => f.room === id);
   return <>{frames.map((f) => {
     const e = f.exhibit;
     if (e.kind === "project" || e.kind === "experiment") {
       const { kind, slug } = e;
-      const src = (kind === "project" ? projects : experiments).find((w) => w.slug === slug)?.image?.src;
-      return src ? <Suspense key={f.id} fallback={null}><WorkPicture frame={f} src={src} onOpen={() => openWorldPanel({ kind, slug })} /></Suspense> : null;
+      const work = (kind === "project" ? projects : experiments).find((w) => w.slug === slug), onOpen = () => openWorldPanel({ kind, slug });
+      if (work && "live" in work && work.live) return <LiveScreen key={f.id} demo={work.live} spot={spotOf(f)} width={f.w} onOpen={onOpen} />;
+      const src = work?.demo?.poster ?? work?.image?.src;
+      if (!src) return null;
+      return <Suspense key={f.id} fallback={null}>
+        <WorkPicture frame={f} src={src} onOpen={onOpen} />
+        {work?.demo ? <VideoScreen sources={[work.demo.video]} spot={spotOf(f)} width={f.w} onOpen={onOpen} /> : null}
+      </Suspense>;
     }
     if (e.kind === "painting") return <Suspense key={f.id} fallback={null}><Painting frame={f} src={e.src} /></Suspense>;
-    if (e.kind === "screen") return <Suspense key={f.id} fallback={null}><Slideshow frame={f} /></Suspense>;
+    if (e.kind === "screen") return <Suspense key={f.id} fallback={null}><Slideshow frame={f} /><VideoScreen sources={REEL} spot={spotOf(f)} width={Math.min(f.w - 0.8, (f.h - 0.8) * 16 / 9)} near={40} /></Suspense>;
     if (e.kind === "image") return <Suspense key={f.id} fallback={null}><Portrait frame={f} src={e.src} /></Suspense>;
     if (e.kind === "model") return <Suspense key={f.id} fallback={null}>
       <Model name="art-poplars" height={f.h} animation={false} position={[f.x + Math.sin(f.rotY) * 0.4, f.y - f.h / 2, f.z + Math.cos(f.rotY) * 0.4]} rotation-y={f.rotY} />

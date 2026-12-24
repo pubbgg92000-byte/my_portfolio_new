@@ -16,6 +16,11 @@ performance targets. See the [README](README.md) for setup and
   drawn from hand-made letter shapes in [name-letters.ts](components/world/name-letters.ts).
 - `FLOOR_BASE` and `STOREY` in `mansion-rooms.ts` set the height of the building. `STEPS`, `PORTICO` and `GATE` in
   `layout.ts` drive the drawing, the colliders and the camera together.
+- Exhibit screens are live. `demo` in `projects.ts` is a silent recording of the public site, made with
+  `node scripts/record-demos.mjs [slug]`; use a new version number when you replace one. `live` picks a drawing in
+  [live-draw.ts](components/world/live-draw.ts): Mood Clock with the visitor's own time, SnowDesk and OpenFlow.
+  [live-screens.tsx](components/world/live-screens.tsx) runs them only in the visitor's room, one video at a time, and
+  not at all when the browser asks to save data. The full Mood Clock is served from `public/demos/mood-clock/`.
 - The roof is a fourth walkable level (`ROOF` in `mansion-derive.ts`). A spiral stair in the sky lounge leads up
   with E, and Places has a rooftop entry. Pass a height to `insideHall` to tell the roof from the rooms below.
 - The landmark is a three-storey mansion with room to grow. Rooms, doors,

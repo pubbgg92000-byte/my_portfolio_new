@@ -226,6 +226,9 @@
 .overlay { z-index: 20; }
 .places, .prompt { z-index: 15; }
 .detail > img { max-height: 340px; object-fit: cover; }
+.detail figure.demo { margin: 0 0 18px; }
+.demo video, .demo canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 12px; background: #10201d; }
+.demo figcaption { margin-top: 8px; font-size: 13px; color: var(--ink); }
 
 .tour {
   position: absolute; left: 16px; bottom: 76px; width: min(360px, calc(100% - 32px)); z-index: 14; max-height: 35vh; overflow: auto;

@@ -8,6 +8,7 @@ export type Project = {
   technologies: string[];
   liveUrl?: string;
   githubUrl?: string;
+  demo?: Demo;
   image?: {
     src: string;
     alt: string;
@@ -38,6 +39,10 @@ export type Project = {
   };
 };
 
+/** A short, silent recording of the live site, made by scripts/record-demos.mjs. `poster` is its first frame. */
+export type Demo = { video: string; poster: string };
+const demo = (slug: string): Demo => ({ video: `/videos/demos/${slug}-v1.mp4`, poster: `/videos/demos/${slug}-v1.webp` });
+
 export type Experiment = {
   slug: string;
   title: string;
@@ -48,6 +53,9 @@ export type Experiment = {
   image?: { src: string; alt: string };
   githubUrl?: string;
   liveUrl?: string;
+  demo?: Demo;
+  /** Drawn live in the mansion and the detail panel (components/world/live-draw.ts). */
+  live?: "mood-clock" | "snowdesk" | "openflow";
   studio?: {
     featured: boolean;
     order: number;
@@ -279,6 +287,7 @@ export const projects: Project[] = [
   },
   {
     slug: "sculpt-verse",
+    demo: demo("sculpt-verse"),
     studio: { featured: true, order: 2, accent: "#ffb36b", object: "monolith" },
     title: "Sculpt Verse",
     year: "2026",
@@ -313,6 +322,7 @@ export const projects: Project[] = [
   },
   {
     slug: "pro-shoot",
+    demo: demo("pro-shoot"),
     title: "Pro Shoot",
     year: "2026",
     category: "Creative business showcase",
@@ -346,6 +356,7 @@ export const projects: Project[] = [
 export const experiments: Experiment[] = [
   {
     slug: "forest-life",
+    demo: demo("forest-life"),
     title: "EDEN / Forest Life",
     category: "Cinematic nature web",
     summary: "A Next.js environmental universe exploring floating botanical worlds, atmospheric particles, ambient audio, Lenis smooth scrolling, and GSAP/Framer Motion parallax.",
@@ -355,6 +366,7 @@ export const experiments: Experiment[] = [
   },
   {
     slug: "3d-animal-world",
+    demo: demo("3d-animal-world"),
     studio: { featured: true, order: 3, accent: "#9eff6f", object: "portal" },
     title: "Wild Trails",
     category: "Interactive 3D ecosystem",
@@ -375,6 +387,7 @@ export const experiments: Experiment[] = [
   },
   {
     slug: "interview-coach",
+    demo: demo("interview-coach"),
     title: "Resume Interview Coach",
     category: "AI interview practice",
     summary: "Upload a résumé, pick a target role, and practise personalised technical, project and behavioural questions. Each answer gets a score out of 100 with feedback, likely follow-ups and a suggested answer.",
@@ -395,6 +408,7 @@ export const experiments: Experiment[] = [
   },
   {
     slug: "snowdesk",
+    live: "snowdesk",
     title: "SnowDesk",
     category: "macOS desktop app",
     summary: "A menu bar app for macOS 14 and newer that adds snow, rain, seasons, festivals, birds and snowmen to the desktop. Weather piles up on real windows, clicks always pass through to your apps, and a battery saver takes over in Low Power Mode.",
@@ -404,6 +418,7 @@ export const experiments: Experiment[] = [
   },
   {
     slug: "openflow",
+    live: "openflow",
     title: "OpenFlow",
     category: "macOS voice dictation",
     summary: "A macOS dictation app: hold a key, speak, and polished text appears at the cursor. It uses your own Groq or OpenAI key, matches tone to the app in front, removes filler words, and falls back to local clean-up if the model is slow.",
@@ -412,11 +427,13 @@ export const experiments: Experiment[] = [
   },
   {
     slug: "mood-clock",
+    live: "mood-clock",
     title: "Mood Clock",
     category: "Always-on display",
     summary: "An always-on clock with live weather, themes that change from day to night, and a slow drift that protects the screen from burn-in. It is packaged for the web and as an Android app.",
     technologies: ["React", "TypeScript", "Capacitor", "Android"],
     image: { src: "/images/experiments/mood-clock-v1.webp", alt: "Mood Clock showing the time, date and weather over a misty mountain theme" },
+    liveUrl: "/demos/mood-clock/index.html",
     githubUrl: "https://github.com/pubbgg92000-byte/my_custon_clock",
   },
 ];

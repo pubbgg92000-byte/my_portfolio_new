@@ -1,0 +1,1633 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Mood Clock</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        overflow: hidden;
+        background: #07131b;
+      }
+
+      body {
+        --bg: #bfe0ee;
+        --primary: #1a2a36;
+        --secondary: #4a6a82;
+        --accent: #88c8e8;
+        color: var(--primary);
+      }
+
+      .screen {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        background:
+          linear-gradient(180deg, color-mix(in srgb, var(--bg), white 12%), var(--bg)),
+          var(--bg);
+        transition: background 700ms ease, color 700ms ease;
+      }
+
+      .aod-dim {
+        position: absolute;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.08);
+        pointer-events: none;
+      }
+
+      .cloud {
+        position: absolute;
+        width: clamp(110px, 13vw, 280px);
+        height: clamp(48px, 5vw, 118px);
+        opacity: 0.38;
+        animation: drift var(--speed, 46s) linear infinite;
+      }
+
+      .cloud::before,
+      .cloud::after,
+      .cloud span {
+        content: "";
+        position: absolute;
+        display: block;
+        border-radius: 999px;
+        background: var(--secondary);
+      }
+
+      .cloud::before {
+        width: 45%;
+        height: 82%;
+        left: 0;
+        bottom: 0;
+      }
+
+      .cloud span {
+        width: 54%;
+        height: 110%;
+        left: 25%;
+        top: -22%;
+      }
+
+      .cloud::after {
+        width: 43%;
+        height: 72%;
+        right: 0;
+        bottom: 0;
+      }
+
+      .cloud .base {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 42%;
+        border-radius: 999px;
+        background: var(--secondary);
+      }
+
+      @keyframes drift {
+        from { transform: translateX(-25vw); }
+        to { transform: translateX(125vw); }
+      }
+
+      .stars {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        transition: opacity 700ms ease;
+      }
+
+      .star {
+        position: absolute;
+        width: 4px;
+        height: 4px;
+        border-radius: 50%;
+        background: var(--accent);
+        opacity: 0.8;
+        animation: twinkle 3s ease-in-out infinite alternate;
+      }
+
+      @keyframes twinkle {
+        from { opacity: 0.28; transform: scale(0.75); }
+        to { opacity: 0.95; transform: scale(1.25); }
+      }
+
+      .moon {
+        position: absolute;
+        top: 9%;
+        right: 13%;
+        width: clamp(70px, 8vw, 160px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        opacity: 0;
+        background: radial-gradient(circle at 35% 30%, #fff8d8, #d8d0aa 72%);
+        box-shadow: 0 0 42px rgba(255, 244, 190, 0.22);
+        transition: opacity 700ms ease;
+      }
+
+      .moon::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        border-radius: 50%;
+        background: var(--bg);
+        transform: translateX(var(--moon-shadow, 42%));
+        opacity: 0.92;
+      }
+
+      .sun {
+        position: absolute;
+        top: 12%;
+        right: 14%;
+        width: clamp(90px, 9vw, 190px);
+        aspect-ratio: 1;
+        border-radius: 50%;
+        background: radial-gradient(circle, #fff4b8 0 35%, var(--accent) 38% 100%);
+        box-shadow: 0 0 80px color-mix(in srgb, var(--accent), transparent 35%);
+        opacity: 0.45;
+      }
+
+      .field {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        height: 25%;
+        background:
+          repeating-linear-gradient(180deg, color-mix(in srgb, var(--accent), transparent 52%) 0 2px, transparent 2px 25px),
+          color-mix(in srgb, var(--secondary), transparent 70%);
+      }
+
+      .mountain {
+        position: absolute;
+        bottom: 18%;
+        width: 42vw;
+        height: 26vh;
+        background: color-mix(in srgb, var(--secondary), transparent 45%);
+        clip-path: polygon(0 100%, 52% 0, 100% 100%);
+        opacity: 0.5;
+      }
+
+      .mountain.one { left: -8vw; }
+      .mountain.two { left: 33vw; height: 32vh; bottom: 15%; }
+      .mountain.three { right: -9vw; height: 23vh; }
+
+      .windmill {
+        position: absolute;
+        bottom: 12%;
+        width: clamp(64px, 8vw, 150px);
+        height: clamp(150px, 20vw, 340px);
+        opacity: 0;
+        transition: opacity 600ms ease;
+      }
+
+      .windmill.left { left: 14%; }
+      .windmill.right { right: 14%; transform: scale(0.78); transform-origin: bottom center; }
+
+      .tower {
+        position: absolute;
+        left: 38%;
+        bottom: 0;
+        width: 24%;
+        height: 58%;
+        background: linear-gradient(90deg, color-mix(in srgb, var(--primary), transparent 34%), color-mix(in srgb, var(--secondary), transparent 30%));
+        clip-path: polygon(28% 0, 72% 0, 100% 100%, 0 100%);
+        opacity: 0.72;
+      }
+
+      .hub {
+        position: absolute;
+        left: 50%;
+        top: 30%;
+        width: 16px;
+        height: 16px;
+        margin: -8px;
+        border-radius: 50%;
+        background: var(--accent);
+        box-shadow: 0 0 18px color-mix(in srgb, var(--accent), transparent 35%);
+      }
+
+      .blades {
+        position: absolute;
+        left: 50%;
+        top: 30%;
+        width: 1px;
+        height: 1px;
+        animation: spin 7.5s linear infinite;
+      }
+
+      .blade {
+        position: absolute;
+        left: -3px;
+        bottom: 0;
+        width: 6px;
+        height: clamp(50px, 7vw, 120px);
+        border-radius: 999px 999px 2px 2px;
+        transform-origin: bottom center;
+        background: var(--primary);
+        opacity: 0.84;
+      }
+
+      .blade:nth-child(1) { transform: rotate(0deg); }
+      .blade:nth-child(2) { transform: rotate(90deg); }
+      .blade:nth-child(3) { transform: rotate(180deg); }
+      .blade:nth-child(4) { transform: rotate(270deg); }
+
+      @keyframes spin {
+        to { transform: rotate(360deg); }
+      }
+
+      .clock {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+        text-align: center;
+        text-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+      }
+
+      .stack {
+        transform: translateY(-2vh);
+      }
+
+      .greeting {
+        font-size: clamp(20px, 3vw, 52px);
+        font-weight: 600;
+        color: var(--secondary);
+        margin-bottom: 0.2em;
+      }
+
+      .time {
+        font-size: clamp(76px, 14vw, 260px);
+        line-height: 0.95;
+        font-weight: 800;
+        letter-spacing: 0;
+        color: var(--primary);
+      }
+
+      .date {
+        margin-top: 0.55em;
+        font-size: clamp(22px, 3.2vw, 58px);
+        font-weight: 650;
+        color: var(--secondary);
+      }
+
+      .message {
+        margin-top: 0.38em;
+        max-width: min(88vw, 1480px);
+        font-size: clamp(16px, 2.4vw, 42px);
+        color: var(--secondary);
+      }
+
+      .toolbar {
+        position: absolute;
+        left: 18px;
+        top: 18px;
+        z-index: 5;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      button,
+      select {
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.34);
+        color: white;
+        padding: 9px 13px;
+        font: 700 12px/1 system-ui, sans-serif;
+        letter-spacing: 0;
+        backdrop-filter: blur(10px);
+      }
+
+      .theme-name {
+        position: absolute;
+        right: 18px;
+        bottom: 18px;
+        z-index: 5;
+        max-width: min(60vw, 520px);
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.28);
+        color: white;
+        padding: 10px 14px;
+        font: 700 12px/1.2 system-ui, sans-serif;
+        letter-spacing: 0;
+        backdrop-filter: blur(10px);
+      }
+
+      .night .stars,
+      .night .moon {
+        opacity: 1;
+      }
+
+      .night .sun {
+        opacity: 0;
+      }
+
+      .night .screen {
+        background: linear-gradient(180deg, #07131b, var(--bg));
+      }
+
+      .screen[data-scene-style="STARS"] .stars,
+      .screen[data-scene-style="MOON_MOUNTAINS"] .stars,
+      .screen[data-category="Night"] .stars,
+      .screen[data-scene-style="MOON_MOUNTAINS"] .moon,
+      .screen[data-scene-art="MOONLIT_FOREST"] .moon,
+      .screen[data-scene-art="MOUNTAIN_MOON"] .moon {
+        opacity: 1;
+      }
+
+      .screen[data-scene-style="MOON_MOUNTAINS"] .sun,
+      .screen[data-category="Night"] .sun {
+        opacity: 0;
+      }
+
+      .screen[data-scene-art="WINDMILL_FIELD"] .windmill,
+      .screen[data-scene-art="LIVING_WINDMILL"] .windmill {
+        opacity: 1;
+      }
+
+      .screen[data-scene-art="WINDMILL_FIELD"] .field,
+      .screen[data-scene-art="LIVING_WINDMILL"] .field,
+      .screen[data-scene-art="GOLDEN_FIELD"] .field,
+      .screen[data-scene-art="LAVENDER_FIELD"] .field,
+      .screen[data-scene-art="BUTTERFLY_FIELD"] .field {
+        opacity: 1;
+      }
+
+      .screen[data-scene-style="NONE"] .sun,
+      .screen[data-scene-style="NONE"] .cloud,
+      .screen[data-scene-style="NONE"] .mountain,
+      .screen[data-scene-style="NONE"] .field {
+        display: none;
+      }
+
+      .screen[data-scene-style="NEON_GRID"]::before {
+        content: "";
+        position: absolute;
+        inset: 48% 0 0;
+        opacity: 0.45;
+        background:
+          linear-gradient(color-mix(in srgb, var(--accent), transparent 35%) 1px, transparent 1px),
+          linear-gradient(90deg, color-mix(in srgb, var(--secondary), transparent 25%) 1px, transparent 1px);
+        background-size: 100% 34px, 80px 100%;
+        transform: perspective(520px) rotateX(58deg);
+        transform-origin: top center;
+      }
+
+      .screen[data-scene-style="RAIN"]::after,
+      .screen[data-category="Rain"]::after,
+      .screen[data-category="Storm"]::after {
+        content: "";
+        position: absolute;
+        inset: -20% 0 0;
+        opacity: 0.35;
+        background: repeating-linear-gradient(105deg, transparent 0 18px, color-mix(in srgb, var(--accent), transparent 35%) 18px 20px, transparent 20px 42px);
+        animation: rainFall 1.8s linear infinite;
+      }
+
+      @keyframes rainFall {
+        to { transform: translateY(120px); }
+      }
+
+      .screen[data-scene-art="AURORA"]::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        opacity: 0.5;
+        background:
+          radial-gradient(ellipse at 35% 24%, color-mix(in srgb, var(--accent), transparent 15%), transparent 28%),
+          radial-gradient(ellipse at 70% 14%, color-mix(in srgb, var(--secondary), transparent 20%), transparent 30%);
+        filter: blur(14px);
+        animation: auroraMove 8s ease-in-out infinite alternate;
+      }
+
+      @keyframes auroraMove {
+        to { transform: translateX(4vw) translateY(2vh) scale(1.05); }
+      }
+    </style>
+  </head>
+  <body>
+    <section class="screen" id="screen">
+      <div class="stars" id="stars"></div>
+      <div class="sun"></div>
+      <div class="moon" id="moon"></div>
+      <div class="cloud" style="top: 13%; --speed: 48s"><span></span><i class="base"></i></div>
+      <div class="cloud" style="top: 24%; --speed: 65s; animation-delay: -24s; opacity: .25"><span></span><i class="base"></i></div>
+      <div class="mountain one"></div>
+      <div class="mountain two"></div>
+      <div class="mountain three"></div>
+      <div class="field"></div>
+      <div class="windmill left"><div class="tower"></div><div class="blades"><i class="blade"></i><i class="blade"></i><i class="blade"></i><i class="blade"></i></div><div class="hub"></div></div>
+      <div class="windmill right"><div class="tower"></div><div class="blades" style="animation-duration: 9.5s"><i class="blade"></i><i class="blade"></i><i class="blade"></i><i class="blade"></i></div><div class="hub"></div></div>
+
+      <div class="toolbar">
+        <button id="themeButton" type="button">Theme</button>
+        <select id="weatherSelect">
+          <option>Sunny</option>
+          <option>Cloudy</option>
+          <option>Rain</option>
+          <option>Night</option>
+          <option>Neon</option>
+        </select>
+      </div>
+
+      <div class="clock">
+        <div class="stack">
+          <div class="greeting" id="greeting">Good Morning</div>
+          <div class="time" id="time">--:--</div>
+          <div class="date" id="date">Tuesday - 9 June</div>
+          <div class="message" id="message">Good work compounds quietly.</div>
+        </div>
+      </div>
+      <div class="theme-name" id="themeName">Living Windmill Country</div>
+      <div class="aod-dim"></div>
+    </section>
+
+    <script>
+      const themes = [
+        {
+                "id": "himalayan_dawn",
+                "name": "Himalayan Dawn",
+                "mood": "Warm rose-gold dawn over snowy peaks",
+                "backgroundColor": "#F2BFA0",
+                "primaryTextColor": "#2A1810",
+                "secondaryTextColor": "#7A4A30",
+                "accentColor": "#C45A2E",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "LEFT",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Sunrise",
+                "sceneArt": "MOUNTAIN_SUNRISE"
+        },
+        {
+                "id": "golden_field_morning",
+                "name": "Golden Field Morning",
+                "mood": "Soft amber wheat under low sun",
+                "backgroundColor": "#ECD09A",
+                "primaryTextColor": "#2E1F0C",
+                "secondaryTextColor": "#7A5A2E",
+                "accentColor": "#B85A0E",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "LEFT",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Morning",
+                "sceneArt": "GOLDEN_FIELD"
+        },
+        {
+                "id": "peacock_garden_dawn",
+                "name": "Peacock Garden Dawn",
+                "mood": "Teal and gold dawn garden",
+                "backgroundColor": "#15282C",
+                "primaryTextColor": "#EDE0C2",
+                "secondaryTextColor": "#7AAEB2",
+                "accentColor": "#E0552A",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Sunrise",
+                "sceneArt": "PEACOCK_DAWN"
+        },
+        {
+                "id": "tropical_palm_sunrise",
+                "name": "Tropical Palm Sunrise",
+                "mood": "Coral coast palms at first light",
+                "backgroundColor": "#F4A684",
+                "primaryTextColor": "#2A1108",
+                "secondaryTextColor": "#7A3520",
+                "accentColor": "#C42E2E",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Sunrise",
+                "sceneArt": "TROPICAL_PALMS"
+        },
+        {
+                "id": "temple_sunrise",
+                "name": "Temple Sunrise",
+                "mood": "Stone temple silhouette in dawn haze",
+                "backgroundColor": "#EFD3AA",
+                "primaryTextColor": "#2A1408",
+                "secondaryTextColor": "#8A4A28",
+                "accentColor": "#C8541A",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Cultural",
+                "sceneArt": "TEMPLE_DAWN"
+        },
+        {
+                "id": "coastal_sunrise",
+                "name": "Coastal Sunrise",
+                "mood": "Pink horizon over calm sea",
+                "backgroundColor": "#EFA8B8",
+                "primaryTextColor": "#2A0E18",
+                "secondaryTextColor": "#7A3450",
+                "accentColor": "#9B2C6A",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Sunrise",
+                "sceneArt": "OCEAN_SUNRISE"
+        },
+        {
+                "id": "cloudy_mountain_pass",
+                "name": "Cloudy Mountain Pass",
+                "mood": "Soft clouds drifting over ridges",
+                "backgroundColor": "#DAE3EA",
+                "primaryTextColor": "#2A3640",
+                "secondaryTextColor": "#6E7E8A",
+                "accentColor": "#4A7090",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "CLOUDS",
+                "category": "Cloudy",
+                "sceneArt": "MOUNTAIN_DAY"
+        },
+        {
+                "id": "river_valley_breeze",
+                "name": "River Valley Breeze",
+                "mood": "Green valley with winding river",
+                "backgroundColor": "#DCE6D6",
+                "primaryTextColor": "#1F3326",
+                "secondaryTextColor": "#5A7464",
+                "accentColor": "#3A6E48",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "LEFT",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Daylight",
+                "sceneArt": "RIVER_VALLEY"
+        },
+        {
+                "id": "calm_lake_reflection",
+                "name": "Calm Lake Reflection",
+                "mood": "Still water mirroring sky",
+                "backgroundColor": "#D6E2E6",
+                "primaryTextColor": "#1F2E38",
+                "secondaryTextColor": "#5A7080",
+                "accentColor": "#3A7090",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Daylight",
+                "sceneArt": "CALM_LAKE"
+        },
+        {
+                "id": "cloudy_morning_white",
+                "name": "Cloudy Morning White",
+                "mood": "Soft overcast daylight",
+                "backgroundColor": "#E4E9EE",
+                "primaryTextColor": "#2A3440",
+                "secondaryTextColor": "#6E7E8E",
+                "accentColor": "#4A7AA0",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 92,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "CLOUDS",
+                "category": "Cloudy",
+                "sceneArt": "CLOUDY_MORNING"
+        },
+        {
+                "id": "ocean_breeze_coast",
+                "name": "Ocean Breeze Coast",
+                "mood": "Teal sea, light spray, salt air",
+                "backgroundColor": "#CFE0E2",
+                "primaryTextColor": "#0E2A2E",
+                "secondaryTextColor": "#4A7A7E",
+                "accentColor": "#0E6E80",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "LEFT",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Ocean",
+                "sceneArt": "OCEAN_BREEZE"
+        },
+        {
+                "id": "koi_pond_calm",
+                "name": "Koi Pond Calm",
+                "mood": "Ripples and koi in still water",
+                "backgroundColor": "#15282C",
+                "primaryTextColor": "#EDE0C2",
+                "secondaryTextColor": "#7AAEB2",
+                "accentColor": "#E0552A",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Wildlife",
+                "sceneArt": "KOI_POND"
+        },
+        {
+                "id": "crane_over_lake",
+                "name": "Crane Over Lake",
+                "mood": "White crane gliding at dusk",
+                "backgroundColor": "#DFD2BD",
+                "primaryTextColor": "#2A1F18",
+                "secondaryTextColor": "#786850",
+                "accentColor": "#9E4828",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Wildlife",
+                "sceneArt": "CRANE_LAKE"
+        },
+        {
+                "id": "tropical_lagoon",
+                "name": "Tropical Lagoon",
+                "mood": "Aqua water, soft palms",
+                "backgroundColor": "#CDE9E5",
+                "primaryTextColor": "#0E2A38",
+                "secondaryTextColor": "#3A7480",
+                "accentColor": "#E69A3A",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Ocean",
+                "sceneArt": "LAGOON_CALM"
+        },
+        {
+                "id": "misty_pine_forest",
+                "name": "Misty Pine Forest",
+                "mood": "Pine silhouettes in cool mist",
+                "backgroundColor": "#D2D9D3",
+                "primaryTextColor": "#1E2E26",
+                "secondaryTextColor": "#5A6E64",
+                "accentColor": "#3A5F46",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Forest",
+                "sceneArt": "MISTY_PINES"
+        },
+        {
+                "id": "deer_in_meadow",
+                "name": "Deer in Meadow",
+                "mood": "Single deer in golden meadow",
+                "backgroundColor": "#EDE0BF",
+                "primaryTextColor": "#2A1810",
+                "secondaryTextColor": "#7A5A38",
+                "accentColor": "#8A4A2A",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "LEFT",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Wildlife",
+                "sceneArt": "DEER_MEADOW"
+        },
+        {
+                "id": "snowy_alpine_blue",
+                "name": "Snowy Alpine Blue",
+                "mood": "Cool blue snow peaks at dawn",
+                "backgroundColor": "#D6E3EC",
+                "primaryTextColor": "#182838",
+                "secondaryTextColor": "#5A708E",
+                "accentColor": "#366CA0",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Mountain",
+                "sceneArt": "MOUNTAIN_SNOW"
+        },
+        {
+                "id": "bamboo_rain_garden",
+                "name": "Bamboo Rain Garden",
+                "mood": "Vertical bamboo with soft rain",
+                "backgroundColor": "#16221C",
+                "primaryTextColor": "#DDE6D2",
+                "secondaryTextColor": "#708870",
+                "accentColor": "#8AC080",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "RAIN",
+                "category": "Rain",
+                "sceneArt": "BAMBOO_RAIN"
+        },
+        {
+                "id": "elephant_river_crossing",
+                "name": "Elephant River Crossing",
+                "mood": "Elephant silhouette at river bend",
+                "backgroundColor": "#261C14",
+                "primaryTextColor": "#EBDDC4",
+                "secondaryTextColor": "#A88858",
+                "accentColor": "#DFA245",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Wildlife",
+                "sceneArt": "ELEPHANT_RIVER"
+        },
+        {
+                "id": "butterfly_field",
+                "name": "Butterfly Field",
+                "mood": "Wildflower meadow with butterflies",
+                "backgroundColor": "#ECE0E8",
+                "primaryTextColor": "#2A1828",
+                "secondaryTextColor": "#7A5A78",
+                "accentColor": "#B84884",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Wildlife",
+                "sceneArt": "BUTTERFLY_FIELD"
+        },
+        {
+                "id": "lavender_dusk",
+                "name": "Lavender Dusk",
+                "mood": "Lavender field at golden dusk",
+                "backgroundColor": "#2E2143",
+                "primaryTextColor": "#ECDCFA",
+                "secondaryTextColor": "#A892C2",
+                "accentColor": "#E6C46A",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Sunrise",
+                "sceneArt": "LAVENDER_FIELD"
+        },
+        {
+                "id": "firefly_meadow_night",
+                "name": "Firefly Meadow Night",
+                "mood": "Warm fireflies in dark grass",
+                "backgroundColor": "#08120A",
+                "primaryTextColor": "#E4DDB2",
+                "secondaryTextColor": "#6A7858",
+                "accentColor": "#E8C84A",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "STARS",
+                "category": "Night",
+                "sceneArt": "FIREFLY_MEADOW"
+        },
+        {
+                "id": "monsoon_greenery",
+                "name": "Monsoon Greenery",
+                "mood": "Monsoon rain on green hills",
+                "backgroundColor": "#0E1A14",
+                "primaryTextColor": "#C8E0CC",
+                "secondaryTextColor": "#5A8A6E",
+                "accentColor": "#8ECCA0",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "RAIN",
+                "category": "Rain",
+                "sceneArt": "MONSOON_GREEN"
+        },
+        {
+                "id": "rainy_window_blue",
+                "name": "Rainy Window Blue",
+                "mood": "Quiet blue rain on glass",
+                "backgroundColor": "#0B1622",
+                "primaryTextColor": "#B7D6FF",
+                "secondaryTextColor": "#5E84B5",
+                "accentColor": "#9CCBFF",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "RAIN",
+                "category": "Rain",
+                "sceneArt": "RAINY_WINDOW"
+        },
+        {
+                "id": "mountain_storm",
+                "name": "Mountain Storm",
+                "mood": "Dark sky over storm-lit ridges",
+                "backgroundColor": "#0A0E16",
+                "primaryTextColor": "#D6DEEA",
+                "secondaryTextColor": "#6A7890",
+                "accentColor": "#E8DC68",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "CLOUDS",
+                "category": "Storm",
+                "sceneArt": "MOUNTAIN_STORM"
+        },
+        {
+                "id": "thunder_coast",
+                "name": "Thunder Coast",
+                "mood": "Stormy coastline, lightning over sea",
+                "backgroundColor": "#08101A",
+                "primaryTextColor": "#CCDDEA",
+                "secondaryTextColor": "#5A7090",
+                "accentColor": "#E8DC74",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "CLOUDS",
+                "category": "Storm",
+                "sceneArt": "THUNDER_COAST"
+        },
+        {
+                "id": "moonlit_forest",
+                "name": "Moonlit Forest",
+                "mood": "Pines under cool moonlight",
+                "backgroundColor": "#0A1018",
+                "primaryTextColor": "#D4E0EC",
+                "secondaryTextColor": "#5A6E88",
+                "accentColor": "#B0C2E0",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "MOON_MOUNTAINS",
+                "category": "Night",
+                "sceneArt": "MOONLIT_FOREST"
+        },
+        {
+                "id": "sapphire_moon_bay",
+                "name": "Sapphire Moon Bay",
+                "mood": "Royal blue moon over bay",
+                "backgroundColor": "#060A20",
+                "primaryTextColor": "#BFD2FA",
+                "secondaryTextColor": "#5A6FB0",
+                "accentColor": "#E0DCF2",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "MOON_MOUNTAINS",
+                "category": "Night",
+                "sceneArt": "MOUNTAIN_MOON"
+        },
+        {
+                "id": "deep_space_stars",
+                "name": "Deep Space Stars",
+                "mood": "Drifting starfield",
+                "backgroundColor": "#04050C",
+                "primaryTextColor": "#D8E2FA",
+                "secondaryTextColor": "#6A78A8",
+                "accentColor": "#9EBEFA",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 98,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": false,
+                "animationLevel": 1,
+                "sceneStyle": "STARS",
+                "category": "Night",
+                "sceneArt": "DEEP_SPACE"
+        },
+        {
+                "id": "aurora_borealis",
+                "name": "Aurora Borealis",
+                "mood": "Green-violet polar lights",
+                "backgroundColor": "#04080C",
+                "primaryTextColor": "#A8F0D2",
+                "secondaryTextColor": "#7C7AE0",
+                "accentColor": "#5BE6BC",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "ABSTRACT",
+                "category": "Night",
+                "sceneArt": "AURORA"
+        },
+        {
+                "id": "neon_tokyo_night",
+                "name": "Neon Tokyo Night",
+                "mood": "Rainy neon alley, pink & cyan",
+                "backgroundColor": "#05000F",
+                "primaryTextColor": "#FF4DC0",
+                "secondaryTextColor": "#6FDEE6",
+                "accentColor": "#FFD250",
+                "typefaceStyle": "BOLD",
+                "useMonospace": false,
+                "clockSizeSp": 98,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "NEON_GRID",
+                "category": "Neon",
+                "sceneArt": "NEON_CITY"
+        },
+        {
+                "id": "cyberpunk_pink_grid",
+                "name": "Cyberpunk Pink Grid",
+                "mood": "80s synth grid, hot pink",
+                "backgroundColor": "#0A0118",
+                "primaryTextColor": "#FF3A92",
+                "secondaryTextColor": "#9A60E8",
+                "accentColor": "#1FD8E6",
+                "typefaceStyle": "BOLD",
+                "useMonospace": false,
+                "clockSizeSp": 100,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": false,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "NEON_GRID",
+                "category": "Neon",
+                "sceneArt": "VAPORWAVE"
+        },
+        {
+                "id": "city_lights",
+                "name": "City Lights",
+                "mood": "Warm window lights against skyline",
+                "backgroundColor": "#05080C",
+                "primaryTextColor": "#F4D58A",
+                "secondaryTextColor": "#8A7B58",
+                "accentColor": "#E89E48",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "LEFT",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Neon",
+                "sceneArt": "CITY_LIGHTS"
+        },
+        {
+                "id": "minimal_oled_black",
+                "name": "Minimal OLED Black",
+                "mood": "Pure black, single accent",
+                "backgroundColor": "#000000",
+                "primaryTextColor": "#F2F2F2",
+                "secondaryTextColor": "#6B6B6B",
+                "accentColor": "#FF3B30",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": true,
+                "clockSizeSp": 110,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": false,
+                "showWeatherDefault": false,
+                "animationLevel": 0,
+                "sceneStyle": "NONE",
+                "category": "Minimal",
+                "sceneArt": "MINIMAL_DARK"
+        },
+        {
+                "id": "calm_study_paper",
+                "name": "Calm Study Paper",
+                "mood": "Soft ivory desk light",
+                "backgroundColor": "#F4ECDA",
+                "primaryTextColor": "#2A2620",
+                "secondaryTextColor": "#7A6E58",
+                "accentColor": "#A87832",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 92,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 0,
+                "sceneStyle": "NONE",
+                "category": "Minimal",
+                "sceneArt": "MINIMAL_PAPER"
+        },
+        {
+                "id": "warm_library",
+                "name": "Warm Library",
+                "mood": "Soft sepia reading room",
+                "backgroundColor": "#ECE0C7",
+                "primaryTextColor": "#3A2A18",
+                "secondaryTextColor": "#8A6E4A",
+                "accentColor": "#A85A2A",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 92,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 0,
+                "sceneStyle": "NONE",
+                "category": "Minimal",
+                "sceneArt": "MINIMAL_LIBRARY"
+        },
+        {
+                "id": "flip_clock_classic",
+                "name": "Flip Clock Classic",
+                "mood": "Cream flip-card aesthetic",
+                "backgroundColor": "#E8DECC",
+                "primaryTextColor": "#181818",
+                "secondaryTextColor": "#6E6450",
+                "accentColor": "#A86E2A",
+                "typefaceStyle": "BOLD",
+                "useMonospace": true,
+                "clockSizeSp": 110,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": false,
+                "showWeatherDefault": true,
+                "animationLevel": 0,
+                "sceneStyle": "NONE",
+                "category": "Minimal",
+                "sceneArt": "MINIMAL_FLIP"
+        },
+        {
+                "id": "golden_temple_dawn",
+                "name": "Golden Temple Dawn",
+                "mood": "Gold reflections at dawn",
+                "backgroundColor": "#1A0E04",
+                "primaryTextColor": "#FFD27A",
+                "secondaryTextColor": "#B07A2A",
+                "accentColor": "#FFE5A0",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Cultural",
+                "sceneArt": "TEMPLE_DAWN"
+        },
+        {
+                "id": "himalayan_sunrise",
+                "name": "Himalayan Sunrise",
+                "mood": "Saffron sky over white peaks",
+                "backgroundColor": "#EFD3AA",
+                "primaryTextColor": "#2A1408",
+                "secondaryTextColor": "#8A4A28",
+                "accentColor": "#C8541A",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Cultural",
+                "sceneArt": "MOUNTAIN_SUNRISE"
+        },
+        {
+                "id": "festival_color_pop",
+                "name": "Festival Color Pop",
+                "mood": "Holi powder bursts on indigo",
+                "backgroundColor": "#0E0220",
+                "primaryTextColor": "#FFD050",
+                "secondaryTextColor": "#E66AA8",
+                "accentColor": "#4DE6B0",
+                "typefaceStyle": "BOLD",
+                "useMonospace": false,
+                "clockSizeSp": 100,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "ABSTRACT",
+                "category": "Cultural",
+                "sceneArt": "FESTIVAL"
+        },
+        {
+                "id": "desert_dusk",
+                "name": "Desert Dusk",
+                "mood": "Cactus silhouettes on warm dunes",
+                "backgroundColor": "#321C12",
+                "primaryTextColor": "#F2D29A",
+                "secondaryTextColor": "#B07A4A",
+                "accentColor": "#E89C48",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "LEFT",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Sunrise",
+                "sceneArt": "DESERT_DUSK"
+        },
+        {
+                "id": "soft_overcast_morning",
+                "name": "Soft Overcast Morning",
+                "mood": "Pale sky, hushed daylight",
+                "backgroundColor": "#E4E9EE",
+                "primaryTextColor": "#2A3440",
+                "secondaryTextColor": "#6E7E8E",
+                "accentColor": "#4A7AA0",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 92,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "CLOUDS",
+                "category": "Cloudy",
+                "sceneArt": "OVERCAST"
+        },
+        {
+                "id": "living_sky_day",
+                "name": "Living Sky",
+                "mood": "Sun arcs across the sky and retints all day",
+                "backgroundColor": "#9CD8FF",
+                "primaryTextColor": "#0A1A2A",
+                "secondaryTextColor": "#3A5A78",
+                "accentColor": "#E68A28",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "LEFT",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Daylight",
+                "sceneArt": "LIVING_SKY"
+        },
+        {
+                "id": "living_forest_dawn",
+                "name": "Living Forest",
+                "mood": "Bird flocks pass; a small bird perches",
+                "backgroundColor": "#182820",
+                "primaryTextColor": "#ECE0C2",
+                "secondaryTextColor": "#88A088",
+                "accentColor": "#E0A040",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "ABSTRACT",
+                "category": "Forest",
+                "sceneArt": "LIVING_FOREST"
+        },
+        {
+                "id": "living_deer_pond",
+                "name": "Deer at the Pond",
+                "mood": "A deer drinks at the pond, then walks on",
+                "backgroundColor": "#1E2E38",
+                "primaryTextColor": "#ECE0C2",
+                "secondaryTextColor": "#8AA4B0",
+                "accentColor": "#E2A642",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "ABSTRACT",
+                "category": "Wildlife",
+                "sceneArt": "LIVING_POND"
+        },
+        {
+                "id": "spring_cherry_bloom",
+                "name": "Spring Cherry Bloom",
+                "mood": "Pink petals drifting on soft green",
+                "backgroundColor": "#FBE3EB",
+                "primaryTextColor": "#36152A",
+                "secondaryTextColor": "#8A4A6A",
+                "accentColor": "#DB4F84",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "ABSTRACT",
+                "category": "Seasonal",
+                "sceneArt": "BUTTERFLY_FIELD"
+        },
+        {
+                "id": "summer_tropical_day",
+                "name": "Summer Tropical Day",
+                "mood": "Bright coast palms under hot sky",
+                "backgroundColor": "#82CFE4",
+                "primaryTextColor": "#0A2A3A",
+                "secondaryTextColor": "#1F5A78",
+                "accentColor": "#E66A24",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "LEFT",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Seasonal",
+                "sceneArt": "TROPICAL_PALMS"
+        },
+        {
+                "id": "monsoon_rain_day",
+                "name": "Monsoon Rain Day",
+                "mood": "Wet greens and heavy clouds",
+                "backgroundColor": "#0E1A14",
+                "primaryTextColor": "#C8E0CC",
+                "secondaryTextColor": "#5A8A6E",
+                "accentColor": "#8ECCA0",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 96,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "RAIN",
+                "category": "Seasonal",
+                "sceneArt": "MONSOON_GREEN"
+        },
+        {
+                "id": "autumn_amber_field",
+                "name": "Autumn Amber Field",
+                "mood": "Warm amber wheat at low sun",
+                "backgroundColor": "#EFCB94",
+                "primaryTextColor": "#2E160A",
+                "secondaryTextColor": "#8A4A20",
+                "accentColor": "#BC4818",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "LEFT",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Seasonal",
+                "sceneArt": "GOLDEN_FIELD"
+        },
+        {
+                "id": "winter_snow_peaks",
+                "name": "Winter Snow Peaks",
+                "mood": "Cool blue snow, crisp morning",
+                "backgroundColor": "#D8E6EE",
+                "primaryTextColor": "#0E1E2C",
+                "secondaryTextColor": "#4A6E88",
+                "accentColor": "#2A6CA0",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 1,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Seasonal",
+                "sceneArt": "MOUNTAIN_SNOW"
+        },
+        {
+                "id": "diwali_festival_night",
+                "name": "Diwali Festival Night",
+                "mood": "Warm lamps and color bursts on indigo",
+                "backgroundColor": "#0A0218",
+                "primaryTextColor": "#FFD262",
+                "secondaryTextColor": "#E66AA8",
+                "accentColor": "#4DE6B0",
+                "typefaceStyle": "BOLD",
+                "useMonospace": false,
+                "clockSizeSp": 98,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "ABSTRACT",
+                "category": "Seasonal",
+                "sceneArt": "FESTIVAL"
+        },
+        {
+                "id": "dutch_windmill_day",
+                "name": "Dutch Windmill Day",
+                "mood": "Classic windmills turning in summer sky",
+                "backgroundColor": "#CFE3EE",
+                "primaryTextColor": "#1A2A3A",
+                "secondaryTextColor": "#5A7A8E",
+                "accentColor": "#6FB4D8",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "LEFT",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "CLOUDS",
+                "category": "Daylight",
+                "sceneArt": "WINDMILL_FIELD"
+        },
+        {
+                "id": "amber_windmill_sunset",
+                "name": "Amber Windmill Sunset",
+                "mood": "Warm sails against an amber sky",
+                "backgroundColor": "#F2CC94",
+                "primaryTextColor": "#2A1408",
+                "secondaryTextColor": "#8A4828",
+                "accentColor": "#D26A24",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "SUN_MOUNTAINS",
+                "category": "Sunrise",
+                "sceneArt": "WINDMILL_FIELD"
+        },
+        {
+                "id": "living_windmill_country",
+                "name": "Living Windmill Country",
+                "mood": "Windmills spinning, clouds drifting by",
+                "backgroundColor": "#BFDDE8",
+                "primaryTextColor": "#1A2A36",
+                "secondaryTextColor": "#4A6A82",
+                "accentColor": "#80C0DE",
+                "typefaceStyle": "NORMAL",
+                "useMonospace": false,
+                "clockSizeSp": 94,
+                "defaultLayout": "CENTER",
+                "showDateDefault": true,
+                "showQuoteDefault": true,
+                "showWeatherDefault": true,
+                "animationLevel": 2,
+                "sceneStyle": "CLOUDS",
+                "category": "Seasonal",
+                "sceneArt": "LIVING_WINDMILL"
+        }
+];
+      const messages = [
+        "Good work compounds quietly.",
+        "Stay gentle. Stay steady.",
+        "Make the next minute beautiful.",
+        "Small progress still counts.",
+        "Peace over hurry."
+      ];
+      let themeIndex = Math.max(0, themes.findIndex((theme) => theme.id === "living_windmill_country"));
+
+      const root = document.body;
+      const screen = document.getElementById("screen");
+      const timeEl = document.getElementById("time");
+      const dateEl = document.getElementById("date");
+      const greetingEl = document.getElementById("greeting");
+      const messageEl = document.getElementById("message");
+      const themeNameEl = document.getElementById("themeName");
+      const weatherSelect = document.getElementById("weatherSelect");
+
+      function applyTheme() {
+        const theme = themes[themeIndex % themes.length];
+        document.body.style.setProperty("--bg", theme.backgroundColor);
+        document.body.style.setProperty("--primary", theme.primaryTextColor);
+        document.body.style.setProperty("--secondary", theme.secondaryTextColor);
+        document.body.style.setProperty("--accent", theme.accentColor);
+        screen.dataset.sceneArt = theme.sceneArt;
+        screen.dataset.sceneStyle = theme.sceneStyle;
+        screen.dataset.category = theme.category;
+        screen.dataset.layout = theme.defaultLayout;
+        themeNameEl.textContent = theme.name;
+      }
+
+      function pickTheme(predicate) {
+        const next = themes.findIndex(predicate);
+        if (next >= 0) themeIndex = next;
+      }
+
+      function updateClock() {
+        const now = new Date();
+        const h = now.getHours();
+        const m = String(now.getMinutes()).padStart(2, "0");
+        const s = String(now.getSeconds()).padStart(2, "0");
+        const hour12 = h % 12 || 12;
+        timeEl.textContent = `${String(hour12).padStart(2, "0")}:${m}:${s} ${h >= 12 ? "PM" : "AM"}`;
+        dateEl.textContent = now.toLocaleDateString(undefined, {
+          weekday: "long",
+          day: "numeric",
+          month: "long"
+        }).toUpperCase();
+        greetingEl.textContent = h < 12 ? "Good Morning" : h < 17 ? "Good Afternoon" : h < 22 ? "Good Evening" : "Good Night";
+        messageEl.textContent = messages[now.getDate() % messages.length];
+        root.classList.toggle("night", h >= 19 || h < 6 || weatherSelect.value === "Night");
+      }
+
+      function buildStars() {
+        const stars = document.getElementById("stars");
+        for (let i = 0; i < 58; i += 1) {
+          const dot = document.createElement("i");
+          dot.className = "star";
+          dot.style.left = `${(i * 37) % 100}%`;
+          dot.style.top = `${4 + ((i * 53) % 56)}%`;
+          dot.style.animationDelay = `${(i % 9) * -0.35}s`;
+          stars.appendChild(dot);
+        }
+      }
+
+      document.getElementById("themeButton").addEventListener("click", () => {
+        themeIndex = (themeIndex + 1) % themes.length;
+        applyTheme();
+      });
+      weatherSelect.addEventListener("change", () => {
+        if (weatherSelect.value === "Sunny") pickTheme((theme) => theme.category === "Sunrise" || theme.category === "Daylight");
+        if (weatherSelect.value === "Cloudy") pickTheme((theme) => theme.category === "Cloudy" || theme.sceneStyle === "CLOUDS");
+        if (weatherSelect.value === "Neon") pickTheme((theme) => theme.category === "Neon");
+        if (weatherSelect.value === "Night") pickTheme((theme) => theme.category === "Night");
+        if (weatherSelect.value === "Rain") pickTheme((theme) => theme.category === "Rain" || theme.sceneStyle === "RAIN");
+        applyTheme();
+        updateClock();
+      });
+
+      buildStars();
+      applyTheme();
+      updateClock();
+      setInterval(updateClock, 1000);
+      setInterval(() => {
+        themeIndex = (themeIndex + 1) % themes.length;
+        applyTheme();
+      }, 60 * 60 * 1000);
+    </script>
+  </body>
+</html>
