@@ -199,12 +199,12 @@ export function TreeField({ spots, season, shadows = true }: Props) {
     [leafMap, frondMap].forEach(t => t.dispose()); Object.values(mats).forEach(m => m.dispose());
     Object.values(geo).flat().forEach(g => g.all.dispose());
   }, [assets]);
-  // Spatial chunks (240 m) so frustum culling and the shadow pass can skip far forest.
+  // One batch per tree shape. Trees out of view are skipped one by one in TreeGroup, so there is no need to split the island.
   const groups = useMemo(() => {
     const out = new Map<string, { kind: TreeKind; variant: number; items: TreeSpot[] }>();
     spots.forEach((sp, i) => {
       const n = assets.geo[sp.kind].length, variant = sp.kind === "pine" ? 0 : i % n;
-      const key = `${sp.kind}${variant}:${Math.floor((sp.x + 300) / 240)}:${Math.floor((sp.z + 300) / 240)}`;
+      const key = `${sp.kind}${variant}`;
       const g = out.get(key) ?? { kind: sp.kind, variant, items: [] }; g.items.push(sp); out.set(key, g);
     });
     return [...out.entries()].map(([key, g]) => ({ key, ...g }));
@@ -216,31 +216,33 @@ function TreeGroup({ kind, variant, items, assets, season, shadows }: { kind: Tr
   const leaves = useRef<InstancedMesh>(null);
   const geo = assets.geo[kind][variant], mat = assets.mats[kind];
   const phone = useMemo(isPhone, []);
+  // Trees this close can cast a shadow into view (see `shadowSize` in lighting.tsx). Small shrubs need less.
+  const shadowReach = !shadows ? 0 : phone ? 22 : 75;
   // Every tree's matrix and colour, so the ones worth drawing can be moved to the front of the buffers.
   const all = useRef<{ matrix: Float32Array; colour: Float32Array } | null>(null);
   const pass = useMemo(() => ({ cone: createCone(), wait: 0, view: items.length, shadow: items.length }), [items]);
   useFrame(({ camera }, dt) => {
     const l = leaves.current, saved = all.current;
-    if (!phone || !l || !saved || !l.instanceColor || (pass.wait -= dt) > 0) return;
-    pass.wait = .12; pass.cone.aim(camera);
+    if (!l || !saved || !l.instanceColor || (pass.wait -= dt) > 0) return;
+    pass.wait = phone ? .12 : .05; pass.cone.aim(camera);
     let n = 0;
     const put = (i: number) => {
       l.instanceMatrix.array.set(saved.matrix.subarray(i * 16, i * 16 + 16), n * 16);
       l.instanceColor!.array.set(saved.colour.subarray(i * 3, i * 3 + 3), n * 3); n++;
     };
-    const close = (t: TreeSpot) => pass.cone.distance(t.x, t.z) < 22;
+    const close = (t: TreeSpot) => pass.cone.distance(t.x, t.z) < shadowReach;
     items.forEach((t, i) => { if (close(t)) put(i); });
     pass.shadow = n;
     items.forEach((t, i) => { if (!close(t) && pass.cone.sees(t.x, t.z, 5 * t.s)) put(i); });
-    pass.view = l.count = n;
+    pass.view = l.count = n; l.visible = n > 0;
     l.instanceMatrix.needsUpdate = true; l.instanceColor.needsUpdate = true;
   });
   useLayoutEffect(() => {
-    const l = leaves.current; if (!l || !phone) return;
+    const l = leaves.current; if (!l) return;
     // Only the nearest trees reach the shadow map.
     l.onBeforeShadow = () => { l.count = pass.shadow; };
     l.onAfterShadow = () => { l.count = pass.view; };
-  }, [phone, pass]);
+  }, [pass]);
   useLayoutEffect(() => {
     const dummy = new Object3D(), col = new Color(), l = leaves.current; if (!l) return;
     const r = rng(items.length * 7 + variant);

@@ -1,5 +1,6 @@
 "use client";
 
+import { Batch } from "./batch";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo } from "react";
 import {
@@ -108,7 +109,7 @@ function Column({ from, to, radius }: { from: number; to: number; radius: number
     [radius * 1.5, 0], [radius * 1.5, h * 0.06], [radius, h * 0.14], [radius * 0.85, h * 0.5],
     [radius, h * 0.86], [radius * 1.35, h * 0.95], [radius * 1.35, h],
   ]), [h, radius]);
-  return <mesh geometry={geometry} position-y={from} castShadow><meshStandardMaterial color={STONE} roughness={0.7} /></mesh>;
+  return <mesh geometry={geometry} position-y={from} castShadow receiveShadow><meshStandardMaterial color={STONE} roughness={0.75} side={DoubleSide} /></mesh>;
 }
 
 /** Thin sheet of water spilling from a bowl lip, scrolling downward. */
@@ -116,7 +117,7 @@ function Curtain({ top, bottom, radius, flare, texture }: { top: number; bottom:
   return (
     <mesh position-y={(top + bottom) / 2}>
       <cylinderGeometry args={[radius, radius + flare, top - bottom, 48, 1, true]} />
-      <meshStandardMaterial color="#d7f1fa" map={texture} alphaMap={texture} transparent opacity={0.7} depthWrite={false} side={DoubleSide} roughness={0.05} />
+      <meshStandardMaterial color="#d7f1fa" map={texture} alphaMap={texture} transparent opacity={0.7} depthWrite={false} side={DoubleSide} forceSinglePass roughness={0.05} />
     </mesh>
   );
 }
@@ -173,23 +174,24 @@ export function Fountain() {
 
   return (
     <group position={[PLAZA.x, 0, PLAZA.z]}>
-      {/* Outer pool: low wall, carved rim, step. */}
-      <mesh position-y={0.12} receiveShadow><cylinderGeometry args={[7.4, 7.6, 0.24, 64]} /><meshStandardMaterial color={STONE_DARK} roughness={0.9} /></mesh>
-      <mesh position-y={0.5} castShadow receiveShadow><cylinderGeometry args={[6.5, 6.7, 0.8, 64, 1, true]} /><meshStandardMaterial color={STONE} roughness={0.8} side={DoubleSide} /></mesh>
-      <mesh position-y={0.92} rotation-x={Math.PI / 2} castShadow><torusGeometry args={[6.45, 0.3, 12, 72]} /><meshStandardMaterial color={STONE} roughness={0.7} /></mesh>
-      <mesh position-y={0.3} rotation-x={-Math.PI / 2}><circleGeometry args={[6.4, 64]} /><meshStandardMaterial color="#2f6f80" roughness={1} /></mesh>
+      {/* Pool wall, carved rim, step and three tiers: the same stone settings throughout, so they draw as one mesh. */}
+      <Batch>
+        <mesh position-y={0.12} castShadow receiveShadow><cylinderGeometry args={[7.4, 7.6, 0.24, 64]} /><meshStandardMaterial color={STONE_DARK} roughness={0.75} side={DoubleSide} /></mesh>
+        <mesh position-y={0.5} castShadow receiveShadow><cylinderGeometry args={[6.5, 6.7, 0.8, 64, 1, true]} /><meshStandardMaterial color={STONE} roughness={0.75} side={DoubleSide} /></mesh>
+        <mesh position-y={0.92} rotation-x={Math.PI / 2} castShadow receiveShadow><torusGeometry args={[6.45, 0.3, 12, 72]} /><meshStandardMaterial color={STONE} roughness={0.75} side={DoubleSide} /></mesh>
+        <mesh position-y={0.3} rotation-x={-Math.PI / 2} castShadow receiveShadow><circleGeometry args={[6.4, 64]} /><meshStandardMaterial color="#2f6f80" roughness={0.75} side={DoubleSide} /></mesh>
+        <Column from={0.3} to={2.25} radius={0.55} />
+        <Bowl y={2.4} radius={3.1} />
+        <Column from={2.5} to={3.85} radius={0.32} />
+        <Bowl y={4.0} radius={1.7} />
+        <Column from={4.1} to={4.85} radius={0.18} />
+        <mesh position-y={5.0} castShadow receiveShadow><sphereGeometry args={[0.28, 20, 14]} /><meshStandardMaterial color={STONE} roughness={0.75} side={DoubleSide} /></mesh>
+      </Batch>
       <WaterDisc y={POOL_Y} radius={6.3} texture={ripples} />
-      {/* Tiers. */}
-      <Column from={0.3} to={2.25} radius={0.55} />
-      <Bowl y={2.4} radius={3.1} />
       <WaterDisc y={2.5} radius={2.9} texture={ripples} />
       <Curtain top={2.5} bottom={POOL_Y} radius={3.18} flare={0.35} texture={streaks} />
-      <Column from={2.5} to={3.85} radius={0.32} />
-      <Bowl y={4.0} radius={1.7} />
       <WaterDisc y={4.08} radius={1.55} texture={ripples} />
       <Curtain top={4.08} bottom={2.52} radius={1.78} flare={0.25} texture={streaks} />
-      <Column from={4.1} to={4.85} radius={0.18} />
-      <mesh position-y={5.0} castShadow><sphereGeometry args={[0.28, 20, 14]} /><meshStandardMaterial color={STONE} roughness={0.6} /></mesh>
       {/* Water in motion. */}
       <Droplets jets={jets.centre} perJet={26} life={1.35} size={0.16} opacity={0.75} />
       <Droplets jets={jets.rim} perJet={22} life={0.8} size={0.12} opacity={0.7} />

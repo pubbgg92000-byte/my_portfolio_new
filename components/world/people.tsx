@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { Suspense, useMemo, useRef } from "react";
 import type { Group } from "three";
 import { Human, type HumanControl, newControl } from "./people-human";
+import { Batch } from "./batch";
 import { type Agent, BENCHES, corridorsFor, createCrowd, type Hazard, stepCrowd } from "./people-crowd";
 import { framedStop, TOUR } from "./tour";
 import { isPhone } from "./quality";
@@ -48,15 +49,15 @@ function Visitor({ agent }: { agent: Agent }) {
 
 /** Park benches the visitors sit on. */
 function Benches() {
-  return <>
+  return <Batch>
     {BENCHES.map((b, i) => (
       <group key={i} position={[b.x, 0, b.z]} rotation-y={b.facing}>
         <mesh position={[0, .45, 0]} castShadow><boxGeometry args={[1.7, .07, .5]} /><meshStandardMaterial color="#8a5a35" roughness={.7} /></mesh>
-        <mesh position={[0, .78, -.24]} rotation-x={-.12}><boxGeometry args={[1.7, .38, .05]} /><meshStandardMaterial color="#8a5a35" roughness={.7} /></mesh>
-        {[-.75, .75].map((x) => <mesh key={x} position={[x, .22, 0]}><boxGeometry args={[.07, .44, .46]} /><meshStandardMaterial color="#2c3238" metalness={.6} roughness={.4} /></mesh>)}
+        <mesh position={[0, .78, -.24]} rotation-x={-.12} castShadow><boxGeometry args={[1.7, .38, .05]} /><meshStandardMaterial color="#8a5a35" roughness={.7} /></mesh>
+        {[-.75, .75].map((x) => <mesh key={x} position={[x, .22, 0]} castShadow><boxGeometry args={[.07, .44, .46]} /><meshStandardMaterial color="#2c3238" roughness={.7} /></mesh>)}
       </group>
     ))}
-  </>;
+  </Batch>;
 }
 
 /** Realistic human visitors strolling, chatting, looking at exhibits and sitting. They greet the player and step aside. */

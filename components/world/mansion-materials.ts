@@ -143,7 +143,7 @@ export function getMansionMaterials(): MansionMaterials {
     mirror: makeMirror(),
     lamp: new MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
     card: new MeshBasicMaterial({ map: card, vertexColors: true, toneMapped: false }),
-    glass: new MeshBasicMaterial({ color: "#b9dccf", transparent: true, opacity: 0.16, depthWrite: false, side: DoubleSide }),
+    glass: new MeshBasicMaterial({ color: "#b9dccf", transparent: true, opacity: 0.16, depthWrite: false, side: DoubleSide, forceSinglePass: true }),
     glow: new MeshBasicMaterial({ map: glow, vertexColors: true, transparent: true, opacity: 0.12, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
   };
   return cache;

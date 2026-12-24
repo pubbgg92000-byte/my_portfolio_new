@@ -2,10 +2,11 @@
 // Brand-free: side profiles extruded across the width, with separate wheels so they spin and steer.
 import { useEffect, useRef } from "react";
 import {
-  Box3, BoxGeometry, BufferGeometry, Color, type Mesh, type Object3D, Vector3, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute,
+  BatchedMesh, Box3, BoxGeometry, BufferGeometry, Color, type Material, type Mesh, type Object3D, Vector3, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute,
   MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Shape, SphereGeometry, Vector2,
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { painted } from "./env-geom";
 
 export type BodyType = "sedan" | "hatch" | "suv" | "van" | "coupe";
 export type BodySpec = {
@@ -95,11 +96,12 @@ export function buildCar(type: BodyType): CarGeometry {
   const glass = solid(chaikin(cab, 1), s.width - 0.1, 0.03, { from: s.belt - 0.05, to: s.roof, amount: 0.2 });
   const body = mergeGeometries([bodyShell, roofGeo], false)!;
   const box = (w: number, hgt: number, d: number, x: number, y: number, z: number) => new BoxGeometry(w, hgt, d).translate(x, y, z);
-  const trim = mergeGeometries([
+  // Same vertex layout as the wheels, so both can share a batch.
+  const trim = painted(mergeGeometries([
     box(s.width - 0.18, 0.12, 0.2, 0, floor + 0.12, h - 0.06), box(s.width - 0.18, 0.12, 0.2, 0, floor + 0.12, -h + 0.06),
     box(s.width * 0.55, 0.1, 0.05, 0, s.nose - 0.04, h + 0.01),
     box(0.05, 0.1, s.wheelbase + 0.4, s.width / 2 - 0.02, floor + 0.1, 0), box(0.05, 0.1, s.wheelbase + 0.4, -s.width / 2 + 0.02, floor + 0.1, 0),
-  ].map((g) => { g.deleteAttribute("uv"); return g; }), false)!;
+  ].map((g) => { g.deleteAttribute("uv"); return g; }), false)!.toNonIndexed(), "#111214");
   const lamp = (w: number, y: number, z: number, inset: number) => mergeGeometries([-1, 1].map((k) => { const g = box(w, 0.1, 0.06, k * (s.width / 2 - inset), y, z); g.deleteAttribute("uv"); g.deleteAttribute("normal"); return g; }), false)!;
   return { spec: s, body, glass, trim, head: lamp(0.34, s.nose + 0.08, h - 0.03, 0.3), tail: lamp(0.4, s.trunk - 0.2, -h + 0.04, 0.28) };
 }
@@ -127,14 +129,22 @@ export function buildWheel(radius: number, width = 0.22, round = 22): BufferGeom
   return mergeGeometries(parts, false)!;
 }
 
+/** Different shapes that share a material, drawn in one call. `copies` instances of each shape: ids[shape][copy]. */
+export function batchShapes(shapes: BufferGeometry[], material: Material, copies: number[], shadow = false) {
+  const vertices = shapes.reduce((n, g) => n + g.attributes.position.count, 0), indices = shapes.reduce((n, g) => n + (g.index?.count ?? 0), 0);
+  const mesh = new BatchedMesh(Math.max(1, copies.reduce((a, b) => a + b, 0)), vertices, indices, material);
+  const ids = shapes.map((g, i) => { const shape = mesh.addGeometry(g); return Array.from({ length: copies[i] }, () => mesh.addInstance(shape)); });
+  // Moving instances: the shapes are culled one by one, never as a whole.
+  mesh.frustumCulled = false; mesh.sortObjects = false; mesh.castShadow = shadow;
+  return { mesh, ids };
+}
+
 export function carMaterials() {
   return {
     paint: new MeshPhysicalMaterial({ color: "#ffffff", metalness: 0.45, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3 }),
     glass: new MeshPhysicalMaterial({ color: "#0b1117", metalness: 0.55, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.2 }),
-    trim: new MeshStandardMaterial({ color: "#111214", roughness: 0.65, metalness: 0.1 }),
     wheel: new MeshStandardMaterial({ color: "#ffffff", vertexColors: true, roughness: 0.78, metalness: 0.35 }),
-    head: new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }),
-    tail: new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }),
+    lamps: new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }),
   };
 }
 
@@ -144,7 +154,7 @@ export const PAINTS = ["#e9e7e2", "#1a1c20", "#8d9399", "#2b4560", "#6a2128", "#
 // ---- Boats ----------------------------------------------------------------------------------
 
 export type BoatKind = "sail" | "yacht" | "fisher";
-export type BoatGeometry = { hull: BufferGeometry; deck: BufferGeometry; cabin: BufferGeometry; sail: BufferGeometry | null; mast: BufferGeometry | null; length: number; beam: number };
+export type BoatGeometry = { boat: BufferGeometry; length: number };
 
 function hullShape(length: number, beam: number): Shape {
   const h = length / 2, b = beam / 2;
@@ -187,16 +197,12 @@ export function buildBoat(kind: BoatKind): BoatGeometry {
     g.computeVertexNormals();
     sail = g;
   }
-  return { hull, deck, cabin, sail, mast, length, beam };
+  const parts: [BufferGeometry | null, string][] = [[hull, "#f1f1ee"], [deck, "#b79a73"], [cabin, "#e6e8ea"], [mast, "#c9ccd1"], [sail, "#f4f0e6"]];
+  const boat = mergeGeometries(parts.flatMap(([g, colour]) => g ? [painted(flat(g), colour)] : []), false)!;
+  return { boat, length };
 }
 
-export const boatMaterials = () => ({
-  hull: new MeshStandardMaterial({ color: "#f1f1ee", roughness: 0.35, metalness: 0.05 }),
-  deck: new MeshStandardMaterial({ color: "#b79a73", roughness: 0.8 }),
-  cabin: new MeshPhysicalMaterial({ color: "#e6e8ea", roughness: 0.3, metalness: 0.1, clearcoat: 0.6 }),
-  sail: new MeshStandardMaterial({ color: "#f4f0e6", roughness: 0.9, side: DoubleSide }),
-  mast: new MeshStandardMaterial({ color: "#c9ccd1", roughness: 0.4, metalness: 0.6 }),
-});
+export const boatMaterial = () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: DoubleSide });
 
 // ---- Helicopter -------------------------------------------------------------------------------
 
@@ -216,7 +222,8 @@ export function buildHelicopter() {
     new CylinderGeometry(0.04, 0.04, 0.8, 6).translate(k * 0.95, 0.5, -0.6),
   ]).map(flat), false)!;
   const blades = (r: number, count: number, w: number) => mergeGeometries(Array.from({ length: count }, (_, i) => flat(new BoxGeometry(r, 0.025, w).translate(r / 2, 0, 0).rotateY((i / count) * Math.PI * 2))), false)!;
-  return { body, glass, skids, rotor: blades(5.2, 4, 0.28), tailRotor: blades(0.9, 2, 0.12).rotateZ(Math.PI / 2) };
+  const hull = mergeGeometries([painted(body, "#c7ccd1"), painted(glass, "#0b1117"), painted(skids, "#1b1d20")], false)!;
+  return { hull, rotor: blades(5.2, 4, 0.28), tailRotor: blades(0.9, 2, 0.12).rotateZ(Math.PI / 2) };
 }
 
 // ---- Detailed GLB cars (split in Blender: wheels are separate nodes with their origin at the hub) ----

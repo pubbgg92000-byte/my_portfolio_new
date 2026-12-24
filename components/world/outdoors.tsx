@@ -2,12 +2,13 @@
 /**
  * Everything outside the mansion goes in here. From outside, objects fully behind the house are skipped. Inside, only what can be seen through an
  * open outside door is drawn: rays to the doorway are tested against the walls, then each object is compared
- * with the angle the doorway covers. Hidden meshes lose their layer, so components keep control of `visible`.
+ * with the angle the doorway covers. Specks and characters behind the camera are always skipped. Hidden meshes lose their layer, so components keep control of `visible`.
  */
 import { useFrame } from "@react-three/fiber";
 import { useRef, type ReactNode } from "react";
-import { Sphere, type Group, type InstancedMesh, type Mesh, type Object3D } from "three";
+import { Sphere, type Group, type InstancedMesh, type Mesh, type Object3D, type SkinnedMesh } from "three";
 import { DOORS, WALLS, roomAt } from "./mansion-derive";
+import { createCone } from "./view-cone";
 
 type Gap = { angle: number; half: number };
 type Hole = { rooms: (string | null)[]; floor: number; axis: "x" | "z"; line: number; c: number; w: number };
@@ -84,9 +85,10 @@ function entry(x: number, z: number, tx: number, tz: number) {
 }
 
 function seen(mesh: Mesh, gaps: Gap[], house: Gap | null, x: number, y: number, z: number) {
+  const many = isMany(mesh);
   // Moving fleets opt out of culling because their stored bounds go stale.
-  if ((mesh as InstancedMesh).isInstancedMesh && !mesh.frustumCulled) return true;
-  const own = (mesh as InstancedMesh).isInstancedMesh ? (mesh as InstancedMesh).boundingSphere : mesh.geometry.boundingSphere;
+  if (many && !mesh.frustumCulled) return true;
+  const own = many ? (mesh as InstancedMesh).boundingSphere : mesh.geometry.boundingSphere;
   if (!own) { if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); return true; }
   sphere.copy(own).applyMatrix4(mesh.matrixWorld);
   // Skinned and swaying meshes move past their resting bounds.
@@ -101,10 +103,30 @@ function seen(mesh: Mesh, gaps: Gap[], house: Gap | null, x: number, y: number, 
   return t === null || y + ((cy + r - y) / (d - r)) * t * d > HOUSE.top;
 }
 
+const isMany = (mesh: Mesh) => "isInstancedMesh" in mesh || "isBatchedMesh" in mesh;
+/** Objects whose radius covers less than this fraction of their distance are only a few pixels tall. */
+const SPECK = 0.008;
+/** False for things that cannot matter to the picture: specks, and characters behind the camera (three.js cannot cull those itself). */
+function counts(mesh: Mesh, cone: ReturnType<typeof createCone>, y: number) {
+  if (isMany(mesh)) return true;
+  const drawn = mesh.layers.isEnabled(0), least = SPECK * (drawn ? 1 : 1.2);
+  const bone = (mesh as SkinnedMesh).skeleton?.bones[0];
+  if (bone) {
+    const e = bone.matrixWorld.elements;
+    return cone.sees(e[12], e[14], 4) && 0.9 > least * cone.distance(e[12], e[14]);
+  }
+  // Points, sky and other things that manage their own bounds.
+  if (!mesh.isMesh || !mesh.frustumCulled) return true;
+  const own = mesh.geometry.boundingSphere;
+  if (!own) { mesh.geometry.computeBoundingSphere(); return true; }
+  sphere.copy(own).applyMatrix4(mesh.matrixWorld);
+  return sphere.radius > least * Math.hypot(cone.distance(sphere.center.x, sphere.center.z), sphere.center.y - y);
+}
+
 /** `windows`: also keep what shows through windows (land and sky); the busy city is only drawn through doors. */
 export function Outdoors({ children, windows = false }: { children: ReactNode; windows?: boolean }) {
   const root = useRef<Group>(null);
-  const state = useRef({ wait: 0, culled: false });
+  const state = useRef({ wait: 0, cone: createCone() });
   useFrame(({ camera }, dt) => {
     const s = state.current, group = root.current;
     if (!group || (s.wait -= dt) > 0) return;
@@ -112,15 +134,16 @@ export function Outdoors({ children, windows = false }: { children: ReactNode; w
     const { x, y, z } = camera.position;
     const inside = openings(x, y, z, windows), house = inside ? null : shadowOfHouse(x, y, z);
     group.visible = !inside || inside.length > 0;
-    const cull = !!inside || !!house;
-    if (!group.visible || (!cull && !s.culled)) return;
-    s.culled = cull;
-    const gaps = inside ?? through(x, z);
-    group.traverse((o: Object3D) => {
+    if (!group.visible) return;
+    const cull = !!inside || !!house, gaps = cull ? inside ?? through(x, z) : [];
+    s.cone.aim(camera);
+    const visit = (o: Object3D) => {
+      if ("isBone" in o) return;
       const m = o as Mesh;
-      if (!m.geometry) return;
-      if (!cull || seen(m, gaps, house, x, y, z)) m.layers.enable(0); else m.layers.disable(0);
-    });
+      if (m.geometry) { if (counts(m, s.cone, y) && (!cull || seen(m, gaps, house, x, y, z))) m.layers.enable(0); else m.layers.disable(0); }
+      for (const child of o.children) visit(child);
+    };
+    visit(group);
   });
   return <group ref={root}>{children}</group>;
 }

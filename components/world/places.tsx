@@ -65,22 +65,32 @@ function ProjectScreen({ src }: { src: string }) {
   return <mesh position={[0, 3.3, 0.09]}><planeGeometry args={[5.6, 3.15]} /><meshBasicMaterial map={image} toneMapped={false} /></mesh>;
 }
 
+const kioskProps = (index: number) => {
+  const slot = PROJECT_SLOTS[index];
+  return { position: [slot.x, 0, slot.z] as [number, number, number], "rotation-y": slot.x < 0 ? Math.PI / 2 + 0.6 : -Math.PI / 2 - 0.6, ...clickable(() => openWorldPanel({ kind: "project", slug: projects[index].slug })) };
+};
+
+/** Base, posts and board of every display, drawn together. The pictures load per display in ProjectKiosk. */
+function KioskFrames() {
+  return <Batch>{PROJECT_SLOTS.map((_, index) => projects[index] ? (
+    <group key={index} {...kioskProps(index)}>
+      <mesh position-y={0.15} castShadow receiveShadow><boxGeometry args={[7, 0.3, 2.4]} /><meshStandardMaterial color="#e4ddcf" /></mesh>
+      {[-3.05, 3.05].map((x) => <mesh key={x} position={[x, 2.6, 0]} castShadow receiveShadow><boxGeometry args={[0.22, 5.2, 0.22]} /><meshStandardMaterial color="#2c3438" /></mesh>)}
+      <mesh position={[0, 3.3, 0]} castShadow receiveShadow><boxGeometry args={[6, 3.55, 0.16]} /><meshStandardMaterial color={INK} /></mesh>
+      <mesh position={[0, 5.25, 0]}><boxGeometry args={[6.3, 0.14, 0.3]} /><meshBasicMaterial color="#f2c46d" toneMapped={false} /></mesh>
+    </group>
+  ) : null)}</Batch>;
+}
+
 function ProjectKiosk({ index }: { index: number }) {
   const project = projects[index];
-  const slot = PROJECT_SLOTS[index];
   const label = useMemo(() => textTexture(768, 200, INK, [
     [project.title.toUpperCase(), 54, CREAM, 700, 3],
     [`${project.category} · ${project.year}`, 28, "#b9c6cc", 500],
     ["Click to open the case study", 24, "#e0b46a", 600, 2],
   ]), [project]);
   return (
-    <group position={[slot.x, 0, slot.z]} rotation-y={slot.x < 0 ? Math.PI / 2 + 0.6 : -Math.PI / 2 - 0.6} {...clickable(() => openWorldPanel({ kind: "project", slug: project.slug }))}>
-      <Batch>
-      <mesh position-y={0.15} receiveShadow><boxGeometry args={[7, 0.3, 2.4]} /><meshStandardMaterial color="#e4ddcf" /></mesh>
-      {[-3.05, 3.05].map((x) => <mesh key={x} position={[x, 2.6, 0]} castShadow><boxGeometry args={[0.22, 5.2, 0.22]} /><meshStandardMaterial color="#2c3438" metalness={0.5} roughness={0.4} /></mesh>)}
-      <mesh position={[0, 3.3, 0]} castShadow><boxGeometry args={[6, 3.55, 0.16]} /><meshStandardMaterial color={INK} /></mesh>
-        <mesh position={[0, 5.25, 0]}><boxGeometry args={[6.3, 0.14, 0.3]} /><meshBasicMaterial color="#f2c46d" toneMapped={false} /></mesh>
-      </Batch>
+    <group {...kioskProps(index)}>
       <Suspense fallback={null}>{project.image ? <ProjectScreen src={project.image.src} /> : null}</Suspense>
       <mesh position={[0, 0.95, 0.12]}><planeGeometry args={[5.6, 1.46]} /><meshBasicMaterial map={label} toneMapped={false} /></mesh>
     </group>
@@ -88,9 +98,12 @@ function ProjectKiosk({ index }: { index: number }) {
 }
 
 export function ProjectAvenue() {
-  return PROJECT_SLOTS.map((slot, index) => projects[index] ? (
-    <Near key={projects[index].slug} x={slot.x} z={slot.z} radius={90}><ProjectKiosk index={index} /></Near>
-  ) : null);
+  return <>
+    <KioskFrames />
+    {PROJECT_SLOTS.map((slot, index) => projects[index] ? (
+      <Near key={projects[index].slug} x={slot.x} z={slot.z} radius={90}><ProjectKiosk index={index} /></Near>
+    ) : null)}
+  </>;
 }
 
 /* ---------- Skills Garden: one glowing pillar per skill group behind the museum ---------- */
@@ -221,10 +234,10 @@ export function Lighthouse() {
 /* ---------- Experiments inside the pavilion ---------- */
 
 export function ExperimentStands() {
-  return experiments.map((experiment, i) => {
+  return <Batch>{experiments.map((experiment, i) => {
     const angle = (i / experiments.length) * Math.PI * 2;
     return <ExperimentStand key={experiment.slug} index={i} x={Math.sin(angle) * 6.4} z={Math.cos(angle) * 6.4} rotation={angle} />;
-  });
+  })}</Batch>;
 }
 
 function ExperimentStand({ index, x, z, rotation }: { index: number; x: number; z: number; rotation: number }) {

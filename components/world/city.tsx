@@ -11,7 +11,7 @@ import { Model, type ModelName, Near } from "./model";
 import { isPhone } from "./quality";
 import { textTexture } from "./textures";
 import { FacadeBuildings } from "./env-buildings";
-import { boxAt, merge } from "./env-geom";
+import { boxAt, merge, painted } from "./env-geom";
 import { TreeField, type TreeSpot } from "./env-trees";
 import type { Season } from "./climate";
 import { StreetLamps } from "./env-lamps";
@@ -102,6 +102,9 @@ function Exhibits() {
       </Near>
       <Near x={74} z={-86} radius={110}>
         <Model name="museum" length={16} position={[62, 0.02, -86]} rotation-y={0.3 + Math.PI} />
+      </Near>
+      {/* Small, many-part buildings: loaded later than the gallery house beside them. */}
+      <Near x={90} z={-80} radius={82}>
         <Plinth x={87} z={-85} width={14} depth={13} label="LOFT STUDY" />
         <Model name="loft-16" length={12} position={[87, 0.4, -85]} rotation-y={-0.4} />
         <Model name="loft-15" length={11} position={[104, 0.05, -72]} rotation-y={.45} />
@@ -142,9 +145,9 @@ export function City() {
   );
 }
 
-/** Benches and stone planters beside the avenue: merged per material, planted with real shrubs (no per-item meshes). */
+/** Benches and stone planters beside the avenue: merged into one mesh, planted with real shrubs (no per-item meshes). */
 function StreetFurniture({ season }: { season: Season }) {
-  const { wood, metal, stone, soil, spots } = useMemo(() => {
+  const { furniture, spots } = useMemo(() => {
     const wood: BufferGeometry[] = [], metal: BufferGeometry[] = [], stone: BufferGeometry[] = [], soil: BufferGeometry[] = [], spots: TreeSpot[] = [];
     const place = (g: BufferGeometry, side: number, z: number) => { g.applyMatrix4(new Matrix4().makeRotationY(side * Math.PI / 2)); g.translate(side * 12, 0, z); return g; };
     for (const side of [-1, 1]) for (const z of [72, 88, 138, 160, 182, 204, 244]) {
@@ -155,14 +158,11 @@ function StreetFurniture({ season }: { season: Season }) {
       soil.push(place(boxAt(2.9, .06, 1.6, 4, .79, 0), side, z));
       for (let k = 0; k < 4; k++) { const lx = 4 + (k % 2 ? .75 : -.75), lz = k < 2 ? -.4 : .4; spots.push({ x: side * 12 + side * lz, z: z - side * lx, s: .6 + (k % 3) * .08, kind: "shrub", rot: k, y: .8 }); }
     }
-    return { wood: merge(wood), metal: merge(metal), stone: merge(stone), soil: merge(soil), spots };
+    return { furniture: merge([painted(merge(wood), "#a8703f"), painted(merge(metal), "#2b3a3d"), painted(merge(stone), "#ddd3c0"), painted(merge(soil), "#4a3a2c")]), spots };
   }, []);
-  useEffect(() => () => [wood, metal, stone, soil].forEach(g => g.dispose()), [wood, metal, stone, soil]);
+  useEffect(() => () => furniture.dispose(), [furniture]);
   return <>
-    <mesh geometry={wood} castShadow><meshStandardMaterial color="#a8703f" roughness={.8} /></mesh>
-    <mesh geometry={metal}><meshStandardMaterial color="#2b3a3d" roughness={.5} metalness={.5} /></mesh>
-    <mesh geometry={stone} castShadow receiveShadow><meshStandardMaterial color="#ddd3c0" roughness={.9} /></mesh>
-    <mesh geometry={soil}><meshStandardMaterial color="#4a3a2c" roughness={1} /></mesh>
+    <mesh geometry={furniture} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={.85} /></mesh>
     <TreeField spots={spots} season={season} shadows={false} />
   </>;
 }

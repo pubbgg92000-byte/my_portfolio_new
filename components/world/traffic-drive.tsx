@@ -9,7 +9,7 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, CanvasTexture, Color, type Group, InstancedMesh, Matrix4, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry, type PerspectiveCamera, SRGBColorSpace, Vector3 } from "three";
+import { AdditiveBlending, type BufferGeometry, CanvasTexture, Color, type Group, InstancedMesh, Matrix4, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry, type PerspectiveCamera, Sphere, SRGBColorSpace, Vector3 } from "three";
 import { PIER, resolvePosition, ringDistance } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { playerState } from "./player-state";
@@ -18,7 +18,7 @@ import { isPhone, worldQuality } from "./quality";
 import {
   collideCircles, DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveAudio, driveInput, driveObstacles, exitSpot, newBody, PARKED, STEP, stepDrive, worldFromLayout,
 } from "./traffic-drive-physics";
-import { bakeVehicle, GLB_CARS, useDeferredDispose } from "./traffic-vehicles";
+import { bakeVehicle, batchShapes, GLB_CARS, useDeferredDispose } from "./traffic-vehicles";
 import type { TrafficSim } from "./traffic-sim";
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -63,9 +63,6 @@ const typingTarget = (e: Event) => {
 export function DriveCar({ sim }: { sim: TrafficSim }) {
   const { camera, gl } = useThree();
   const root = useRef<Group>(null);
-  const bodyMesh = useRef<Group>(null);
-  const wheelRefs = useRef<(Group | null)[]>([]);
-  const frontPivots = useRef<(Group | null)[]>([]);
 
   const { scene } = useGLTF(GLB_CARS.sports.url);
   const phone = useMemo(isPhone, []);
@@ -73,14 +70,22 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const baked = bakeVehicle(scene);
     const lamps: MeshStandardMaterial[] = [];
     const tails: MeshStandardMaterial[] = [];
-    const bodies = baked.bodies.map((b) => {
-      const material = b.material.clone();
-      material.envMapIntensity = 1.2;
-      if (/HEADLIGHTS/.test(b.material.name)) { material.emissive = new Color("#ffe6b0"); material.emissiveIntensity = 0; lamps.push(material); }
-      else if (/lamps/.test(b.material.name)) { material.emissive = new Color("#ff2a18"); material.emissiveIntensity = 0; tails.push(material); }
-      return { geometry: b.geometry, material };
+    // One batch per material: body (part 0) and the four wheels (parts 1-4) that use it.
+    const sets = new Map<MeshStandardMaterial, { geometry: BufferGeometry; part: number }[]>();
+    const put = (p: { geometry: BufferGeometry; material: MeshStandardMaterial }, part: number) => sets.set(p.material, [...(sets.get(p.material) ?? []), { geometry: p.geometry, part }]);
+    baked.bodies.forEach((p) => put(p, 0));
+    baked.wheels.forEach((w, k) => w.parts.forEach((p) => put(p, k + 1)));
+    const batches = [...sets].map(([source, shapes]) => {
+      const material = source.clone();
+      material.envMapIntensity = 1.2; material.forceSinglePass = true;
+      if (/HEADLIGHTS/.test(source.name)) { material.emissive = new Color("#ffe6b0"); material.emissiveIntensity = 0; lamps.push(material); }
+      else if (/lamps/.test(source.name)) { material.emissive = new Color("#ff2a18"); material.emissiveIntensity = 0; tails.push(material); }
+      const batch = batchShapes(shapes.map((q) => q.geometry), material, shapes.map(() => 1), !isPhone() && !/GLASS|HEADLIGHTS|lamps|MIRRORS/.test(source.name));
+      // The parts stay within a fixed distance of the car, so the car can be culled as a whole.
+      batch.mesh.frustumCulled = true; batch.mesh.perObjectFrustumCulled = false; batch.mesh.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 2.8);
+      return { ...batch, material, parts: shapes.map((q) => q.part) };
     });
-    const wheels = baked.wheels.map((w) => ({ hub: w.hub, parts: w.parts.map((p) => ({ geometry: p.geometry, material: p.material.clone() })) }));
+    const places = [0, 1, 2, 3, 4].map(() => new Matrix4());
     const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const tex = glowTexture();
     const shadow = new MeshBasicMaterial({ map: tex, color: "#000000", transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
@@ -90,7 +95,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const marks = new InstancedMesh(plane, markMat, 260);
     marks.frustumCulled = false;
     marks.count = 0;
-    return { baked, bodies, wheels, lamps, tails, plane, tex, shadow, head, tail, markMat, marks };
+    return { baked, batches, places, lamps, tails, plane, tex, shadow, head, tail, markMat, marks };
   }, [scene]);
 
   const st = useMemo(() => ({
@@ -226,8 +231,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     };
   }, [gl, rig, st]); // eslint-disable-line react-hooks/exhaustive-deps
   useDeferredDispose(() => {
-    rig.bodies.forEach((b) => { b.geometry.dispose(); b.material.dispose(); });
-    rig.wheels.forEach((w) => w.parts.forEach((p) => { p.geometry.dispose(); p.material.dispose(); }));
+    rig.batches.forEach((b) => { b.mesh.dispose(); b.material.dispose(); });
+    rig.baked.bodies.forEach((p) => p.geometry.dispose()); rig.baked.wheels.forEach((w) => w.parts.forEach((p) => p.geometry.dispose()));
     rig.plane.dispose(); rig.tex.dispose(); rig.shadow.dispose(); rig.head.dispose(); rig.tail.dispose(); rig.markMat.dispose(); rig.marks.dispose();
   });
 
@@ -285,17 +290,25 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const hT = (b.impact > 0.5 ? -0.03 : 0) + 0.006 * Math.sin(b.distance * 2.6) * clamp(Math.abs(b.vf) / 8, 0, 1);
     st.hv += (200 * (hT - st.heave) - 18 * st.hv) * dt; st.heave += st.hv * dt;
     st.y += (surfaceY(b.x, b.z) - st.y) * Math.min(1, dt * 14);
-    const g = root.current, body = bodyMesh.current;
-    if (g && body) {
-    // On a phone the parked car is a speck from far away, and it is one of the heaviest things outdoors.
-    if (g && phone) g.visible = active || Math.hypot(camera.position.x - b.x, camera.position.z - b.z) < 90;
+    const g = root.current;
+    if (g) {
+      // The parked car is a speck from far away, and it is one of the heaviest things outdoors.
+      g.visible = active || Math.hypot(camera.position.x - b.x, camera.position.z - b.z) < (phone ? 90 : 200);
       g.position.set(b.x, st.y, b.z);
       g.rotation.y = b.heading;
-      body.position.y = 0.5 + st.heave;
-      body.rotation.set(st.pitch, 0, st.roll);
       const spin = b.distance / GLB_CARS.sports.wheelRadius;
-      wheelRefs.current.forEach((w, i) => { if (w) w.rotation.x = i % 2 ? -spin : spin; });
-      frontPivots.current.forEach((p) => { if (p) p.rotation.y = b.steer; });
+      const turn = (m: Matrix4) => { st.a.multiply(m); };
+      st.a.makeTranslation(0, 0.5 + st.heave, 0);
+      turn(st.b.makeRotationX(st.pitch)); turn(st.b.makeRotationZ(st.roll)); turn(st.b.makeTranslation(0, -0.5, 0));
+      rig.places[0].copy(st.a);
+      rig.baked.wheels.forEach((w, i) => {
+        st.a.makeTranslation(...w.hub);
+        if (i < 2) turn(st.b.makeRotationY(b.steer));
+        if (i % 2) turn(st.b.makeRotationY(Math.PI));
+        turn(st.b.makeRotationX(i % 2 ? -spin : spin));
+        rig.places[i + 1].copy(st.a);
+      });
+      for (const { mesh, ids, parts } of rig.batches) parts.forEach((part, k) => mesh.setMatrixAt(ids[k][0], rig.places[part]));
     }
     const night = envState.night;
     const lightsOn = night > 0.12 || envState.overcast > 0.65;
@@ -371,18 +384,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   return (
     <>
       <group ref={root} name="drive-car" position={[PARKED.x, 0.1, PARKED.z]} rotation-y={PARKED.heading} onClick={(e) => { if (st.near && !st.paused) { e.stopPropagation(); api.current.enter(); } }}>
-        <group ref={bodyMesh} position={[0, 0.5, 0]}>
-          <group position={[0, -0.5, 0]}>
-            {rig.bodies.map((b, i) => <mesh key={i} geometry={b.geometry} material={b.material} castShadow={!phone} />)}
-          </group>
-        </group>
-        {rig.wheels.map((w, i) => (
-          <group key={i} position={w.hub} ref={(el) => { if (i < 2) frontPivots.current[i] = el; }}>
-            <group rotation-y={i % 2 ? Math.PI : 0}>
-              <group ref={(el) => { wheelRefs.current[i] = el; }}>{w.parts.map((p, j) => <mesh key={j} geometry={p.geometry} material={p.material} castShadow={!phone} />)}</group>
-            </group>
-          </group>
-        ))}
+        {rig.batches.map((b, i) => <primitive key={i} object={b.mesh} />)}
         <mesh geometry={rig.plane} material={rig.shadow} position={[0, 0.012, 0]} scale={[sp.width * 1.35, 1, sp.length * 1.2]} />
         <mesh geometry={rig.plane} material={rig.head} position={[0, 0.016, sp.length / 2 + 4.2]} scale={[5.5, 1, 9]} />
         <mesh geometry={rig.plane} material={rig.tail} position={[0, 0.016, -sp.length / 2 - 1.1]} scale={[sp.width * 1.6, 1, 3.2]} />

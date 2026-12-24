@@ -129,17 +129,17 @@ function Pier() {
 }
 
 function BeachFurniture() {
-  return <>{[-1, 1].map(side => [0, 1, 2].map(i => <Near key={`${side}-${i}`} x={side * (18 + i * 12)} z={240 - i * 4} radius={90}><Batch>
-    <group position={[side * (18 + i * 12), 0, 240 - i * 4]}>
+  return <Near x={0} z={236} radius={120}><Batch>{[-1, 1].map(side => [0, 1, 2].map(i =>
+    <group key={`${side}-${i}`} position={[side * (18 + i * 12), 0, 240 - i * 4]}>
       <group rotation-y={.25 * side}>
-        <mesh position={[0, .55, 0]} castShadow><boxGeometry args={[1.2, .15, 2.4]} /><meshStandardMaterial color="#f1e6cc" roughness={.8} /></mesh>
-        <mesh position={[0, 1.05, -1.25]} rotation-x={-.55} castShadow><boxGeometry args={[1.2, 1.3, .15]} /><meshStandardMaterial color="#f1e6cc" roughness={.8} /></mesh>
-        {[-.5, .5].map(x => [-.8, .8].map(z => <mesh key={`${x}-${z}`} position={[x, .25, z]}><boxGeometry args={[.1, .5, .1]} /><meshStandardMaterial color="#926f4b" /></mesh>))}
+        <mesh position={[0, .55, 0]} castShadow><boxGeometry args={[1.2, .15, 2.4]} /><meshStandardMaterial color="#f1e6cc" roughness={.8} side={2} /></mesh>
+        <mesh position={[0, 1.05, -1.25]} rotation-x={-.55} castShadow><boxGeometry args={[1.2, 1.3, .15]} /><meshStandardMaterial color="#f1e6cc" roughness={.8} side={2} /></mesh>
+        {[-.5, .5].map(x => [-.8, .8].map(z => <mesh key={`${x}-${z}`} position={[x, .25, z]} castShadow><boxGeometry args={[.1, .5, .1]} /><meshStandardMaterial color="#926f4b" roughness={.8} side={2} /></mesh>))}
       </group>
-      <mesh position={[2, 1.5, 0]}><cylinderGeometry args={[.06, .08, 3, 8]} /><meshStandardMaterial color="#a58050" /></mesh>
+      <mesh position={[2, 1.5, 0]} castShadow><cylinderGeometry args={[.06, .08, 3, 8]} /><meshStandardMaterial color="#a58050" roughness={.8} side={2} /></mesh>
       <mesh position={[2, 3, 0]} castShadow><coneGeometry args={[2.1, .7, 16]} /><meshStandardMaterial color={i % 2 ? "#e9b25e" : "#e8674f"} roughness={.8} side={2} /></mesh>
     </group>
-  </Batch></Near>))}</>;
+  ))}</Batch></Near>;
 }
 
 export function Terrain({ season = "summer" }: { night?: boolean; season?: Season }) {

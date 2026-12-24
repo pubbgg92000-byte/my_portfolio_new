@@ -104,6 +104,21 @@ function baked(source: BufferGeometry, matrix: Matrix4) {
   }
   return geometry;
 }
+/** Opaque, untextured materials differ only in colour and finish, so near-identical ones can share a mesh with vertex colours. */
+function plainKey(mesh: Mesh) {
+  const m = mesh.material as MeshStandardMaterial;
+  if (m.type !== "MeshStandardMaterial" || m.transparent || m.alphaTest > 0 || m.vertexColors || mesh.geometry.attributes.color || !mesh.geometry.attributes.normal) return null;
+  if (Object.values(m).some((v) => (v as { isTexture?: boolean } | null)?.isTexture)) return null;
+  return ["plain", m.side, m.flatShading, m.roughness.toFixed(1), m.metalness.toFixed(1), m.emissive.getHex(), m.emissiveIntensity].join();
+}
+function plainPart(mesh: Mesh, matrix: Matrix4) {
+  let geometry = baked(mesh.geometry, matrix);
+  if (geometry.index) geometry = geometry.toNonIndexed();
+  for (const name of Object.keys(geometry.attributes)) if (name !== "position" && name !== "normal") geometry.deleteAttribute(name);
+  const count = geometry.attributes.position.count, colour = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) (mesh.material as MeshStandardMaterial).color.toArray(colour, i * 3);
+  return geometry.setAttribute("color", new BufferAttribute(colour, 3));
+}
 const merged = new Map<string, Object3D>();
 function mergeStatic(key: string, copy: Object3D) {
   const done = merged.get(key);
@@ -111,12 +126,15 @@ function mergeStatic(key: string, copy: Object3D) {
   copy.updateMatrixWorld(true);
   const groups = new Map<string, { mesh: Mesh; parts: BufferGeometry[]; sources: Mesh[] }>();
   const single: Mesh[] = [];
+  const plain = new Map<string, Mesh[]>();
   let safe = true;
   copy.traverse((child) => {
     const mesh = child as Mesh;
     if ("isSkinnedMesh" in mesh || "isInstancedMesh" in mesh || "isPoints" in mesh || "isLine" in mesh) safe = false;
     if (!mesh.isMesh) return;
     if (Array.isArray(mesh.material) || Object.keys(mesh.geometry.morphAttributes).length) { single.push(mesh); return; }
+    const finish = plainKey(mesh);
+    if (finish) { plain.set(finish, [...(plain.get(finish) ?? []), mesh]); return; }
     const { attributes, index } = mesh.geometry;
     const signature = Object.keys(attributes).sort().map((name) => {
       const a = attributes[name];
@@ -143,6 +161,12 @@ function mergeStatic(key: string, copy: Object3D) {
     else sources.forEach((source) => add(source.geometry, source, local(source)));
   }
   single.forEach((source) => add(source.geometry, source, local(source)));
+  for (const sources of plain.values()) {
+    if (sources.length === 1) { add(sources[0].geometry, sources[0], local(sources[0])); continue; }
+    const material = (sources[0].material as MeshStandardMaterial).clone();
+    material.color.set("#ffffff"); material.vertexColors = true;
+    out.add(new Mesh(mergeGeometries(sources.map((source) => plainPart(source, local(source)))), material));
+  }
   merged.set(key, out);
   return out.clone();
 }
@@ -190,6 +214,7 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       if (!mesh.isMesh) return;
       mesh.castShadow = shadows;
       mesh.receiveShadow = true;
+      for (const m of [mesh.material].flat()) m.forceSinglePass = true; // see-through two-sided parts would draw twice
       mesh.frustumCulled = !("isSkinnedMesh" in mesh);
       if (tint) {
         const material = (mesh.material as MeshStandardMaterial).clone();

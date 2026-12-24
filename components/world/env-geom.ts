@@ -1,9 +1,15 @@
-import { BoxGeometry, BufferGeometry, CylinderGeometry, Float32BufferAttribute, Matrix4, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Matrix4, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ringCurve } from "./layout";
 
 export function merge(geos: BufferGeometry[]) {
   const g = mergeGeometries(geos.map(x => x.index ? x : x), false)!; geos.forEach(x => x.dispose()); return g;
+}
+/** Gives a whole geometry one vertex colour, so differently coloured parts can share a mesh. */
+export function painted(g: BufferGeometry, hex: string) {
+  const c = new Color(hex), n = g.attributes.position.count, data = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) c.toArray(data, i * 3);
+  g.setAttribute("color", new Float32BufferAttribute(data, 3)); return g;
 }
 export function boxAt(w: number, h: number, d: number, x: number, y: number, z: number, ry = 0) {
   const g = new BoxGeometry(w, h, d); g.applyMatrix4(new Matrix4().makeRotationY(ry).setPosition(x, y, z)); return g;

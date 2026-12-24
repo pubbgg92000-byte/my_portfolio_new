@@ -92,13 +92,19 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
   monitor lowers resolution first, then the tier. The menu can override it.
 - Put scenery inside `Outdoors` (`outdoors.tsx`). It skips what the house hides, and
   indoors draws only what shows through open doors (land and sky also through windows).
+  It also skips objects only a few pixels tall and characters behind the camera.
 - Wrap small static, untextured parts in `Batch` (`batch.tsx`) so they draw together.
+  Parts merge only when roughness, metalness, `side` and both shadow flags match, so keep
+  those the same within a group and vary the colour.
+- Moving things with several shapes and one material share a `BatchedMesh`
+  (`batchShapes` in `traffic-vehicles.ts`), as the traffic and the visitor's car do.
 - Free geometry and materials with `useDispose`, not a bare effect clean-up. Development
   mode remounts components, and disposing in between makes objects disappear.
 - Keep `shadows="percentage"` on the main canvas; three.js no longer has the soft type.
 - Budget: under 150 draw calls and 500k triangles on desktop, 200k on phones,
   and one shadow-casting light. Lamps glow; they are not real lights.
-- `Model` merges static downloads into one mesh per material. `Near` loads
+- `Model` merges static downloads into one mesh per material, and untextured materials
+  with a similar finish into one mesh with vertex colours. `Near` loads
   content on approach and hides it again when far. The mansion draws only the
   current room and those visible through its doors, and hides the outdoors when
   no opening shows it.
@@ -170,8 +176,8 @@ and open the related projects.
 Aim for under 200,000 triangles per frame on a phone, shadows included. `isPhone()` in `quality.ts` marks a touch
 screen whose short side is under 600 px, and the scenery uses it to draw less:
 
-- Trees and traffic are tested one by one against the view (`view-cone.ts`), because three.js can only cull a whole
-  instanced group. Set `count` back to the full number before computing the bounds of such a group.
+- Trees and traffic are tested one by one against the view (`view-cone.ts`) on every device, because three.js can only
+  cull a whole instanced group. Set `count` back to the full number before computing the bounds of such a group.
 - The facade is split by side (`splitByFace`) and sides that face away are skipped.
 - Shadows cover a smaller area, and cars, lamps, far buildings and kerbs do not cast any.
 - Avoid materials with `transmission`: a single one in view makes three.js draw the whole scene twice.
