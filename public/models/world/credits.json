@@ -195,48 +195,6 @@
     "source": "https://sketchfab.com/3d-models/195832-two-poplars-in-the-alpilles-e89d1437be394b238a85adba5cd8067a",
     "license": "CC0-1.0 (http://creativecommons.org/publicdomain/zero/1.0/)"
   },
-  "kylo-ren": {
-    "file": "kylo-ren.glb",
-    "title": "Kylo Ren",
-    "author": "Mind Mulch for The Masses (https://sketchfab.com/mindmulchforthemasses)",
-    "source": "https://sketchfab.com/3d-models/kylo-ren-74a1278851de4f88b2f1212e339e07af",
-    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
-  },
-  "poe-dameron": {
-    "file": "poe-dameron.glb",
-    "title": "Poe Dameron",
-    "author": "Mind Mulch for The Masses (https://sketchfab.com/mindmulchforthemasses)",
-    "source": "https://sketchfab.com/3d-models/poe-dameron-51c99c06e596427eb820d0e5e52809c7",
-    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
-  },
-  "jyn-erso": {
-    "file": "jyn-erso.glb",
-    "title": "Jyn Erso",
-    "author": "Mind Mulch for The Masses (https://sketchfab.com/mindmulchforthemasses)",
-    "source": "https://sketchfab.com/3d-models/jyn-erso-9547a563e09e4b26bc09a3453891e086",
-    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
-  },
-  "cassian-andor": {
-    "file": "cassian-andor.glb",
-    "title": "Cassian Andor",
-    "author": "Mind Mulch for The Masses (https://sketchfab.com/mindmulchforthemasses)",
-    "source": "https://sketchfab.com/3d-models/cassian-andor-1ef27f2978d442e39eac1e62cf28e226",
-    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
-  },
-  "mace-windu": {
-    "file": "mace-windu.glb",
-    "title": "Mace Windu",
-    "author": "Mind Mulch for The Masses (https://sketchfab.com/mindmulchforthemasses)",
-    "source": "https://sketchfab.com/3d-models/mace-windu-ba2eaba7ff6b45c89c1b2c4919e46880",
-    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
-  },
-  "spartan": {
-    "file": "spartan.glb",
-    "title": "Spartan Armour MKV - Halo Reach",
-    "author": "McCarthy3D (https://sketchfab.com/joshuawatt811)",
-    "source": "https://sketchfab.com/3d-models/spartan-armour-mkv-halo-reach-57070b2fd9ff472c8988e76d8c5cbe66",
-    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
-  },
   "fountain-sim": {
     "file": "fountain-sim.glb",
     "title": "fountain water simulation",

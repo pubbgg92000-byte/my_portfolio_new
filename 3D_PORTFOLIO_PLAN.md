@@ -140,7 +140,8 @@ and [museum materials](public/textures/museum/CREDITS.md) have separate records.
 The October 2026 plan kept the downloaded collection with creator credits,
 including models without a landscape placement. It flagged the rhino’s
 CC BY-NC terms, Sketchfab Standard downloads, branded vehicles and signage,
-Star Wars and Halo fan models, and the provenance of the racing-game mountain.
+and the provenance of the racing-game mountain. The Star Wars and Halo fan
+models were removed in December 2026. Do not add film or game characters.
 Keep those concerns visible when reviewing distribution or replacing assets.
 The original source inventory and optimization notes are in Git revision `d7070df`.
 

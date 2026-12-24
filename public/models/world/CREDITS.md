@@ -39,12 +39,6 @@ Credits panel. Update this table separately when models or attributions change.
 | loft-18.glb | free Loft 18 mini office v.optimization | dasy444 | SKETCHFAB Standard | https://sketchfab.com/3d-models/free-loft-18-mini-office-voptimization-e434caaeaa4a4347a3c45eac6c138c30 |
 | interior-14.glb | The interior (14) is spacious. | dasy444 | SKETCHFAB Standard | https://sketchfab.com/3d-models/the-interior-14-is-spacious-79262bfc39d54fd2a0edc9d80fafdb6d |
 | art-poplars-v2.glb | 1958.32 Two Poplars in the Alpilles | Cleveland Museum of Art | CC0-1.0 | https://sketchfab.com/3d-models/195832-two-poplars-in-the-alpilles-e89d1437be394b238a85adba5cd8067a |
-| kylo-ren.glb | Kylo Ren | Mind Mulch for The Masses | CC-BY-4.0 | https://sketchfab.com/3d-models/kylo-ren-74a1278851de4f88b2f1212e339e07af |
-| poe-dameron.glb | Poe Dameron | Mind Mulch for The Masses | CC-BY-4.0 | https://sketchfab.com/3d-models/poe-dameron-51c99c06e596427eb820d0e5e52809c7 |
-| jyn-erso.glb | Jyn Erso | Mind Mulch for The Masses | CC-BY-4.0 | https://sketchfab.com/3d-models/jyn-erso-9547a563e09e4b26bc09a3453891e086 |
-| cassian-andor.glb | Cassian Andor | Mind Mulch for The Masses | CC-BY-4.0 | https://sketchfab.com/3d-models/cassian-andor-1ef27f2978d442e39eac1e62cf28e226 |
-| mace-windu.glb | Mace Windu | Mind Mulch for The Masses | CC-BY-4.0 | https://sketchfab.com/3d-models/mace-windu-ba2eaba7ff6b45c89c1b2c4919e46880 |
-| spartan.glb | Spartan Armour MKV - Halo Reach | McCarthy3D | CC-BY-4.0 | https://sketchfab.com/3d-models/spartan-armour-mkv-halo-reach-57070b2fd9ff472c8988e76d8c5cbe66 |
 | fountain-sim.glb | fountain water simulation | UJJWAL CHAUHAN | CC-BY-4.0 | https://sketchfab.com/3d-models/fountain-water-simulation-d6c0f03a8287427692078398cfda4ff1 |
 | sports-car.glb | Cartoon Sports Car | RCC Design | CC-BY-4.0 | https://sketchfab.com/3d-models/cartoon-sports-car-0fd87559642a41b7a7924876ad3e9399 |
 | retro-car.glb | Cicada - Retro Cartoon Car | RCC Design | CC-BY-4.0 | https://sketchfab.com/3d-models/cicada-retro-cartoon-car-135b16b4f77249d8ad13185270f94251 |

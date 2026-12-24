@@ -29,7 +29,8 @@
   with `npm ci`; the production build and browser tests now run on port 3999.
 - Plaza visitors, the third-person avatar and one display case use recoloured
   copies of ARIA's original rig. The Star Wars and Halo models are no longer
-  used or listed. Their files and credits remain in `public/models/world/`.
+  used or listed. Their files and credits were later removed from
+  `public/models/world/`.
 - References reviewed for layout ideas only: OpenMuseum, Stargazer Islands,
   Walkable City, Curio and Folio 2025 (all MIT), and curate.tours (closed).
 

@@ -3,8 +3,7 @@
 import { useAnimations, useGLTF } from "@react-three/drei";
 import { type ThreeElements, useFrame } from "@react-three/fiber";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { AnimationMixer, Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
-import { createStride, updateStride } from "./stride";
+import { Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 
@@ -40,12 +39,6 @@ export const MODEL_URLS = {
   "loft-18": `${WORLD}/loft-18.glb`,
   "interior-14": `${WORLD}/interior-14.glb`,
   "art-poplars": `${WORLD}/art-poplars-v2.glb`,
-  "kylo-ren": `${WORLD}/kylo-ren.glb`,
-  "poe-dameron": `${WORLD}/poe-dameron.glb`,
-  "jyn-erso": `${WORLD}/jyn-erso.glb`,
-  "cassian-andor": `${WORLD}/cassian-andor.glb`,
-  "mace-windu": `${WORLD}/mace-windu.glb`,
-  spartan: `${WORLD}/spartan.glb`,
   "fountain-sim": `${WORLD}/fountain-sim.glb`,
   "sports-car": `${WORLD}/sports-car.glb`,
   "retro-car": `${WORLD}/retro-car.glb`,
@@ -181,14 +174,11 @@ type ModelProps = Omit<ThreeElements["group"], "scale"> & {
   timeScale?: number;
   shadows?: boolean;
   tint?: string;
-  /** Add a lightweight stride to the downloaded Mixamo idle pose. */
-  gait?: { speed: number; phase: number };
 };
 
 /** Loads a model, sits it on y=0, centres it and scales it to real-world metres. */
-export function Model({ name, height, length, animation, timeScale = 1, shadows = false, tint, gait, ...group }: ModelProps) {
+export function Model({ name, height, length, animation, timeScale = 1, shadows = false, tint, ...group }: ModelProps) {
   const { scene, animations } = useGLTF(MODEL_URLS[name]);
-  const walking = Boolean(gait);
   const root = useRef<Group>(null);
   const { object, scale, offset } = useMemo(() => {
     let copy: Object3D = clone(scene);
@@ -201,14 +191,7 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       });
       unwanted.forEach((child) => child.removeFromParent());
     }
-    if (!walking && (animation === false || !animations.length)) copy = mergeStatic(name, copy);
-    if (walking && animations[0]) {
-      const pose = new AnimationMixer(copy);
-      pose.clipAction(animations[0]).play();
-      pose.update(0);
-      // Keep the sampled idle pose, without letting the source root-motion track
-      // translate the pedestrian a second time while its path moves it.
-    }
+    if (animation === false || !animations.length) copy = mergeStatic(name, copy);
     copy.traverse((child: Object3D) => {
       const mesh = child as Mesh;
       if (!mesh.isMesh) return;
@@ -227,24 +210,19 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       : measure(scene, copy);
     const factor = height ? height / size.y : length ? length / Math.max(size.x, size.z) : 1;
     return { object: copy, scale: factor, offset: [-centre.x, -(fix?.groundY ?? minY), -centre.z] as const };
-  }, [scene, animations, animation, name, height, length, shadows, tint, walking]);
+  }, [scene, animations, animation, name, height, length, shadows, tint]);
 
   const { actions, names } = useAnimations(animations, root);
   useEffect(() => {
-    if (walking || animation === false || !names.length) return;
+    if (animation === false || !names.length) return;
     const action = actions[animation ?? names[0]];
     action?.reset().play().setEffectiveTimeScale(timeScale);
     return () => { action?.stop(); };
-  }, [actions, names, animation, timeScale, walking]);
-
-  const stride = useMemo(() => createStride(object), [object]);
-  useFrame(({ clock }) => {
-    if (gait && root.current) updateStride(stride, object, root.current, offset[1], clock.elapsedTime * gait.speed * 5.6 + gait.phase);
-  });
+  }, [actions, names, animation, timeScale]);
 
   return (
     <group {...group}>
-      <group scale={scale} rotation-y={gait ? stride.heading : 0}>
+      <group scale={scale}>
         <group ref={root} position={offset}>
           <primitive object={object} />
         </group>

@@ -39,16 +39,10 @@ const MODELS = {
   "loft-18": ["free_loft_18_mini_office_v.optimization.glb", 1, 1024],
   "interior-14": ["the_interior_14_is_spacious..glb", 1, 1024],
   "art-poplars": ["1958.32_two_poplars_in_the_alpilles.glb", 0.045, 2048],
-  "kylo-ren": ["kylo_ren.glb", 1, 512],
-  "poe-dameron": ["poe_dameron.glb", 1, 512],
-  "jyn-erso": ["jyn_erso.glb", 1, 512],
-  "cassian-andor": ["cassian_andor.glb", 1, 512],
-  "mace-windu": ["mace_windu.glb", 1, 512],
   "fountain-sim": ["fountain_water_simulation.glb", 1, 1024],
   "sports-car": ["cartoon_sports_car.glb", 1, 512],
   "retro-car": ["cicada_-_retro_cartoon_car.glb", 1, 512],
   "dirty-car": ["dirty_car_061220.glb", 1, 512],
-  spartan: ["spartan_armour_mkv_-_halo_reach.glb", 0.4, 512],
 };
 
 function assetExtras(file) {
