@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, CanvasTexture, Color, type BufferGeometry, type InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D } from "three";
+import { glowing } from "./glow";
 import { boxAt, cylAt, merge, ringPoints } from "./env-geom";
 import { envUniforms } from "./env-state";
 import { AVENUE, PLAZA_LAMPS, RING } from "./layout";
@@ -35,7 +36,7 @@ function LampSet({ lamps, double }: { lamps: Lamp[]; double: boolean }) {
   const pool = useMemo(poolTexture, []);
   const mats = useMemo(() => ({
     pole: new MeshStandardMaterial({ color: "#2f383d", roughness: .5, metalness: .55 }),
-    lens: new MeshBasicMaterial({ color: "#fff1cf", toneMapped: false }),
+    lens: glowing(new MeshBasicMaterial({ color: "#fff1cf", toneMapped: false })),
     pool: new MeshBasicMaterial({ map: pool, blending: AdditiveBlending, transparent: true, depthWrite: false, opacity: 0, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6, fog: false }),
   }), [pool]);
   const poles = useRef<InstancedMesh>(null), lenses = useRef<InstancedMesh>(null), pools = useRef<InstancedMesh>(null);

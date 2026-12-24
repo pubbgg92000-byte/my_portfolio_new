@@ -7,6 +7,7 @@ import {
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { painted } from "./env-geom";
+import { glowing } from "./glow";
 
 export type BodyType = "sedan" | "hatch" | "suv" | "van" | "coupe";
 export type BodySpec = {
@@ -144,7 +145,7 @@ export function carMaterials() {
     paint: new MeshPhysicalMaterial({ color: "#ffffff", metalness: 0.45, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3 }),
     glass: new MeshPhysicalMaterial({ color: "#0b1117", metalness: 0.55, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.2 }),
     wheel: new MeshStandardMaterial({ color: "#ffffff", vertexColors: true, roughness: 0.78, metalness: 0.35 }),
-    lamps: new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }),
+    lamps: glowing(new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }), 0.8),
   };
 }
 

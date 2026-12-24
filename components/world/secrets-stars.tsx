@@ -7,6 +7,7 @@ import { insideHall } from "./layout";
 import { playerState } from "./player-state";
 import { type Star, STARS, stars } from "./secrets";
 import { useDispose } from "./use-dispose";
+import { glowing } from "./glow";
 
 /** The hidden star closest to the visitor. Only one is ever drawn, and only from nearby. */
 export function HiddenStars({ paused }: { paused: boolean }) {
@@ -20,7 +21,7 @@ export function HiddenStars({ paused }: { paused: boolean }) {
       if (i) shape.lineTo(Math.cos(a) * r, Math.sin(a) * r); else shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
     }
     const geometry = new ExtrudeGeometry(shape, { depth: 0.035, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 3 }).center();
-    const material = new MeshStandardMaterial({ color: "#d9a441", metalness: 1, roughness: 0.24, emissive: "#6b4408", emissiveIntensity: 0.9 });
+    const material = glowing(new MeshStandardMaterial({ color: "#d9a441", metalness: 1, roughness: 0.24, emissive: "#6b4408", emissiveIntensity: 0.9 }), 0.5);
     return { geometry, material };
   }, []);
   useDispose(() => { kit.geometry.dispose(); kit.material.dispose(); }, [kit]);

@@ -14,6 +14,7 @@ import { museumObject, type ObjectKey } from "./mansion-objects";
 import { floorY } from "./mansion-rooms";
 import { Near } from "./model";
 import { textTexture } from "./textures";
+import { glowRef } from "./glow";
 
 export type WorldPanel =
   | { kind: "project" | "experiment"; slug: string }
@@ -129,7 +130,7 @@ function SkillPillar({ index }: { index: number }) {
   return (
     <group position={[x, 0, z]} rotation-y={rotation} {...clickable(() => openWorldPanel({ kind: "skill", index }))}>
       <mesh position-y={2.2} castShadow><cylinderGeometry args={[0.7, 0.9, 4.4, 6]} /><meshStandardMaterial color="#efeae0" /></mesh>
-      <mesh ref={ring} position-y={4.55}><torusGeometry args={[0.95, 0.12, 10, 32]} /><meshStandardMaterial color="#9fe3ff" emissive="#5fd0ff" emissiveIntensity={0.8} /></mesh>
+      <mesh ref={ring} position-y={4.55}><torusGeometry args={[0.95, 0.12, 10, 32]} /><meshStandardMaterial ref={glowRef} color="#9fe3ff" emissive="#5fd0ff" emissiveIntensity={0.8} /></mesh>
       <mesh position={[0, 3, 0.95]}><planeGeometry args={[4.4, 2.9]} /><meshBasicMaterial map={board} toneMapped={false} /></mesh>
     </group>
   );
@@ -168,7 +169,7 @@ function Milestone({ index }: { index: number }) {
       <mesh position-y={2} castShadow><boxGeometry args={[6.4, 4, 0.3]} /><meshStandardMaterial color="#6d5038" /></mesh>
       <mesh position={[0, 2.1, 0.16]}><planeGeometry args={[6, 3.55]} /><meshBasicMaterial map={board} toneMapped={false} /></mesh>
       <group ref={lantern} position={[3.6, 4.2, 0.4]}>
-        <mesh><sphereGeometry args={[0.32, 14, 10]} /><meshStandardMaterial color="#fff2cf" emissive="#ffc861" emissiveIntensity={1.2} /></mesh>
+        <mesh><sphereGeometry args={[0.32, 14, 10]} /><meshStandardMaterial ref={glowRef} color="#fff2cf" emissive="#ffc861" emissiveIntensity={1.2} /></mesh>
       </group>
       <mesh position={[3.6, 2.2, 0.4]}><cylinderGeometry args={[0.06, 0.08, 4, 8]} /><meshStandardMaterial color="#2c3438" /></mesh>
     </group>
@@ -227,9 +228,9 @@ export function Lighthouse() {
       ))}
       <mesh position-y={21.1}><cylinderGeometry args={[2.6, 2.6, 0.4, 24]} /><meshStandardMaterial color="#2c3438" /></mesh>
       <mesh position-y={22.6}><cylinderGeometry args={[1.5, 1.5, 2.6, 16]} /><meshStandardMaterial color="#cfe9f3" transparent opacity={0.45} /></mesh>
-      <mesh position-y={22.6}><sphereGeometry args={[0.7, 16, 12]} /><meshBasicMaterial color="#fff3c4" toneMapped={false} /></mesh>
       <mesh position-y={24.6}><coneGeometry args={[1.9, 1.6, 16]} /><meshStandardMaterial color="#2c3438" /></mesh>
       </Batch>
+      <mesh position-y={22.6}><sphereGeometry args={[0.7, 16, 12]} /><meshBasicMaterial ref={glowRef} color="#fff3c4" toneMapped={false} /></mesh>
       <group ref={beam} position-y={22.6}>
         <mesh position={[0, 0, 14]} rotation-x={-Math.PI / 2}><coneGeometry args={[3.2, 28, 20, 1, true]} /><meshBasicMaterial color="#fff6d6" transparent opacity={0.16} depthWrite={false} toneMapped={false} /></mesh>
       </group>

@@ -9,6 +9,7 @@ import { envUniforms } from "./env-state";
 import { BUILDINGS } from "./layout";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
+import { glowing, glowLevel } from "./glow";
 
 const NAMES = ["NOVA CAFE", "LUMEN BOOKS", "HARBOR & CO", "PIXEL PIZZA", "ORBIT SPORTS", "MAPLE BAKERY", "BYTE BAR", "SOLSTICE"];
 const NEON = ["#ff4fa3", "#35e0ff", "#ffb23a", "#7dff6a", "#b278ff", "#ff6b4a"];
@@ -125,17 +126,19 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
 function createMaterial() {
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0 });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, envUniforms);
+    Object.assign(s.uniforms, envUniforms, { uGlowLevel: glowLevel });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSeed; attribute float aKind; varying float vSeed; varying float vKind; varying vec3 vWPos; varying vec3 vWN;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSeed = aSeed; vKind = aKind; vWPos = position; vWN = normal;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      varying float vSeed; varying float vKind; varying vec3 vWPos; varying vec3 vWN; uniform vec3 uCam;
+      varying float vSeed; varying float vKind; varying vec3 vWPos; varying vec3 vWN; uniform vec3 uCam; uniform float uGlowLevel;
       ${NOISE}${SKY_FN}${FACADE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         float gMask; vec3 gEmis; vec3 gAlb; facade(gAlb, gMask, gEmis, diffuseColor.rgb, vSeed); diffuseColor.rgb = gAlb;`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(.88, .07, gMask);")
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = gMask * .35;")
-      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += gEmis;");
+      .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += gEmis;")
+      // Lit windows glow a little (see glow.ts).
+      .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = 1. - uGlowLevel * .35 * min(1., max(gEmis.r, max(gEmis.g, gEmis.b)));");
   };
   mat.customProgramCacheKey = () => "facade";
   return mat;
@@ -146,7 +149,7 @@ export function FacadeBuildings() {
   const signs = useMemo(buildSigns, []);
   const material = useMemo(createMaterial, []);
   const atlas = useMemo(signAtlas, []);
-  const signMat = useMemo(() => new MeshStandardMaterial({ map: atlas, emissiveMap: atlas, emissive: new Color("#ffffff"), emissiveIntensity: .4, roughness: .5 }), [atlas]);
+  const signMat = useMemo(() => glowing(new MeshStandardMaterial({ map: atlas, emissiveMap: atlas, emissive: new Color("#ffffff"), emissiveIntensity: .4, roughness: .5 }), 0.4), [atlas]);
   const mesh = useRef<Mesh>(null);
   useFrame(() => { signMat.emissiveIntensity = .35 + envUniforms.uNight.value * 1.5; });
   useDispose(() => { geometry.dispose(); signs?.dispose(); material.dispose(); signMat.dispose(); atlas.dispose(); }, [geometry, signs, material, signMat, atlas]);

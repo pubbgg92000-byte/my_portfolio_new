@@ -9,6 +9,7 @@ import { profile, profileEmailUrl } from "@/content/profile";
 import { City } from "./city";
 import { Climate, calendarSeason, skyColor, type Season, type Weather } from "./climate";
 import { Directory } from "./directory";
+import { Bloom } from "./bloom";
 import { MuseumPets } from "./companion-rig";
 import { Outdoors } from "./outdoors";
 import { Guide } from "./guide";
@@ -68,6 +69,8 @@ function Scene({ touring, bridge, onTicket, entered, onReady, time, season, weat
   const cap = dprCap(tier, matchMedia("(pointer: coarse)").matches);
   useEffect(() => { setDpr(cap); }, [cap]);
   const setDprValue = useThree(state => state.setDpr);
+  // Touch devices keep their frame time for the world itself.
+  const [bloom] = useState(() => !matchMedia("(pointer: coarse)").matches);
   const signaled = useRef(false);
   useEffect(() => { setDprValue(dpr); }, [dpr, setDprValue]);
   useFrame(() => { if (!signaled.current) { signaled.current = true; onReady(); } });
@@ -87,6 +90,7 @@ function Scene({ touring, bridge, onTicket, entered, onReady, time, season, weat
       <MuseumPets />
       <Player bridge={bridge} mode={cameraMode} />
       <NearbyPrompt />
+      {bloom && tier === "high" && <Bloom />}
       <ViewerProbe />
       {entered && <><Hosts /><MissionBeacon paused={touring} /><HiddenStars paused={touring} /><Fireworks /></>}
       {entered && <Outdoors>

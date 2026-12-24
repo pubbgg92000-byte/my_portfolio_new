@@ -21,6 +21,7 @@ import {
 } from "./traffic-drive-physics";
 import { bakeVehicle, batchShapes, GLB_CARS, useDeferredDispose } from "./traffic-vehicles";
 import type { TrafficSim } from "./traffic-sim";
+import { glowing } from "./glow";
 
 /** The car's texture with its green paint turned gold. Leather, chrome and lamps keep their colours. */
 function goldPaint(source: Texture) {
@@ -98,8 +99,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const batches = [...sets].map(([source, shapes]) => {
       const material = source.clone();
       material.envMapIntensity = 1.2; material.forceSinglePass = true;
-      if (/HEADLIGHTS/.test(source.name)) { material.emissive = new Color("#ffe6b0"); material.emissiveIntensity = 0; lamps.push(material); }
-      else if (/lamps/.test(source.name)) { material.emissive = new Color("#ff2a18"); material.emissiveIntensity = 0; tails.push(material); }
+      if (/HEADLIGHTS/.test(source.name)) { material.emissive = new Color("#ffe6b0"); material.emissiveIntensity = 0; lamps.push(glowing(material, 0.8)); }
+      else if (/lamps/.test(source.name)) { material.emissive = new Color("#ff2a18"); material.emissiveIntensity = 0; tails.push(glowing(material, 0.6)); }
       const batch = batchShapes(shapes.map((q) => q.geometry), material, shapes.map(() => 1), !isPhone() && !/GLASS|HEADLIGHTS|lamps|MIRRORS/.test(source.name));
       // The parts stay within a fixed distance of the car, so the car can be culled as a whole.
       batch.mesh.frustumCulled = true; batch.mesh.perObjectFrustumCulled = false; batch.mesh.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 2.8);

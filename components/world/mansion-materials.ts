@@ -3,6 +3,7 @@ import {
   AdditiveBlending, CanvasTexture, DoubleSide, LinearMipmapLinearFilter, MeshBasicMaterial, MeshStandardMaterial,
   RepeatWrapping, SRGBColorSpace, TextureLoader, type Material, type Texture,
 } from "three";
+import { glowing } from "./glow";
 
 /** Indoor fill: lifts every interior surface so rooms stay readable at any hour. Driven by the Mansion component. */
 export const mansionFill = { value: 0.4 };
@@ -141,8 +142,8 @@ export function getMansionMaterials(): MansionMaterials {
     stone: mk(stuccoC, stuccoN, 0.8), green: mk(undefined, undefined, 0.45, 0.35),
     fresco: new MeshBasicMaterial({ map: fresco, vertexColors: true, toneMapped: false }),
     mirror: makeMirror(),
-    lamp: new MeshBasicMaterial({ vertexColors: true, toneMapped: false }),
-    card: new MeshBasicMaterial({ map: card, vertexColors: true, toneMapped: false }),
+    lamp: glowing(new MeshBasicMaterial({ vertexColors: true, toneMapped: false })),
+    card: glowing(new MeshBasicMaterial({ map: card, vertexColors: true, toneMapped: false }), 0.2),
     glass: new MeshBasicMaterial({ color: "#b9dccf", transparent: true, opacity: 0.16, depthWrite: false, side: DoubleSide, forceSinglePass: true }),
     glow: new MeshBasicMaterial({ map: glow, vertexColors: true, transparent: true, opacity: 0.12, blending: AdditiveBlending, depthWrite: false, toneMapped: false }),
   };

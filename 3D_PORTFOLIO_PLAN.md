@@ -264,3 +264,19 @@ None of these are needed to see the work, and nothing announces them.
 `HiddenStars` draws at most one star, only within 26 m, so the cost is one draw
 call. When moving a star, run `tests/museum.spec.ts`: it checks that every star
 is on open floor and that the indoor ones can be reached on foot.
+
+## Night glow
+
+`components/world/bloom.tsx` adds a soft halo around street lamps, lit windows,
+shop signs, headlights, the lighthouse and the lanterns.
+
+- Only materials tagged with `glowing()` (or `glowRef` in JSX) from
+  `components/world/glow.ts` glow. They mark their pixels through alpha, so white
+  walls and signs never do. Tag opaque materials only: see-through ones are
+  ignored.
+- The world itself is drawn exactly as before and the halo is added on top. Do
+  not replace this with a full post-processing chain: it would change the colour
+  of every sign and picture that skips tone mapping.
+- It runs outdoors after dark, at high quality, on devices without a touch
+  screen. It costs one copy of the frame and two draw calls. Indoors, by day, on
+  phones and at lower quality it costs nothing.

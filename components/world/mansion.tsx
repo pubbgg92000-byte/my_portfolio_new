@@ -192,6 +192,7 @@ type Part = { geometry: BufferGeometry; material: Material };
 function plainGlass(material: Material) {
   const m = material as MeshPhysicalMaterial;
   if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = .35; m.depthWrite = false; m.needsUpdate = true; }
+  m.forceSinglePass = true; // two-sided glass would draw twice
   return material;
 }
 const partCache = new Map<PropKey, Part[]>();
