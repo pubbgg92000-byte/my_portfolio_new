@@ -231,3 +231,19 @@ them are generated from the exhibits in `mansion-rooms.ts` by
 Set `blurb` on a room only when the generated line is not useful. Signs and
 guides are part of the label sheet of their room and add no draw calls of their
 own. Guide text shrinks to fit when rooms are added.
+
+## Guestbook
+
+Visitors leave a note in the Guestbook Lounge (the wall, E or the Places list)
+or in the directory. There is no database:
+
+1. `signGuestbook` in `app/actions/guestbook.ts` checks the note and emails it to
+   the owner with the same Resend settings as the contact form. Without
+   `RESEND_API_KEY` the form says so and offers an email link.
+2. The email contains a line to paste at the top of the list in
+   `content/guestbook.ts`. Notes in that file are public after the next deploy.
+3. Until then the visitor sees their own note, marked as waiting for approval.
+   It is stored only in their browser.
+
+The wall shows the newest three notes and the panel shows all of them. Only add
+notes that real visitors sent.

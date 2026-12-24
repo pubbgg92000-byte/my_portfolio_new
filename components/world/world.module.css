@@ -447,3 +447,24 @@
 @media (max-width: 760px) { .roomLabel { top: 164px; padding: 7px 11px; max-width: 220px; } .roomLabel strong { font-size: 13px; } .world[data-touring] .roomLabel { top: 76px; } }
 @media (prefers-reduced-motion: no-preference) { .roomLabel p { animation: roomIn .3s ease-out; } }
 @keyframes roomIn { from { opacity: 0; transform: translateX(-8px); } }
+
+/* Guestbook: form and notes, in the detail panel and the directory. */
+.guestbook { max-width: 560px; color: var(--ink); }
+.guestbook form { display: grid; gap: 6px; }
+.guestbook label { font-size: 14px; font-weight: 600; margin-top: 8px; }
+.guestbook :is(input, textarea) { width: 100%; padding: 11px 13px; border: 1px solid #7b868c; border-radius: 10px; background: #fff; color: var(--ink); font: inherit; font-size: 16px; resize: vertical; }
+.guestbook :is(input, textarea):focus-visible { outline: 3px solid var(--gold); outline-offset: 1px; }
+.guestbook [aria-invalid] { border-color: #a8321b; }
+.guestbook em { font-style: normal; font-size: 13px; color: #a8321b; }
+.guestbook form small { font-size: 13px; font-weight: 400; line-height: 1.5; letter-spacing: 0; text-transform: none; color: var(--muted); }
+.guestbook form > button { justify-self: start; margin-top: 8px; padding: 12px 18px; border: 0; border-radius: 11px; background: var(--ink); color: #fbf6ea; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.guestbook form > button:disabled { opacity: .7; cursor: default; }
+.guestbook form > p { min-height: 1.6em; margin: 4px 0 0; font-size: 14px; line-height: 1.6; color: var(--ink); }
+.guestbook form > p[data-status="error"] { color: #a8321b; }
+.guestbook form > p a { color: inherit; text-decoration: underline; }
+.guestbook ul { display: grid; gap: 12px; margin: 16px 0 0; padding: 0; list-style: none; }
+.guestbook li { padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fff; overflow-wrap: anywhere; }
+.guestbook li p { margin: 0 0 6px; line-height: 1.55; color: var(--ink); }
+.guestbook li span { display: block; font-size: 13px; color: var(--muted); }
+.guestbook li button { padding: 4px 6px; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }
+.trap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

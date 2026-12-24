@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { experiments, projects } from "@/content/projects/projects";
 import { profile, profileEmailUrl } from "@/content/profile";
+import { Guestbook } from "./guestbook";
 import { museumObject, type ObjectKey } from "./mansion-objects";
 import { ObjectViewer } from "./object-viewer";
 import { openWorldPanel, type WorldPanel } from "./places";
@@ -196,5 +197,14 @@ export function DetailPanel({ detail }: { detail: WorldPanel }) {
     case "journey": return <JourneyStep index={detail.index} />;
     case "object": return <MuseumPiece key={detail.object} object={detail.object} />;
     case "contact": return <Contact />;
+    case "guestbook":
+      return (
+        <article className={styles.detail}>
+          <small>GUESTBOOK LOUNGE</small>
+          <h2>Leave a note.</h2>
+          <p className={styles.lead}>Say hello, or tell Arvind what you liked.</p>
+          <Guestbook />
+        </article>
+      );
   }
 }

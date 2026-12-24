@@ -83,6 +83,7 @@ export const PLACES: Place[] = [
   { id: "theatre", label: "Video theatre", ...frameView("theatre"), description: "Stage and wall screen" },
   { id: "library", label: "Library", position: [-30, -10], yaw: 0, floor: FLOOR_BASE },
   { id: "conservatory", label: "Conservatory", position: [-34, -38], yaw: 0.2, floor: FLOOR_BASE, description: "Garden door to the Skills Garden" },
+  { id: "guestbook", label: "Guestbook lounge", ...frameView("lounge"), description: "Leave a note for Arvind" },
   { id: "study", label: "Study & résumé", ...frameView("study"), description: "Framed résumé" },
   { id: "art-salon", label: "Art salon · Van Gogh", ...frameView("art-salon"), description: "Two Poplars in the Alpilles" },
   { id: "terrace", label: "Portico terrace", position: [0, -3.4], yaw: Math.PI, floor: floorY(1), upper: true, description: "Balcony behind the columns" },

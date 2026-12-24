@@ -69,6 +69,21 @@ test("3D portfolio fallback retains content, contact and classic portfolio link"
   await expect(page.getByRole("link", { name: /mangalarapuarvind@gmail\.com/i })).toBeVisible();
 });
 
+// Only invalid notes are submitted here: a valid one would send a real email when a key is configured.
+test("guestbook in the 3D directory rejects empty notes and links, and keeps what was typed", async ({ page }) => {
+  await page.goto("/3d?fallback=1");
+  const book = page.locator("#guestbook");
+  await book.getByRole("button", { name: "Sign the guestbook" }).click();
+  await expect(book.getByRole("status")).toContainText(/fix the highlighted/i);
+  await expect(book.getByLabel("Your name")).toHaveAttribute("aria-invalid", "true");
+  await book.getByLabel("Your name").fill("Test Visitor");
+  await book.getByLabel("Your note").fill("See https://example.com");
+  await book.getByRole("button", { name: "Sign the guestbook" }).click();
+  await expect(book.getByText(/leave links out/i)).toBeVisible();
+  await expect(book.getByLabel("Your name")).toHaveValue("Test Visitor");
+  await expect(book.getByLabel("Your note")).toHaveValue("See https://example.com");
+});
+
 test.describe("Museum directory without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 

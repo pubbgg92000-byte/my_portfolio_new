@@ -20,6 +20,7 @@ export type WorldPanel =
   | { kind: "skill" | "journey"; index: number }
   | { kind: "object"; object: ObjectKey }
   | { kind: "contact" }
+  | { kind: "guestbook" }
   /** A floor guide: opens the places list instead of a details panel. */
   | { kind: "guide" };
 /** In-world clicks open HUD panels through a window event, so scene code needs no React plumbing. */
@@ -49,6 +50,7 @@ export const INTERACTABLES: { upper?: boolean; /** Floor height in metres (prefe
     if (e.kind === "experiment") { const p = experiments.find((q) => q.slug === e.slug); return p ? [{ ...at, label: `View experiment: ${p.title}`, panel: { kind: "experiment" as const, slug: e.slug } }] : []; }
     if (e.kind === "skill") return [{ ...at, label: `See ${profile.skillGroups[e.index].title} skills & proof`, panel: { kind: "skill" as const, index: e.index } }];
     if (e.kind === "journey") return [{ ...at, label: `Read ${profile.journey[e.index].period}: ${profile.journey[e.index].title}`, panel: { kind: "journey" as const, index: e.index } }];
+    if (e.kind === "guestbook") return [{ ...at, label: "Sign the guestbook", panel: { kind: "guestbook" as const } }];
     if (e.kind === "contact") return [{ ...at, label: "About Arvind & contact", panel: { kind: "contact" as const } }];
     return [];
   }),

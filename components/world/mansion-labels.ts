@@ -3,6 +3,7 @@ import { BufferGeometry, CanvasTexture, Float32BufferAttribute, SRGBColorSpace }
 import { experiments, projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
 import { DOOR_SIGNS, FRAMES, PEDESTALS, type Frame, room } from "./mansion-derive";
+import type { WallNote } from "./guestbook-store";
 import { FLOOR_GUIDE, FLOOR_NAMES, roomSummary } from "./mansion-guide";
 import { museumObject } from "./mansion-objects";
 import { bodyFont, displayFont } from "./textures";
@@ -77,8 +78,50 @@ function drawGuide(c: CanvasRenderingContext2D, w: number, h: number, here: numb
   layout(unit, true);
 }
 
+/** Guestbook wall: the newest notes as paper cards, or an invitation while there are none. */
+function drawGuestbook(c: CanvasRenderingContext2D, w: number, h: number, notes: WallNote[]) {
+  lines(c, w, h, GREEN, [], GOLD);
+  c.textAlign = "center"; c.textBaseline = "top";
+  c.fillStyle = CREAM; c.font = `700 ${Math.floor(h * 0.1)}px ${displayFont()}`; c.fillText("GUESTBOOK", w / 2, h * 0.09);
+  c.fillStyle = "#f0d9a8"; c.font = `600 ${Math.floor(h * 0.055)}px ${bodyFont()}`; c.fillText("Press E or click to leave a note", w / 2, h * 0.84);
+  const shown = notes.slice(0, 3);
+  const cards = shown.length ? shown : [{ name: "", note: "No notes yet. Yours could be the first.", date: "" }];
+  const cw = shown.length > 1 ? w * 0.28 : w * 0.5, ch = h * 0.54, gap = w * 0.025;
+  c.textAlign = "left";
+  cards.forEach((card: WallNote, i) => {
+    const x = w / 2 - (cards.length * cw + (cards.length - 1) * gap) / 2 + i * (cw + gap), y = h * 0.25, pad = h * 0.035;
+    c.fillStyle = "#fbf7ee"; c.fillRect(x, y, cw, ch);
+    // Smaller writing until the note fits above the name.
+    for (let size = h * 0.065; ; size *= 0.92) {
+      c.font = `500 ${Math.floor(size)}px ${bodyFont()}`;
+      const rows = wrap(c, card.note, cw - pad * 2);
+      if (rows.length * size * 1.25 > ch * 0.7 && size > h * 0.022) continue;
+      c.fillStyle = INK; rows.forEach((row, n) => c.fillText(row, x + pad, y + pad + n * size * 1.25));
+      break;
+    }
+    if (card.waiting) { c.fillStyle = "#8a2f1c"; c.font = `600 ${Math.floor(h * 0.03)}px ${bodyFont()}`; c.fillText("Waiting for approval", x + pad, y + ch - h * 0.09, cw - pad * 2); }
+    c.fillStyle = "#4a5358"; c.font = `700 ${Math.floor(h * 0.04)}px ${bodyFont()}`; c.fillText(card.name, x + pad, y + ch - h * 0.055, cw - pad * 2);
+  });
+}
+/** Splits text into rows no wider than `wide`; words longer than a row are cut. */
+function wrap(c: CanvasRenderingContext2D, text: string, wide: number) {
+  const rows = [""];
+  for (const word of text.split(" ")) {
+    const last = rows[rows.length - 1];
+    if (!last || c.measureText(`${last} ${word}`).width <= wide) rows[rows.length - 1] = last ? `${last} ${word}` : word;
+    else rows.push(word);
+    while (c.measureText(rows[rows.length - 1]).width > wide && rows[rows.length - 1].length > 1) {
+      const long = rows.pop()!;
+      let cut = long.length - 1;
+      while (cut > 1 && c.measureText(long.slice(0, cut)).width > wide) cut--;
+      rows.push(long.slice(0, cut), long.slice(cut));
+    }
+  }
+  return rows;
+}
+
 /** Rows of text (size in 1/100 of the card height) for each exhibit kind. */
-function cardFor(f: Frame): { item: Omit<LabelItem, "x" | "y" | "z" | "rotY">; offY: number } | null {
+function cardFor(f: Frame, notes: WallNote[]): { item: Omit<LabelItem, "x" | "y" | "z" | "rotY">; offY: number } | null {
   const ex = f.exhibit;
   const nx = Math.sin(f.rotY), nz = Math.cos(f.rotY);
   void nx; void nz;
@@ -118,6 +161,8 @@ function cardFor(f: Frame): { item: Omit<LabelItem, "x" | "y" | "z" | "rotY">; o
       return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => lines(c, w, h, ex.accent === "#c9a45c" ? "#26323a" : INK, ex.lines.map(([t, s], i): [string, number, string, number, number?] => [t, (s ?? 24) / 5.4, i === 0 ? CREAM : "#d5dee2", i === 0 ? 700 : 500, i === 0 ? 3 : 0]), ex.accent ?? GOLD) } };
     case "guide":
       return { offY: 0, item: { w: f.w, h: f.h, frame: f, sharp: 2, draw: (c, w, h) => drawGuide(c, w, h, f.floor) } };
+    case "guestbook":
+      return { offY: 0, item: { w: f.w, h: f.h, frame: f, sharp: 1.4, draw: (c, w, h) => drawGuestbook(c, w, h, notes) } };
     case "screen":
       return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => {
         const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#0f1d27"); g.addColorStop(1, "#24394a");
@@ -134,7 +179,7 @@ function cardFor(f: Frame): { item: Omit<LabelItem, "x" | "y" | "z" | "rotY">; o
   }
 }
 
-export function labelItemsFor(roomId: string): LabelItem[] {
+export function labelItemsFor(roomId: string, notes: WallNote[] = []): LabelItem[] {
   const items: LabelItem[] = [];
   for (const s of DOOR_SIGNS) {
     if (s.room !== roomId) continue;
@@ -147,7 +192,7 @@ export function labelItemsFor(roomId: string): LabelItem[] {
   }
   for (const f of FRAMES) {
     if (f.room !== roomId) continue;
-    const card = cardFor(f);
+    const card = cardFor(f, notes);
     if (!card) continue;
     const nx = Math.sin(f.rotY), nz = Math.cos(f.rotY);
     const out = f.exhibit.kind === "project" || f.exhibit.kind === "image" || f.exhibit.kind === "painting" || f.exhibit.kind === "model" ? 0.05 : 0.06;

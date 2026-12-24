@@ -18,6 +18,7 @@ export function roomWork(room: Room, brief = false): string | null {
     count(of("journey").length, "career stop"),
     of("resume").length ? "Résumé" : "",
     of("screen").length ? "Project slideshow" : "",
+    of("guestbook").length ? "Leave a note" : "",
     of("contact").length ? "Contact" : "",
     count(room.pedestals?.length ?? 0, "object to inspect", "objects to inspect"),
   ].filter(Boolean);

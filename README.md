@@ -40,7 +40,7 @@ from [.env.example](.env.example) into an untracked `.env.local` and restart Nex
 
 | Variable | Purpose |
 | --- | --- |
-| `RESEND_API_KEY` | Enables delivery from the [contact action](app/actions/contact.ts). Leave unset to test validation without sending email. |
+| `RESEND_API_KEY` | Enables email from the [contact](app/actions/contact.ts) and [guestbook](app/actions/guestbook.ts) forms. Leave unset to test validation without sending email. |
 | `CONTACT_FROM_EMAIL`, `CONTACT_TO_EMAIL` | Override the sender and recipient defaults. Use a sender configured for your Resend account. |
 | `GITHUB_TOKEN` | Optional server-side token for [GitHub activity](lib/github.ts). Requests use a six-hour revalidation interval. |
 | `NEXT_PUBLIC_SITE_URL` | Public origin for metadata, robots and sitemap URLs. Defaults to `https://arvind-dev.in`. |

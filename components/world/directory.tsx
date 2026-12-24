@@ -2,6 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { experiments, projects } from "@/content/projects/projects";
 import { profile, profileEmailUrl } from "@/content/profile";
+import { Guestbook } from "./guestbook";
 import styles from "./world.module.css";
 
 const ordered = [...projects].sort((a, b) => (a.studio?.order ?? 99) - (b.studio?.order ?? 99));
@@ -52,6 +53,7 @@ export function Directory({ standalone = false }: { standalone?: boolean }) {
         <a href="#experiments">Experiments ({experiments.length})</a>
         <a href="#tools">Skills</a>
         <a href="#journey">Journey</a>
+        <a href="#guestbook">Guestbook</a>
         <a href="#about">About</a>
       </nav>
       <section id="work" className={styles.dirSection}>
@@ -108,6 +110,11 @@ export function Directory({ standalone = false }: { standalone?: boolean }) {
         <h2>Certifications and training</h2>
         <ul className={styles.dirList}>{profile.certifications.map(item => <li key={item}>{item}</li>)}</ul>
         <Link href="/certifications">View credentials →</Link>
+      </section>
+
+      <section id="guestbook" className={styles.dirSection}>
+        <h2>Guestbook</h2>
+        <Guestbook />
       </section>
 
       <section id="about" className={styles.dirSection}>

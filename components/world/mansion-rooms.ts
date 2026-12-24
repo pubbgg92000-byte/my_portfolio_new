@@ -18,7 +18,7 @@
  *   Add to the room's `exhibits`: { kind: "project", slug: "...", wall: "w", at: -4 }.
  *   `wall` is the room edge (n, s, e, w). `at` is metres along that wall from its middle, positive to the
  *   viewer's right. kinds: project / experiment (slug from content/projects), image (src, title), model, screen,
- *   board (text lines), guide (what is on each floor), skill / journey (index from content/profile), contact, resume.
+ *   board (text lines), guide (what is on each floor), guestbook, skill / journey (index from content/profile), contact, resume.
  *
  * ROOM LABELS
  *   Door signs, floor guides and the on-screen label describe a room by counting its exhibits (mansion-guide.ts).
@@ -59,6 +59,7 @@ export type Exhibit = Place & (
   | { kind: "screen"; title: string; caption?: string }
   | { kind: "board"; lines: [string, number?][]; accent?: string }
   | { kind: "guide" }
+  | { kind: "guestbook" }
   | { kind: "skill"; index: number }
   | { kind: "journey"; index: number }
   | { kind: "contact" }
@@ -149,7 +150,7 @@ export const ROOMS: Room[] = [
     props: [{ m: "coffee", at: [0, 0], s: 1.6 }, { m: "vase", at: [0, 0], y: 0.8, s: 1.6 }, { m: "armchair", at: [-3.2, 0.5], r: 60 }, { m: "armchair", at: [3.2, 0.5], r: -60 }] },
   { id: "lounge", name: "Guestbook Lounge", floor: 0, bounds: [-24, -16, -12, -6], theme: "lounge",
     doors: [{ to: "library", w: 2.6 }, { to: "gallery-w1", w: 2.4 }],
-    exhibits: [{ kind: "board", wall: "n", at: -3.6, w: 3.4, h: 2.4, y: 2.5, lines: [["GUESTBOOK", 40], ["Say hello and leave a note", 28], ["Click to open contact", 22]] }, { kind: "contact", wall: "n", at: 3.6, w: 3.4, h: 2.4, y: 2.5 }],
+    exhibits: [{ kind: "guestbook", wall: "n", at: -3.6, w: 3.9, h: 2.7, y: 2.5 }, { kind: "contact", wall: "n", at: 3.6, w: 3.4, h: 2.4, y: 2.5 }],
     props: [{ m: "sofa", at: [-1, 2.6], r: 180 }, { m: "coffee", at: [-1, 0.4] }, { m: "armchair", at: [-4, 0.6], r: 90 }, { m: "plant", at: [-5, 3.8] }] },
   { id: "gallery-w1", name: "Gallery 01 · Professional Work", floor: 0, bounds: [-24, -32, -12, -16], theme: "gallery",
     doors: [{ to: "gallery-w2", w: 2.6 }],

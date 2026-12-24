@@ -22,6 +22,7 @@ import { Model, toFloat } from "./model";
 import { openWorldPanel } from "./places";
 import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
 import { textTexture } from "./textures";
+import { useWallNotes, type WallNote } from "./guestbook-store";
 import { useDispose } from "./use-dispose";
 
 /** Draw calls and triangles this component tree adds, readable as window.__mansionStats for performance checks. */
@@ -92,12 +93,16 @@ function panelFor(frame: Frame) {
   const e = frame.exhibit;
   if (e.kind === "project" || e.kind === "experiment") return () => openWorldPanel({ kind: e.kind, slug: e.slug });
   if (e.kind === "skill" || e.kind === "journey") return () => openWorldPanel({ kind: e.kind, index: e.index });
-  if (e.kind === "contact" || e.kind === "guide") return () => openWorldPanel({ kind: e.kind });
+  if (e.kind === "contact" || e.kind === "guide" || e.kind === "guestbook") return () => openWorldPanel({ kind: e.kind });
   if (e.kind === "resume") return () => { window.open(profile.resumeUrl, "_blank", "noopener"); };
   return null;
 }
+const NO_NOTES: WallNote[] = [];
 function RoomLabels({ id }: { id: string }) {
-  const sheet = useMemo(() => buildLabelSheet(labelItemsFor(id)), [id]);
+  // Only the guestbook wall changes while the visitor is here.
+  const wall = useWallNotes();
+  const notes = FRAMES.some((f) => f.room === id && f.exhibit.kind === "guestbook") ? wall : NO_NOTES;
+  const sheet = useMemo(() => buildLabelSheet(labelItemsFor(id, notes)), [id, notes]);
   useDispose(() => { sheet?.geometry.dispose(); sheet?.texture.dispose(); }, [sheet]);
   useStats(`labels-${id}`, sheet ? 1 : 0, sheet ? trisOf(sheet.geometry) : 0);
   if (!sheet) return null;
