@@ -172,7 +172,7 @@ export function Hero() {
                 ease: "power4.out",
                 overwrite: true,
               });
-              gsap.fromTo(".robot-world", {
+              gsap.fromTo(".hero-figure", {
                 rotate: direction * .22,
                 y: direction * -4,
               }, {
@@ -202,11 +202,11 @@ export function Hero() {
               opacity: isMobile ? 1 : 1 - textFade * .82,
             });
             gsap.set(".scroll-hint", { opacity: progress < .02 ? 1 : 0 });
-            const robotFade = gsap.utils.clamp(0, 1, (progress - .82) / .18);
-            gsap.set(".robot-world", {
+            const figureFade = gsap.utils.clamp(0, 1, (progress - .82) / .18);
+            gsap.set(".hero-figure", {
               x: isMobile ? 0 : progress > .15 ? Math.min(20, (progress - .15) * 60) : 0,
               scale: isMobile ? 1 : progress > .4 ? 1 - Math.min(.08, (progress - .4) * .14) : 1,
-              opacity: isMobile ? 1 : progress > .82 ? 1 - robotFade * .78 : 1,
+              opacity: isMobile ? 1 : progress > .82 ? 1 - figureFade * .78 : 1,
             });
           },
         },
@@ -306,7 +306,7 @@ export function Hero() {
         markFrameDone();
       };
       image.onerror = () => markFrameDone();
-      image.src = `/images/robot-frames/frame_${String(index).padStart(6, "0")}.webp`;
+      image.src = `/images/hero-v1/frame_${String(index).padStart(6, "0")}.webp`;
     });
     const loadWorker = async () => {
       while (!cancelled) {
@@ -373,11 +373,11 @@ export function Hero() {
       <section id="home" className="hero-stage" aria-labelledby="hero-title">
         <div className="ambient-rings" aria-hidden="true" />
         <div className="chest-glow" aria-hidden="true" />
-        <div className="robot-world" role="img" aria-label="Animated AI robot illustration">
+        <div className="hero-figure" role="img" aria-label="Animated figure in a dark suit, lit in orange">
           {/* First frame as a real image: paints before any script runs, so it is the LCP element. */}
           <img
-            className="robot-poster"
-            src="/images/robot-frames/frame_000000.webp"
+            className="hero-poster"
+            src="/images/hero-v1/frame_000000.webp"
             alt=""
             width={1280}
             height={720}
@@ -387,7 +387,7 @@ export function Hero() {
           <canvas ref={canvasRef} />
           <video
             ref={videoRef}
-            src="/videos/hero-fallback.mp4"
+            src="/videos/hero-v1.mp4"
             muted
             playsInline
             loop

@@ -8,6 +8,18 @@ test("home renders hero, header and projects", async ({ page }) => {
   await expect(page.locator(".project-row").first()).toBeVisible();
 });
 
+test("the hero's first frame, last frame and video are in place", async ({ page, request }) => {
+  await page.goto("/");
+  const first = await page.locator(".hero-poster").getAttribute("src") ?? "";
+  const video = await page.locator(".hero-figure video").getAttribute("src") ?? "";
+  // A preload left on an older frame would download a second large image for nothing.
+  const preloads = await page.locator("link[rel=preload][as=image][fetchpriority=high]").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
+  expect([...new Set(preloads)]).toEqual([first]);
+  for (const file of [first, first.replace("000000", "000299"), video]) {
+    expect((await request.head(file)).status(), file).toBe(200);
+  }
+});
+
 test("project page shows details and pagination", async ({ page }) => {
   await page.goto("/projects/staffly");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/staffly/i);
@@ -57,7 +69,7 @@ test("open graph image renders for a project", async ({ request }) => {
 
 const SHARED_PAGES = [
   ...["/3d", "/3d/walk"].map((path) => ({ path, image: "/images/3d/share-card" })),
-  ...["/contact", "/resume", "/journey", "/focus", "/certifications"].map((path) => ({ path, image: "/og-image.png" })),
+  ...["/contact", "/resume", "/journey", "/focus", "/certifications"].map((path) => ({ path, image: "/og-image-v2.png" })),
   ...projects.map(({ slug }) => ({ path: `/projects/${slug}`, image: `/projects/${slug}/opengraph-image` })),
 ];
 

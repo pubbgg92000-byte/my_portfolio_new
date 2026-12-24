@@ -8,7 +8,7 @@ const geist = Space_Grotesk({ subsets: ["latin"], variable: "--font-geist" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 const mono = Geist_Mono({ subsets: ["latin"], variable: "--font-mono" });
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://arvind-dev.in";
-const previewImage = "/og-image.png";
+const previewImage = "/og-image-v2.png";
 const title = "Arvind M | Frontend Developer | Software Developer";
 const description = "Frontend Developer specializing in Svelte, JavaScript, reusable UI components, responsive web applications, and practical automation with AI tools.";
 
@@ -60,7 +60,7 @@ export const metadata: Metadata = {
         url: previewImage,
         width: 1200,
         height: 630,
-        alt: "Arvind M portfolio preview with software developer and frontend AI automation branding.",
+        alt: "Animated figure in a dark suit lit in orange, captioned: Frontend developer, building frontend experiences.",
       },
     ],
   },

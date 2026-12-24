@@ -1,7 +1,7 @@
 # Mangalarapu Arvind | Frontend Developer & AI Automation Engineer
 
 This portfolio presents Arvind’s projects, experiments and career in two ways.
-The [classic site](http://localhost:3001/) pairs a scroll-driven robot animation with
+The [classic site](http://localhost:3001/) pairs a scroll-driven portrait animation with
 filterable work and case studies. The [3D portfolio](http://localhost:3001/3d) lets
 visitors explore an island on foot or by car, tour a mansion with ARIA or open a readable directory.
 
@@ -57,6 +57,7 @@ React Three Fiber and Drei.
 | Project or experiment | [Typed content](content/projects/projects.ts) feeds the filters, command palette, directory and exhibits. Only `projects` get local case-study routes. |
 | Bio, skills, career or contact | [Profile](content/profile.ts) supplies the world and palette. Check [classic sections](components/sections/portfolio-sections.tsx) and [career timeline](components/experience/experience-evolution.tsx) for separately written copy. |
 | Résumé or media | Replace [the résumé PDF](public/resume.pdf) or add media under `public/images/` and `public/videos/`. Use a new filename for changed images because `/images/*` is cached as immutable for a year. |
+| Hero animation | Render the figure with [the Blender script](scripts/blender/hero-sequence.py), then encode it with [hero-frames](scripts/hero-frames.mjs). Both files start with their usage. |
 | Homepage and navigation | [Homepage](app/page.tsx), [hero](components/hero/hero.tsx), [header](components/nav/site-header.tsx) and [palette items](components/command/palette-items.ts). |
 | Mansion, controls or models | See the [3D implementation and roadmap](3D_PORTFOLIO_PLAN.md) for exhibit placement, asset credits and testing. |
 
