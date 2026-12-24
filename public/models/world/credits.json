@@ -208,5 +208,26 @@
     "author": "RCC Design (https://sketchfab.com/retrovalorem)",
     "source": "https://sketchfab.com/3d-models/cicada-retro-cartoon-car-135b16b4f77249d8ad13185270f94251",
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "boulder": {
+    "file": "boulder-v1.glb",
+    "title": "Rock 07",
+    "author": "Jenelle van Heerden (https://polyhaven.com)",
+    "source": "https://polyhaven.com/a/rock_07",
+    "license": "CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
+  },
+  "fire-pit": {
+    "file": "fire-pit-v1.glb",
+    "title": "Stone Fire Pit",
+    "author": "Sebastian Platen (https://polyhaven.com)",
+    "source": "https://polyhaven.com/a/stone_fire_pit",
+    "license": "CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
+  },
+  "picnic-table": {
+    "file": "picnic-table-v1.glb",
+    "title": "Wooden Picnic Table",
+    "author": "Ulan Cabanilla (https://polyhaven.com)",
+    "source": "https://polyhaven.com/a/wooden_picnic_table",
+    "license": "CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
   }
 }

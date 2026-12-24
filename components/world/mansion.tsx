@@ -28,7 +28,6 @@ import { playerState } from "./player-state";
 import { LiveScreen, VideoScreen } from "./live-screens";
 import { openWorldPanel } from "./places";
 import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
-import { textTexture } from "./textures";
 import { useWallNotes, type WallNote } from "./guestbook-store";
 import { useDispose } from "./use-dispose";
 

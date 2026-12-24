@@ -24,6 +24,7 @@ import type { TrafficSim } from "./traffic-sim";
 import { type Ahead, bayAt, nearestStop, newPilot, onRoad, type Pilot, pilot, planRoute, remaining, type Route, routeTo, type Stop } from "./car-route";
 import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress } from "./car-trip";
 import { glowing } from "./glow";
+import { hillHeight } from "./hills";
 
 /** The car's texture with its green paint turned gold. Leather, chrome and lamps keep their colours. */
 function goldPaint(source: Texture) {
@@ -61,7 +62,7 @@ function surfaceY(x: number, z: number) {
   if (sdf < 6) return 0.1;
   if (sdf < 8.8) return 0.24;
   if (Math.hypot(x, z - 30) < 30) return 0.07;
-  return 0.02;
+  return 0.02 + hillHeight(x, z);
 }
 
 function glowTexture() {
@@ -91,7 +92,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   const { camera, gl } = useThree();
   const root = useRef<Group>(null);
 
-  const { scene } = useGLTF(GLB_CARS.sports.url);
+  const { scene } = useGLTF(isPhone() ? GLB_CARS.sports.lod : GLB_CARS.sports.url);
   const phone = useMemo(isPhone, []);
   const rig = useMemo(() => {
     const baked = bakeVehicle(scene);
@@ -225,8 +226,13 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     if (now.mode !== "riding" || !now.goal) { trip.clear(); return; }
     leave(true);
     const exit = driveState.exit!;
-    // Step out facing the place.
+    // Step out facing the place, with the car behind the camera instead of in front of it.
     exit.yaw = Math.atan2(exit.x - now.goal.x, exit.z - now.goal.z);
+    for (let step = 3.2; step > 0; step -= .8) {
+      const x = exit.x - Math.sin(exit.yaw) * step, z = exit.z - Math.cos(exit.yaw) * step, [rx, rz] = resolvePosition(x, z, .6);
+      if (Math.hypot(rx - x, rz - z) > .01 || worldFromLayout.blocked(x, z) || Math.hypot(x - body.x, z - body.z) < 5) continue;
+      exit.x = x; exit.z = z; break;
+    }
     trip.set({ ...now, mode: "there", route: null });
   };
   const skip = () => {

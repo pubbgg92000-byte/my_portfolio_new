@@ -1,6 +1,7 @@
 // Arcade driving model for the visitor's car. Pure maths: no three.js scene, no DOM.
 // Easy, forgiving and stable: speed-sensitive steering, strong grip that scrubs side slip back into
 // forward speed, and a handbrake that lowers rear grip for a slide you can hold with the steering.
+import { hillHeight } from "./hills";
 import { insideHall, resolveCar } from "./layout";
 
 /** Fired on window by the HUD (tap) or the E key: toggles driving when allowed. */
@@ -38,7 +39,8 @@ export type World = { resolve: Resolver; blocked: (x: number, z: number) => bool
 
 export const worldFromLayout: World = {
   resolve: resolveCar,
-  blocked: (x, z) => insideHall(x, z),
+  // A road car gives up where the hills begin to climb.
+  blocked: (x, z) => insideHall(x, z) || hillHeight(x, z) > 1.5,
 };
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));

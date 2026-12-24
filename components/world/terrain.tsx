@@ -2,9 +2,10 @@
 
 import { Batch } from "./batch";
 import { useLayoutEffect, useMemo } from "react";
-import { BufferAttribute, RingGeometry, SphereGeometry } from "three";
-import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { RingGeometry } from "three";
 import type { Season } from "./climate";
+import { hillFree, hillHeight, PINES } from "./hills";
+import { HillGround, Hilltop } from "./hilltop";
 import { GrassField } from "./env-grass";
 import { grassUniforms, useWorldMaterial } from "./env-materials";
 import { Roads } from "./env-roads";
@@ -15,7 +16,6 @@ import { Near, Model } from "./model";
 import { BEACH_RADIUS, CIRCLE_OBSTACLES, ISLAND_RADIUS, OBSTACLES, PIER, PLAZA, POND, PROJECT_SLOTS, RING, random } from "./layout";
 import { Surface } from "./surface";
 import { isPhone } from "./quality";
-import { useDispose } from "./use-dispose";
 
 export const SUN: [number, number, number] = [120, 160, 90];
 
@@ -67,13 +67,15 @@ function useSpots() {
     for (let z = 70; z < 228; z += 12) for (const side of [-1, 1]) if (Math.abs(z - RING.halfDepth) > 12 && !benches.some(b => Math.abs(b - z) < 3.5)) list.push({ x: side * 11.5, z, kind: "oak", s: .78 + next() * .2 });
     // Plaza and park accents (previously the bare tree model).
     [[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].forEach(([x, z], i) => list.push({ x, z, kind: "oak", s: 1.1 + (i % 2) * .15 }));
+    // Pines on the hills. Phones draw every other one.
+    PINES.forEach(({ x, z, size }, i) => { if (!isPhone() || i % 2) list.push({ x, z, kind: "pine", s: size }); });
     // Palms along the beach.
     for (let i = 0; i < 34; i++) {
       const a = next() * Math.PI * 2, r = ISLAND_RADIUS + 3 + next() * 14, x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (Math.abs(x) < 12 && z > 200 || Math.abs(x) > 110 && Math.abs(z) < 30) continue;
       list.push({ x, z, kind: "palm", s: .85 + next() * .5 });
     }
-    return list.filter((t) => !inClearing(t));
+    return list.filter((t) => !inClearing(t) && (hillHeight(t.x, t.z) < .05 || t.kind === "pine" && hillFree(t.x, t.z, 1.4))).map((t) => ({ ...t, y: hillHeight(t.x, t.z) - (t.z < -125 ? .15 : 0) }));
   }, []);
 }
 
@@ -90,31 +92,6 @@ function Forest({ season }: { season: Season }) {
 /** Kept for the city: park trees now live in <Forest>; only the far island model remains here. */
 export function NatureDetails() {
   return <Near x={0} z={245} radius={80}><Model name="island" length={85} position={[-80, -0.3, 318]} animation={false} /></Near>;
-}
-
-function Hills({ season }: { season: Season }) {
-  const grass = useWorldMaterial("grass", { scale: .12, detile: true, grass: true, vary: .5, normalScale: .4 });
-  const geometry = useMemo(() => {
-    const next = random(11);
-    const parts = Array.from({ length: 9 }, (_, i) => {
-      const angle = ((-150 + i * 15 + next() * 8) * Math.PI) / 180, distance = 196 + next() * 18;
-      const r = 18 + next() * 16, h = 6 + next() * 10, seed = next() * 40;
-      const g = new SphereGeometry(1, isPhone() ? 18 : 36, isPhone() ? 8 : 16, 0, Math.PI * 2, 0, Math.PI / 2);
-      const p = g.getAttribute("position") as BufferAttribute;
-      for (let k = 0; k < p.count; k++) {
-        const x = p.getX(k), z = p.getZ(k), y = p.getY(k);
-        const n = Math.sin(x * 3.1 + seed) * Math.cos(z * 2.7 - seed) * .09 + Math.sin(x * 7.3 + z * 5.1 + seed) * .035;
-        p.setY(k, Math.max(0, y * (1 + n * 1.4) + (y > .02 ? n * .08 : 0)));
-        p.setX(k, x * (1 + n * .3)); p.setZ(k, z * (1 + n * .3));
-      }
-      g.scale(r, h, r); g.translate(Math.cos(angle) * distance, -.3, Math.sin(angle) * distance);
-      g.deleteAttribute("uv"); return g;
-    });
-    const merged = mergeGeometries(parts)!; parts.forEach(g => g.dispose()); merged.computeVertexNormals(); return merged;
-  }, []);
-  useDispose(() => geometry.dispose(), [geometry]);
-  void season;
-  return <mesh geometry={geometry} material={grass} receiveShadow />;
 }
 
 function Pier() {
@@ -184,7 +161,8 @@ export function Terrain({ season = "summer" }: { night?: boolean; season?: Seaso
       <mesh rotation-x={-Math.PI / 2} position={[POND.x, 0.04, POND.z]} receiveShadow material={sand}><circleGeometry args={[POND.radius + 2, 48]} /></mesh>
       <mesh rotation-x={-Math.PI / 2} position={[POND.x, 0.08, POND.z]} material={pond}><circleGeometry args={[POND.radius, 48]} /></mesh>
       <Forest season={season} />
-      <Hills season={season} />
+      <HillGround />
+      <Hilltop />
       <Pier />
       <BeachFurniture />
       <GrassField season={season} />

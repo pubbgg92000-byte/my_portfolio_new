@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import {
+  type Mesh,
   BoxGeometry, type BufferGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, type InstancedMesh, LatheGeometry, Matrix4,
   MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, Points, ShaderMaterial, Shape, SphereGeometry, TorusGeometry, Vector2, BufferAttribute, BufferGeometry as Buffer,
 } from "three";
@@ -30,9 +31,9 @@ const treeRadius = (t: number) => 3.7 * (1 - t) ** .92 + .08;
 /** A fir built from rings of drooping boughs. Some boughs carry snow. */
 function fir(light: boolean) {
   const out: BufferGeometry[] = [at(new CylinderGeometry(.16, .3, TREE_H * .9, 8), 0, TREE_Y + TREE_H * .45, 0, "#4d3524")];
-  const tiers = light ? 13 : 20, m = new Matrix4(), greens = ["#1d4a33", "#245a3c", "#184029", "#2d6743"];
+  const tiers = light ? 11 : 20, m = new Matrix4(), greens = ["#1d4a33", "#245a3c", "#184029", "#2d6743"];
   for (let k = 0; k < tiers; k++) {
-    const t = k / tiers, r = treeRadius(t), n = Math.max(6, Math.round((light ? 16 : 26) * (1 - t * .7)));
+    const t = k / tiers, r = treeRadius(t), n = Math.max(6, Math.round((light ? 12 : 26) * (1 - t * .7)));
     for (let i = 0; i < n; i++) {
       const id = k * 40 + i, a = (i + (k % 2) * .5 + rnd(id) * .35) / n * Math.PI * 2, len = r * (.86 + rnd(id, 2) * .24), droop = .34 + rnd(id, 3) * .16;
       const bough = new ConeGeometry(.34 * (1 - t * .55), len, 4).toNonIndexed().scale(1, 1, .42).rotateX(Math.PI / 2 + droop).translate(0, 0, 0);
@@ -150,8 +151,8 @@ export function Festive({ on }: { on: boolean }) {
       for (const p of PLANTERS) for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2, r = i ? p.radius * .48 : 0; solid.push(painted(new IcosahedronGeometry(p.radius * .42, 1).translate(p.x + Math.cos(a) * r, .85 + rnd(i) * .2, p.z + Math.sin(a) * r), ["#2f6b41", "#3b7a4b", "#285c38"][i % 3])); }
       return { solid: merge(solid), star: null };
     }
-    const n = light ? 70 : 130;
-    for (let i = 0; i < n; i++) { const t = ((i + .5) / n) ** 1.3, a = i * 2.399, r = treeRadius(t) * (.94 + rnd(i) * .08); solid.push(painted(new IcosahedronGeometry(.11 + rnd(i, 2) * .07, 1).translate(x + Math.cos(a) * r, TREE_Y + .5 + t * (TREE_H - 1.5) - r * .3, z + Math.sin(a) * r), BALLS[i % BALLS.length])); }
+    const n = light ? 46 : 130;
+    for (let i = 0; i < n; i++) { const t = ((i + .5) / n) ** 1.3, a = i * 2.399, r = treeRadius(t) * (.94 + rnd(i) * .08); solid.push(painted(new IcosahedronGeometry(.11 + rnd(i, 2) * .07, light ? 0 : 1).translate(x + Math.cos(a) * r, TREE_Y + .5 + t * (TREE_H - 1.5) - r * .3, z + Math.sin(a) * r), BALLS[i % BALLS.length])); }
     // Gifts stand round the tree on the rim of its planter.
     const papers = [["#b91f2e", "#e8c46a"], ["#1f5a4d", "#f3ead8"], ["#f3ead8", "#b91f2e"], ["#274b7d", "#e8c46a"]];
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + rnd(i) * .2, r = FESTIVE_TREE.radius * .7, [p, q] = papers[i % 4]; solid.push(...gift(x + Math.cos(a) * r, z + Math.sin(a) * r, .42 + rnd(i, 2) * .3, .36 + rnd(i, 3) * .36, a * 1.7, p, q).map((g) => g.translate(0, .8, 0))); }
@@ -168,8 +169,11 @@ export function Festive({ on }: { on: boolean }) {
   }), []);
   useDispose(() => { parts.solid.dispose(); parts.star?.dispose(); }, [parts]);
   useDispose(() => Object.values(mats).forEach((m) => m.dispose()), [mats]);
+  // From across the island a phone shows the lights only.
+  const solid = useRef<Mesh>(null);
+  useFrame(({ camera }) => { if (solid.current && isPhone()) solid.current.visible = Math.hypot(camera.position.x, camera.position.z - 30) < 130; });
   return <group>
-    <mesh geometry={parts.solid} material={mats.solid} castShadow={!isPhone()} receiveShadow />
+    <mesh ref={solid} geometry={parts.solid} material={mats.solid} castShadow={!isPhone()} receiveShadow />
     {parts.star ? <mesh geometry={parts.star} material={mats.star} /> : null}
     {on ? <Lights /> : null}
   </group>;

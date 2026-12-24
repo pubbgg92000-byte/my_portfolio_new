@@ -7,6 +7,7 @@ import { FLOOR_NAMES, type Whereabouts, whereabouts } from "./mansion-guide";
 import { floorY, STOREY } from "./mansion-rooms";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, useTrip } from "./car-trip";
+import { HILLTOPS, SUMMIT, TRAIL } from "./hills";
 import { waypoint } from "./mission";
 import { playerState } from "./player-state";
 import type { PlayerBridge } from "./player";
@@ -150,6 +151,8 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
       <svg viewBox={`${at(view.x - view.halfX)} ${at(view.z - view.halfZ)} ${at(view.halfX * 2)} ${at(view.halfZ * 2)}`} aria-hidden="true">
         <circle r={at(ISLAND_RADIUS + 26)} fill="#e6d3a4" />
         <circle r={at(ISLAND_RADIUS)} fill="#a9c48a" />
+        {[SUMMIT, ...HILLTOPS].map((hill, i) => <circle key={i} cx={at(hill.x)} cy={at(hill.z)} r={at(i ? 34 : 46)} fill="#8fae72" />)}
+        <polyline points={TRAIL.filter((_, i) => i % 6 === 0).map((p) => `${at(p.x).toFixed(1)},${at(p.z).toFixed(1)}`).join(" ")} fill="none" stroke="#e9dcc0" strokeWidth={at(4)} strokeLinecap="round" />
         <circle cx={at(POND.x)} cy={at(POND.z)} r={at(POND.radius)} fill="#5fa9bd" />
         <rect x={at(-RING.halfWidth)} y={at(-RING.halfDepth)} width={at(RING.halfWidth * 2)} height={at(RING.halfDepth * 2)} rx={at(RING.corner)} fill="none" stroke="#5a6268" strokeWidth={at(RING.roadWidth)} />
         <line x1="0" x2="0" y1={at(AVENUE.from)} y2={at(AVENUE.to)} stroke="#5a6268" strokeWidth={at(AVENUE.width)} />

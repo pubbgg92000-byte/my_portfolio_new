@@ -6,6 +6,7 @@ steer, and parts are merged by material. Then compressed with `gltf-transform op
 | File | Title | Author | License | Source |
 |---|---|---|---|---|
 | concept-car-v1.glb | Car Concept (changed) | Eric Chadwick, Darmstadt Graphics Group GmbH; based on a CC0 model by Unity Fan | CC-BY-4.0 | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept |
+| concept-car-lod-v1.glb | Car Concept (changed, fewer triangles for phones) | Eric Chadwick, Darmstadt Graphics Group GmbH; based on a CC0 model by Unity Fan | CC-BY-4.0 | https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept |
 | retro-car-v1.glb | Cicada - Retro Cartoon Car (wheels split, no interior) | RCC Design | CC-BY-4.0 | https://sketchfab.com/3d-models/cicada-retro-cartoon-car-135b16b4f77249d8ad13185270f94251 |
 
 Licence: https://creativecommons.org/licenses/by/4.0/

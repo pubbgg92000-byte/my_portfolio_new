@@ -10,6 +10,7 @@ import { floorY } from "./mansion-rooms";
 import { computeSky, envUniforms } from "./env-state";
 import { boxAt, cylAt, merge, painted } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
+import { hillHeight, HILLTOPS } from "./hills";
 import { glowing } from "./glow";
 import { useDispose } from "./use-dispose";
 
@@ -94,7 +95,7 @@ export function Windmill({ x, z, wind }: { x: number; z: number; wind: number })
   }, []);
   useDispose(() => { parts.fixed.dispose(); parts.rotor.dispose(); }, [parts]);
   useFrame((_, delta) => { if (rotor.current) rotor.current.rotation.z -= Math.min(delta, .1) * (.25 + wind * .6); });
-  return <group position={[x, 0, z]}>
+  return <group position={[x, hillHeight(x, z) - .4, z]}>
     <mesh geometry={parts.fixed}><meshStandardMaterial color={WHITE} /></mesh>
     <group ref={rotor} position={[0, 30, 2.2]}><mesh geometry={parts.rotor}><meshStandardMaterial color="#f2f1e7" /></mesh></group>
   </group>;
@@ -163,7 +164,7 @@ export function Climate({ time, season, weather, wind }: { time: Date; season: S
     {weather === "snow" && <Snowfall wind={wind} />}
     {season === "autumn" && weather !== "snow" && <Particles kind="leaves" wind={wind} />}
     <ClockTower time={time} />
-    {[-60, -10, 45].map((x, i) => <Windmill key={x} x={x} z={-200 - i * 5} wind={wind} />)}
+    {HILLTOPS.map(({ x, z }) => <Windmill key={x} x={x} z={z} wind={wind} />)}
     <Ridge />
   </>;
 }

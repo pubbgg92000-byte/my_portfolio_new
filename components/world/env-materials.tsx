@@ -27,6 +27,7 @@ export type WorldMaterialOptions = {
   vary?: number;            // large-scale colour variation strength
   grass?: boolean;          // season colouring, frost and snow
   gain?: number;            // brightness multiplier on the albedo
+  hill?: boolean;           // rock on steep ground and earth on the trail, from the `hill` attribute
   patches?: number;         // darker repair patches (roads)
 };
 export const grassUniforms = { uTint: { value: new Color("#ffffff") }, uDry: { value: new Color("#9c8f55") }, uDryAmount: { value: 0 }, uFrost: { value: 0 }, uGrassSat: { value: 1 } };
@@ -38,9 +39,9 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
   const uv = (v: string) => `vec3 wn = abs(mat3(modelMatrix) * normal); vec2 ${v} = (wn.y > .6 ? vWPos.xz : (wn.x > wn.z ? vWPos.zy : vWPos.xy)) * ${o.scale.toFixed(4)};`;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, envUniforms, grassUniforms);
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vWPos;")
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vWPos;${o.hill ? "attribute vec2 hill; varying vec2 vHill;" : ""}`)
       .replace("#include <uv_vertex>", `#include <uv_vertex>
-        vWPos = (modelMatrix * vec4(position, 1.0)).xyz;
+        vWPos = (modelMatrix * vec4(position, 1.0)).xyz;${o.hill ? "vHill = hill;" : ""}
         ${uv("wuv")}
         #ifdef USE_MAP
           vMapUv = wuv;
@@ -53,7 +54,7 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         #endif`);
     const wet = (o.wet ?? 0).toFixed(3);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec3 vWPos; uniform float uWet, uSnow, uNight; uniform vec3 uTint, uDry; uniform float uDryAmount, uFrost, uGrassSat;
+      varying vec3 vWPos;${o.hill ? "varying vec2 vHill;" : ""} uniform float uWet, uSnow, uNight; uniform vec3 uTint, uDry; uniform float uDryAmount, uFrost, uGrassSat;
       ${NOISE}`)
       .replace("#include <map_fragment>", `
         vec4 tA = texture2D(map, vMapUv);
@@ -71,9 +72,17 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(lum * 1.9) * vec3(.42, .78, .22), .62) * uTint;
         float dryN = smoothstep(.35, .75, eFbm(vWPos.xz * .06 + 11.) + (macro - .5) * .4);
         diffuseColor.rgb = mix(diffuseColor.rgb, uDry * (.8 + lum * .9), dryN * uDryAmount);
+        ${o.hill ? `
+        // Layered rock: bands follow the height, broken up by noise.
+        float band = eFbm(vec2(vWPos.y * 1.1 + eFbm(vWPos.xz * .12) * 3., vWPos.x * .06 + vWPos.z * .05));
+        float rough = eNoise(vWPos.xz * 1.7 + vWPos.y * 2.3);
+        vec3 rock = mix(vec3(.27, .24, .2), vec3(.52, .47, .4), band) * (.72 + .5 * rough);
+        diffuseColor.rgb = mix(diffuseColor.rgb, rock, smoothstep(.3, .7, vHill.x + (rough - .5) * .5));
+        vec3 earth = mix(vec3(.36, .27, .18), vec3(.5, .4, .28), rough) * (.8 + lum * .5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, earth, smoothstep(.35, .75, vHill.y + (rough - .5) * .25) * .9);` : ""}
         float frostN = smoothstep(.5 - uFrost * .3, .62 - uFrost * .25, eFbm(vWPos.xz * .12 + 5.) + eNoise(vWPos.xz * 2.2) * .12);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .82, .84), frostN * max(uFrost, uSnow) * .85);
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .93), smoothstep(.2, .8, uSnow + (macro - .5)) * uSnow * .8);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .82, .84), frostN * max(uFrost, uSnow) * .85${o.hill ? " * (1. - max(smoothstep(.25, .8, vHill.x + (rough - .5) * .7) * .85, smoothstep(.35, .75, vHill.y + (rough - .5) * .25) * .8))" : ""});
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .93), smoothstep(.2, .8, uSnow + (macro - .5)) * uSnow * .8${o.hill ? " * (1. - max(smoothstep(.25, .8, vHill.x + (rough - .5) * .7) * .85, smoothstep(.35, .75, vHill.y + (rough - .5) * .25) * .8))" : ""});
         ` : ""}
         float puddle = smoothstep(.46, .58, eFbm(vWPos.xz * .33 + 1.3)) * smoothstep(.25, .8, uWet);
         float wetAmt = uWet * ${wet};
@@ -82,7 +91,7 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         roughnessFactor = mix(roughnessFactor, mix(.38, .05, puddle), clamp(wetAmt * 1.3, 0., 1.));`);
   };
   // Colour and strength are uniforms: surfaces that differ only in those share one shader program.
-  mat.customProgramCacheKey = () => JSON.stringify([o.scale, o.detile, o.wet, o.vary, o.grass, o.patches]);
+  mat.customProgramCacheKey = () => JSON.stringify([o.scale, o.detile, o.wet, o.vary, o.grass, o.patches, o.hill]);
   return mat;
 }
 

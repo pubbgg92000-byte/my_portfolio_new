@@ -2,7 +2,8 @@
 
 // Distant hills behind the sea: one merged mesh, one draw call, tinted toward the sky by the fog.
 import { useMemo } from "react";
-import { BufferGeometry, Color, Float32BufferAttribute } from "three";
+import { BufferGeometry, Color, DoubleSide, Float32BufferAttribute, MeshStandardMaterial } from "three";
+import { envUniforms } from "./env-state";
 import { useDispose } from "./use-dispose";
 
 const SEGMENTS = 220, ROWS = 7;
@@ -44,6 +45,17 @@ export function Ridge() {
     g.computeVertexNormals();
     return g;
   }, []);
-  useDispose(() => geometry.dispose(), [geometry]);
-  return <mesh geometry={geometry} frustumCulled={false} matrixAutoUpdate={false}><meshStandardMaterial vertexColors roughness={1} side={2} /></mesh>;
+  // Snow settles from the tops down while it is snowing.
+  const material = useMemo(() => {
+    const m = new MeshStandardMaterial({ vertexColors: true, roughness: 1, side: DoubleSide });
+    m.onBeforeCompile = (shader) => {
+      shader.uniforms.uSnow = envUniforms.uSnow;
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying float vUp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvUp = position.y;");
+      shader.fragmentShader = shader.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vUp; uniform float uSnow;")
+        .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .95), uSnow * smoothstep(8., 62., vUp) * .85);");
+    };
+    return m;
+  }, []);
+  useDispose(() => { geometry.dispose(); material.dispose(); }, [geometry, material]);
+  return <mesh geometry={geometry} material={material} frustumCulled={false} matrixAutoUpdate={false} />;
 }

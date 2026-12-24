@@ -1,4 +1,5 @@
 // World layout in metres. North is -z; the visitor spawns south of the museum facing north.
+import { HILL_POSTS, hillHeight, SUMMIT } from "./hills";
 import { CatmullRomCurve3, Vector3 } from "three";
 
 import { COLLIDERS, FRAMES, MANSION_OUTLINE, ROOF, floorsAt, rampHeight } from "./mansion-derive";
@@ -66,11 +67,11 @@ export const STEPS = { front: { half: 15, run: 6.4 }, back: { half: 8, run: 5.2 
 const inPlinth = (x: number, z: number) => x > PLINTH.minX && x < PLINTH.maxX && z > PLINTH.minZ && z < PLINTH.maxZ;
 const storeyOf = (previous: number) => Math.max(0, Math.min(3, Math.round((previous - FLOOR_BASE) / STOREY)));
 
-/** Walkable surface height: floors, landings and continuous stair ramps of the mansion, plinth and steps, pier deck. */
+/** Walkable surface height: floors, landings and continuous stair ramps of the mansion, plinth and steps, pier deck, hills. */
 export function groundHeight(x: number, z: number, previous: number = FLOOR_BASE) {
   const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 2;
   if (onPier) return 0.4;
-  if (x < PLINTH.minX - STEPS.west.run || x > PLINTH.maxX + 1 || z < PLINTH.minZ - STEPS.back.run || z > PLINTH.maxZ + STEPS.front.run) return 0;
+  if (x < PLINTH.minX - STEPS.west.run || x > PLINTH.maxX + 1 || z < PLINTH.minZ - STEPS.back.run || z > PLINTH.maxZ + STEPS.front.run) return hillHeight(x, z);
   let ramp: number | null = null;
   for (const st of STAIRS) {
     const h = rampHeight(st, x, z);
@@ -135,6 +136,7 @@ export const PLACES: Place[] = [
   { id: "aviation", label: "Aviation lawn", position: [73, 71], yaw: 0, description: "Helicopter and vintage plane exhibits" },
   { id: "sculpture", label: "Sculpture grove", position: [-77, 75], yaw: 0, description: "Creatures among trees" },
   { id: "architecture", label: "Architecture garden", position: [64, -68], yaw: 0, description: "Downloaded gallery house and loft displays" },
+  { id: "observatory", label: "Hilltop observatory", position: [SUMMIT.x - 3.6, SUMMIT.z + 5.4], yaw: Math.PI, pitch: -.12, description: "Follow the lantern trail for a view over the whole island" },
   { id: "coast", label: "Tropical coast", position: [-30, 240], yaw: 2.45, description: "Beach grasses, water and the tropical island" },
 ];
 
@@ -267,7 +269,7 @@ export const OBSTACLES: Box[] = [
 export const ALL_GROUND_OBSTACLES: Box[] = [...OBSTACLES, ...COLLIDERS[0]];
 
 export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [
-  FESTIVE_TREE, ...PLANTERS,
+  FESTIVE_TREE, ...PLANTERS, ...HILL_POSTS,
   ...[-1, 1].flatMap(side => [0, 1, 2].map(i => ({ x: side * (18 + i * 12) + 3, z: 234 - i * 4, radius: .65 }))),
   ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].flatMap(([x, z]) => [{ x, z, radius: 1 }, { x: x + 7, z: z - 9, radius: .8 }]),
   { x: POND.x, z: POND.z, radius: POND.radius + 0.5 },

@@ -38,6 +38,9 @@ Credits panel. Update this table separately when models or attributions change.
 | art-poplars-v2.glb | 1958.32 Two Poplars in the Alpilles | Cleveland Museum of Art | CC0-1.0 | https://sketchfab.com/3d-models/195832-two-poplars-in-the-alpilles-e89d1437be394b238a85adba5cd8067a |
 | fountain-sim.glb | fountain water simulation | UJJWAL CHAUHAN | CC-BY-4.0 | https://sketchfab.com/3d-models/fountain-water-simulation-d6c0f03a8287427692078398cfda4ff1 |
 | retro-car.glb | Cicada - Retro Cartoon Car | RCC Design | CC-BY-4.0 | https://sketchfab.com/3d-models/cicada-retro-cartoon-car-135b16b4f77249d8ad13185270f94251 |
+| boulder-v1.glb | Rock 07 | Jenelle van Heerden, Poly Haven | CC0-1.0 | https://polyhaven.com/a/rock_07 |
+| fire-pit-v1.glb | Stone Fire Pit | Sebastian Platen, Poly Haven | CC0-1.0 | https://polyhaven.com/a/stone_fire_pit |
+| picnic-table-v1.glb | Wooden Picnic Table | Ulan Cabanilla, Poly Haven | CC0-1.0 | https://polyhaven.com/a/wooden_picnic_table |
 
 ## Related credits
 

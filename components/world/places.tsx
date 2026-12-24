@@ -8,6 +8,7 @@ import { type Experiment, experiments, projects } from "@/content/projects/proje
 import { profile } from "@/content/profile";
 import { merge } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
+import { HILLTOP, SUMMIT } from "./hills";
 import { CONTACT_BOOTH, JOURNEY, LIGHTHOUSE, PROJECT_SLOTS, projectSpot, SHOPS, shopSpot, SKILLS } from "./layout";
 import { FRAMES, PEDESTALS } from "./mansion-derive";
 import { GUIDES } from "./mansion-guide";
@@ -26,7 +27,9 @@ export type WorldPanel =
   | { kind: "contact" }
   | { kind: "guestbook" }
   /** A floor guide: opens the places list instead of a details panel. */
-  | { kind: "guide" };
+  | { kind: "guide" }
+  /** The list of all projects and experiments. */
+  | { kind: "directory" };
 /** In-world clicks open HUD panels through a window event, so scene code needs no React plumbing. */
 export const openWorldPanel = (detail: WorldPanel) => window.dispatchEvent(new CustomEvent<WorldPanel>("world:panel", { detail }));
 
@@ -49,6 +52,7 @@ export const INTERACTABLES: { upper?: boolean; /** Floor height in metres (prefe
   ...SHOPS.flatMap((shop, i) => experiments[i] ? [{ floor: 0, ...shopSpot(shop), reach: 6, label: `Open ${experiments[i].title}`, panel: { kind: "experiment" as const, slug: experiments[i].slug } }] : []),
   ...SKILLS.pillars.map((p, i) => ({ floor: 0, x: p.x, z: p.z, ring: 1.9, label: `See ${profile.skillGroups[i].title} skills & proof`, panel: { kind: "skill" as const, index: i } })),
   ...JOURNEY.stops.map((x, i) => ({ floor: 0, x, z: JOURNEY.z + 3, label: `Read ${profile.journey[i].period}: ${profile.journey[i].title}`, panel: { kind: "journey" as const, index: i } })),
+  { floor: SUMMIT.y, x: HILLTOP.telescope.x, z: HILLTOP.telescope.z, reach: 3.2, label: "See all the work on the island", panel: { kind: "directory" } },
   { floor: 0.4, x: CONTACT_BOOTH.x, z: CONTACT_BOOTH.z - 5, label: "Contact Arvind", panel: { kind: "contact" } },
   ...GUIDES.map((f) => ({ floor: floorY(f.floor), x: f.view[0], z: f.view[1], reach: 3, label: "Choose a room to visit", panel: { kind: "guide" as const } })),
   // Mansion exhibits: the prompt point is the viewing spot in front of each work, derived from the room registry.

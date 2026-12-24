@@ -293,6 +293,7 @@ export function PortfolioWorld() {
       const next = (event as CustomEvent<WorldPanel>).detail;
       setMenuOpen(false);
       if (next.kind === "guide") { setPanel("places"); return; }
+      if (next.kind === "directory") { setPanel("directory"); return; }
       setDetail(next); setPanel("detail");
     };
     window.addEventListener("world:panel", open);

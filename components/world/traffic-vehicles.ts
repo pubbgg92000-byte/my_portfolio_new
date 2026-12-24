@@ -230,7 +230,8 @@ export function buildHelicopter() {
 // ---- Detailed GLB cars (split in Blender: wheels are separate nodes with their origin at the hub) ----
 
 export const GLB_CARS = {
-  sports: { url: "/models/vehicles/concept-car-v1.glb", length: 4.4, width: 2.04, wheelbase: 2.83, wheelRadius: 0.387 },
+  /** `lod` has half the triangles and goes to phones. */
+  sports: { url: "/models/vehicles/concept-car-v1.glb", lod: "/models/vehicles/concept-car-lod-v1.glb", length: 4.4, width: 2.04, wheelbase: 2.83, wheelRadius: 0.387 },
   retro: { url: "/models/vehicles/retro-car-v1.glb", length: 3.9, width: 2.02, wheelbase: 2.21, wheelRadius: 0.3 },
 } as const;
 

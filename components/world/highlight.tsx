@@ -10,7 +10,7 @@ import { useDispose } from "./use-dispose";
 /** How many rings are drawn at once, and how far away they start to show (metres). */
 const COUNT = 6, REACH = 26;
 /** Work that can be opened from a spot on the floor. Objects on pedestals and floor guides stand out by themselves. */
-const SPOTS = INTERACTABLES.filter((item) => item.panel.kind !== "object" && item.panel.kind !== "guide");
+const SPOTS = INTERACTABLES.filter((item) => item.panel.kind !== "object" && item.panel.kind !== "guide" && item.panel.kind !== "directory");
 
 function shaftTexture() {
   const c = document.createElement("canvas"); c.width = 4; c.height = 64;

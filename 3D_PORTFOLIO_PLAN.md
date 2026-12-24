@@ -274,6 +274,20 @@ autopilot as plain functions. `car-trip.ts` holds the current ride, and
 `tests/car-route.spec.ts` drives between the home bay and every other bay, and
 fails if the car touches anything, leaves its lane or does not arrive.
 
+## The hills
+
+`components/world/hills.ts` describes the hills north of the mansion: the peaks,
+the trail, the level summit, and where pines, rocks and lanterns stand. The
+height is kept on a 2.5 m grid. The ground mesh draws that grid and
+`hillHeight` reads the same triangles, so feet and trees meet the grass exactly.
+`groundHeight` in `layout.ts` includes the hills.
+
+`hilltop.tsx` draws the ground, the observatory, the telescope (it opens the
+directory), the campfire and the trail sign. The boulder, fire pit and picnic
+table are CC0 models from Poly Haven. The windmills stand on the other three
+hilltops. After changing a peak or the trail, run `tests/hills.spec.ts`: it
+walks the whole trail and checks that nothing stands on it.
+
 ## What stops the car
 
 The car uses `resolveCar` in `components/world/layout.ts`. It includes everything
