@@ -1,7 +1,7 @@
 // Arcade driving model for the visitor's car. Pure maths: no three.js scene, no DOM.
 // Easy, forgiving and stable: speed-sensitive steering, strong grip that scrubs side slip back into
 // forward speed, and a handbrake that lowers rear grip for a slide you can hold with the steering.
-import { insideHall, resolvePosition } from "./layout";
+import { insideHall, resolveCar } from "./layout";
 
 /** Fired on window by the HUD (tap) or the E key: toggles driving when allowed. */
 export const DRIVE_TOGGLE_EVENT = "world:drive-toggle";
@@ -16,6 +16,8 @@ export const driveAudio = { muted: false };
 export const driveObstacles: { x: number; z: number; radius: number }[] = [];
 
 export const CAR = { wheelbase: 2.6, length: 4.35, width: 1.9, maxSpeed: 28, reverseSpeed: 8, circleOffset: 1.35, circleRadius: 1.0 };
+/** Nose, tail and middle: together the circles cover the body with no hole a post could slip into. */
+const CIRCLES = [CAR.circleOffset, -CAR.circleOffset, 0];
 export const PARKED = { x: -7, z: 47, heading: 0.24 } as const;
 
 export type DriveBody = {
@@ -34,7 +36,7 @@ export type Resolver = (x: number, z: number, radius: number) => [number, number
 export type World = { resolve: Resolver; blocked: (x: number, z: number) => boolean };
 
 export const worldFromLayout: World = {
-  resolve: (x, z, r) => resolvePosition(x, z, r),
+  resolve: resolveCar,
   blocked: (x, z) => insideHall(x, z),
 };
 
@@ -105,20 +107,24 @@ export function stepDrive(b: DriveBody, input: DriveInputLike, dt: number, world
   b.z += b.vz * dt;
   b.impact *= Math.exp(-dt * 6);
 
-  // Solid world: slide along obstacles and lose speed. Two circles cover the body.
+  // Solid world: slide along obstacles and lose speed. Three circles cover the body.
   const startX = px, startZ = pz;
-  for (const k of [1, -1]) {
-    const cx = b.x + s2 * CAR.circleOffset * k, cz = b.z + c2 * CAR.circleOffset * k;
+  for (const offset of CIRCLES) {
+    const cx = b.x + s2 * offset, cz = b.z + c2 * offset;
     const [rx, rz] = world.resolve(cx, cz, CAR.circleRadius);
     const dx = rx - cx, dz = rz - cz;
     const d = Math.hypot(dx, dz);
     if (d > 1e-5) {
       b.x += dx; b.z += dz;
+      // A glancing hit turns the car along the obstacle instead of leaving its nose pinned there.
+      if (offset) b.heading += clamp((dx * c2 - dz * s2) / offset, -0.02, 0.02);
       const nx = dx / d, nz = dz / d;
       const vn = b.vx * nx + b.vz * nz;
       if (vn < 0) {
         b.vx -= 1.15 * vn * nx; b.vz -= 1.15 * vn * nz; // small bounce
-        b.vx *= 0.93; b.vz *= 0.93; // scraping loses speed
+        // Scraping loses speed by how hard the car presses, so it can slide along instead of sticking.
+        const keep = 1 - Math.min(0.07, -vn * 0.02);
+        b.vx *= keep; b.vz *= keep;
         b.impact = Math.max(b.impact, -vn);
       }
     }
@@ -138,8 +144,8 @@ export function stepDrive(b: DriveBody, input: DriveInputLike, dt: number, world
 export function collideCircles(b: DriveBody, circles: ArrayLike<number>, count: number) {
   const s = Math.sin(b.heading), c = Math.cos(b.heading);
   let impact = 0;
-  for (const k of [1, -1]) {
-    const cx = b.x + s * CAR.circleOffset * k, cz = b.z + c * CAR.circleOffset * k;
+  for (const offset of CIRCLES) {
+    const cx = b.x + s * offset, cz = b.z + c * offset;
     for (let i = 0; i < count; i++) {
       const ox = circles[i * 3], oz = circles[i * 3 + 1], or = circles[i * 3 + 2];
       const dx = cx - ox, dz = cz - oz;

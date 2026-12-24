@@ -6,7 +6,7 @@ import { type BufferGeometry, type InstancedMesh, MeshBasicMaterial, MeshStandar
 import { boxAt, cylAt, merge, ribbon, ringPoints } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { signal } from "./env-state";
-import { AVENUE, RING } from "./layout";
+import { AVENUE, AVENUE_WALL, MEDIAN, RING } from "./layout";
 import type { Season } from "./climate";
 import { TreeField, type TreeSpot } from "./env-trees";
 import { useDispose } from "./use-dispose";
@@ -28,11 +28,11 @@ export function Roads({ season }: { season: Season }) {
   const concrete = useWorldMaterial("large_sandstone_blocks", { scale: .35, wet: .5, vary: .3, gain: 1.5, color: "#e4dccb" });
   const white = useMarkMaterial("#f3f1e8", .1), yellow = useMarkMaterial("#f2c230", .14);
   const g = useMemo(() => {
-    const gap = nearAvenue(3), gapWide = nearAvenue(1.5);
+    const gap = nearAvenue(MEDIAN.gap - AVENUE.width / 2), gapWide = nearAvenue(1.5);
     const edge = RING.roadWidth / 2 - .5;
     return {
       ring: ribbon(0, RING.roadWidth, ROAD_Y, 0),
-      median: ribbon(0, 1.3, ROAD_Y, .3, { skip: gap }),
+      median: ribbon(0, MEDIAN.half * 2, ROAD_Y, .3, { skip: gap }),
       curbOut: ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { skip: gapWide }),
       curbIn: ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { skip: gapWide }),
       lanes: merge([ribbon(3.4, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-3.4, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: gap }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: gap })]),
@@ -61,7 +61,7 @@ export function Roads({ season }: { season: Season }) {
   }, []);
   const walls = useMemo(() => {
     const parts = [];
-    for (const side of [-1, 1]) for (const [from, to] of [[AVENUE.from, RING.halfDepth - RING.roadWidth / 2 - 2], [RING.halfDepth + RING.roadWidth / 2 + 2, AVENUE.to]]) parts.push(boxAt(.5, .72, to - from, side * (AVENUE.width / 2 + 2.35), .42, (from + to) / 2));
+    for (const side of [-1, 1]) for (const [from, to] of AVENUE_WALL.stretches) parts.push(boxAt(AVENUE_WALL.width, .72, to - from, side * AVENUE_WALL.x, .42, (from + to) / 2));
     return merge(parts);
   }, []);
   useDispose(() => { kerbs.dispose(); walls.dispose(); }, [kerbs, walls]);

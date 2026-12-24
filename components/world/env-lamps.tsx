@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, CanvasTexture, Color, type BufferGeometry, type InstancedMesh, MeshBasicMaterial, MeshStandardMaterial, Object3D } from "three";
 import { boxAt, cylAt, merge, ringPoints } from "./env-geom";
 import { envUniforms } from "./env-state";
-import { AVENUE, PLAZA, RING } from "./layout";
+import { AVENUE, PLAZA_LAMPS, RING } from "./layout";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
 
@@ -72,7 +72,7 @@ export function StreetLamps() {
   const single = useMemo(() => {
     const list: Lamp[] = [];
     for (let z = 66; z < 230; z += 20) { list.push({ x: -7.5, z, yaw: 0 }); list.push({ x: 7.5, z, yaw: Math.PI }); }
-    for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; list.push({ x: PLAZA.x + Math.cos(a) * 29, z: PLAZA.z + Math.sin(a) * 29, yaw: Math.atan2(-Math.sin(a), Math.cos(a)) + Math.PI + 0 }); }
+    for (const { x, z, angle: a } of PLAZA_LAMPS) list.push({ x, z, yaw: Math.atan2(-Math.sin(a), Math.cos(a)) + Math.PI });
     return list;
   }, []);
   const median = useMemo(() => {

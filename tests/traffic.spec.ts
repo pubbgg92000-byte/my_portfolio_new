@@ -174,3 +174,51 @@ test("drive: the exit spot beside the parked car is clear", () => {
   const [px, pz] = worldFromLayout.resolve(PARKED.x, PARKED.z, 1.2);
   expect(Math.hypot(px - PARKED.x, pz - PARKED.z)).toBeLessThan(0.01);
 });
+
+const carCircles = (b: { x: number; z: number; heading: number }) => [1.35, 0, -1.35].map((o) => [b.x + Math.sin(b.heading) * o, b.z + Math.cos(b.heading) * o] as const);
+
+test("drive: walls, median, steps, posts and rails stop the car from every angle", () => {
+  // Solid outlines, slightly shrunk so that touching them is fine: [name, minX, maxX, minZ, maxZ].
+  const solids: [string, number, number, number, number][] = [
+    ["wall", 7.2, 7.5, 60.2, 96.8], ["wall", -7.5, -7.2, 60.2, 96.8], ["wall", 7.2, 7.5, 120.2, 237.8], ["wall", -7.5, -7.2, 120.2, 237.8],
+    ["front steps", -14.8, 14.8, 2, 5.1], ["median east", 119.5, 120.5, -80, 80], ["median north", -90, 90, -112.5, -111.5], ["median south", 9, 90, 111.5, 112.5],
+    ["rail", 2.85, 2.95, 232, 290], ["signal", 6.05, 6.15, 98.05, 98.15],
+  ];
+  for (const [name, x0, x1, z0, z1] of solids) for (let i = 0; i < 16; i++) {
+    const angle = (i / 16) * Math.PI * 2, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
+    const start = worldFromLayout.resolve(mx - Math.sin(angle) * 9, mz - Math.cos(angle) * 9, 1);
+    const b = newBody(start[0], start[1], angle);
+    // Let a start that touches something settle before it counts.
+    for (let t = 0; t < 0.5; t += DRIVE_STEP) stepDrive(b, { throttle: 0, steer: 0, handbrake: true }, DRIVE_STEP, worldFromLayout);
+    b.vx = Math.sin(b.heading) * 25; b.vz = Math.cos(b.heading) * 25;
+    let deepest = Infinity;
+    for (let t = 0; t < 4; t += DRIVE_STEP) {
+      stepDrive(b, { throttle: 1, steer: Math.sin(t * 3 + i), handbrake: false }, DRIVE_STEP, worldFromLayout);
+      for (const [x, z] of carCircles(b)) deepest = Math.min(deepest, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)));
+    }
+    expect(deepest, `${name} from ${Math.round((angle * 180) / Math.PI)} degrees`).toBeGreaterThan(0.7);
+  }
+});
+
+test("drive: a glancing hit slides along the wall, and a head-on hit can be reversed out of", () => {
+  const b = newBody(4, 130, 0.35);
+  b.vx = Math.sin(0.35) * 15; b.vz = Math.cos(0.35) * 15;
+  for (let t = 0; t < 3; t += DRIVE_STEP) stepDrive(b, { throttle: 1, steer: 0, handbrake: false }, DRIVE_STEP, worldFromLayout);
+  expect(b.z).toBeGreaterThan(155);
+  expect(Math.abs(b.heading)).toBeLessThan(0.1);
+  const h = newBody(0, 150, Math.PI / 2);
+  for (let t = 0; t < 3; t += DRIVE_STEP) stepDrive(h, { throttle: 1, steer: 0, handbrake: false }, DRIVE_STEP, worldFromLayout);
+  expect(h.x).toBeLessThan(5);
+  const stopped = h.x;
+  for (let t = 0; t < 1.5; t += DRIVE_STEP) stepDrive(h, { throttle: -1, steer: 0, handbrake: false }, DRIVE_STEP, worldFromLayout);
+  expect(h.x).toBeLessThan(stopped - 2);
+});
+
+test("drive: avenue, ring junction, both ring carriageways and pier stay open", () => {
+  const legs: [string, number, number, number, number][] = [["avenue", 0, 64, 0, 228], ["junction west", -20, 109, 20, 109], ["outer lane", -20, 115, 20, 115], ["inner east", 117, -80, 117, 80], ["outer east", 123, -80, 123, 80], ["pier", 0, 228, 0, 288], ["plaza to avenue", 0, 47, 0, 70]];
+  for (const [name, x0, z0, x1, z1] of legs) for (let i = 0; i <= 200; i++) {
+    const x = x0 + ((x1 - x0) * i) / 200, z = z0 + ((z1 - z0) * i) / 200;
+    const [rx, rz] = worldFromLayout.resolve(x, z, 1);
+    expect(Math.hypot(rx - x, rz - z), `${name} at ${x.toFixed(1)},${z.toFixed(1)}`).toBeLessThan(0.01);
+  }
+});

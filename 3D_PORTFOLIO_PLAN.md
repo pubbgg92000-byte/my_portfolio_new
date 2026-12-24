@@ -178,6 +178,18 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 
 Heavy downloads whose split normals defeat the normal optimizer can go through `scripts/simplify-model.mjs`.
 
+## What stops the car
+
+The car uses `resolveCar` in `components/world/layout.ts`. It includes everything
+that stops a visitor on foot, plus the avenue walls, mansion steps, crossing
+signals, plaza lamps, pier rails and the ring-road median. Visitors can still
+step over the low walls and climb the steps.
+
+When you add something a car should not cross, add it to `CAR_BOXES` or
+`CAR_POSTS`. Share its position with the drawing code, as `AVENUE_WALL` does, so
+the two cannot drift apart. `tests/traffic.spec.ts` drives into each kind from 16
+directions and checks that the roads and pier stay open.
+
 ## Glass HUD
 
 The floating controls share one glass style, defined by the `--glass*` variables

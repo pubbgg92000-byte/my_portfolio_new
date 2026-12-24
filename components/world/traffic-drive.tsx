@@ -10,7 +10,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, CanvasTexture, Color, type Group, InstancedMesh, Matrix4, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry, type PerspectiveCamera, SRGBColorSpace, Vector3 } from "three";
-import { resolvePosition } from "./layout";
+import { PIER, resolvePosition, ringDistance } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { playerState } from "./player-state";
 import { envState } from "./env-state";
@@ -26,13 +26,13 @@ const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos
 
 /**
  * Surface height under the car. Road 0.1; the raised kerb/pavement band beside the avenue and ring
- * (env-roads: curbs are 0.22 high) 0.24; the plaza paving 0.07; open ground 0.02.
+ * (env-roads: curbs are 0.22 high) 0.24; the pier deck 0.4; the plaza paving 0.07; open ground 0.02.
  */
 function surfaceY(x: number, z: number) {
   const ax = Math.abs(x);
+  if (z > 230 && ax < PIER.width / 2) return 0.4;
   if (z > 58 && z < 240 && ax < 8.8) return ax < 5.0 ? 0.1 : 0.24;
-  const qx = Math.abs(x) - (120 - 24), qz = Math.abs(z) - (112 - 24);
-  const sdf = Math.abs(Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - 24);
+  const sdf = Math.abs(ringDistance(x, z));
   if (sdf < 0.95) return 0.3; // raised median
   if (sdf < 6) return 0.1;
   if (sdf < 8.8) return 0.24;

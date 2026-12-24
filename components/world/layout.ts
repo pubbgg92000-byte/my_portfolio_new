@@ -191,7 +191,7 @@ const STREET_FURNITURE_Z = [72, 88, 138, 160, 182, 204, 244];
 const STREET_FURNITURE: Box[] = [-1, 1].flatMap((side) => STREET_FURNITURE_Z.flatMap((z) => [box(side * 12.25, z, 1.2, 2.8), box(side * 12, z - 4 * side, 2.1, 3.4)]));
 
 export const OBSTACLES: Box[] = [
-  ...[230,121,62].map(z=>box(7.5,z,.25,.25)),
+  ...[230,121,62].map(z=>box(11.5,z,.25,.25)), // signposts (museum.tsx)
   box(42, 30, 5.6, 5.6), // clock tower
   // Plinth edges: front, rear and sides, with gaps for the steps.
   box(-32.5, 2.4, 35, 0.8), box(32.5, 2.4, 35, 0.8),
@@ -257,6 +257,60 @@ export function resolvePosition(x: number, z: number, radius = 0.45, previous: n
       x = c.x + (distance ? dx * scale : c.radius + radius);
       z = c.z + dz * scale;
     }
+  }
+  return [x, z];
+}
+
+/** Low stone walls with a hedge on top, both sides of the avenue (drawn in env-roads). The zebra crossing and ring junction stay open. */
+export const AVENUE_WALL = { x: AVENUE.width / 2 + 2.35, width: 0.5, stretches: [[AVENUE.from, 97], [120, AVENUE.to]] } as const;
+/** Ten lamps around the plaza (drawn in env-lamps). */
+export const PLAZA_LAMPS = Array.from({ length: 10 }, (_, i) => {
+  const angle = (i / 10) * Math.PI * 2;
+  return { x: PLAZA.x + Math.cos(angle) * 29, z: PLAZA.z + Math.sin(angle) * 29, angle };
+});
+/** Half-width of the planted ring-road median, and |x| where it opens for the avenue junction (z > 0). */
+export const MEDIAN = { half: 0.65, gap: 8 } as const;
+
+/** Things only a car must not cross: a visitor may climb the steps and step over the low walls. */
+const CAR_BOXES: Box[] = [
+  ...[-1, 1].flatMap((side) => AVENUE_WALL.stretches.map(([from, to]) => box(side * AVENUE_WALL.x, (from + to) / 2, AVENUE_WALL.width, to - from))),
+  // The mansion plinth with its front, rear and west steps.
+  { minX: PLINTH.minX, maxX: PLINTH.maxX, minZ: PLINTH.minZ, maxZ: PLINTH.maxZ },
+  { minX: -15, maxX: 15, minZ: 0, maxZ: 5.3 }, { minX: -8, maxX: 8, minZ: -57.3, maxZ: -52 }, { minX: -53.3, maxX: -48, minZ: -34, maxZ: -26 },
+  // Pier rails.
+  ...[-1, 1].map((side) => box(side * (PIER.width / 2 - 0.1), 265, 0.2, 70)),
+];
+const CAR_POSTS: { x: number; z: number; radius: number }[] = [
+  ...PLAZA_LAMPS.map(({ x, z }) => ({ x, z, radius: 0.15 })),
+  ...[98.1, 105.6].flatMap((z) => [-6.1, 6.1].map((x) => ({ x, z, radius: 0.15 }))), // crossing signals
+  ...[-1, 1].map((side) => ({ x: side * (MEDIAN.gap + MEDIAN.half), z: RING.halfDepth, radius: MEDIAN.half })), // rounded median ends
+];
+
+/** Signed distance to the ring-road centre line: negative inside the ring. */
+export function ringDistance(x: number, z: number) {
+  const qx = Math.abs(x) - (RING.halfWidth - RING.corner), qz = Math.abs(z) - (RING.halfDepth - RING.corner);
+  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - RING.corner;
+}
+
+/** `resolvePosition` for a car, which is also stopped by walls, steps, posts, rails and the planted median. */
+export function resolveCar(x: number, z: number, radius: number): [number, number] {
+  [x, z] = resolvePosition(x, z, radius);
+  for (const o of CAR_BOXES) {
+    const left = x - (o.minX - radius), right = o.maxX + radius - x, back = z - (o.minZ - radius), front = o.maxZ + radius - z;
+    const least = Math.min(left, right, back, front);
+    if (least <= 0) continue;
+    if (least === left) x -= left; else if (least === right) x += right; else if (least === back) z -= back; else z += front;
+  }
+  for (const c of CAR_POSTS) {
+    const dx = x - c.x, dz = z - c.z, distance = Math.hypot(dx, dz) || 1e-6;
+    if (distance < c.radius + radius) { const scale = (c.radius + radius) / distance; x = c.x + dx * scale; z = c.z + dz * scale; }
+  }
+  const d = ringDistance(x, z), reach = MEDIAN.half + radius;
+  if (Math.abs(d) < reach && !(z > 0 && Math.abs(x) < MEDIAN.gap + MEDIAN.half)) {
+    const e = 0.01;
+    const gx = ringDistance(x + e, z) - ringDistance(x - e, z), gz = ringDistance(x, z + e) - ringDistance(x, z - e);
+    const push = ((d < 0 ? -reach : reach) - d) / (Math.hypot(gx, gz) || 1);
+    x += gx * push; z += gz * push;
   }
   return [x, z];
 }
