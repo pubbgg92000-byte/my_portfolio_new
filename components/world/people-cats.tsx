@@ -8,11 +8,12 @@ import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { groundHeight } from "./layout";
 import { pets } from "./companions";
 import { isPhone } from "./quality";
+import { toast } from "./secrets";
 
 /** The owner's own cats (Pip and Saffron), rigged and animated in their Tabby Lab project. */
 const CATS = [
-  { url: "/models/people/pip-v2.glb", pet: pets[0] },
-  { url: "/models/people/saffron-v2.glb", pet: pets[1] },
+  { name: "Pip", url: "/models/people/pip-v2.glb", pet: pets[0] },
+  { name: "Saffron", url: "/models/people/saffron-v2.glb", pet: pets[1] },
 ];
 const FPS = 24;
 /** Frame ranges of the single exported clip, from the Tabby Lab notes (idle, steady walk, paw tap). */
@@ -23,7 +24,7 @@ const WALK_RATE = 2.4;
 /** Seconds of idle, then a walk, then idle again. */
 const IDLE_TIME = 16, WALK_TIME = 7, LOOP_RADIUS = .45;
 
-function Cat({ url, pet, offset }: { url: string; pet: typeof pets[number]; offset: number }) {
+function Cat({ name, url, pet, offset }: { name: string; url: string; pet: typeof pets[number]; offset: number }) {
   const gltf = useGLTF(url);
   const root = useRef<Group>(null);
   const clock = useThree((state) => state.clock);
@@ -73,7 +74,7 @@ function Cat({ url, pet, offset }: { url: string; pet: typeof pets[number]; offs
   });
   return (
     <group ref={root} position={[pet.x, y, pet.z]} scale={SCALE}
-      onClick={(event) => { event.stopPropagation(); react.current = clock.elapsedTime + 2.2; }}
+      onClick={(event) => { event.stopPropagation(); react.current = clock.elapsedTime + 2.2; toast({ title: name, text: "Purrs. One of Arvind’s own cats.", sound: "purr" }); }}
       onPointerOver={() => { document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { document.body.style.cursor = ""; }}>
       {rig && <primitive object={rig.scene} />}

@@ -468,3 +468,12 @@
 .guestbook li span { display: block; font-size: 13px; color: var(--muted); }
 .guestbook li button { padding: 4px 6px; border: 0; background: none; color: var(--ink); font: inherit; text-decoration: underline; cursor: pointer; }
 .trap { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* Message for a found star, a cat or the key code. Sits above the prompt. */
+.toast { position: absolute; bottom: 146px; left: 50%; transform: translateX(-50%); z-index: 14; display: flex; align-items: center; gap: 14px; width: max-content; max-width: min(460px, calc(100vw - 32px)); padding: 12px 14px 12px 18px; border-radius: 16px; color: var(--ink); background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+.toast[hidden] { display: none; }
+.toast p { margin: 0; font-size: 13px; line-height: 1.45; }
+.toast strong { display: block; font-size: 15px; }
+.toast button { flex: none; max-width: 160px; min-height: 44px; padding: 8px 14px; border: 0; border-radius: 10px; background: var(--ink); color: #fbf6ea; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.world[data-driving] .toast { bottom: 220px; }
+@media (pointer: coarse) and (max-width: 760px) { .toast { bottom: 274px; } .world[data-driving] .toast { bottom: 330px; } }

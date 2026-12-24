@@ -9,17 +9,37 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, type BufferGeometry, CanvasTexture, Color, type Group, InstancedMesh, Matrix4, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry, type PerspectiveCamera, Sphere, SRGBColorSpace, Vector3 } from "three";
+import { AdditiveBlending, type BufferGeometry, CanvasTexture, Color, type Group, InstancedMesh, Matrix4, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry, type PerspectiveCamera, Sphere, SRGBColorSpace, type Texture, Vector3 } from "three";
 import { PIER, resolvePosition, ringDistance } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { playerState } from "./player-state";
 import { envState } from "./env-state";
 import { isPhone, worldQuality } from "./quality";
+import { STARS, useStars } from "./secrets";
 import {
   collideCircles, DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveAudio, driveInput, driveObstacles, exitSpot, newBody, PARKED, STEP, stepDrive, worldFromLayout,
 } from "./traffic-drive-physics";
 import { bakeVehicle, batchShapes, GLB_CARS, useDeferredDispose } from "./traffic-vehicles";
 import type { TrafficSim } from "./traffic-sim";
+
+/** The car's texture with its green paint turned gold. Leather, chrome and lamps keep their colours. */
+function goldPaint(source: Texture) {
+  const image = source.image as CanvasImageSource & { width: number; height: number };
+  const c = document.createElement("canvas"); c.width = image.width; c.height = image.height;
+  const g = c.getContext("2d", { willReadFrequently: true })!;
+  g.drawImage(image, 0, 0);
+  const pixels = g.getImageData(0, 0, c.width, c.height), d = pixels.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 1] < 18 || d[i + 1] < d[i] * 1.12 || d[i + 1] < d[i + 2]) continue;
+    const light = d[i + 1] / 128;
+    d[i] = 226 * light; d[i + 1] = 162 * light; d[i + 2] = 48 * light;
+  }
+  g.putImageData(pixels, 0, 0);
+  const texture = new CanvasTexture(c);
+  texture.colorSpace = source.colorSpace; texture.flipY = source.flipY; texture.anisotropy = source.anisotropy;
+  texture.wrapS = source.wrapS; texture.wrapT = source.wrapT;
+  return texture;
+}
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -235,6 +255,18 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     rig.baked.bodies.forEach((p) => p.geometry.dispose()); rig.baked.wheels.forEach((w) => w.parts.forEach((p) => p.geometry.dispose()));
     rig.plane.dispose(); rig.tex.dispose(); rig.shadow.dispose(); rig.head.dispose(); rig.tail.dispose(); rig.markMat.dispose(); rig.marks.dispose();
   });
+
+  // Finding every hidden star earns gold paint.
+  const gold = useStars().length === STARS.length;
+  useEffect(() => {
+    if (!gold) return;
+    const painted = rig.batches.filter((b) => b.material.map && !/GLASS|HEADLIGHTS|lamps/.test(b.material.name));
+    const before = painted.map((b) => b.material.map);
+    if (!before[0]) return;
+    const texture = goldPaint(before[0]);
+    painted.forEach((b) => { b.material.map = texture; });
+    return () => { painted.forEach((b, i) => { b.material.map = before[i]; }); texture.dispose(); };
+  }, [gold, rig]);
 
   // ---- Frame -------------------------------------------------------------------------------
   useFrame(({ clock }, delta) => {

@@ -4,6 +4,7 @@ import { cat, humanoid, pets } from "../components/world/companions";
 import { groundHeight, insideHall, PLACES, resolvePosition } from "../components/world/layout";
 import { derive, DOORS, FRAMES, PLACED, problems, roomAt, ANCHORS, DOOR_SIGNS, WALLS } from "../components/world/mansion-derive";
 import { FLOOR_GUIDE, GUIDES, roomSummary, roomWork, whereabouts } from "../components/world/mansion-guide";
+import { STARS } from "../components/world/secrets";
 import { PROPS, ROOMS, STAIRS, floorY, type Room } from "../components/world/mansion-rooms";
 
 const real = ROOMS.filter((r) => !r.open && !r.parent);
@@ -126,6 +127,12 @@ test("no travel point, camera or guide spot is inside an obstacle; every exhibit
   for (const f of FRAMES) {
     expect(resolvePosition(...f.view, 0.45, floorY(f.floor)), `${f.id} view spot`).toEqual(f.view);
     expect(near(cells, f.view[0], f.view[1], floorY(f.floor)), `${f.id} view spot reachable`).toBe(true);
+  }
+  for (const s of STARS) {
+    const spot = resolvePosition(s.x, s.z, 0.45, s.floor);
+    expect(Math.hypot(spot[0] - s.x, spot[1] - s.z), `star ${s.id} is inside an obstacle`).toBeLessThan(1e-6);
+    expect(Math.abs(groundHeight(s.x, s.z, s.floor) - s.floor), `star ${s.id} floor`).toBeLessThan(0.3);
+    if (insideHall(s.x, s.z)) expect(near(cells, s.x, s.z, s.floor), `star ${s.id} reachable`).toBe(true);
   }
   expect(ANCHORS.length).toBeGreaterThan(20);
   expect(DOOR_SIGNS.length).toBeGreaterThan(40);

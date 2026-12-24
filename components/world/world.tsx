@@ -26,6 +26,9 @@ import { INTERACTABLES, openWorldPanel, type WorldPanel } from "./places";
 import { playerState } from "./player-state";
 import { Player, type PlayerBridge, type CameraMode } from "./player";
 import { detectTier, dprCap, savedQuality, saveQuality, setQuality, stepDown, type QualityChoice, type QualityTier, worldQuality } from "./quality";
+import { STARS, stars, useStars } from "./secrets";
+import { HiddenStars } from "./secrets-stars";
+import { SecretToast } from "./secrets-toast";
 import { Ambience, setSound, useSound } from "./sound";
 import { Terrain } from "./terrain";
 import { SkyLife, Traffic } from "./traffic";
@@ -85,7 +88,7 @@ function Scene({ touring, bridge, onTicket, entered, onReady, time, season, weat
       <Player bridge={bridge} mode={cameraMode} />
       <NearbyPrompt />
       <ViewerProbe />
-      {entered && <><Hosts /><MissionBeacon paused={touring} /><Fireworks /></>}
+      {entered && <><Hosts /><MissionBeacon paused={touring} /><HiddenStars paused={touring} /><Fireworks /></>}
       {entered && <Outdoors>
         <Stage delay={300}><City /></Stage>
         <Stage delay={1400}><Traffic /></Stage>
@@ -218,6 +221,7 @@ export function PortfolioWorld() {
   const missionState = useMission();
   useEffect(() => { if (panel === "detail" && detail) mission.opened(detail.kind); }, [panel, detail]);
   const sound = useSound();
+  const found = useStars();
   const { near: nearCar, driving } = useDriving();
   // Beside the car or inside it, E belongs to the car.
   const nearExhibit = nearCar || driving ? null : nearby;
@@ -325,6 +329,7 @@ export function PortfolioWorld() {
               <button type="button" onClick={() => openPanel("ticket")}>Art ticket</button>
               <button type="button" onClick={() => openPanel("credits")}>Credits</button>
               <button type="button" onClick={() => { setMenuOpen(false); if (missionState.step >= MISSION.length) mission.restart(); else mission.hide(!missionState.hidden); }}>{missionState.step >= MISSION.length ? "Restart mission" : missionState.hidden ? "Show mission" : "Hide mission"}</button>
+              {found.length ? <button type="button" onClick={() => { setMenuOpen(false); stars.hint(); }}>Stars: {found.length} of {STARS.length}</button> : null}
               <Link href="/">Classic portfolio ↗</Link>
               <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? "Sound: on" : "Sound: off"}</button>
               <label>Camera<select value={cameraMode} onChange={e => { setCameraMode(e.target.value as CameraMode); setEntered(true); bridge.current.inputRevision = (bridge.current.inputRevision ?? 0) + 1; }}><option value="first">First person</option><option value="third">Third person</option><option value="aerial">Free aerial · orbit / zoom</option></select></label>
@@ -389,6 +394,7 @@ export function PortfolioWorld() {
 
       {entered && panel === null && tourStep === null ? <MissionHud onTravel={travel} onProjects={() => openPanel("directory")} /> : null}
 
+      {entered ? <SecretToast active={panel === null && tourStep === null} /> : null}
       {entered && panel === null && !driving ? <RoomLabel /> : null}
       {entered && panel === null ? <MiniMap onTravel={travel} /> : null}
 

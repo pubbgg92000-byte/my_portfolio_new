@@ -247,3 +247,20 @@ or in the directory. There is no database:
 
 The wall shows the newest three notes and the panel shows all of them. Only add
 notes that real visitors sent.
+
+## Hidden extras
+
+None of these are needed to see the work, and nothing announces them.
+
+- **Seven brass stars** (`STARS` in `components/world/secrets.ts`): walking into
+  one shows a count and a link to a related project, experiment, skill or career
+  step. After the first, the menu shows the count and gives a hint for the next.
+  All seven give fireworks and gold paint for the car. Progress stays in the
+  visitor's browser. Stars are paused during the tour.
+- **Key code:** up, up, down, down, left, right, left, right, B, A sets off the
+  fireworks. Fireworks wait until the visitor is outdoors.
+- **Cats:** clicking Pip or Saffron gets a paw and, with sound on, a purr.
+
+`HiddenStars` draws at most one star, only within 26 m, so the cost is one draw
+call. When moving a star, run `tests/museum.spec.ts`: it checks that every star
+is on open floor and that the indoor ones can be reached on foot.

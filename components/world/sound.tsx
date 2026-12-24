@@ -7,6 +7,7 @@ import { driveState } from "./drive-state";
 import { envState } from "./env-state";
 import { insideHall, ISLAND_RADIUS } from "./layout";
 import { playerState } from "./player-state";
+import { type Toast, TOAST_EVENT } from "./secrets";
 import { driveAudio } from "./traffic-drive-physics";
 
 const KEY = "world-sound";
@@ -72,6 +73,20 @@ export function Ambience({ active }: { active: boolean }) {
       gain.gain.setValueAtTime(indoors ? 1.6 : 1.3, now); gain.gain.exponentialRampToValueAtTime(.001, now + (indoors ? .13 : .1));
       source.connect(filter).connect(gain).connect(master); source.start(now, Math.random() * 1.5, .16);
     };
+    const secret = (event: Event) => {
+      const kind = (event as CustomEvent<Toast>).detail.sound;
+      if (kind === "star") [784, 988, 1175, 1568].forEach((f, i) => chirp(f, f * 1.002, i === 3 ? .7 : .22, .16, i * .11));
+      if (kind !== "purr") return;
+      // A purr is a low buzz that swells with each breath.
+      const buzz = context.createOscillator(), filter = context.createBiquadFilter(), gain = context.createGain(), now = context.currentTime;
+      buzz.type = "sawtooth"; buzz.frequency.value = 27;
+      filter.type = "lowpass"; filter.frequency.value = 260;
+      gain.gain.setValueAtTime(0, now);
+      for (let i = 0; i < 3; i++) { gain.gain.linearRampToValueAtTime(.4, now + i * .75 + .35); gain.gain.linearRampToValueAtTime(.08, now + i * .75 + .72); }
+      gain.gain.linearRampToValueAtTime(0, now + 2.4);
+      buzz.connect(filter).connect(gain).connect(master); buzz.start(now); buzz.stop(now + 2.5);
+    };
+    window.addEventListener(TOAST_EVENT, secret);
     const resume = () => { if (running.current && context.state === "suspended") void context.resume(); };
     window.addEventListener("pointerdown", resume);
     window.addEventListener("keydown", resume);
@@ -100,6 +115,7 @@ export function Ambience({ active }: { active: boolean }) {
     }, 60);
     return () => {
       window.clearInterval(timer);
+      window.removeEventListener(TOAST_EVENT, secret);
       window.removeEventListener("pointerdown", resume);
       window.removeEventListener("keydown", resume);
       void context.close();

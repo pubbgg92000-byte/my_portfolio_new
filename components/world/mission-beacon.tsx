@@ -58,7 +58,7 @@ export function MissionBeacon({ paused }: { paused: boolean }) {
 }
 
 const BURSTS = 7, SPARKS = 70, LIFE = 2.4;
-/** A few fireworks over the water when the mission is finished. */
+/** A few fireworks when the mission is finished or a secret is found. They wait until the visitor is outdoors. */
 export function Fireworks() {
   const points = useRef<Points>(null);
   const began = useRef(-1), start = useRef(false);
@@ -67,7 +67,7 @@ export function Fireworks() {
     geometry.setAttribute("position", new BufferAttribute(new Float32Array(n * 3), 3));
     geometry.setAttribute("color", new BufferAttribute(new Float32Array(n * 3), 3));
     const directions = Array.from({ length: n }, (_, i) => {
-      const u = ((i * 0.618034) % 1) * 2 - 1, a = i * 2.399963, r = Math.sqrt(1 - u * u);
+      const u = ((i % SPARKS + 0.5) / SPARKS) * 2 - 1, a = i * 2.399963, r = Math.sqrt(1 - u * u);
       return new Vector3(Math.cos(a) * r, u, Math.sin(a) * r).multiplyScalar(9 + (i % 7) * 0.6);
     });
     const dot = document.createElement("canvas"); dot.width = dot.height = 32;
@@ -89,7 +89,7 @@ export function Fireworks() {
     const mesh = points.current;
     if (!mesh) return;
     const now = clock.elapsedTime;
-    if (start.current) {
+    if (start.current && !insideHall(playerState.x, playerState.z)) {
       start.current = false; began.current = now;
       const ahead = camera.getWorldDirection(new Vector3()).setY(0).normalize();
       kit.centres.forEach((c, i) => c.copy(camera.position).addScaledVector(ahead, 62 + (i % 3) * 10)
