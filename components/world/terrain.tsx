@@ -14,6 +14,7 @@ import { useWaterMaterial } from "./env-water";
 import { Near, Model } from "./model";
 import { BEACH_RADIUS, CIRCLE_OBSTACLES, ISLAND_RADIUS, PIER, PLAZA, POND, RING, random } from "./layout";
 import { Surface } from "./surface";
+import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
 
 export const SUN: [number, number, number] = [120, 160, 90];
@@ -88,7 +89,7 @@ function Hills({ season }: { season: Season }) {
     const parts = Array.from({ length: 9 }, (_, i) => {
       const angle = ((-150 + i * 15 + next() * 8) * Math.PI) / 180, distance = 196 + next() * 18;
       const r = 18 + next() * 16, h = 6 + next() * 10, seed = next() * 40;
-      const g = new SphereGeometry(1, 36, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+      const g = new SphereGeometry(1, isPhone() ? 18 : 36, isPhone() ? 8 : 16, 0, Math.PI * 2, 0, Math.PI / 2);
       const p = g.getAttribute("position") as BufferAttribute;
       for (let k = 0; k < p.count; k++) {
         const x = p.getX(k), z = p.getZ(k), y = p.getY(k);

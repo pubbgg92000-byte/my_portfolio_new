@@ -6,10 +6,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Color, type DirectionalLight, type HemisphereLight, Object3D, Vector3 } from "three";
 import type { Weather } from "./climate";
 import { EnvSky, SkyDome } from "./env-sky";
-import { QUALITY_EVENT, worldQuality } from "./quality";
+import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
 import { computeSky, envState, envUniforms, moonIntensity, sunIntensity } from "./env-state";
 
-const SHADOW_SIZE = 44;
+/** Half the width of the area around the camera that has cast shadows, in metres. */
+const shadowSize = () => isPhone() ? 20 : 44;
 const shadowMap = () => worldQuality.tier === "high" ? 2048 : 1024;
 const dir = new Vector3(), right = new Vector3(), up = new Vector3(), centre = new Vector3(), forward = new Vector3(), UP = new Vector3(0, 1, 0);
 
@@ -21,6 +22,7 @@ export function Lighting({ hour, weather, shadows }: { hour: number; weather: We
   const target = useMemo(() => new Object3D(), []);
   const frame = useRef(0);
   const fill = useRef<DirectionalLight>(null);
+  const SHADOW_SIZE = useMemo(shadowSize, []);
   const [tier, setTier] = useState(worldQuality.tier);
   useFrame(({ camera, scene, clock, gl }, delta) => {
     (window as unknown as { __worldInfo?: unknown }).__worldInfo = gl.info; // read by dev/perf checks
@@ -47,7 +49,7 @@ export function Lighting({ hour, weather, shadows }: { hour: number; weather: We
     dir.copy(useSun ? s.sunDir : s.moonDir);
     // Shadow box centred a little ahead of the camera, snapped to shadow texels (light space) so edges never crawl.
     camera.getWorldDirection(forward); forward.y = 0; forward.normalize();
-    centre.set(camera.position.x + forward.x * 14, 0, camera.position.z + forward.z * 14);
+    centre.set(camera.position.x + forward.x * SHADOW_SIZE * .32, 0, camera.position.z + forward.z * SHADOW_SIZE * .32);
     right.crossVectors(UP, dir).normalize(); up.crossVectors(dir, right);
     const texel = SHADOW_SIZE * 2 / light.shadow.mapSize.x;
     const a = centre.dot(right), b = centre.dot(up);

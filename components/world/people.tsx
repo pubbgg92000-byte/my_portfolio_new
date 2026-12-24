@@ -6,10 +6,13 @@ import type { Group } from "three";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { type Agent, BENCHES, corridorsFor, createCrowd, type Hazard, stepCrowd } from "./people-crowd";
 import { framedStop, TOUR } from "./tour";
+import { isPhone } from "./quality";
 import { playerState } from "./player-state";
 import { driveState } from "./drive-state";
 import { driveObstacles } from "./traffic-drive-physics";
 
+let phone: boolean | undefined;
+const PHONE = () => (phone ??= isPhone());
 /** About 12 visitors on desktop, fewer on small screens. */
 const countForScreen = () => typeof window === "undefined" ? 0 : window.innerWidth < 700 ? 5 : 12;
 
@@ -32,7 +35,8 @@ function Visitor({ agent }: { agent: Agent }) {
     c.hidden = d2 > 90 * 90;
     g.visible = !c.hidden;
     // Low-detail mesh (15 m) and shadows (10 m) switch with a 2 m margin so nobody flickers at the border.
-    c.lod = d2 > (c.lod ? 13 : 15) ** 2;
+    const sharp = PHONE() ? 6 : 15;
+    c.lod = d2 > (c.lod ? sharp - 2 : sharp) ** 2;
     c.shadow = d2 < (c.shadow ? 11 : 9) ** 2;
     c.far = d2 > 30 * 30;
     g.position.set(agent.x, 0, agent.z);

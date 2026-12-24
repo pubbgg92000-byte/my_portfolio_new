@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { QUALITY_EVENT, worldQuality } from "./quality";
+import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
 import { type InstancedMesh, CanvasTexture, Color, DoubleSide, PlaneGeometry, ShaderLib, ShaderMaterial, SRGBColorSpace, UniformsUtils, type BufferGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Season } from "./climate";
@@ -9,6 +9,8 @@ import { NOISE } from "./env-glsl";
 import { envUniforms } from "./env-state";
 import { ISLAND_RADIUS, PLAZA, POND, RING } from "./layout";
 import { useDispose } from "./use-dispose";
+import { useFrame } from "@react-three/fiber";
+import { openings } from "./outdoors";
 
 const BLADE: Record<Season, string> = { spring: "#8fc24c", summer: "#74a63e", autumn: "#9aa84a", winter: "#86a85a" };
 
@@ -127,9 +129,16 @@ export function GrassField({ season }: { season: Season }) {
   // Density follows the quality tier: low keeps about a third of the tufts.
   const meshes = useRef<(InstancedMesh | null)[]>([]);
   useEffect(() => {
-    const apply = () => { const f = worldQuality.tier === "low" ? .33 : worldQuality.tier === "medium" ? .66 : 1; meshes.current.forEach((m, i) => { if (m) m.count = Math.floor((i === 0 ? 5000 : 2400) * f); }); };
+    const apply = () => { const f = isPhone() ? .15 : worldQuality.tier === "low" ? .33 : worldQuality.tier === "medium" ? .66 : 1; meshes.current.forEach((m, i) => { if (m) m.count = Math.floor((i === 0 ? 5000 : 2400) * f); }); };
     apply(); window.addEventListener(QUALITY_EVENT, apply); return () => window.removeEventListener(QUALITY_EVENT, apply);
   }, []);
+  // Seen through a door, grass is a few pixels: phones skip it indoors.
+  const phone = useMemo(isPhone, []);
+  useFrame(({ camera }) => {
+    if (!phone) return;
+    const { x, y, z } = camera.position, show = !openings(x, y, z);
+    meshes.current.forEach(m => { if (m) m.visible = show; });
+  });
   return <>
     <instancedMesh ref={el => { meshes.current[0] = el; }} args={[assets.tuft, assets.grassMat, 5000]} frustumCulled={false} />
     {assets.flowerMats.map((m, i) => <instancedMesh key={i} ref={el => { meshes.current[i + 1] = el; }} args={[assets.bloom, m, 2400]} frustumCulled={false} />)}

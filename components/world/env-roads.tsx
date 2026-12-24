@@ -88,9 +88,9 @@ export function Roads({ season }: { season: Season }) {
     <mesh geometry={g.ring} material={asphalt} receiveShadow />
     <mesh position={[AVENUE.x, ROAD_Y, (AVENUE.from + AVENUE.to) / 2]} rotation-x={-Math.PI / 2} material={asphalt} receiveShadow><planeGeometry args={[AVENUE.width, AVENUE.to - AVENUE.from]} /></mesh>
     <mesh geometry={g.median} material={concrete} castShadow receiveShadow />
-    <mesh geometry={g.curbOut} material={pavers} receiveShadow castShadow />
-    <mesh geometry={g.curbIn} material={pavers} receiveShadow castShadow />
-    <mesh geometry={kerbs} material={pavers} receiveShadow castShadow />
+    <mesh geometry={g.curbOut} material={pavers} receiveShadow />
+    <mesh geometry={g.curbIn} material={pavers} receiveShadow />
+    <mesh geometry={kerbs} material={pavers} receiveShadow />
     <mesh geometry={walls} material={concrete} receiveShadow castShadow />
     <mesh geometry={g.lanes} material={white} />
     <mesh geometry={av} material={white} />

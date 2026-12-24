@@ -7,6 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { NOISE, SKY_FN } from "./env-glsl";
 import { envUniforms } from "./env-state";
 import { BUILDINGS } from "./layout";
+import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
 
 const NAMES = ["NOVA CAFE", "LUMEN BOOKS", "HARBOR & CO", "PIXEL PIZZA", "ORBIT SPORTS", "MAPLE BAKERY", "BYTE BAR", "SOLSTICE"];
@@ -150,7 +151,7 @@ export function FacadeBuildings() {
   useFrame(() => { signMat.emissiveIntensity = .35 + envUniforms.uNight.value * 1.5; });
   useDispose(() => { geometry.dispose(); signs?.dispose(); material.dispose(); signMat.dispose(); atlas.dispose(); }, [geometry, signs, material, signMat, atlas]);
   return <>
-    <mesh ref={mesh} geometry={geometry} material={material} castShadow receiveShadow />
+    <mesh ref={mesh} geometry={geometry} material={material} castShadow={!isPhone()} receiveShadow />
     {signs && <mesh geometry={signs} material={signMat} />}
   </>;
 }

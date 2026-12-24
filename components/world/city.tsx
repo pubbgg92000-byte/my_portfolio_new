@@ -8,6 +8,7 @@ import { CatmullRomCurve3, type Group, Vector3 } from "three";
 import { facingAlong } from "./motion";
 import { CONTACT_BOOTH, LANDMARKS, LIGHTHOUSE, POND } from "./layout";
 import { Model, type ModelName, Near } from "./model";
+import { isPhone } from "./quality";
 import { textTexture } from "./textures";
 import { FacadeBuildings } from "./env-buildings";
 import { boxAt, merge } from "./env-geom";
@@ -48,15 +49,17 @@ function WildlifeRoute({ name, points, speed, height, phase = 0, facing = 0 }: W
     root.current.position.copy(point);
     root.current.rotation.y = facingAlong(tangent.x, tangent.z, facing);
   });
-  return <group ref={root}><Model name={name} height={height} timeScale={.8} shadows /></group>;
+  return <group ref={root}><Model name={name} height={height} timeScale={.8} shadows={!isPhone()} /></group>;
 }
 
 function Wildlife() {
   const rhinoPath = useMemo(() => [[-91, -1], [-70, 2], [-53, -13], [-54, -39], [-76, -48], [-98, -35]] as [number, number][], []);
   const creaturePath = useMemo(() => [[-91, 50], [-83, 68], [-67, 72], [-58, 56], [-69, 43]] as [number, number][], []);
+  // Phones load the animals later: they are heavy, and tiny on a small screen from far away.
+  const reach = isPhone() ? .6 : 1;
   return <>
-    <Near x={POND.x} z={POND.z} radius={90}><WildlifeRoute name="rhino" height={1.7} speed={1.15} points={rhinoPath} /></Near>
-    <Near x={-76} z={57} radius={85}><WildlifeRoute name="bird-monster" height={2.25} speed={.72} phase={.45} points={creaturePath} /></Near>
+    <Near x={POND.x} z={POND.z} radius={90 * reach}><WildlifeRoute name="rhino" height={1.7} speed={1.15} points={rhinoPath} /></Near>
+    <Near x={-76} z={57} radius={85 * reach}><WildlifeRoute name="bird-monster" height={2.25} speed={.72} phase={.45} points={creaturePath} /></Near>
   </>;
 }
 

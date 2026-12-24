@@ -12,9 +12,13 @@ import { Directory } from "./directory";
 import { MuseumPets } from "./companion-rig";
 import { Outdoors } from "./outdoors";
 import { Guide } from "./guide";
+import { MISSION, mission, useMission } from "./mission";
+import { Fireworks, MissionBeacon } from "./mission-beacon";
+import { MissionHud } from "./mission-hud";
+import { Hosts } from "./people-hosts";
 import { DriveHud, Joystick, leaveCar, MiniMap, useDriving, ViewerProbe } from "./hud";
 import { Lighting } from "./lighting";
-import { PLACES } from "./layout";
+import { PLACES, type Place } from "./layout";
 import { Museum } from "./museum";
 import { DetailPanel } from "./detail-panel";
 import { framedStop, isPortrait, TOUR, setTourStep } from "./tour";
@@ -51,11 +55,10 @@ function worldTime() {
   return now;
 }
 
-/** Outdoor scenery is not drawn in rooms that have no view of it. */
 type Panel = "directory" | "credits" | "ticket" | "places" | "models" | "detail" | null;
 type Credit = { file: string; title: string; author: string; source: string; license: string };
 
-function Scene({ bridge, onTicket, entered, onReady, time, season, weather, wind, cameraMode, tier, onSlow }: { tier: QualityTier; onSlow: () => void; bridge: React.RefObject<PlayerBridge>; onTicket: () => void; entered: boolean; onReady: () => void; time: Date; season: Season; weather: Weather; wind: number; cameraMode: CameraMode }) {
+function Scene({ touring, bridge, onTicket, entered, onReady, time, season, weather, wind, cameraMode, tier, onSlow }: { touring: boolean; tier: QualityTier; onSlow: () => void; bridge: React.RefObject<PlayerBridge>; onTicket: () => void; entered: boolean; onReady: () => void; time: Date; season: Season; weather: Weather; wind: number; cameraMode: CameraMode }) {
   const hour = time.getHours() + time.getMinutes() / 60 + time.getSeconds() / 3600;
   const sky = skyColor(hour);
   const [dpr, setDpr] = useState(() => dprCap(tier, matchMedia("(pointer: coarse)").matches));
@@ -82,6 +85,7 @@ function Scene({ bridge, onTicket, entered, onReady, time, season, weather, wind
       <Player bridge={bridge} mode={cameraMode} />
       <NearbyPrompt />
       <ViewerProbe />
+      {entered && <><Hosts /><MissionBeacon paused={touring} /><Fireworks /></>}
       {entered && <Outdoors>
         <Stage delay={300}><City /></Stage>
         <Stage delay={1400}><Traffic /></Stage>
@@ -208,6 +212,8 @@ export function PortfolioWorld() {
     window.addEventListener("world:near", near);
     return () => window.removeEventListener("world:near", near);
   }, []);
+  const missionState = useMission();
+  useEffect(() => { if (panel === "detail" && detail) mission.opened(detail.kind); }, [panel, detail]);
   const sound = useSound();
   const { near: nearCar, driving } = useDriving();
   // Beside the car or inside it, E belongs to the car.
@@ -277,11 +283,11 @@ export function PortfolioWorld() {
 
   if (failed || reduced) return <main className={styles.fallback}><Directory standalone /></main>;
 
-  const travel = (id: string) => {
+  const travel = (to: string | Place) => {
     leaveCar();
     setStep(null); setTourStep(null);
     setCameraMode((mode) => mode === "aerial" ? "third" : mode);
-    bridge.current.travel = PLACES.find((p) => p.id === id) ?? null;
+    bridge.current.travel = typeof to === "string" ? PLACES.find((p) => p.id === to) ?? null : to;
     setEntered(true);
     setPanel(null);
   };
@@ -295,7 +301,7 @@ export function PortfolioWorld() {
         onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true })}
         aria-label="Interactive 3D island city with Arvind's portfolio mansion"
       >
-        <Suspense fallback={null}><Scene tier={tier} onSlow={() => setAutoTier(stepDown)} cameraMode={cameraMode} time={time} season={season} weather={weather} wind={wind} bridge={bridge} entered={entered} onReady={() => setReady(true)} onTicket={() => setPanel("ticket")} /></Suspense>
+        <Suspense fallback={null}><Scene touring={tourStep !== null} tier={tier} onSlow={() => setAutoTier(stepDown)} cameraMode={cameraMode} time={time} season={season} weather={weather} wind={wind} bridge={bridge} entered={entered} onReady={() => setReady(true)} onTicket={() => setPanel("ticket")} /></Suspense>
       </Canvas>
 
       <Ambience active={entered && panel === null && !hidden} />
@@ -311,6 +317,7 @@ export function PortfolioWorld() {
               <button type="button" onClick={() => openPanel("models")}>Model collection</button>
               <button type="button" onClick={() => openPanel("ticket")}>Art ticket</button>
               <button type="button" onClick={() => openPanel("credits")}>Credits</button>
+              <button type="button" onClick={() => { setMenuOpen(false); if (missionState.step >= MISSION.length) mission.restart(); else mission.hide(!missionState.hidden); }}>{missionState.step >= MISSION.length ? "Restart mission" : missionState.hidden ? "Show mission" : "Hide mission"}</button>
               <Link href="/">Classic portfolio ↗</Link>
               <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? "Sound: on" : "Sound: off"}</button>
               <label>Camera<select value={cameraMode} onChange={e => { setCameraMode(e.target.value as CameraMode); setEntered(true); bridge.current.inputRevision = (bridge.current.inputRevision ?? 0) + 1; }}><option value="first">First person</option><option value="third">Third person</option><option value="aerial">Free aerial · orbit / zoom</option></select></label>
@@ -372,6 +379,8 @@ export function PortfolioWorld() {
           <kbd>E</kbd>{nearExhibit.label}
         </button>
       ) : null}
+
+      {entered && panel === null && tourStep === null ? <MissionHud onTravel={travel} onProjects={() => openPanel("directory")} /> : null}
 
       {entered && panel === null ? <MiniMap onTravel={travel} /> : null}
 

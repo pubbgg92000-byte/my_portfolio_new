@@ -29,10 +29,17 @@ export function ribbon(offset: number, width: number, y0: number, height: number
   const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => { pos.push(x, y, z); nor.push(nx, ny, nz); uv.push(x * .1, z * .1); return pos.length / 3 - 1; };
   const side = (p: typeof pts[number], k: number) => [p.x - p.tz * (offset + k * width / 2), p.z + p.tx * (offset + k * width / 2)] as const;
   for (let i = 0; i < pts.length; i++) {
-    const a = pts[i], b = pts[(i + 1) % pts.length];
+    const a = pts[i];
+    let b = pts[(i + 1) % pts.length];
     const mx = (a.x + b.x) / 2, mz = (a.z + b.z) / 2;
     if (o.skip?.(mx, mz)) continue;
     if (o.dash && i % (o.dash[0] + o.dash[1]) >= o.dash[0]) continue;
+    // Straight stretches need one long piece, not one per point.
+    if (!o.dash) for (let c = i + 2; c < pts.length && a.tx * b.tx + a.tz * b.tz > .999999; c++) {
+      const p = pts[c];
+      if (a.tx * p.tx + a.tz * p.tz < .999999 || o.skip?.((b.x + p.x) / 2, (b.z + p.z) / 2)) break;
+      b = p; i++;
+    }
     const [ax0, az0] = side(a, -1), [ax1, az1] = side(a, 1), [bx0, bz0] = side(b, -1), [bx1, bz1] = side(b, 1);
     const q = [push(ax0, top, az0, 0, 1, 0), push(ax1, top, az1, 0, 1, 0), push(bx1, top, bz1, 0, 1, 0), push(bx0, top, bz0, 0, 1, 0)];
     // Wind the top face upwards whichever way the ring runs.

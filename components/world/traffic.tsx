@@ -17,7 +17,8 @@ import { Model, type ModelName } from "./model";
 import { BODIES, bakeVehicle, boatMaterials, buildBoat, buildCar, buildHelicopter, buildWheel, type BoatKind, type BodyType, carMaterials, GLB_CARS, PAINTS, useDeferredDispose } from "./traffic-vehicles";
 import { type Car, type Gate, makeLane, TrafficSim } from "./traffic-sim";
 import { ZEBRA } from "./env-roads";
-import { QUALITY_EVENT, type QualityTier, worldQuality } from "./quality";
+import { createCone } from "./view-cone";
+import { isPhone, QUALITY_EVENT, type QualityTier, worldQuality } from "./quality";
 import { useDispose } from "./use-dispose";
 
 /** Road surface height used by env-roads. */
@@ -96,7 +97,7 @@ function useTrafficSim(tier: QualityTier) {
     // The only stop lines are the zebra's: north branch halts at the south line, south branch at the north line.
     const gates: Gate[] = [{ lane: 2, s: nearest(lanes[2], -lx, ZEBRA.stopSouth) }, { lane: 2, s: nearest(lanes[2], lx, ZEBRA.stopNorth) }];
     const sim = new TrafficSim(lanes, { gates, signal: { cycle: 40, green: 24, amber: 3 } });
-    const plan: [number, number][] = tier === "low" ? [[0, 3], [1, 2], [2, 1]] : [[0, 6], [1, 4], [2, 2]];
+    const plan: [number, number][] = tier === "low" || isPhone() ? [[0, 3], [1, 2], [2, 1]] : [[0, 6], [1, 4], [2, 2]];
     const order: number[] = [0, 1, 5, 2, 4, 3, 1, 5, 0, 2, 4, 1, 3, 0];
     let k = 0;
     for (const [lane, count] of plan) {
@@ -151,29 +152,36 @@ function lighting() {
 
 type FleetShared = { poses: Pose[] };
 
+let farthest = 0;
+/** Cars worth drawing: on screen or close by. Phones also skip the ones that are only a few pixels tall. */
+function drawn(cone: ReturnType<typeof createCone>, car: { x: number; z: number }) {
+  farthest ||= isPhone() ? 120 : Infinity;
+  return cone.sees(car.x, car.z, 3, 26) && cone.distance(car.x, car.z) < farthest;
+}
+
 function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
   const root = useRef<Group>(null);
   const rig = useMemo(() => {
     const mats = carMaterials();
     const geos = TYPES.map(buildCar);
-    const wheelGeo = buildWheel(0.33);
+    const wheelGeo = buildWheel(0.33, 0.22, isPhone() ? 10 : 22);
     const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const glowTex = radialTexture();
     const shadowMat = new MeshBasicMaterial({ map: glowTex, color: "#000000", transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
     const headPoolMat = new MeshBasicMaterial({ map: glowTex, color: "#ffe2a8", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0 });
     const tailPoolMat = new MeshBasicMaterial({ map: glowTex, color: "#ffffff", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
     const counts = TYPES.map(() => 0);
-    const slots = sim.cars.map((c) => { const t = Math.floor(c.tag / 100); return t < TYPES.length ? { type: t, index: counts[t]++ } : null; });
+    const slots = sim.cars.map((c) => { const t = Math.floor(c.tag / 100); return t < TYPES.length ? { type: t, index: counts[t]++, paint: new Color(PAINTS[c.tag % 100]) } : null; });
     const mk = (g: BufferGeometry, m: MeshBasicMaterial | MeshStandardMaterial, n: number) => { const im = new InstancedMesh(g, m, Math.max(1, n)); im.frustumCulled = false; im.count = n; return im; };
     const parts = geos.map((geo, t) => {
       const n = counts[t];
       const body = mk(geo.body, mats.paint as unknown as MeshStandardMaterial, n);
-      body.castShadow = true;
+      body.castShadow = !isPhone(); // every car also has a soft contact shadow
       const glass = mk(geo.glass, mats.glass as unknown as MeshStandardMaterial, n);
       const trim = mk(geo.trim, mats.trim, n);
       const head = mk(geo.head, mats.head, n);
       const tail = mk(geo.tail, mats.tail, n);
-      sim.cars.forEach((c, i) => { const sl = slots[i]; if (sl && sl.type === t) body.setColorAt(sl.index, new Color(PAINTS[c.tag % 100])); });
+      slots.forEach((sl) => { if (sl?.type === t) body.setColorAt(sl.index, sl.paint); });
       return { body, glass, trim, head, tail, n };
     });
     const nProc = slots.filter(Boolean).length;
@@ -185,8 +193,7 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
     const all: InstancedMesh[] = [...parts.flatMap((p) => [p.body, p.glass, p.trim, p.head, p.tail]), wheels, shadows, headPools, tailPools].filter((m) => m.count > 0 || m === tailPools);
     const springs: Spring[] = sim.cars.map(() => ({ pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0 }));
     shared.poses = sim.cars.map(() => ({ base: new Matrix4(), body: new Matrix4() }));
-    const wheelSlot = slots.map((s, i) => (s ? slots.slice(0, i).filter(Boolean).length : -1));
-    return { mats, geos, wheelGeo, plane, glowTex, shadowMat, headPoolMat, tailPoolMat, parts, wheels, shadows, headPools, tailPools, all, slots, springs, wheelSlot };
+    return { mats, geos, wheelGeo, plane, glowTex, shadowMat, headPoolMat, tailPoolMat, parts, wheels, shadows, headPools, tailPools, all, slots, springs, cone: createCone(), seen: TYPES.map(() => 0) };
   }, [sim, shared]);
 
   useEffect(() => {
@@ -205,7 +212,7 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
 
   const t = useMemo<Tmp & { obs: { x: number; z: number; radius: number }[] }>(() => ({ a: new Matrix4(), b: new Matrix4(), m: new Matrix4(), c: new Color(), obs: [] }), []);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const dt = Math.min(delta, 0.05);
     // Obstacles: the visitor on foot, plus anything the drivable car publishes.
     t.obs.length = 0;
@@ -223,6 +230,9 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
     rig.tailPools.visible = glow;
     rig.shadows.visible = glow;
     const lag = sim.lag;
+    // Only cars that can be on screen (or close enough to cast a shadow into view) take a place in the buffers.
+    let wheels = 0;
+    rig.seen.fill(0); rig.cone.aim(camera);
     sim.cars.forEach((c, i) => {
       const type = Math.floor(c.tag / 100);
       const spec = TYPE_SPEC[type];
@@ -230,14 +240,15 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
       poseCar(c, rig.springs[i], i, dt, lag, pose, t);
       const sl = rig.slots[i];
       const tailI = (on ? 1.1 : 0.28) + c.brake * 3.2;
-      if (sl) {
-        const p = rig.parts[sl.type];
-        p.body.setMatrixAt(sl.index, pose.body); p.glass.setMatrixAt(sl.index, pose.body); p.trim.setMatrixAt(sl.index, pose.body); p.head.setMatrixAt(sl.index, pose.body); p.tail.setMatrixAt(sl.index, pose.body);
+      if (sl && drawn(rig.cone, c)) {
+        const p = rig.parts[sl.type], at = rig.seen[sl.type]++;
+        p.body.setColorAt(at, sl.paint);
+        p.body.setMatrixAt(at, pose.body); p.glass.setMatrixAt(at, pose.body); p.trim.setMatrixAt(at, pose.body); p.head.setMatrixAt(at, pose.body); p.tail.setMatrixAt(at, pose.body);
         t.c.setRGB(1, 0.05, 0.03).multiplyScalar(tailI);
-        p.tail.setColorAt(sl.index, t.c);
+        p.tail.setColorAt(at, t.c);
         const h = hubs(spec);
         const k = spec.wheelRadius / 0.33;
-        for (let w = 0; w < 4; w++) { wheelMatrix(t.m, c, pose, h[w], w < 2, false, k, t); rig.wheels.setMatrixAt(rig.wheelSlot[i] * 4 + w, t.m); }
+        for (let w = 0; w < 4; w++) { wheelMatrix(t.m, c, pose, h[w], w < 2, false, k, t); rig.wheels.setMatrixAt(wheels++, t.m); }
       }
       // Contact shadow and light pools lie on the road.
       t.a.makeTranslation(0, 0.012, 0).premultiply(pose.base);
@@ -252,6 +263,8 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
       t.c.setRGB(1, 0.08, 0.05).multiplyScalar(clamp((on ? 0.18 : 0) + c.brake * 0.55, 0, 1));
       rig.tailPools.setColorAt(i, t.c);
     });
+    rig.parts.forEach((p, k) => { for (const m of [p.body, p.glass, p.trim, p.head, p.tail]) m.count = rig.seen[k]; });
+    rig.wheels.count = wheels;
     for (const m of rig.all) {
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
@@ -267,7 +280,7 @@ function GlbFleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
   const rig = useMemo(() => {
     const baked = bakeVehicle(scene);
     const ids = sim.cars.map((c, i) => (Math.floor(c.tag / 100) === RETRO ? i : -1)).filter((i) => i >= 0);
-    const mk = (g: BufferGeometry, m: MeshStandardMaterial) => { const im = new InstancedMesh(g, m, Math.max(1, ids.length)); im.frustumCulled = false; im.count = ids.length; im.castShadow = true; return im; };
+    const mk = (g: BufferGeometry, m: MeshStandardMaterial) => { const im = new InstancedMesh(g, m, Math.max(1, ids.length)); im.frustumCulled = false; im.count = ids.length; im.castShadow = !isPhone(); return im; };
     const lampMats: MeshStandardMaterial[] = [];
     const bodies = baked.bodies.map((b) => {
       const m = b.material.clone();
@@ -277,7 +290,7 @@ function GlbFleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
     });
     const wheels = baked.wheels.map((w) => w.parts.map((p) => mk(p.geometry, p.material.clone())));
     const all = [...bodies, ...wheels.flat()];
-    return { baked, ids, bodies, wheels, all, lampMats };
+    return { baked, ids, bodies, wheels, all, lampMats, cone: createCone() };
   }, [scene, sim]);
   useEffect(() => {
     const g = root.current;
@@ -287,19 +300,22 @@ function GlbFleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
   }, [rig]);
   useDeferredDispose(() => { rig.all.forEach((m) => { m.dispose(); (m.material as MeshStandardMaterial).dispose(); }); rig.baked.bodies.forEach((b) => b.geometry.dispose()); rig.baked.wheels.forEach((w) => w.parts.forEach((p) => p.geometry.dispose())); });
   const t = useMemo<Tmp>(() => ({ a: new Matrix4(), b: new Matrix4(), m: new Matrix4(), c: new Color() }), []);
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const { on, night } = lighting();
+    let slot = 0;
+    rig.cone.aim(camera);
     rig.lampMats.forEach((m) => { m.emissiveIntensity = on ? 1.5 + night : 0.1; });
-    rig.ids.forEach((ci, slot) => {
+    rig.ids.forEach((ci) => {
       const c = sim.cars[ci], pose = shared.poses[ci];
-      if (!pose) return;
+      if (!pose || !drawn(rig.cone, c)) return;
       rig.bodies.forEach((b) => b.setMatrixAt(slot, pose.body));
       rig.baked.wheels.forEach((w, k) => {
         wheelMatrix(t.m, c, pose, w.hub, k < 2, k % 2 === 1, 1, t);
         rig.wheels[k].forEach((m) => m.setMatrixAt(slot, t.m));
       });
+      slot++;
     });
-    rig.all.forEach((m) => { m.instanceMatrix.needsUpdate = true; });
+    rig.all.forEach((m) => { m.count = slot; m.instanceMatrix.needsUpdate = true; });
   });
   return <group ref={root} />;
 }
@@ -434,10 +450,10 @@ function Helicopter() {
 export function SkyLife() {
   return (
     <>
-      <Suspense fallback={null}><Flyer name="plane" animation={false} length={9} radius={150} height={55} speed={0.11} bank={0.32} /></Suspense>
+      {!isPhone() && <Suspense fallback={null}><Flyer name="plane" animation={false} length={9} radius={150} height={55} speed={0.11} bank={0.32} /></Suspense>}
       <Helicopter />
       <Suspense fallback={null}>
-        {[0, 0.4, 0.8, 1.2].map((phase) => <Flyer key={phase} name="flying-bird" length={1.1} radius={40 + phase * 6} height={22 + phase * 3} speed={0.25} phase={phase} centre={[-30, 20]} bank={0.25} />)}
+        {(isPhone() ? [0, 0.8] : [0, 0.4, 0.8, 1.2]).map((phase) => <Flyer key={phase} name="flying-bird" length={1.1} radius={40 + phase * 6} height={22 + phase * 3} speed={0.25} phase={phase} centre={[-30, 20]} bank={0.25} />)}
         {[0, 2.1].map((phase) => <Flyer key={phase} name="flying-bird" length={1} radius={30} height={14} speed={0.3} phase={phase} centre={[POND.x, POND.z]} bank={0.25} />)}
         <Flyer name="hummingbird" length={0.5} radius={6} height={2.2} speed={0.8} centre={[POND.x + 10, POND.z + 22]} />
       </Suspense>

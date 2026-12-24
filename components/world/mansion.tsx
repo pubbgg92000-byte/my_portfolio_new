@@ -4,14 +4,14 @@ import { useGLTF, useTexture } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
-  type BufferGeometry, type InstancedMesh, type MeshBasicMaterial, type Material, type Mesh, type PointLight, type Object3D,
+  type BufferGeometry, type Group, type InstancedMesh, type MeshBasicMaterial, type MeshPhysicalMaterial, type Material, type Mesh, type PointLight, type Object3D,
   Box3, Frustum, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects/projects";
 import { ANCHORS, DOORS, FRAMES, PLACED, mountSet, roomAt, type Frame, type Placed } from "./mansion-derive";
-import { buildExterior, TITLE } from "./mansion-exterior-geo";
+import { buildExterior, faceInView, splitByFace, TITLE } from "./mansion-exterior-geo";
 import { buildLabelSheet, labelItemsFor } from "./mansion-labels";
 import { setMansionState } from "./mansion-state";
 import { disposeMansionMaterials, getMansionMaterials, mansionFill } from "./mansion-materials";
@@ -19,7 +19,7 @@ import { buildRoomGeometry, type RoomGeo } from "./mansion-room-geo";
 import { PROPS, ROOMS, floorY, propUrl, type PropKey } from "./mansion-rooms";
 import { Model, toFloat } from "./model";
 import { openWorldPanel } from "./places";
-import { QUALITY_EVENT, worldQuality } from "./quality";
+import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
 import { textTexture } from "./textures";
 import { useDispose } from "./use-dispose";
 
@@ -60,26 +60,28 @@ function MergedShell({ ids }: { ids: string[] }) {
   useDispose(() => merged.forEach(([, g]) => g.dispose()), [merged]);
   useStats("shell", merged.length, merged.reduce((n, [, g]) => n + trisOf(g), 0));
   return <>{merged.map(([k, g]) => (
-    <mesh key={k} geometry={g} material={mats[k] ?? mats.trim} renderOrder={k === "glow" ? 3 : 0} frustumCulled={false} matrixAutoUpdate={false} />
+    <mesh key={k} geometry={g} material={mats[k] ?? mats.trim} renderOrder={k === "glow" ? 3 : 0} matrixAutoUpdate={false} />
   ))}</>;
 }
 
 function Exterior() {
   const mats = getMansionMaterials();
-  const parts = useMemo(() => Object.entries(buildExterior()), []);
+  const phone = useMemo(isPhone, []);
+  const parts = useMemo(() => Object.entries(buildExterior(phone)).flatMap(([k, g]) => (phone && k !== "card" ? splitByFace(g) : [{ face: null, geometry: g }]).map((p) => ({ k, ...p }))), [phone]);
+  const faces = useRef<Group>(null);
   const cards = useRef<Mesh>(null);
   const title = useMemo(() => textTexture(2048, 90, "#194b48", [[`${profile.shortName.toUpperCase()}   ·   PORTFOLIO MUSEUM`, 56, "#f3e6c8", 700, 10]]), []);
-  useDispose(() => { parts.forEach(([, g]) => g.dispose()); title.dispose(); }, [parts, title]);
-  useStats("exterior", parts.length + 1, parts.reduce((n, [, g]) => n + trisOf(g), 2));
+  useDispose(() => { parts.forEach((p) => p.geometry.dispose()); title.dispose(); }, [parts, title]);
+  useStats("exterior", parts.length + 1, parts.reduce((n, p) => n + trisOf(p.geometry), 2));
   useFrame(({ camera }) => {
     const inside = camera.position.x > -48 && camera.position.x < 48 && camera.position.z < -6 && camera.position.z > -50.4;
     if (cards.current) cards.current.visible = !inside;
+    if (phone) faces.current?.children.forEach((m, i) => { const face = parts[i].face; m.visible = !face || faceInView(face, camera.position); });
   });
   return <>
-    {parts.map(([k, g]) => {
-      const material = mats[k] ?? mats.stone;
-      return <mesh key={k} ref={k === "card" ? cards : undefined} geometry={g} material={material} matrixAutoUpdate={false} frustumCulled={false} renderOrder={k === "glass" ? 2 : 0} />;
-    })}
+    <group ref={faces}>{parts.map(({ k, face, geometry }) => (
+      <mesh key={k + face} ref={k === "card" ? cards : undefined} geometry={geometry} material={mats[k] ?? mats.stone} matrixAutoUpdate={false} renderOrder={k === "glass" ? 2 : 0} />
+    ))}</group>
     <mesh position={[0, TITLE.y, TITLE.z]}><planeGeometry args={[TITLE.width, 1.2]} /><meshBasicMaterial map={title} toneMapped={false} /></mesh>
   </>;
 }
@@ -180,6 +182,12 @@ function RoomArt({ id }: { id: string }) {
 /* ------------------------------- props ------------------------------- */
 const frustum = new Frustum(), viewProjection = new Matrix4();
 type Part = { geometry: BufferGeometry; material: Material };
+/** One see-through (transmission) material makes three.js draw the whole view twice, so glass is plainly transparent. */
+function plainGlass(material: Material) {
+  const m = material as MeshPhysicalMaterial;
+  if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = .35; m.depthWrite = false; m.needsUpdate = true; }
+  return material;
+}
 const partCache = new Map<PropKey, Part[]>();
 function PropGroup({ m, items }: { m: PropKey; items: Placed[] }) {
   const { scene } = useGLTF(propUrl(m));
@@ -198,7 +206,7 @@ function PropGroup({ m, items }: { m: PropKey; items: Placed[] }) {
         if (!mesh.isMesh || (mesh as unknown as { isSkinnedMesh?: boolean }).isSkinnedMesh) return;
         const geometry = toFloat(mesh.geometry);
         geometry.applyMatrix4(norm.clone().multiply(mesh.matrixWorld));
-        out.push({ geometry, material: mesh.material as Material });
+        out.push({ geometry, material: plainGlass(mesh.material as Material) });
       });
       partCache.set(m, (cached = out));
     }

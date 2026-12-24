@@ -14,7 +14,7 @@ import { resolvePosition } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { playerState } from "./player-state";
 import { envState } from "./env-state";
-import { worldQuality } from "./quality";
+import { isPhone, worldQuality } from "./quality";
 import {
   collideCircles, DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveAudio, driveInput, driveObstacles, exitSpot, newBody, PARKED, STEP, stepDrive, worldFromLayout,
 } from "./traffic-drive-physics";
@@ -68,6 +68,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   const frontPivots = useRef<(Group | null)[]>([]);
 
   const { scene } = useGLTF(GLB_CARS.sports.url);
+  const phone = useMemo(isPhone, []);
   const rig = useMemo(() => {
     const baked = bakeVehicle(scene);
     const lamps: MeshStandardMaterial[] = [];
@@ -286,6 +287,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     st.y += (surfaceY(b.x, b.z) - st.y) * Math.min(1, dt * 14);
     const g = root.current, body = bodyMesh.current;
     if (g && body) {
+    // On a phone the parked car is a speck from far away, and it is one of the heaviest things outdoors.
+    if (g && phone) g.visible = active || Math.hypot(camera.position.x - b.x, camera.position.z - b.z) < 90;
       g.position.set(b.x, st.y, b.z);
       g.rotation.y = b.heading;
       body.position.y = 0.5 + st.heave;
@@ -370,13 +373,13 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       <group ref={root} name="drive-car" position={[PARKED.x, 0.1, PARKED.z]} rotation-y={PARKED.heading} onClick={(e) => { if (st.near && !st.paused) { e.stopPropagation(); api.current.enter(); } }}>
         <group ref={bodyMesh} position={[0, 0.5, 0]}>
           <group position={[0, -0.5, 0]}>
-            {rig.bodies.map((b, i) => <mesh key={i} geometry={b.geometry} material={b.material} castShadow />)}
+            {rig.bodies.map((b, i) => <mesh key={i} geometry={b.geometry} material={b.material} castShadow={!phone} />)}
           </group>
         </group>
         {rig.wheels.map((w, i) => (
           <group key={i} position={w.hub} ref={(el) => { if (i < 2) frontPivots.current[i] = el; }}>
             <group rotation-y={i % 2 ? Math.PI : 0}>
-              <group ref={(el) => { wheelRefs.current[i] = el; }}>{w.parts.map((p, j) => <mesh key={j} geometry={p.geometry} material={p.material} castShadow />)}</group>
+              <group ref={(el) => { wheelRefs.current[i] = el; }}>{w.parts.map((p, j) => <mesh key={j} geometry={p.geometry} material={p.material} castShadow={!phone} />)}</group>
             </group>
           </group>
         ))}

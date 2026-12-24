@@ -4,6 +4,9 @@ export type QualityChoice = "auto" | QualityTier;
 /** Current quality, read by scenery and traffic. `change` fires on window as QUALITY_EVENT. */
 export const worldQuality: { tier: QualityTier } = { tier: "high" };
 export const QUALITY_EVENT = "world:quality";
+/** A phone: touch first and a narrow screen. Scenery uses it to draw fewer triangles; read it once, on mount. */
+export const isPhone = () => typeof window !== "undefined" && matchMedia("(pointer: coarse)").matches && Math.min(window.innerWidth, window.innerHeight) < 600;
+
 const KEY = "world-quality";
 const TIERS: QualityTier[] = ["low", "medium", "high"];
 

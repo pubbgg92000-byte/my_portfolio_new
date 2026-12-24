@@ -105,7 +105,7 @@ export function buildCar(type: BodyType): CarGeometry {
 }
 
 /** One wheel (rolls about x). Vertex colours: tyre, rim and dark hub. */
-export function buildWheel(radius: number, width = 0.22): BufferGeometry {
+export function buildWheel(radius: number, width = 0.22, round = 22): BufferGeometry {
   const paint = (g: BufferGeometry, hex: string) => {
     const c = new Color(hex);
     const n = g.attributes.position.count;
@@ -115,7 +115,7 @@ export function buildWheel(radius: number, width = 0.22): BufferGeometry {
     g.deleteAttribute("uv");
     return g.index ? g.toNonIndexed() : g;
   };
-  const cyl = (r: number, w: number, x: number, hex: string, seg = 22) => paint(new CylinderGeometry(r, r, w, seg, 1).rotateZ(Math.PI / 2).translate(x, 0, 0), hex);
+  const cyl = (r: number, w: number, x: number, hex: string, seg = round) => paint(new CylinderGeometry(r, r, w, seg, 1).rotateZ(Math.PI / 2).translate(x, 0, 0), hex);
   const parts: BufferGeometry[] = [cyl(radius, width, 0, "#0d0d0e")];
   for (const k of [-1, 1]) {
     parts.push(cyl(radius * 0.8, 0.02, k * (width / 2 + 0.002), "#1b1b1d"), cyl(radius * 0.62, 0.02, k * (width / 2 + 0.012), "#b9bdc2"), cyl(radius * 0.3, 0.03, k * (width / 2 + 0.02), "#35373a", 10));

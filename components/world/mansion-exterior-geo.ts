@@ -1,5 +1,5 @@
 /** The mansion shell seen from outside: plinth, facade with arched windows, portico, pediment, cornice, balustrades and dome. */
-import { Path, Shape, type BufferGeometry } from "three";
+import { BufferGeometry, Float32BufferAttribute, Path, Shape } from "three";
 import { Builder } from "./mansion-build";
 import { addRail, ROTUNDA_DOME } from "./mansion-room-geo";
 import { RAILS, WALLS } from "./mansion-derive";
@@ -9,7 +9,8 @@ const STONE = "#f4ecd9", STONE2 = "#e6dcc3", GREEN = "#1f5a4d", GOLD = "#d9b46a"
 const X0 = -48.4, X1 = 48.4, Z0 = -50.4, Z1 = -5.6;
 export const TITLE = { y: 16.35, z: -0.98, width: 27 };
 
-export function buildExterior(): Record<string, BufferGeometry> {
+/** `light` spaces out and simplifies the small stonework, for phones. */
+export function buildExterior(light = false): Record<string, BufferGeometry> {
   const B = new Builder();
 
   /* plinth and steps */
@@ -97,7 +98,7 @@ export function buildExterior(): Record<string, BufferGeometry> {
     put("stone", TOP + 0.45, 0.9, 1.3, STONE);
     put("stone", TOP + 0.05, 0.3, 1.0, STONE2);
     put("gold", TOP + 0.95, 0.08, 1.35, GOLD);
-    const nd = Math.floor(len / 0.55);
+    const nd = Math.floor(len / (light ? 1.3 : 0.55));
     for (let i = 0; i < nd; i++) {
       const c = -len / 2 + (len * (i + 0.5)) / nd + mid;
       const o = side * 0.95;
@@ -111,11 +112,11 @@ export function buildExterior(): Record<string, BufferGeometry> {
   for (const [ax, az, bx, bz] of ring) {
     const horizontal = az === bz, len = horizontal ? bx - ax : bz - az;
     const side = horizontal ? (az === Z0 ? -1 : 1) : (ax === X0 ? -1 : 1);
-    const nb = Math.floor(len / 0.42);
+    const nb = Math.floor(len / (light ? 0.85 : 0.42));
     for (let i = 0; i <= nb; i++) {
       const c = (horizontal ? ax : az) + (len * i) / nb;
       const px = horizontal ? c : ax + side * 0.55, pz = horizontal ? az + side * 0.55 : c;
-      B.column("stone", px, TOP + 1.15, pz, 0.09, 0.85, STONE, 6);
+      B.column("stone", px, TOP + 1.15, pz, 0.09, 0.85, STONE, light ? 4 : 6);
     }
     const nu = Math.floor(len / 8);
     for (let i = 0; i <= nu; i++) {
@@ -179,4 +180,46 @@ export function buildExterior(): Record<string, BufferGeometry> {
   B.dome("gold", dx, dz, TOP + DH + radius * 0.95 + 1.6, 1.3, 1.1, GOLD, 16, 6);
   B.column("gold", dx, TOP + DH + radius * 0.95 + 2.6, dz, 0.07, 2.2, GOLD, 8, 0.01);
   return B.build();
+}
+
+export type Face = "front" | "back" | "west" | "east";
+const EDGE = { front: -7, back: -49.6, west: -47.6, east: 47.6 };
+/** How far a point stands out beyond each side of the house, in metres (negative is inside). */
+const beyond = (face: Face, x: number, z: number) => face === "front" ? z - EDGE.front : face === "back" ? EDGE.back - z : face === "west" ? EDGE.west - x : x - EDGE.east;
+const FACES: Face[] = ["front", "back", "west", "east"];
+
+/** True when that side of the house can be seen. High viewpoints see every side; indoors, window frames show from within. */
+export const faceInView = (face: Face, at: { x: number; y: number; z: number }) => {
+  const inside = FACES.every((f) => beyond(f, at.x, at.z) < 0);
+  return at.y > 19 || beyond(face, at.x, at.z) > (inside ? -24 : -.6);
+};
+
+/**
+ * Splits a merged facade by side, so a phone can skip the sides that face away. Whatever stands clear of the walls
+ * (the portico, steps and balconies) or well inside the roof stays in one piece with no face, and is always drawn.
+ */
+export function splitByFace(source: BufferGeometry): { face: Face | null; geometry: BufferGeometry }[] {
+  const flat = source.index ? source.toNonIndexed() : source, at = flat.attributes.position;
+  const buckets = new Map<Face | null, number[]>();
+  for (let i = 0; i < at.count; i += 3) {
+    let best: Face | null = null, close = .9;
+    for (const face of FACES) {
+      const d = [0, 1, 2].map((k) => beyond(face, at.getX(i + k), at.getZ(i + k)));
+      const far = Math.max(...d.map(Math.abs));
+      if (far < close) { close = far; best = face; }
+    }
+    const list = buckets.get(best); if (list) list.push(i); else buckets.set(best, [i]);
+  }
+  const parts = [...buckets].map(([face, starts]) => {
+    const geometry = new BufferGeometry();
+    for (const [name, a] of Object.entries(flat.attributes)) {
+      const n = a.itemSize * 3, out = new Float32Array(starts.length * n);
+      starts.forEach((s, k) => { for (let j = 0; j < 3; j++) for (let c = 0; c < a.itemSize; c++) out[k * n + j * a.itemSize + c] = a.getComponent(s + j, c); });
+      geometry.setAttribute(name, new Float32BufferAttribute(out, a.itemSize));
+    }
+    return { face, geometry };
+  });
+  if (flat !== source) flat.dispose();
+  source.dispose();
+  return parts;
 }

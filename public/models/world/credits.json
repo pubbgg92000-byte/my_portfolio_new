@@ -7,7 +7,7 @@
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
   "island": {
-    "file": "island.glb",
+    "file": "island-v2.glb",
     "title": "Tropical Island",
     "author": "Elin (https://sketchfab.com/ElinHohler)",
     "source": "https://sketchfab.com/3d-models/tropical-island-f91862f8c38b481aa19edccac851eefb",
@@ -28,7 +28,7 @@
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
   "store-building": {
-    "file": "store-building.glb",
+    "file": "store-building-v2.glb",
     "title": "Woolworths Big W Australian Commercial Building",
     "author": "JoTrain The Aussie 🇦🇺 (https://sketchfab.com/Jotrain)",
     "source": "https://sketchfab.com/3d-models/woolworths-big-w-australian-commercial-building-7a006ce2d8a641e38133388ef9071ff2",
@@ -77,7 +77,7 @@
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
   "helicopter": {
-    "file": "helicopter.glb",
+    "file": "helicopter-v2.glb",
     "title": "MH-6 Little Bird Helicopter Animated",
     "author": "OmegaRedZA (https://sketchfab.com/OmegaRedZA)",
     "source": "https://sketchfab.com/3d-models/mh-6-little-bird-helicopter-animated-ff51e655d05d4a05b2c0d9b274c00ed7",
@@ -112,7 +112,7 @@
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
   "flying-bird": {
-    "file": "flying-bird.glb",
+    "file": "flying-bird-v2.glb",
     "title": "flying animated bird",
     "author": "sarvjeet (https://sketchfab.com/sarvjeetkbmw)",
     "source": "https://sketchfab.com/3d-models/flying-animated-bird-44a80a59bde840cc8faabc8a89c787ca",
@@ -126,7 +126,7 @@
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
   "rhino": {
-    "file": "rhino.glb",
+    "file": "rhino-v2.glb",
     "title": "Model 56A - Southern White Rhino",
     "author": "DigitalLife3D (https://sketchfab.com/DigitalLife3D)",
     "source": "https://sketchfab.com/3d-models/model-56a-southern-white-rhino-8e97b62a90f44ce19ea9e3fd421f55b4",
@@ -189,7 +189,7 @@
     "license": "SKETCHFAB Standard (https://sketchfab.com/licenses)"
   },
   "art-poplars": {
-    "file": "art-poplars.glb",
+    "file": "art-poplars-v2.glb",
     "title": "1958.32 Two Poplars in the Alpilles",
     "author": "Cleveland Museum of Art (https://sketchfab.com/clevelandart)",
     "source": "https://sketchfab.com/3d-models/195832-two-poplars-in-the-alpilles-e89d1437be394b238a85adba5cd8067a",

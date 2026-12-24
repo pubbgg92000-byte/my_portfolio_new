@@ -312,7 +312,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         avatar.current.rotation.y = b.heading;
         const dist = Math.hypot(camera.position.x - b.x, camera.position.y - (b.y + 1.5), camera.position.z - b.z);
         const c = control.current;
-        c.speed = b.speed; c.air = !b.grounded; c.opacity = MathUtils.clamp((dist - .5) / .7, 0, 1);
+        c.speed = b.speed; c.air = !b.grounded; c.opacity = MathUtils.clamp((dist - 1) / .35, 0, 1);
       }
     } else {
       camera.position.set(b.x, head, b.z);

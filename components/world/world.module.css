@@ -338,3 +338,41 @@
 .mapTitle { position: absolute; bottom: 10px; left: 16px; padding: 4px 10px; border-radius: 8px; background: #faf7f0; font-size: 13px; color: var(--ink); pointer-events: none; }
 .mapRoom { position: absolute; transform: translate(-50%, 6px); padding: 0 4px; text-align: center; font-size: 11px; line-height: 1.15; font-weight: 600; color: var(--ink); pointer-events: none; }
 @media (max-width: 760px) { .mapRoom { font-size: 8px; } }
+
+/* Compass, mission card and hosts. */
+.mission { position: absolute; top: 16px; left: 50%; transform: translateX(-50%); width: min(380px, calc(100vw - 32px)); z-index: 7; display: grid; gap: 8px; pointer-events: none; }
+.compass {
+  position: relative; height: 30px; overflow: hidden; border-radius: 10px; background: rgba(23, 35, 43, .62); color: #fbf6ea;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent); mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+.compass span { position: absolute; top: 50%; transform: translate(-50%, -50%); font-size: 11px; font-weight: 600; opacity: .8; }
+.compass .compassMain { font-size: 14px; font-weight: 700; }
+.compass i { position: absolute; bottom: 2px; width: 10px; height: 10px; transform: translateX(-50%) rotate(45deg); background: #ffc247; border: 1.5px solid #17232b; }
+.compass i[hidden] { display: none; }
+.missionCard {
+  display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 14px; pointer-events: auto;
+  background: rgba(250, 247, 240, .94); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(20, 40, 50, .16);
+}
+.missionCard p { flex: 1; min-width: 0; margin: 0; font-size: 14px; line-height: 1.35; }
+.missionCard p small { color: #8a6420; font-weight: 700; font-size: 12px; }
+.missionCard p span { display: block; font-size: 12px; color: var(--muted); }
+.missionCard em { font: 600 13px var(--font-mono), monospace; white-space: nowrap; min-width: 48px; text-align: right; }
+.missionCard button { min-height: 44px; padding: 8px 12px; border: 0; border-radius: 10px; background: var(--ink); color: #fbf6ea; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.missionCard .missionHide { width: 40px; padding: 0; background: transparent; color: var(--ink); }
+.missionDone { pointer-events: auto; padding: 18px 20px; border-radius: 16px; background: #f3e4c9; border: 2px dashed rgba(23, 35, 43, .25); box-shadow: 0 18px 40px rgba(15, 35, 45, .22); }
+.missionDone small { letter-spacing: .2em; font-weight: 700; font-size: 11px; color: #a63a24; }
+.missionDone h2 { font-family: var(--font-geist), sans-serif; font-size: 22px; margin: 6px 0; }
+.missionDone p { margin: 0 0 14px; font-size: 14px; line-height: 1.5; }
+.missionDone div { display: flex; flex-wrap: wrap; gap: 8px; }
+.missionDone :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; }
+.missionDone a:first-child { background: var(--ink); color: #fbf6ea; }
+.hostLine { display: block; width: max-content; max-width: 210px; padding: 8px 12px; border-radius: 12px; background: rgba(250, 247, 240, .95); color: #17232b; font-size: 12px; font-weight: 600; line-height: 1.4; text-align: center; pointer-events: none; }
+@media (max-width: 1080px) { .mission { top: 80px; } }
+@media (max-width: 760px) {
+  .mission { top: 68px; gap: 6px; }
+  .compass { height: 24px; }
+  /* The dashboard needs this space while driving on a phone. */
+  .world[data-driving] .mission { top: 176px; }
+  .world[data-driving] .missionCard { display: none; }
+}
+@media (pointer: coarse) and (max-width: 760px) { .prompt { bottom: 212px; } .promptHigh { bottom: 250px; } }

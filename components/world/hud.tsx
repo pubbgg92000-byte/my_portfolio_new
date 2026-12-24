@@ -5,6 +5,7 @@ import { type MouseEvent, type PointerEvent, type RefObject, useEffect, useRef, 
 import { AVENUE, HALL, insideHall, ISLAND_RADIUS, MANSION_ROOMS, PIER, PLACES, POND, RING } from "./layout";
 import { floorY, STOREY } from "./mansion-rooms";
 import { DRIVE_EVENT, driveState } from "./drive-state";
+import { waypoint } from "./mission";
 import { playerState } from "./player-state";
 import type { PlayerBridge } from "./player";
 import { DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveInput } from "./traffic-drive-physics";
@@ -12,7 +13,7 @@ import { setSound, useSound } from "./sound";
 import styles from "./world.module.css";
 
 /** Where the visitor is and which way they look, written by the canvas and read by the map. */
-const viewer = { x: 0, z: 60, yaw: 0 };
+export const viewer = { x: 0, z: 60, yaw: 0 };
 
 export function ViewerProbe() {
   const get = useThree((state) => state.get);
@@ -71,11 +72,15 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
   const [large, setLarge] = useState(false);
   /** Storey the visitor is on, or null outdoors. */
   const [storey, setStorey] = useState<number | null>(null);
-  const marker = useRef<SVGGElement>(null);
+  const marker = useRef<SVGGElement>(null), goal = useRef<SVGCircleElement>(null);
   const size = storey === null ? 1 : PLAN.halfX / ISLAND.halfX;
   useEffect(() => {
     const timer = window.setInterval(() => {
       marker.current?.setAttribute("transform", `translate(${at(viewer.x)} ${at(viewer.z)}) rotate(${-viewer.yaw * 180 / Math.PI}) scale(${size})`);
+      if (goal.current) {
+        goal.current.style.display = waypoint.on ? "" : "none";
+        goal.current.setAttribute("cx", String(at(waypoint.x))); goal.current.setAttribute("cy", String(at(waypoint.z)));
+      }
       const inside = !driveState.active && insideHall(viewer.x, viewer.z);
       setStorey(inside ? Math.max(0, Math.round((playerState.y - floorY(0)) / STOREY)) : null);
     }, 100);
@@ -117,6 +122,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         <line x1="0" x2="0" y1={at(PIER.from)} y2={at(PIER.to)} stroke="#a77b52" strokeWidth={at(PIER.width)} />
         <rect x={at(HALL.minX)} y={at(HALL.minZ)} width={at(HALL.maxX - HALL.minX)} height={at(HALL.maxZ - HALL.minZ)} fill="#fffaf0" stroke="#c9973f" strokeWidth={size} />
         {rooms.map(({ id, bounds: [x0, z0, x1, z1] }) => <rect key={id} x={at(x0)} y={at(z0)} width={at(x1 - x0)} height={at(z1 - z0)} fill="#fffaf0" stroke="#a88a4e" strokeWidth={at(.35)} />)}
+        <circle ref={goal} r={5.5 * size} fill="#ffc247" stroke="#17232b" strokeWidth={1.4 * size} />
         <g ref={marker}><path d="M0 -8 L5.5 6 L0 3 L-5.5 6 Z" fill="#c4492f" stroke="#fff" strokeWidth="1.2" /></g>
       </svg>
       {large && storey !== null ? <strong className={styles.mapTitle}>{FLOORS[storey]}</strong> : null}

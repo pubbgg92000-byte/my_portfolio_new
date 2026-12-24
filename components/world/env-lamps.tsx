@@ -6,6 +6,7 @@ import { AdditiveBlending, CanvasTexture, Color, type BufferGeometry, type Insta
 import { boxAt, cylAt, merge, ringPoints } from "./env-geom";
 import { envUniforms } from "./env-state";
 import { AVENUE, PLAZA, RING } from "./layout";
+import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
 
 type Lamp = { x: number; z: number; yaw: number; y?: number };
@@ -60,7 +61,7 @@ function LampSet({ lamps, double }: { lamps: Lamp[]; double: boolean }) {
   });
   useDispose(() => { pole.dispose(); lens.dispose(); pool.dispose(); Object.values(mats).forEach(m => m.dispose()); }, [pole, lens, pool, mats]);
   return <>
-    <instancedMesh ref={poles} args={[pole, mats.pole, lamps.length]} castShadow />
+    <instancedMesh ref={poles} args={[pole, mats.pole, lamps.length]} castShadow={!isPhone()} />
     <instancedMesh ref={lenses} args={[lens, mats.lens, lamps.length]} />
     <instancedMesh ref={pools} args={[undefined, mats.pool, count]} frustumCulled={false}><planeGeometry args={[1, 1]} /></instancedMesh>
   </>;

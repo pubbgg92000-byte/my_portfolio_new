@@ -75,6 +75,17 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
 | Environment | `env-*.ts(x)` for sky, ground, roads, trees, water, lamps and city, and [lighting.tsx](components/world/lighting.tsx). |
 | Content | [Places](components/world/places.tsx) and [detail panels](components/world/detail-panel.tsx) read [projects](content/projects/projects.ts) and [profile](content/profile.ts). |
 
+### Mission, compass and hosts
+
+- [mission.ts](components/world/mission.ts) lists the six steps. A step ends on
+  arrival (`radius`) or when a panel of one kind opens (`opens`). Progress is
+  saved in the browser. The menu hides, shows or restarts it.
+- [mission-route.ts](components/world/mission-route.ts) finds the way through
+  doors, stairs and around the house from the room registry, so new rooms work
+  without extra data. The beacon, compass and map point at its next waypoint.
+- [hosts.ts](components/world/hosts.ts) places the people inside the mansion.
+  Run `tests/mission.spec.ts` after moving rooms, steps or hosts.
+
 ### Performance rules
 
 - [quality.ts](components/world/quality.ts) picks low, medium or high. The frame
@@ -141,3 +152,16 @@ The original source inventory and optimization notes are in Git revision `d7070d
   15 MB for the first load. Measure on real devices. The Lighthouse script
   excludes `/3d`.
 - **Open work.** Theatre footage, a guestbook and an interactive tour test in WebGL.
+
+## Phone budget
+
+Aim for under 200,000 triangles per frame on a phone, shadows included. `isPhone()` in `quality.ts` marks a touch
+screen whose short side is under 600 px, and the scenery uses it to draw less:
+
+- Trees and traffic are tested one by one against the view (`view-cone.ts`), because three.js can only cull a whole
+  instanced group. Set `count` back to the full number before computing the bounds of such a group.
+- The facade is split by side (`splitByFace`) and sides that face away are skipped.
+- Shadows cover a smaller area, and cars, lamps, far buildings and kerbs do not cast any.
+- Avoid materials with `transmission`: a single one in view makes three.js draw the whole scene twice.
+
+Heavy downloads whose split normals defeat the normal optimizer can go through `scripts/simplify-model.mjs`.

@@ -4,6 +4,7 @@ import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { MathUtils, type Group } from "three";
+import { isPhone } from "./quality";
 import { groundHeight, insideHall } from "./layout";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { framedStop, isPortrait, TOUR, type TourEvent, robotRoute } from "./tour";
@@ -26,6 +27,7 @@ export function Guide() {
   const speed = useRef(0);
   const heading = useRef(Math.PI);
   const control = useRef<HumanControl>(newControl());
+  const phone = useRef(isPhone());
   const [nearby, setNearby] = useState(true);
   const [touring, setTouring] = useState(false);
   const touringRef = useRef(false);
@@ -88,6 +90,7 @@ export function Guide() {
     elevation.current = MathUtils.damp(elevation.current, groundHeight(...position.current, elevation.current), 14, delta);
     group.position.set(position.current[0], elevation.current, position.current[1]);
     const d2 = camera.position.distanceToSquared(group.position);
+    c.lod = d2 > (phone.current ? 5 * 5 : 15 * 15);
     const close = d2 < 17 * 17;
     if (close !== nearby) setNearby(close);
     // Behaviour: wave hello, then explain; look at the visitor throughout.

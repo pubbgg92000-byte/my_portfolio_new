@@ -7,6 +7,7 @@ import { type AnimationAction, AnimationClip, AnimationMixer, AnimationUtils, ty
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { groundHeight } from "./layout";
 import { pets } from "./companions";
+import { isPhone } from "./quality";
 
 /** The owner's own cats (Pip and Saffron), rigged and animated in their Tabby Lab project. */
 const CATS = [
@@ -27,6 +28,7 @@ function Cat({ url, pet, offset }: { url: string; pet: typeof pets[number]; offs
   const root = useRef<Group>(null);
   const clock = useThree((state) => state.clock);
   const react = useRef(0);
+  const phone = useRef(isPhone());
   const [rig, setRig] = useState<{ scene: Group; mixer: AnimationMixer; actions: Record<keyof typeof RANGES, AnimationAction> } | null>(null);
   const y = groundHeight(pet.x, pet.z);
   useEffect(() => {
@@ -49,7 +51,7 @@ function Cat({ url, pet, offset }: { url: string; pet: typeof pets[number]; offs
     const g = root.current;
     if (!g || !rig) return;
     const dx = camera.position.x - pet.x, dz = camera.position.z - pet.z;
-    g.visible = dx * dx + dz * dz < 36 * 36;
+    g.visible = dx * dx + dz * dz < (phone.current ? 18 : 36) ** 2 && (!phone.current || Math.abs(camera.position.y - y) < 5);
     if (!g.visible) return;
     const k = (clock.elapsedTime + offset) % (IDLE_TIME + WALK_TIME);
     const walking = k > IDLE_TIME;

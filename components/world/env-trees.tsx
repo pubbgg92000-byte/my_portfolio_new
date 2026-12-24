@@ -1,10 +1,13 @@
 "use client";
 
 import { useDispose } from "./use-dispose";
+import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, type InstancedMesh, MathUtils, MeshStandardMaterial, Object3D, SRGBColorSpace, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Season } from "./climate";
+import { isPhone } from "./quality";
+import { createCone } from "./view-cone";
 import { envUniforms } from "./env-state";
 
 export type TreeKind = "oak" | "pine" | "palm" | "shrub";
@@ -212,6 +215,32 @@ export function TreeField({ spots, season, shadows = true }: Props) {
 function TreeGroup({ kind, variant, items, assets, season, shadows }: { kind: TreeKind; variant: number; items: TreeSpot[]; assets: ReturnType<typeof useAssetsType>; season: Season; shadows: boolean }) {
   const leaves = useRef<InstancedMesh>(null);
   const geo = assets.geo[kind][variant], mat = assets.mats[kind];
+  const phone = useMemo(isPhone, []);
+  // Every tree's matrix and colour, so the ones worth drawing can be moved to the front of the buffers.
+  const all = useRef<{ matrix: Float32Array; colour: Float32Array } | null>(null);
+  const pass = useMemo(() => ({ cone: createCone(), wait: 0, view: items.length, shadow: items.length }), [items]);
+  useFrame(({ camera }, dt) => {
+    const l = leaves.current, saved = all.current;
+    if (!phone || !l || !saved || !l.instanceColor || (pass.wait -= dt) > 0) return;
+    pass.wait = .12; pass.cone.aim(camera);
+    let n = 0;
+    const put = (i: number) => {
+      l.instanceMatrix.array.set(saved.matrix.subarray(i * 16, i * 16 + 16), n * 16);
+      l.instanceColor!.array.set(saved.colour.subarray(i * 3, i * 3 + 3), n * 3); n++;
+    };
+    const close = (t: TreeSpot) => pass.cone.distance(t.x, t.z) < 22;
+    items.forEach((t, i) => { if (close(t)) put(i); });
+    pass.shadow = n;
+    items.forEach((t, i) => { if (!close(t) && pass.cone.sees(t.x, t.z, 5 * t.s)) put(i); });
+    pass.view = l.count = n;
+    l.instanceMatrix.needsUpdate = true; l.instanceColor.needsUpdate = true;
+  });
+  useLayoutEffect(() => {
+    const l = leaves.current; if (!l || !phone) return;
+    // Only the nearest trees reach the shadow map.
+    l.onBeforeShadow = () => { l.count = pass.shadow; };
+    l.onAfterShadow = () => { l.count = pass.view; };
+  }, [phone, pass]);
   useLayoutEffect(() => {
     const dummy = new Object3D(), col = new Color(), l = leaves.current; if (!l) return;
     const r = rng(items.length * 7 + variant);
@@ -224,9 +253,12 @@ function TreeGroup({ kind, variant, items, assets, season, shadows }: { kind: Tr
       col.set(base).offsetHSL((r() - .5) * .05, (r() - .5) * .1, (r() - .5) * .1); l.setColorAt(i, col);
     });
     l.instanceMatrix.needsUpdate = true; if (l.instanceColor) l.instanceColor.needsUpdate = true;
+    l.count = items.length; // the bounds below only cover `count` trees
     l.computeBoundingSphere();
+    all.current = l.instanceColor ? { matrix: Float32Array.from(l.instanceMatrix.array), colour: Float32Array.from(l.instanceColor.array) } : null;
+    pass.wait = 0;
     (mat.userData.leafAmount as { value: number }).value = kind === "oak" || kind === "shrub" ? tint.amount : 1;
-  }, [items, season, kind, variant, mat]);
+  }, [items, season, kind, variant, mat, pass]);
   return <>
     <instancedMesh ref={leaves} args={[geo.all, mat, items.length]} castShadow={shadows} />
   </>;
