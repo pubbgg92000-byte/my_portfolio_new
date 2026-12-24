@@ -92,7 +92,7 @@ function panelFor(frame: Frame) {
   const e = frame.exhibit;
   if (e.kind === "project" || e.kind === "experiment") return () => openWorldPanel({ kind: e.kind, slug: e.slug });
   if (e.kind === "skill" || e.kind === "journey") return () => openWorldPanel({ kind: e.kind, index: e.index });
-  if (e.kind === "contact") return () => openWorldPanel({ kind: "contact" });
+  if (e.kind === "contact" || e.kind === "guide") return () => openWorldPanel({ kind: e.kind });
   if (e.kind === "resume") return () => { window.open(profile.resumeUrl, "_blank", "noopener"); };
   return null;
 }

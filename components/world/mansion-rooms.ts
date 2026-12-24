@@ -18,7 +18,11 @@
  *   Add to the room's `exhibits`: { kind: "project", slug: "...", wall: "w", at: -4 }.
  *   `wall` is the room edge (n, s, e, w). `at` is metres along that wall from its middle, positive to the
  *   viewer's right. kinds: project / experiment (slug from content/projects), image (src, title), model, screen,
- *   board (text lines), skill / journey (index from content/profile), contact, resume.
+ *   board (text lines), guide (what is on each floor), skill / journey (index from content/profile), contact, resume.
+ *
+ * ROOM LABELS
+ *   Door signs, floor guides and the on-screen label describe a room by counting its exhibits (mansion-guide.ts).
+ *   Set `blurb` only to replace that line.
  *
  * ADD AN OBJECT ON A PEDESTAL
  *   Describe it in mansion-objects.ts, then add `pedestals: [{ object: "laptop", at: [dx, dz] }]` to a room.
@@ -54,6 +58,7 @@ export type Exhibit = Place & (
   | { kind: "model"; glb: string; title: string; caption?: string }
   | { kind: "screen"; title: string; caption?: string }
   | { kind: "board"; lines: [string, number?][]; accent?: string }
+  | { kind: "guide" }
   | { kind: "skill"; index: number }
   | { kind: "journey"; index: number }
   | { kind: "contact" }
@@ -138,7 +143,8 @@ export const ROOMS: Room[] = [
     props: [{ m: "chandelier2", at: [0, -4], y: 5, s: 2.4 }, { m: "chandelier2", at: [0, 4], y: 5, s: 2.4 }, { m: "bust", at: [-9.6, -10.8], y: 1.2 }, { m: "bust", at: [9.6, -10.8], y: 1.2 },
       { m: "sofa", at: [-9.4, -5.6], r: 90 }, { m: "sofa", at: [9.4, -5.6], r: -90 }, { m: "sofa", at: [-9.4, 5.6], r: 90 }, { m: "sofa", at: [9.4, 5.6], r: -90 },
       { m: "plant2", at: [-10.4, -7.2] }, { m: "plant2", at: [10.4, -7.2] }, { m: "plant2", at: [-10.4, 7.2] }, { m: "plant2", at: [10.4, 7.2] }] },
-  { id: "rotunda", name: "Rotunda", floor: 0, storeys: 3, bounds: [-12, -50, 12, -32], theme: "rotunda",
+  { id: "rotunda", name: "Rotunda", floor: 0, storeys: 3, bounds: [-12, -50, 12, -32], theme: "rotunda", blurb: "Stairs to every floor",
+    exhibits: [{ kind: "guide", wall: "n", at: 3.95, w: 2.2, h: 3.05, y: 2.3 }],
     doors: [{ to: "out", edge: "n", w: 4.4, kind: "garden" }, { to: "gallery-w2", w: 3.6, kind: "arch" }, { to: "gallery-e2", w: 3.6, kind: "arch" }],
     props: [{ m: "coffee", at: [0, 0], s: 1.6 }, { m: "vase", at: [0, 0], y: 0.8, s: 1.6 }, { m: "armchair", at: [-3.2, 0.5], r: 60 }, { m: "armchair", at: [3.2, 0.5], r: -60 }] },
   { id: "lounge", name: "Guestbook Lounge", floor: 0, bounds: [-24, -16, -12, -6], theme: "lounge",
@@ -161,7 +167,7 @@ export const ROOMS: Room[] = [
   { id: "music", name: "Music Room", floor: 0, bounds: [-48, -36, -24, -24], theme: "music",
     doors: [{ to: "conservatory", at: -6, w: 3 }],
     props: [{ m: "sofa", at: [-6, 3.4], r: 180 }, { m: "armchair", at: [3, 0.5], r: -70 }, { m: "armchair", at: [7, 0.5], r: -110 }, { m: "ottoman", at: [5, 3] }, { m: "cabinet", at: [0, -4.6] }, { m: "plant", at: [-10.5, -4.6] }, { m: "chandelier", at: [0, 0] }] },
-  { id: "conservatory", name: "Conservatory", floor: 0, bounds: [-48, -50, -24, -36], theme: "conservatory",
+  { id: "conservatory", name: "Conservatory", floor: 0, bounds: [-48, -50, -24, -36], theme: "conservatory", blurb: "Way out to the Skills Garden",
     doors: [{ to: "out", edge: "n", at: -2, w: 4, kind: "garden" }, { to: "out", edge: "w", at: 0, w: 2.6, kind: "garden" }],
     props: [{ m: "plant", at: [-9, -5] }, { m: "plant", at: [-5, -5.6] }, { m: "plant", at: [5, -5.6] }, { m: "plant", at: [9, -5] }, { m: "plant2", at: [-10.5, 2] }, { m: "plant2", at: [10.5, 5] },
       { m: "plant2", at: [-6, 5.4] }, { m: "plant2", at: [6, 5.4] }, { m: "coffee", at: [0, 0], s: 1.5 }, { m: "armchair", at: [-3, 0], r: 90 }, { m: "armchair", at: [3, 0], r: -90 }, { m: "lamp", at: [0, 0] }] },
@@ -200,9 +206,10 @@ export const ROOMS: Room[] = [
       { kind: "board", wall: "n", at: 8.2, w: 3.6, h: 3.4, y: 3.0, lines: [["CERTIFICATIONS", 36], ...profile.certifications.slice(0, 6).map((c): [string, number] => [c, 22])] },
     ],
     props: [{ m: "sofa", at: [0, 2.2], r: 180 }, { m: "coffee", at: [0, 0.4] }, { m: "armchair", at: [-4, 0.5], r: 70 }, { m: "armchair", at: [4, 0.5], r: -70 }, { m: "chandelier", at: [0, 0] }] },
-  { id: "terrace", name: "Portico Terrace", floor: 1, bounds: [-15, -6, 15, -1.5], theme: "terrace", open: true, rails: ["s", "e", "w"],
+  { id: "terrace", name: "Portico Terrace", floor: 1, bounds: [-15, -6, 15, -1.5], theme: "terrace", blurb: "Balcony over the plaza", open: true, rails: ["s", "e", "w"],
     props: [{ m: "plant", at: [-12.5, 0] }, { m: "plant", at: [12.5, 0] }] },
-  { id: "landing-1", name: "Rotunda Landing", floor: 1, bounds: [-12, -50, 12, -46.5], theme: "landing", parent: "rotunda", open: true, rails: ["s"],
+  { id: "landing-1", name: "Rotunda Landing", floor: 1, bounds: [-12, -50, 12, -46.5], theme: "landing", parent: "rotunda", open: true, rails: ["s"], blurb: "Stairs up and down",
+    exhibits: [{ kind: "guide", wall: "n", at: 3.6, w: 1.9, h: 2.6, y: 2.1 }],
     doors: [{ to: "skills", w: 2.4 }, { to: "ai-tools", w: 2.4 }],
     props: [{ m: "plant", at: [0, 0] }] },
   { id: "guest-1", name: "Guest Suite I", floor: 1, bounds: [-24, -16, -12, -6], theme: "bedroom",
@@ -242,9 +249,9 @@ export const ROOMS: Room[] = [
     props: [{ m: "sofa", at: [-4, 2.4], r: 180 }, { m: "sofa", at: [4, 2.4], r: 180 }, { m: "coffee", at: [0, 0.4], s: 1.4 }, { m: "armchair", at: [-8, 0], r: 90 }, { m: "armchair", at: [8, 0], r: -90 }, { m: "chandelier", at: [0, 0] }] },
   { id: "long-gallery", name: "Long Gallery", floor: 2, bounds: [-12, -32, 12, -16], theme: "corridor",
     doors: [{ to: "master", w: 2.6 }, { to: "guest-e", w: 2.6 }],
-    exhibits: [{ kind: "board", wall: "w", at: -5, w: 4.4, h: 2.6, y: 2.6, lines: [["THE LONG GALLERY", 44], ["Room for more exhibits", 26]] }],
+    exhibits: [{ kind: "guide", wall: "s", at: 4.6, w: 2.2, h: 3.05, y: 2.3 }, { kind: "board", wall: "w", at: -5, w: 4.4, h: 2.6, y: 2.6, lines: [["THE LONG GALLERY", 44], ["Room for more exhibits", 26]] }],
     props: [{ m: "chandelier2", at: [0, -4] }, { m: "chandelier2", at: [0, 4] }, { m: "sofa", at: [-9, 0], r: 90 }, { m: "sofa", at: [9, 0], r: -90 }, { m: "bust", at: [-9.6, -6.6], y: 1.1 }, { m: "bust", at: [9.6, -6.6], y: 1.1 }] },
-  { id: "landing-2", name: "Rotunda Upper Landing", floor: 2, bounds: [-12, -34, 12, -32], theme: "landing", parent: "rotunda", open: true, rails: ["n"],
+  { id: "landing-2", name: "Rotunda Upper Landing", floor: 2, bounds: [-12, -34, 12, -32], theme: "landing", parent: "rotunda", open: true, rails: ["n"], blurb: "Stairs down",
     doors: [{ to: "long-gallery", w: 3.6 }, { to: "reading-w", w: 1.6 }, { to: "reading-e", w: 1.6 }], props: [] },
   { id: "master", name: "Master Bedroom", floor: 2, bounds: [-24, -32, -12, -6], theme: "bedroom",
     doors: [{ to: "bedroom-2", at: 4, w: 2.4 }],

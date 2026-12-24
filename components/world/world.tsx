@@ -16,13 +16,13 @@ import { MISSION, mission, useMission } from "./mission";
 import { Fireworks, MissionBeacon } from "./mission-beacon";
 import { MissionHud } from "./mission-hud";
 import { Hosts } from "./people-hosts";
-import { DriveHud, Joystick, leaveCar, MiniMap, useDriving, ViewerProbe } from "./hud";
+import { DriveHud, Joystick, leaveCar, MiniMap, RoomLabel, useDriving, ViewerProbe } from "./hud";
 import { Lighting } from "./lighting";
 import { PLACES, type Place } from "./layout";
 import { Museum } from "./museum";
 import { DetailPanel } from "./detail-panel";
 import { framedStop, isPortrait, TOUR, setTourStep } from "./tour";
-import { INTERACTABLES, type WorldPanel } from "./places";
+import { INTERACTABLES, openWorldPanel, type WorldPanel } from "./places";
 import { playerState } from "./player-state";
 import { Player, type PlayerBridge, type CameraMode } from "./player";
 import { detectTier, dprCap, savedQuality, saveQuality, setQuality, stepDown, type QualityChoice, type QualityTier, worldQuality } from "./quality";
@@ -224,14 +224,18 @@ export function PortfolioWorld() {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.code !== "KeyE" || !nearExhibit || !bridge.current.enabled) return;
-      setDetail(nearExhibit.panel);
-      setPanel("detail");
+      openWorldPanel(nearExhibit.panel);
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [nearExhibit]);
   useEffect(() => {
-    const open = (event: Event) => { setDetail((event as CustomEvent<WorldPanel>).detail); setPanel("detail"); };
+    const open = (event: Event) => {
+      const next = (event as CustomEvent<WorldPanel>).detail;
+      setMenuOpen(false);
+      if (next.kind === "guide") { setPanel("places"); return; }
+      setDetail(next); setPanel("detail");
+    };
     window.addEventListener("world:panel", open);
     return () => window.removeEventListener("world:panel", open);
   }, []);
@@ -378,13 +382,14 @@ export function PortfolioWorld() {
       {entered && driving && panel === null ? <DriveHud /> : null}
 
       {entered && nearExhibit && panel === null && !(tourStep !== null && TOUR[tourStep].panel) ? (
-        <button type="button" className={`${styles.prompt} ${tourStep !== null ? styles.promptHigh : ""}`} onClick={() => { setDetail(nearExhibit.panel); setPanel("detail"); }}>
+        <button type="button" className={`${styles.prompt} ${tourStep !== null ? styles.promptHigh : ""}`} onClick={() => openWorldPanel(nearExhibit.panel)}>
           <kbd>E</kbd>{nearExhibit.label}
         </button>
       ) : null}
 
       {entered && panel === null && tourStep === null ? <MissionHud onTravel={travel} onProjects={() => openPanel("directory")} /> : null}
 
+      {entered && panel === null && !driving ? <RoomLabel /> : null}
       {entered && panel === null ? <MiniMap onTravel={travel} /> : null}
 
       <footer className={styles.footer}>

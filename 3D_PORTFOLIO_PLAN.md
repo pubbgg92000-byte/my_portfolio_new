@@ -212,3 +212,22 @@ longer text in them.
 
 The style was inspired by the MIT-licensed Vengeance UI. The CSS is our own, and
 no code or dependency was taken from that project.
+
+## Room labels
+
+Visitors can tell where they are and what each room holds in three ways. All of
+them are generated from the exhibits in `mansion-rooms.ts` by
+`components/world/mansion-guide.ts`, so a new exhibit updates them.
+
+- **On screen:** `RoomLabel` in `hud.tsx` shows the current floor, room and
+  contents. The small map highlights the same room. Both follow the visitor, not
+  the camera, and are hidden outdoors.
+- **Door signs:** the second line describes the room behind the door, such as
+  the project titles or "5 skill groups".
+- **Floor guides:** a `guide` exhibit lists every floor with "You are here".
+  There is one in the rotunda, on its first floor landing and in the Long
+  Gallery. Pressing E or clicking one opens the Places list.
+
+Set `blurb` on a room only when the generated line is not useful. Signs and
+guides are part of the label sheet of their room and add no draw calls of their
+own. Guide text shrinks to fit when rooms are added.

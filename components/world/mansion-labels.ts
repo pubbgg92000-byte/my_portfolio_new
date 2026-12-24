@@ -2,7 +2,8 @@
 import { BufferGeometry, CanvasTexture, Float32BufferAttribute, SRGBColorSpace } from "three";
 import { experiments, projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
-import { DOOR_SIGNS, FRAMES, PEDESTALS, type Frame } from "./mansion-derive";
+import { DOOR_SIGNS, FRAMES, PEDESTALS, type Frame, room } from "./mansion-derive";
+import { FLOOR_GUIDE, FLOOR_NAMES, roomSummary } from "./mansion-guide";
 import { museumObject } from "./mansion-objects";
 import { bodyFont, displayFont } from "./textures";
 
@@ -10,6 +11,8 @@ export type LabelItem = {
   w: number; h: number; x: number; y: number; z: number; rotY: number;
   draw: (c: CanvasRenderingContext2D, w: number, h: number) => void;
   frame?: Frame;
+  /** Extra texture detail for small print. */
+  sharp?: number;
 };
 
 const INK = "#17232b", CREAM = "#f3e6c8", GOLD = "#e0b46a", GREEN = "#194b48";
@@ -32,6 +35,46 @@ function lines(c: CanvasRenderingContext2D, w: number, h: number, bg: string, ro
     c.fillText(text, w / 2, y);
     y += px * 1.25;
   }
+}
+
+/** Floor guide: the rooms with work on every storey, the current one marked. The text shrinks to fit as rooms are added. */
+function drawGuide(c: CanvasRenderingContext2D, w: number, h: number, here: number) {
+  c.fillStyle = INK; c.fillRect(0, 0, w, h);
+  c.strokeStyle = GOLD; c.lineWidth = w * 0.008; c.strokeRect(w * 0.025, w * 0.025, w * 0.95, h - w * 0.05);
+  c.textAlign = "left"; c.textBaseline = "top";
+  const left = w * 0.08, wide = w * 0.84;
+  /** Lays the guide out with `u` as its unit of size and returns where the text ends. */
+  const layout = (u: number, paint: boolean) => {
+    const font = (size: number, weight: number) => { c.font = `${weight} ${Math.floor(u * size)}px ${weight >= 700 ? displayFont() : bodyFont()}`; };
+    const write = (text: string, y: number, size: number, color: string, weight: number) => {
+      if (!paint) return;
+      font(size, weight);
+      font(size * Math.min(1, wide / Math.max(1, c.measureText(text).width)), weight);
+      c.fillStyle = color; c.fillText(text, left, y);
+    };
+    write("FLOOR GUIDE", w * 0.07, 0.075, CREAM, 700);
+    let y = w * 0.07 + u * 0.11;
+    for (const { floor, work, other } of [...FLOOR_GUIDE].reverse()) {
+      if (floor === here && paint) { c.fillStyle = GREEN; c.fillRect(w * 0.05, y - u * 0.013, w * 0.9, u * 0.068); }
+      write(FLOOR_NAMES[floor].toUpperCase() + (floor === here ? "  ·  YOU ARE HERE" : ""), y, 0.044, GOLD, 700);
+      y += u * 0.074;
+      for (const { name, work: what } of work) { write(`${name}  —  ${what}`, y, 0.034, CREAM, 500); y += u * 0.049; }
+      // The other rooms wrap onto as many lines as they need.
+      font(0.03, 500);
+      const rows = other.length ? [work.length ? "Also: " : ""] : [];
+      other.forEach((name, i) => {
+        const next = name + (i < other.length - 1 ? ", " : "");
+        if (c.measureText(rows[rows.length - 1] + next).width > wide) rows.push("");
+        rows[rows.length - 1] += next;
+      });
+      for (const row of rows) { write(row, y, 0.03, "#b9c6cc", 500); y += u * 0.043; }
+      y += u * 0.02;
+    }
+    return y;
+  };
+  let unit = w;
+  while (unit > w * 0.4 && layout(unit, false) > h - w * 0.045) unit *= 0.97;
+  layout(unit, true);
 }
 
 /** Rows of text (size in 1/100 of the card height) for each exhibit kind. */
@@ -73,6 +116,8 @@ function cardFor(f: Frame): { item: Omit<LabelItem, "x" | "y" | "z" | "rotY">; o
       } } };
     case "board":
       return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => lines(c, w, h, ex.accent === "#c9a45c" ? "#26323a" : INK, ex.lines.map(([t, s], i): [string, number, string, number, number?] => [t, (s ?? 24) / 5.4, i === 0 ? CREAM : "#d5dee2", i === 0 ? 700 : 500, i === 0 ? 3 : 0]), ex.accent ?? GOLD) } };
+    case "guide":
+      return { offY: 0, item: { w: f.w, h: f.h, frame: f, sharp: 2, draw: (c, w, h) => drawGuide(c, w, h, f.floor) } };
     case "screen":
       return { offY: 0, item: { w: f.w, h: f.h, frame: f, draw: (c, w, h) => {
         const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, "#0f1d27"); g.addColorStop(1, "#24394a");
@@ -93,7 +138,12 @@ export function labelItemsFor(roomId: string): LabelItem[] {
   const items: LabelItem[] = [];
   for (const s of DOOR_SIGNS) {
     if (s.room !== roomId) continue;
-    items.push({ w: Math.min(4.4, 0.8 + s.text.length * 0.17), h: 0.62, x: s.x, y: s.y, z: s.z, rotY: s.rotY, draw: (c, w, h) => lines(c, w, h, GREEN, [[s.text.toUpperCase(), 40, CREAM, 700, 2]], GOLD) });
+    const inside = roomSummary(room(s.to));
+    const w = Math.min(4.4, 0.8 + Math.max(s.text.length * 0.17, (inside?.length ?? 0) * 0.11));
+    // The second line makes the sign taller; its lower edge stays clear of the door.
+    items.push(inside
+      ? { w, h: 0.86, x: s.x, y: s.y + 0.12, z: s.z, rotY: s.rotY, draw: (c, cw, ch) => lines(c, cw, ch, GREEN, [[s.text.toUpperCase(), 32, CREAM, 700, 2], [inside, 23, "#f0d9a8", 500]], GOLD) }
+      : { w, h: 0.62, x: s.x, y: s.y, z: s.z, rotY: s.rotY, draw: (c, cw, ch) => lines(c, cw, ch, GREEN, [[s.text.toUpperCase(), 40, CREAM, 700, 2]], GOLD) });
   }
   for (const f of FRAMES) {
     if (f.room !== roomId) continue;
@@ -121,7 +171,7 @@ export function buildLabelSheet(items: LabelItem[]) {
   for (let attempt = 0; attempt < 8; attempt++) {
     placed = []; let cx = 0, cy = 0, rowH = 0, ok = true;
     for (const it of items) {
-      const w = Math.ceil(it.w * ppm), h = Math.ceil(it.h * ppm);
+      const w = Math.ceil(it.w * ppm * (it.sharp ?? 1)), h = Math.ceil(it.h * ppm * (it.sharp ?? 1));
       if (cx + w > SIZE) { cx = 0; cy += rowH + 2; rowH = 0; }
       if (cy + h > SIZE) { ok = false; break; }
       placed.push({ x: cx, y: cy, w, h }); cx += w + 2; rowH = Math.max(rowH, h);

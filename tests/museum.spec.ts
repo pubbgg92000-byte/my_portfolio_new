@@ -3,6 +3,7 @@ import { BASE, UPPER } from "../components/world/architecture";
 import { cat, humanoid, pets } from "../components/world/companions";
 import { groundHeight, insideHall, PLACES, resolvePosition } from "../components/world/layout";
 import { derive, DOORS, FRAMES, PLACED, problems, roomAt, ANCHORS, DOOR_SIGNS, WALLS } from "../components/world/mansion-derive";
+import { FLOOR_GUIDE, GUIDES, roomSummary, roomWork, whereabouts } from "../components/world/mansion-guide";
 import { PROPS, ROOMS, STAIRS, floorY, type Room } from "../components/world/mansion-rooms";
 
 const real = ROOMS.filter((r) => !r.open && !r.parent);
@@ -187,4 +188,24 @@ test("every tour stop keeps the camera and ARIA clear, with ARIA in frame", () =
     expect(ahead, stop.title).toBeGreaterThan(2);
     expect(aside + .3, stop.title).toBeLessThan(edge);
   });
+});
+
+test("room labels: every work room is described and listed on the floor guide", () => {
+  for (const r of ROOMS.filter((r) => roomWork(r))) {
+    expect(roomSummary(r), r.id).toBeTruthy();
+    expect(FLOOR_GUIDE.find((f) => f.floor === r.floor)?.work.map((w) => w.name), r.id).toContain(r.name);
+  }
+  for (const r of ROOMS.filter((r) => r.empty)) expect(roomSummary(r), r.id).toBe("Space for new work");
+  for (const s of DOOR_SIGNS) expect(ROOMS.find((r) => r.id === s.to)?.name, s.text).toBe(s.text);
+  expect(new Set(GUIDES.map((g) => g.floor))).toEqual(new Set([0, 1, 2]));
+});
+
+test("room labels: the current room follows the visitor's position and floor", () => {
+  for (const r of real) {
+    const x = (r.bounds[0] + r.bounds[2]) / 2, z = (r.bounds[1] + r.bounds[3]) / 2;
+    expect(whereabouts(x, floorY(r.floor), z), r.id).toMatchObject({ id: r.id, floor: r.floor });
+  }
+  expect(whereabouts(0, floorY(1), -48)?.id).toBe("landing-1");
+  expect(whereabouts(0, floorY(2), -33)?.id).toBe("landing-2");
+  expect(whereabouts(0, 0.2, 60)).toBeNull();
 });

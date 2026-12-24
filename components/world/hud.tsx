@@ -3,6 +3,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { type MouseEvent, type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { AVENUE, HALL, insideHall, ISLAND_RADIUS, MANSION_ROOMS, PIER, PLACES, POND, RING } from "./layout";
+import { FLOOR_NAMES, type Whereabouts, whereabouts } from "./mansion-guide";
 import { floorY, STOREY } from "./mansion-rooms";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { waypoint } from "./mission";
@@ -64,14 +65,39 @@ const at = (value: number) => value * SCALE;
 /** Map windows in world metres: the island, or one storey of the mansion. */
 const ISLAND = { x: 0, z: 0, halfX: ISLAND_RADIUS + 70, halfZ: ISLAND_RADIUS + 70 };
 const PLAN = { x: 0, z: (HALL.minZ + HALL.maxZ) / 2, halfX: 52, halfZ: 27 };
-const FLOORS = ["Ground floor", "First floor", "Second floor", "Third floor"];
 const indoors = ({ position: [x, z] }: (typeof PLACES)[number]) => insideHall(x, z);
+
+/** The room the visitor is standing in, or null outdoors. */
+function useRoom() {
+  const [room, setRoom] = useState<Whereabouts | null>(null);
+  useEffect(() => {
+    const check = () => {
+      const next = driveState.active ? null : whereabouts(playerState.x, playerState.y, playerState.z);
+      setRoom((now) => (now?.id === next?.id && now?.floor === next?.floor ? now : next));
+    };
+    check();
+    const timer = window.setInterval(check, 200);
+    return () => window.clearInterval(timer);
+  }, []);
+  return room;
+}
+
+/** Name of the current room, its floor and what it holds. */
+export function RoomLabel() {
+  const room = useRoom();
+  return (
+    <div className={styles.roomLabel} role="status" hidden={!room}>
+      {room ? <p key={`${room.id}${room.floor}`}><small>{FLOOR_NAMES[room.floor]}</small><strong>{room.name}</strong>{room.summary ? <span>{room.summary}</span> : null}</p> : null}
+    </div>
+  );
+}
 
 /** North-up map: the island outdoors, the current storey indoors. Every place doubles as quick travel. */
 export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
   const [large, setLarge] = useState(false);
   /** Storey the visitor is on, or null outdoors. */
   const [storey, setStorey] = useState<number | null>(null);
+  const here = useRoom()?.id;
   const marker = useRef<SVGGElement>(null), goal = useRef<SVGCircleElement>(null);
   const size = storey === null ? 1 : PLAN.halfX / ISLAND.halfX;
   useEffect(() => {
@@ -121,11 +147,11 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         <line x1="0" x2="0" y1={at(AVENUE.from)} y2={at(AVENUE.to)} stroke="#5a6268" strokeWidth={at(AVENUE.width)} />
         <line x1="0" x2="0" y1={at(PIER.from)} y2={at(PIER.to)} stroke="#a77b52" strokeWidth={at(PIER.width)} />
         <rect x={at(HALL.minX)} y={at(HALL.minZ)} width={at(HALL.maxX - HALL.minX)} height={at(HALL.maxZ - HALL.minZ)} fill="#fffaf0" stroke="#c9973f" strokeWidth={size} />
-        {rooms.map(({ id, bounds: [x0, z0, x1, z1] }) => <rect key={id} x={at(x0)} y={at(z0)} width={at(x1 - x0)} height={at(z1 - z0)} fill="#fffaf0" stroke="#a88a4e" strokeWidth={at(.35)} />)}
+        {rooms.map(({ id, bounds: [x0, z0, x1, z1] }) => <rect key={id} x={at(x0)} y={at(z0)} width={at(x1 - x0)} height={at(z1 - z0)} fill={id === here ? "#f2cf85" : "#fffaf0"} stroke="#a88a4e" strokeWidth={at(.35)} />)}
         <circle ref={goal} r={5.5 * size} fill="#ffc247" stroke="#17232b" strokeWidth={1.4 * size} />
         <g ref={marker}><path d="M0 -8 L5.5 6 L0 3 L-5.5 6 Z" fill="#c4492f" stroke="#fff" strokeWidth="1.2" /></g>
       </svg>
-      {large && storey !== null ? <strong className={styles.mapTitle}>{FLOORS[storey]}</strong> : null}
+      {large && storey !== null ? <strong className={styles.mapTitle}>{FLOOR_NAMES[storey]}</strong> : null}
       {large ? rooms.map(({ id, name, bounds: [x0, z0, x1] }) => (
         <span key={id} className={styles.mapRoom} style={{ left: left((x0 + x1) / 2), top: top(z0), width: `${(x1 - x0) / view.halfX * 50}%` }}>{name}</span>
       )) : null}

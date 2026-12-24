@@ -435,3 +435,15 @@
 @media (prefers-reduced-transparency: reduce) { .world, .world[data-plain] { --glass: #faf7f0; --glass-edge: rgba(23, 35, 43, .2); --glass-blur: none; } .compass { background: #17232b; } }
 @media (prefers-contrast: more) { .world, .world[data-plain] { --glass: #fff; --glass-edge: #17232b; --glass-blur: none; } }
 @media (max-width: 760px) { .hud nav > button svg { display: none; } }
+
+/* Room label: where the visitor is, under the name pill. */
+.roomLabel { position: absolute; top: 84px; left: 16px; z-index: 8; max-width: min(300px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 14px; color: var(--ink); background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); pointer-events: none; }
+.roomLabel[hidden] { display: none; }
+.roomLabel p { display: grid; gap: 2px; margin: 0; line-height: 1.35; }
+.roomLabel small { font-size: 11px; font-weight: 700; color: #5e4210; }
+.roomLabel strong { font-size: 15px; }
+.roomLabel span { font-size: 12px; }
+@media (max-width: 1080px) { .roomLabel { top: 176px; } .world[data-touring] .roomLabel { top: 84px; } }
+@media (max-width: 760px) { .roomLabel { top: 164px; padding: 7px 11px; max-width: 220px; } .roomLabel strong { font-size: 13px; } .world[data-touring] .roomLabel { top: 76px; } }
+@media (prefers-reduced-motion: no-preference) { .roomLabel p { animation: roomIn .3s ease-out; } }
+@keyframes roomIn { from { opacity: 0; transform: translateX(-8px); } }

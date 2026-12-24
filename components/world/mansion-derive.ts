@@ -34,7 +34,7 @@ export type Placed = { room: string; floor: number; m: Prop["m"]; x: number; y: 
 
 export type Anchor = { room: string; floor: number; x: number; y: number; z: number; color: string };
 
-export type DoorSign = { room: string; floor: number; x: number; y: number; z: number; rotY: number; text: string };
+export type DoorSign = { room: string; floor: number; x: number; y: number; z: number; rotY: number; text: string; /** The room behind the door. */ to: string };
 
 
 export type EmptyPiece = { kind: "plinth" | "bench"; x: number; z: number; w: number; d: number };
@@ -175,7 +175,8 @@ ROOMS.forEach((r) => (r.exhibits ?? []).forEach((ex, i) => {
   const x = base[0] + rx * along + m.inward[0] * t;
   const z = base[1] + rz * along + m.inward[1] * t;
   const y = floorY(r.floor) + (ex.y ?? 2.5);
-  const dist = Math.min(Math.max(Math.max(h * 1.15 / (2 * TAN), (w * 1.1) / (2 * TAN * 1.6)), 2.4), 7);
+  // A guide is read close up, so it also fits on a shallow landing.
+  const dist = ex.kind === "guide" ? 1.9 : Math.min(Math.max(Math.max(h * 1.15 / (2 * TAN), (w * 1.1) / (2 * TAN * 1.6)), 2.4), 7);
   const view: [number, number] = [x + m.inward[0] * (dist + t), z + m.inward[1] * (dist + t)];
   FRAMES.push({ room: r.id, floor: r.floor, exhibit: ex, id: `${r.id}:${i}`, x, y, z, rotY: rotYOf[ex.wall], w, h, view, yaw: yawOf[ex.wall], wall: ex.wall });
 }));
@@ -385,7 +386,7 @@ for (const d of DOORS) {
     const off = (s.t / 2 + 0.16) * sideSign; // in front of the keystone
     const x = s.axis === "x" ? d.c : s.line + off, z = s.axis === "x" ? s.line + off : d.c;
     const rotY = s.axis === "x" ? (sideSign > 0 ? 0 : Math.PI) : sideSign > 0 ? Math.PI / 2 : -Math.PI / 2;
-    DOOR_SIGNS.push({ room: r.id, floor: d.floor, x, y: floorY(d.floor) + (d.w > 3 ? 4.9 : 4.2), z, rotY, text: label.name });
+    DOOR_SIGNS.push({ room: r.id, floor: d.floor, x, y: floorY(d.floor) + (d.w > 3 ? 4.9 : 4.2), z, rotY, text: label.name, to: label.id });
   };
   side(a, b); side(b, a);
 }

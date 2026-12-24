@@ -9,6 +9,7 @@ import { experiments, projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
 import { CONTACT_BOOTH, JOURNEY, LIGHTHOUSE, PROJECT_SLOTS, SKILLS } from "./layout";
 import { FRAMES, PEDESTALS } from "./mansion-derive";
+import { GUIDES } from "./mansion-guide";
 import { museumObject, type ObjectKey } from "./mansion-objects";
 import { floorY } from "./mansion-rooms";
 import { Near } from "./model";
@@ -18,7 +19,9 @@ export type WorldPanel =
   | { kind: "project" | "experiment"; slug: string }
   | { kind: "skill" | "journey"; index: number }
   | { kind: "object"; object: ObjectKey }
-  | { kind: "contact" };
+  | { kind: "contact" }
+  /** A floor guide: opens the places list instead of a details panel. */
+  | { kind: "guide" };
 /** In-world clicks open HUD panels through a window event, so scene code needs no React plumbing. */
 export const openWorldPanel = (detail: WorldPanel) => window.dispatchEvent(new CustomEvent<WorldPanel>("world:panel", { detail }));
 
@@ -37,6 +40,7 @@ export const INTERACTABLES: { upper?: boolean; /** Floor height in metres (prefe
   ...SKILLS.pillars.map((p, i) => ({ floor: 0, x: p.x, z: p.z, label: `See ${profile.skillGroups[i].title} skills & proof`, panel: { kind: "skill" as const, index: i } })),
   ...JOURNEY.stops.map((x, i) => ({ floor: 0, x, z: JOURNEY.z, label: `Read ${profile.journey[i].period}: ${profile.journey[i].title}`, panel: { kind: "journey" as const, index: i } })),
   { floor: 0, x: CONTACT_BOOTH.x, z: CONTACT_BOOTH.z, label: "Contact Arvind", panel: { kind: "contact" } },
+  ...GUIDES.map((f) => ({ floor: floorY(f.floor), x: f.view[0], z: f.view[1], reach: 3, label: "Choose a room to visit", panel: { kind: "guide" as const } })),
   // Mansion exhibits: the prompt point is the viewing spot in front of each work, derived from the room registry.
   ...FRAMES.flatMap((f): { upper: boolean; floor: number; x: number; z: number; label: string; panel: WorldPanel }[] => {
     const e = f.exhibit;
