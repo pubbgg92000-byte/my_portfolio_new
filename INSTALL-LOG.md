@@ -66,3 +66,23 @@
   files were opened with scripts disabled.
 - They replace a real sports car and a CC BY-NC rhino. The branded supermarket is
   replaced by a building drawn in code. No npm packages were added.
+
+## 25 December 2026 · Pathfinding, steering and collision libraries
+
+Three npm packages, all MIT, all installed with scripts disabled. The 18 three.js skills, the Blender skill and Blender
+itself were already in place and were not installed again.
+
+| Package | Version | Licence | Why | Where it is used |
+| --- | --- | --- | --- | --- |
+| `yuka` | 0.7.8 | MIT | Game AI: steering, goal-driven brains, vision, memory and a cell partition for neighbours. | `components/world/walker.ts` (every walker is a `Vehicle` with two steering behaviours), `aria-mind.ts` (ARIA follows the visitor), `townsfolk.ts` (twelve residents with `Think`, `Vision`, `MemorySystem`, `EntityManager` and `CellSpacePartitioning`), `people-cats.tsx` (the cats roam). Types in `yuka.d.ts`. |
+| `navcat` | 0.5.0 | MIT | A navigation mesh in plain JavaScript, by Isaac Mason. It brings in `math` 0.2.0 (pmndrs, MIT). | `scripts/build-navmesh.mjs` bakes `public/models/world/navmesh-v1.json` (`npm run navmesh`); `components/world/nav.ts` rebuilds it in the browser and answers routes, clear lines and random points. |
+| `three-mesh-bvh` | 0.10.1 | MIT | Fast ray and shape tests against meshes. | `tests/camera.spec.ts` checks the camera against the real room geometry. It used to resolve through the copy inside drei and is now declared. Use at run time (camera in the car, flying) comes with those briefs and is noted here when it lands. |
+
+- **Why navcat and not recast-navigation-js.** navcat is plain JavaScript, so there is no WebAssembly file to load and
+  host, only the functions in use are bundled, and its mesh is ordinary data. The mesh is therefore baked once on the
+  developer's machine and shipped as 312 kB of packed integers (about 100 kB compressed), which the browser turns back into
+  a mesh in about 23 ms. Only one navigation library is installed.
+- **Not installed.** `emalorenzo/three-agent-skills` still has no licence and stays skipped.
+- **Check that they are used, not only installed.** `tests/nav.spec.ts`, `tests/townsfolk.spec.ts` and `tests/aria.spec.ts`
+  run the real code: routes from the plaza to every place and room, fifteen minutes of town life, ARIA following a walk
+  through the house.

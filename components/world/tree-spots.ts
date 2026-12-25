@@ -21,6 +21,10 @@ const KEEP: [x: number, z: number, room: number][] = [
 ];
 const inTheWay = ({ x, z }: { x: number; z: number }) => KEEP.some(([kx, kz, room]) => Math.hypot(x - kx, z - kz) < room);
 
+/** The trunks that stop a visitor. Shrubs can be walked through. */
+export const trunks = (spots: TreeSpot[]) => spots.filter((t) => t.kind !== "shrub").map((t) => ({ x: t.x, z: t.z, radius: .34 * t.s }));
+export const treeColliders = (phone: boolean) => trunks(treeSpots(phone));
+
 /** Natural trees near walkways and the distant forest: one instanced batch per tree shape. */
 export function treeSpots(phone: boolean): TreeSpot[] {
   const next = random(7);

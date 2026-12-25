@@ -139,10 +139,10 @@ export const PLACES: Place[] = [
   { id: "dock", label: "Arrival dock", position: [0, 270], yaw: 0 },
   { id: "clock", label: "Clock tower · live local time", position: [-8, 47], yaw: -1.244, pitch: .2, description: "Shows your own local time" },
   { id: "plaza", label: "Fountain plaza", position: [11, 43], yaw: 0.7, description: "Three-tier fountain in front of the mansion" },
-  { id: "park", label: "Pond park", position: [-56, 6], yaw: 0.9 },
+  { id: "park", label: "Pond park", position: [-56, 6], yaw: 0.9, description: "Benches and reeds round the pond, with deer beyond" },
   { id: "pavilion", label: "Experiments pavilion", position: [62, 16], yaw: 0 },
   { id: "city", label: "City district", position: [60, 124], yaw: -0.93, description: "Ring road traffic and the city skyline" },
-  { id: "beach", label: "Beach & pier", position: [0, 226], yaw: Math.PI },
+  { id: "beach", label: "Beach & pier", position: [0, 226], yaw: Math.PI, description: "Sand on both sides, and the pier with the contact booth" },
   { id: "projects", label: "Project Avenue", position: [9.2, 70], yaw: 2.67, description: "A display for every project along the avenue" },
   { id: "makers", label: "Maker Street", position: [12, MAKER_STREET.z], yaw: -Math.PI / 2, description: "Eight shops, one for each experiment, and a café" },
   { id: "quarter", label: "Lantern Quarter", position: [-13, QUARTER.street.z], yaw: Math.PI / 2, description: "Old town: narrow alleys with a clockmaker, a bookshop and more to find" },
@@ -245,6 +245,8 @@ export const LOGGIA = { x: [36, 42, 47.4], z: -3.4, radius: .72, from: 34.9, to:
 export const FESTIVE_TREE = { x: 15, z: 18.5, radius: 2.5 } as const;
 /** Christmas market huts on the lawn beside the plaza, open side to the fountain (festive-market.tsx, in season only). */
 export const MARKET_HUTS = [94, 107, 120].map((degrees) => { const a = degrees * Math.PI / 180, r = PLAZA.radius + 3.4; return { x: PLAZA.x + Math.sin(a) * r, z: PLAZA.z + Math.cos(a) * r, facing: a + Math.PI }; });
+/** What stops a visitor at each hut. */
+export const MARKET_WALLS = MARKET_HUTS.map(({ x, z }) => ({ x, z, radius: 1.95 }));
 export const PLANTERS = [{ x: -13.4, z: 11.2, radius: 1.05 }, { x: 13.4, z: 11.2, radius: 1.05 }] as const;
 /** The estate gate across the avenue (drawn in gate.tsx): two piers a side with a path between them, then a fence. */
 export const GATE = { z: 65, piers: [-13, -6.6, 6.6, 13], fenceTo: 36 } as const;
@@ -291,7 +293,8 @@ export const OBSTACLES: Box[] = [
 /** Ground-floor walls and furniture of the mansion join the outdoor obstacles for tools that want one list. */
 export const ALL_GROUND_OBSTACLES: Box[] = [...OBSTACLES, ...COLLIDERS[0]];
 
-export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [
+/** Round things that never move. The navigation mesh is baked from these (nav-source.ts). */
+export const FIXED_CIRCLES: readonly { x: number; z: number; radius: number }[] = [
   { x: BANYAN.x, z: BANYAN.z, radius: BANYAN.seat }, FESTIVE_TREE, ...PLANTERS, ...HILL_POSTS,
   ...[-1, 1].flatMap(side => [0, 1, 2].flatMap(i => [{ x: side * (18 + i * 12), z: 240 - i * 4, radius: .8 }, { x: side * (18 + i * 12) + 2, z: 240 - i * 4, radius: .12 }])),
   ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].map(([x, z]) => ({ x, z, radius: 1 })),
@@ -299,6 +302,8 @@ export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [
   ...CAFE_TABLES.map(({ x, z }) => ({ x, z, radius: 1.15 })),
   ...[...MAKER_LAMPS, ...QUARTER_LAMPS].map(({ x, z }) => ({ x, z, radius: .16 })),
 ];
+/** Everything round that stops a visitor just now: the trees and the Christmas huts add themselves while they are drawn. */
+export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [...FIXED_CIRCLES];
 
 /** Keep the visitor on the island, at most waist-deep in the sea (or on the pier) and outside every obstacle, using the colliders of their storey. */
 export function resolvePosition(x: number, z: number, radius = 0.45, previous: number = FLOOR_BASE): [number, number] {

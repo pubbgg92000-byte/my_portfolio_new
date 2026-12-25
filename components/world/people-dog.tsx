@@ -2,7 +2,7 @@
 
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { AnimationMixer, CylinderGeometry, type Group, Mesh, MeshStandardMaterial, type SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { contactShade } from "./contact-shadow";
@@ -17,7 +17,7 @@ const UP = new Vector3(0, 1, 0), hand = new Vector3(), collar = new Vector3(), a
 const shade = contactShade();
 
 /** A dog that trots beside its owner on a lead. */
-export function Dog({ walk }: { walk: Walk }) {
+export function Dog({ walk, shown }: { walk: Pick<Walk, "bodies" | "dog">; /** Whether the frame has room for it (draw-budget.ts). */ shown?: RefObject<boolean> }) {
   const gltf = useGLTF(MODEL_URLS.dog);
   const root = useRef<Group>(null), lead = useRef<Mesh>(null), patch = useRef<Mesh>(null);
   const scene = useMemo(() => {
@@ -43,7 +43,7 @@ export function Dog({ walk }: { walk: Walk }) {
   useFrame(({ camera }, delta) => {
     const g = root.current, l = lead.current, d = walk.dog, owner = walk.bodies[0];
     if (!g || !l || !d || !patch.current) return;
-    const seen = Math.hypot(camera.position.x - d.x, camera.position.z - d.z) < 60 && inPicture(camera, d.x, d.y, d.z);
+    const seen = shown?.current !== false && Math.hypot(camera.position.x - d.x, camera.position.z - d.z) < 60 && inPicture(camera, d.x, d.y, d.z);
     g.visible = l.visible = patch.current.visible = seen;
     if (!seen) return;
     g.position.set(d.x, d.y, d.z); g.rotation.y = d.heading;

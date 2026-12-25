@@ -480,3 +480,80 @@ home page's title and link. `/3d` and `/3d/walk` pass `worldImage`.
 The share image, `public/images/3d/share-card-v1.jpg` (1200 x 630), is a photo of
 the real world with a caption. Save a new one under a new file name, because
 images are cached for a year. `/3d` also lists the projects as structured data.
+
+## Residents, ARIA and the navigation mesh
+
+- **The mesh.** `nav-source.ts` turns the ground, the floors, the stairs and every collider into triangles. `npm run navmesh`
+  (`scripts/build-navmesh.mjs`, navcat) bakes them into `public/models/world/navmesh-v1.json`: 403 tiles, 8,188 polygons,
+  312 kB, about 100 kB compressed. [The test](tests/nav.spec.ts) fails when the file is older than the layout, so run the
+  command after moving a wall, a stair or anything that blocks the way. The rooftop is left out: only the lift goes there.
+- **What is solid in it.** The boxes of `layout.ts` and the mansion, the round things in `FIXED_CIRCLES` as polygons that hold
+  the whole circle, every tree trunk (`treeColliders`) and the Christmas huts in or out of season. It never reads
+  `CIRCLE_OBSTACLES`, which changes while the world runs, and it loads `car-route.ts` first, because the parking bays cut
+  the pavement when that file loads.
+- **Questions.** `nav.ts` loads the file once the visitor has entered and answers four: the nearest point, a route, whether a
+  line is clear, and a random point nearby. People on foot pay five times as much for the carriageway, so they keep to the pavement.
+- **Walking.** `walker.ts` is a yuka `Vehicle` with two steering behaviours, one that follows the route and one that keeps
+  people apart. After every step it is pushed out of walls and of other people and set on the ground, and its heading follows
+  its feet, so nobody glides sideways. A walker that is stuck for 2.5 s asks for a new route.
+- **ARIA** (`aria-mind.ts`, drawn by `guide.tsx`). Off the tour she meets the visitor and then stays beside them at 1.7 m, a
+  step ahead on an upright phone so that she is in the picture. She keeps out of doorways and out of the camera's line of
+  sight, walks, jogs or runs to catch up, and re-appears just out of the picture when she is left more than 34 m behind or
+  on a floor she cannot walk to. She says what is near once a visit (`aria-talk.ts`: rooms, exhibits, the finds of the
+  quarter, shops, places). `aria-card.tsx` shows her words with “Take me there”, “Details”, a speaker and a way to send her
+  off; `G` sends her away and calls her back.
+- **Memory.** `visit.ts` keeps the number of visits, the last places and exhibits, and the guide and speaker choices in
+  `localStorage`, and nowhere else. A returning visitor is greeted differently and offered the last stop.
+- **Residents** (`townsfolk.ts`, drawn by `townsfolk-view.tsx`). Twelve named people with a home, a trade and hours. Each has a
+  yuka `Think` brain with evaluators (duty, sights, company, rest, home time, queueing), `Vision` and a `MemorySystem`. The town
+  ticks them in turn, every 0.2 s near the visitor and every second beyond 60 m, and finds neighbours with yuka's cell
+  partition. They greet the visitor once, step out of the way, back off from a moving car, sit on free benches, queue at the
+  café kiosk and talk in pairs with the lines in `CHATS`. A museum guide leads two listeners through the galleries. Tap a
+  resident for their name and trade. At most five are drawn, one on a phone, nearest first.
+- **Cats** (`people-cats.tsx`) roam on the same mesh round their home.
+- **Limits.** Laughing and surprise have no captured motion; words and a turn of the head stand in. Spoken captions use the
+  browser's own voices and were not checked by ear. No real phone was used.
+
+## Room in the frame for optional people
+
+- `draw-budget.ts` keeps the optional people inside the budget. Each frame it takes the renderer's count of the frame before,
+  subtracts what those people cost in it, and holds the rest (the place itself) at its recent worst, easing down by two draw
+  calls a second. ARIA's body is counted; her cast shadow, each resident (body first, shadows after) and the dog ask `take()`
+  and go without when the frame is full: 146 draw calls on a desktop, 194,000 triangles on a phone. A resident who does
+  not fit in full detail on a phone is drawn in low detail before being left out.
+- `Shades` in `people.tsx` draws the soft patch under every group of people in one instanced mesh for the whole world;
+  `CrowdShades` only hands in a group. This took nine draw calls off the busiest views.
+- The three windmills are two instanced meshes (`Windmills` in `climate.tsx`).
+- Worst frame over a full turn, production build, 25 December 2026 (triangles / draw calls):
+
+  | Place | Desktop, 20:00 | Desktop, 13:00 | Phone, 20:00 | Phone, 13:00 |
+  | --- | --- | --- | --- | --- |
+  | Entrance | 453k / 138 | 415k / 127 | 171k / 99 | 171k / 94 |
+  | Museum front | 400k / 140 | 406k / 136 | 181k / 100 | 178k / 97 |
+  | Entrance hall | 413k / 142 | 408k / 136 | 168k / 99 | 168k / 98 |
+  | Skills garden | 425k / 140 | 437k / 130 | 186k / 98 | 185k / 93 |
+  | Terrace | 379k / 134 | 390k / 130 | 173k / 94 | 177k / 90 |
+  | Plaza | 440k / 147 | 419k / 139 | 196k / 85 | 190k / 79 |
+  | Lantern Quarter | 400k / 122 | 404k / 118 | 186k / 96 | 188k / 95 |
+  | Beach | 409k / 139 | 401k / 130 | 178k / 94 | 179k / 93 |
+  | City | 409k / 125 | 408k / 117 | 182k / 83 | 183k / 80 |
+  | Maker Street | 423k / 141 | 426k / 135 | 182k / 102 | 180k / 97 |
+  | Park | 456k / 130 | 401k / 123 | 167k / 84 | 168k / 81 |
+
+- In development `window.__world.draws` shows the place, the room left and what was handed out.
+
+## The mouse ring
+
+Browsers hide the system pointer while keys are held, which is all the time when driving. `cursor.tsx` draws a ring at the
+mouse on screens with a mouse: a full ring over the 3D view, only its dot over the page's own controls. It beats while the
+keyboard is in use and the mouse has been still for 0.9 s (`cursor-state.ts`). Nothing hides or locks the real pointer:
+looking is a drag. `Esc` releases a pointer lock should anything else have taken one, and clears a hand cursor left behind
+by a hover. The car's panel says how to find the pointer and how to get out.
+
+## Queue of 25 December 2026
+
+Notes on the seven briefs in `3D-QUEUE.md`, kept here as each one lands.
+
+- **City.** The Lantern Quarter and the glass front of the museum were already built. Sixteen shop signs in the quarter now
+  carry Telugu above English; the Telugu wording still needs a check by a native reader.
+- **Alive characters.** See “Residents, ARIA and the navigation mesh” above.

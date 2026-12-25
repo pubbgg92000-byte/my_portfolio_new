@@ -3,7 +3,7 @@
 import { Ridge } from "./env-ridge";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BoxGeometry, type BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Matrix4, MeshBasicMaterial, PlaneGeometry, RingGeometry, SphereGeometry, CanvasTexture, Color, Group, InstancedBufferAttribute, InstancedMesh, Object3D, ShaderMaterial } from "three";
+import { BoxGeometry, type BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Matrix4, MeshBasicMaterial, PlaneGeometry, RingGeometry, SphereGeometry, CanvasTexture, Color, InstancedBufferAttribute, InstancedMesh, Object3D, ShaderMaterial } from "three";
 import { HALL } from "./layout";
 import { Snowfall } from "./festive";
 import { floorY } from "./mansion-rooms";
@@ -84,8 +84,10 @@ function Particles({ kind, wind }: { kind: "rain" | "leaves"; wind: number }) {
 }
 
 const WHITE = "#e8ece9";
-export function Windmill({ x, z, wind }: { x: number; z: number; wind: number }) {
-  const rotor = useRef<Group>(null);
+const spin = new Matrix4();
+/** The windmills on the hilltops: the towers are one draw call, the turning rotors another. */
+export function Windmills({ wind }: { wind: number }) {
+  const towers = useRef<InstancedMesh>(null), rotors = useRef<InstancedMesh>(null), turn = useRef(0);
   const parts = useMemo(() => {
     const tower = new CylinderGeometry(.65, 1.3, 30, 12); tower.translate(0, 15, 0);
     const head = new BoxGeometry(2, 2, 4); head.translate(0, 30, 0);
@@ -94,11 +96,23 @@ export function Windmill({ x, z, wind }: { x: number; z: number; wind: number })
     return { fixed: merge([tower, head]), rotor: merge([hub, ...blades]) };
   }, []);
   useDispose(() => { parts.fixed.dispose(); parts.rotor.dispose(); }, [parts]);
-  useFrame((_, delta) => { if (rotor.current) rotor.current.rotation.z -= Math.min(delta, .1) * (.25 + wind * .6); });
-  return <group position={[x, hillHeight(x, z) - .4, z]}>
-    <mesh geometry={parts.fixed}><meshStandardMaterial color={WHITE} /></mesh>
-    <group ref={rotor} position={[0, 30, 2.2]}><mesh geometry={parts.rotor}><meshStandardMaterial color="#f2f1e7" /></mesh></group>
-  </group>;
+  const feet = useMemo(() => HILLTOPS.map(({ x, z }) => [x, hillHeight(x, z) - .4, z] as const), []);
+  // Each rotor starts at its own angle, so the three never turn as one.
+  const place = (m: InstancedMesh) => { feet.forEach(([x, y, z], i) => m.setMatrixAt(i, spin.makeRotationZ(turn.current + i * 1.3).setPosition(x, y + 30, z + 2.2))); m.instanceMatrix.needsUpdate = true; };
+  useLayoutEffect(() => {
+    const t = towers.current, r = rotors.current;
+    if (!t || !r) return;
+    feet.forEach(([x, y, z], i) => t.setMatrixAt(i, spin.makeTranslation(x, y, z)));
+    t.instanceMatrix.needsUpdate = true; t.computeBoundingSphere();
+    // A rotor turns about its own hub, so the sphere found here holds for every angle.
+    place(r); r.computeBoundingSphere();
+    return () => { t.dispose(); r.dispose(); };
+  }, [feet]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame((_, delta) => { if (!rotors.current) return; turn.current -= Math.min(delta, .1) * (.25 + wind * .6); place(rotors.current); });
+  return <>
+    <instancedMesh ref={towers} args={[parts.fixed, undefined, feet.length]}><meshStandardMaterial color={WHITE} /></instancedMesh>
+    <instancedMesh ref={rotors} args={[parts.rotor, undefined, feet.length]}><meshStandardMaterial color="#f2f1e7" /></instancedMesh>
+  </>;
 }
 
 const DIAL_Y = 14.2;
@@ -164,7 +178,7 @@ export function Climate({ time, season, weather, wind }: { time: Date; season: S
     {weather === "snow" && <Snowfall wind={wind} />}
     {season === "autumn" && weather !== "snow" && <Particles kind="leaves" wind={wind} />}
     <ClockTower time={time} />
-    {HILLTOPS.map(({ x, z }) => <Windmill key={x} x={x} z={z} wind={wind} />)}
+    <Windmills wind={wind} />
     <Ridge />
   </>;
 }

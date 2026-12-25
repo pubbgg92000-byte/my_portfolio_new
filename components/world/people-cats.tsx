@@ -8,7 +8,10 @@ import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { merge, painted } from "./env-geom";
 import { groundHeight, MARKET_HUTS } from "./layout";
 import { pets } from "./companions";
+import { crowdNow } from "./hero-actions";
+import { navNow, type Pt3 } from "./nav";
 import { canSee } from "./people-view";
+import { Walker } from "./walker";
 import { isPhone } from "./quality";
 import { toast } from "./secrets";
 import { useDispose } from "./use-dispose";
@@ -24,8 +27,10 @@ const RANGES = { Idle: [1, 18], Walk: [31, 120], Paw: [133, 150] } as const;
 const SCALE = 1.1;
 /** Playback rate of the walk: the clip's feet cover .145 m/s at rate 1, so this is about .35 m/s. */
 const WALK_RATE = 2.4;
-/** Seconds of idle, then a walk, then idle again. */
-const IDLE_TIME = 16, WALK_TIME = 7, LOOP_RADIUS = .45;
+/** Seconds of rest between strolls, and the walking speed (m/s) that fits the clip. */
+const IDLE_TIME = 13, LOOP_PACE = .35;
+/** How far a cat strolls from its own spot (m). */
+const TERRITORY = 3.6;
 
 /** A small Santa hat: one unit is the space between the ears. */
 function santaHat() {
@@ -46,6 +51,8 @@ function Cat({ name, url, pet, offset, festive, text = "Purrs. One of Arvind’s
   const phone = useRef(isPhone());
   const [rig, setRig] = useState<{ scene: Group; mixer: AnimationMixer; actions: Record<keyof typeof RANGES, AnimationAction> } | null>(null);
   const y = groundHeight(pet.x, pet.z);
+  const walker = useRef<Walker>(null!), rest = useRef(3 + offset);
+  if (!walker.current || walker.current.name !== `${pet.x},${pet.z}`) { walker.current = new Walker(pet.x, y, pet.z, 0, .16); walker.current.pace = LOOP_PACE; walker.current.name = `${pet.x},${pet.z}`; }
   useEffect(() => {
     const scene = clone(gltf.scene) as Group;
     scene.traverse((o) => { o.frustumCulled = false; });
@@ -79,25 +86,26 @@ function Cat({ name, url, pet, offset, festive, text = "Purrs. One of Arvind’s
   useFrame(({ camera, clock }, delta) => {
     const g = root.current;
     if (!g || !rig) return;
-    const dx = camera.position.x - pet.x, dz = camera.position.z - pet.z;
-    g.visible = dx * dx + dz * dz < (phone.current ? 18 : 36) ** 2 && (!phone.current || Math.abs(camera.position.y - y) < 5) && canSee(camera, pet.x, y, pet.z);
+    const cat = walker.current, p = cat.position, nav = navNow();
+    const dx = camera.position.x - p.x, dz = camera.position.z - p.z;
+    g.visible = dx * dx + dz * dz < (phone.current ? 18 : 36) ** 2 && (!phone.current || Math.abs(camera.position.y - y) < 5) && canSee(camera, p.x, p.y, p.z);
     if (!g.visible) return;
-    const k = (clock.elapsedTime + offset) % (IDLE_TIME + WALK_TIME);
-    const walking = k > IDLE_TIME;
-    let wantYaw = Math.atan2(dx, dz);
-    if (walking) {
-      // A short loop through its spot; the heading follows the circle's tangent.
-      const a = (k - IDLE_TIME) / WALK_TIME * Math.PI * 2;
-      g.position.set(pet.x + Math.sin(a) * LOOP_RADIUS, y, pet.z + (Math.cos(a) - 1) * LOOP_RADIUS);
-      wantYaw = Math.atan2(Math.cos(a), -Math.sin(a));
-    } else g.position.set(pet.x, y, pet.z);
-    g.rotation.y += (((wantYaw - g.rotation.y + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * Math.min(1, delta * (walking ? 5 : 1.5));
+    // A stroll to somewhere nearby on the navmesh, a rest, and home again every other time.
     const pawing = clock.elapsedTime < react.current;
+    if (cat.arrived && !pawing && nav && clock.elapsedTime > rest.current) {
+      rest.current = clock.elapsedTime + IDLE_TIME * (.6 + Math.random() * .8);
+      const home: Pt3 = [pet.x, y, pet.z], to = Math.hypot(p.x - pet.x, p.z - pet.z) > .8 ? home : nav.random(home, TERRITORY, Math.random);
+      if (to && Math.hypot(to[0] - pet.x, to[2] - pet.z) < TERRITORY + 1) cat.goTo(nav, to);
+    }
+    cat.paused = pawing; cat.others = crowdNow.people; cat.faceTo = Math.atan2(dx, dz);
+    cat.before(); cat.update(Math.min(delta, .1)); cat.after(Math.min(delta, .1), nav);
+    const walking = cat.stride > .06;
+    g.position.set(p.x, p.y, p.z); g.rotation.y = cat.heading;
     const want = { Idle: !walking && !pawing ? 1 : 0, Walk: walking && !pawing ? 1 : 0, Paw: pawing ? 1 : 0 };
     const w = weights.current;
     const blend = 1 - Math.exp(-8 * delta);
     for (const name of ["Idle", "Walk", "Paw"] as const) { w[name] += (want[name] - w[name]) * blend; rig.actions[name].setEffectiveWeight(w[name]); }
-    rig.actions.Walk.timeScale = WALK_RATE;
+    rig.actions.Walk.timeScale = Math.max(.6, cat.stride / LOOP_PACE) * WALK_RATE;
     rig.mixer.update(delta);
   });
   return (

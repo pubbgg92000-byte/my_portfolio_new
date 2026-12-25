@@ -26,7 +26,7 @@ need network access for the Google fonts configured in [app/layout.tsx](app/layo
 | `/projects/[slug]` | Open [Staffly](http://localhost:3001/projects/staffly) for a case study and follow the previous or next project links. |
 | `/journey`, `/focus`, `/certifications` | Explore career milestones, current learning and credentials. |
 | `/resume`, `/contact` | Preview or download the résumé and send a message. Email delivery needs configuration. |
-| `/3d` | Tour the mansion, walk or drive around, jump to a place or inspect individual models. |
+| `/3d` | Tour the mansion, walk or drive around, jump to a place or inspect individual models. ARIA walks along and says what is near: `G` sends her away or calls her back, and her card has a speaker. Residents of the town greet you; tap one for a name. On a screen with a mouse a ring marks the pointer, which browsers hide while keys are held. |
 | `/3d?fallback=1` | Open the [HTML directory](http://localhost:3001/3d?fallback=1) without entering the 3D scene. Reduced motion and unavailable WebGL also select this view. |
 | `/3d/preview` | Inspect the model collection in development. Add `?m=tree` for a single model. Production returns 404. |
 
@@ -83,3 +83,6 @@ terminal, then run `LH_RUNS=2 npm run lighthouse` in another. The [audit script]
 checks `/`, `/projects/staffly` and `/contact`. It requires at least 80 for performance
 and 100 for accessibility, best practices and SEO, taking the best score per
 category across attempts. These audits do not measure WebGL performance.
+
+After moving a wall, a stair or anything else that blocks the way in the 3D world, run `npm run navmesh`.
+It bakes the mesh that people walk on; [a test](tests/nav.spec.ts) fails when the file is out of date.

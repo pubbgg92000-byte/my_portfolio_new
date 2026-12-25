@@ -21,7 +21,7 @@ export const PEOPLE: Record<PersonId, PersonSpec> = {
 };
 export const VISITOR_IDS: PersonId[] = ["maya", "omar", "elena", "victor"];
 /**
- * Other clothes for the people about, painted in the shader so they cost no download. `tint` is the new colour;
+ * Other clothes for the people about (the last two of each are worn by the residents, townsfolk.ts), painted in the shader so they cost no download. `tint` is the new colour;
  * "neutral" recolours grey, brown and black cloth (shirts stay as they are), "warm" recolours a red or pink top.
  */
 export type Outfit = { tint: string; cloth: "neutral" | "warm" };
@@ -29,10 +29,10 @@ const neutral = (...tints: string[]): Outfit[] => tints.map((tint) => ({ tint, c
 const warm = (...tints: string[]): Outfit[] => tints.map((tint) => ({ tint, cloth: "warm" }));
 export const OUTFITS: Record<PersonId, Outfit[]> = {
   aria: [], daniel: [], nina: [], leo: [], grace: [], mia: [], sam: [],
-  maya: warm("#4c7a7e", "#ddd6c8", "#b5894a", "#5f5678"),
-  elena: neutral("#33404f", "#6b3640", "#3d5a50", "#a8967c"),
-  omar: neutral("#2f3b4d", "#5e4836", "#4d5440", "#6f7276"),
-  victor: neutral("#2c3a50", "#75685a", "#565a60", "#3f5147"),
+  maya: warm("#4c7a7e", "#ddd6c8", "#b5894a", "#5f5678", "#7c4a63", "#3f6652"),
+  elena: neutral("#33404f", "#6b3640", "#3d5a50", "#a8967c", "#6d5f86", "#8a5a3c"),
+  omar: neutral("#2f3b4d", "#5e4836", "#4d5440", "#6f7276", "#6a3f3a", "#3c5f66"),
+  victor: neutral("#2c3a50", "#75685a", "#565a60", "#3f5147", "#5a4a6c", "#8a7448"),
 };
 /** One of the people about: who, and which of their outfits (0 is the original). */
 export type Look = { person: PersonId; outfit: number };

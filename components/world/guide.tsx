@@ -2,8 +2,20 @@
 
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useRef, useState } from "react";
-import { MathUtils, type Group } from "three";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { type Camera, MathUtils, type Group } from "three";
+import { Aria, type Company, greeting, placeFor } from "./aria-mind";
+import { ariaVoice } from "./aria-voice";
+import { contactShade } from "./contact-shadow";
+import { count, openDraws, PERSON, take } from "./draw-budget";
+import { driveState } from "./drive-state";
+import { crowdNow } from "./hero-actions";
+import { loadNav, navNow } from "./nav";
+import { useSharedCrowd } from "./people";
+import type { WorldPanel } from "./places";
+import { playerState } from "./player-state";
+import { useVisits, visits } from "./visit";
+import type { Round } from "./walker";
 import { isPhone } from "./quality";
 import { groundHeight, insideHall } from "./layout";
 import { aria } from "./mission";
@@ -17,10 +29,28 @@ const SPEED = 3;
 const ACCEL = 3.2;
 /** ARIA walks only the last few metres of each leg, so she is in view when the visitor arrives. */
 const APPROACH = 6;
-/** Rough storey heights used only to place her on the right floor after an indoor transfer. */
+const shade = contactShade();
+/** The visitor, whom she walks round. */
+const around: Round[] = [{ x: 0, z: 0, radius: .4, reach: 1.25 }];
+/** Metres from the visitor when she walks up to them at the start. */
+const MEET = 13;
 
-/** ARIA, the human guide: waits at the plaza, then walks each tour stop (using instant transfers indoors). */
-export function Guide() {
+/** ARIA, the human guide. On her own she walks beside the visitor (aria-mind.ts); on the tour she goes from stop to stop. */
+export function Guide({ entered }: { entered: boolean }) {
+  const mind = useRef<Aria>(null!);
+  mind.current ??= new Aria(TOUR[0].robot[0], 0, TOUR[0].robot[1], Math.PI);
+  const met = useRef(false), hailed = useRef(false);
+  const following = useVisits().guide;
+  /** Where she stands, for everybody who has to walk round her. */
+  const self = useMemo(() => [{ x: TOUR[0].robot[0], z: TOUR[0].robot[1], floor: 0 }], []);
+  useSharedCrowd(self);
+  useEffect(() => { if (entered) { visits.open(); void loadNav(); } }, [entered]);
+  useEffect(() => { if (!following) { mind.current.halt(); mind.current.hush(); } else if (met.current) mind.current.hail({ id: "again", title: "Here I am", text: "Lead the way." }, 3); }, [following]);
+  useEffect(() => {
+    const opened = (event: Event) => { const d = (event as CustomEvent<WorldPanel>).detail; if ("slug" in d) visits.saw(`${d.kind}:${d.slug}`); ariaVoice.quiet(); };
+    window.addEventListener("world:panel", opened);
+    return () => window.removeEventListener("world:panel", opened);
+  }, []);
   const elevation = useRef<number>(0);
   const body = useRef<Group>(null);
   const position = useRef<[number, number]>([...TOUR[0].robot]);
@@ -30,6 +60,7 @@ export function Guide() {
   const heading = useRef(Math.PI);
   const control = useRef<HumanControl>(newControl());
   const phone = useRef(isPhone());
+  const company = useRef<Company>({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, away: false, cx: 0, cz: 0 });
   const [nearby, setNearby] = useState(true);
   const [touring, setTouring] = useState(false);
   const touringRef = useRef(false);
@@ -38,7 +69,11 @@ export function Guide() {
     const onTour = (event: Event) => {
       const { step } = (event as CustomEvent<TourEvent>).detail;
       setTouring(step !== null);
+      const was = touringRef.current;
       touringRef.current = step !== null;
+      const m = mind.current;
+      if (step === null) { if (was) m.place(position.current[0], elevation.current, position.current[1]); }
+      else { position.current = [m.position.x, m.position.z]; elevation.current = m.position.y; met.current = true; ariaVoice.say(null); m.hush(); }
       if (step === null) { route.current = []; return; }
       const stop = framedStop(step, isPortrait());
       if (insideHall(...position.current) || insideHall(...stop.robot)) {
@@ -61,11 +96,14 @@ export function Guide() {
     return () => window.removeEventListener("world:tour", onTour);
   }, []);
 
-  useFrame(({ camera, clock }, rawDelta) => {
+  useFrame(({ camera, clock, size, gl }, rawDelta) => {
+    openDraws(gl.info.render, rawDelta, phone.current);
+    company.current.narrow = size.width < size.height * .8;
     const delta = Math.min(rawDelta, 0.05);
     const group = body.current;
     if (!group) return;
     const c = control.current;
+    if (!touringRef.current) { alone(group, c, camera, delta); return; }
     const [x, z] = position.current;
     const next = route.current[0];
     let wantYaw = heading.current;
@@ -91,12 +129,13 @@ export function Guide() {
     group.rotation.y = heading.current;
     elevation.current = MathUtils.damp(elevation.current, groundHeight(...position.current, elevation.current), 14, delta);
     group.position.set(position.current[0], elevation.current, position.current[1]);
-    aria.x = position.current[0]; aria.y = elevation.current; aria.z = position.current[1];
+    aria.x = self[0].x = position.current[0]; aria.y = self[0].floor = elevation.current; aria.z = self[0].z = position.current[1];
     const d2 = camera.position.distanceToSquared(group.position);
     c.lod = d2 > (phone.current ? 5 * 5 : 15 * 15);
     const close = d2 < 17 * 17;
     c.hidden = !close && !canSee(camera, group.position.x, group.position.y, group.position.z);
     group.visible = !c.hidden;
+    drawn(c);
     if (close !== nearby) setNearby(close);
     // Behaviour: wave hello, then explain; look at the visitor throughout.
     c.speed = speed.current;
@@ -108,13 +147,55 @@ export function Guide() {
     c.look = !next && d2 < 22 * 22 ? { x: camera.position.x, y: camera.position.y, z: camera.position.z } : null;
   });
 
+  /** Off the tour: beside the visitor, or waiting where she was left. */
+  /** She is always in the picture, and counted there; her cast shadow only when the frame has room for it (draw-budget.ts). */
+  function drawn(c: HumanControl) {
+    const cost = c.lod ? PERSON.plain : PERSON.sharp;
+    if (!c.hidden) count(phone.current ? 2 : 1, cost);
+    c.shadow = !c.hidden && !phone.current && take(1, cost);
+  }
+  function alone(group: Group, c: HumanControl, camera: Camera, dt: number) {
+    const m = mind.current, nav = navNow(), v = company.current, p = m.position;
+    v.x = playerState.x; v.y = playerState.y; v.z = playerState.z; v.yaw = playerState.yaw; v.speed = playerState.speed;
+    v.cx = camera.position.x; v.cz = camera.position.z; v.away = driveState.active;
+    if (entered && !met.current && nav && following) {
+      // She comes to meet the visitor, from the front.
+      met.current = true;
+      const at = nav.nearest([v.x - Math.sin(v.yaw) * MEET + 1.5, v.y, v.z - Math.cos(v.yaw) * MEET], 3);
+      if (at && Math.hypot(p.x - v.x, p.z - v.z) > MEET) m.place(...at);
+    }
+    m.others = crowdNow.people; m.own = self[0]; around[0].x = v.x; around[0].z = v.z; m.rounds = v.away ? [] : around;
+    if (entered && following && met.current) {
+      if (!hailed.current && Math.hypot(p.x - v.x, p.z - v.z) < 7) {
+        hailed.current = true;
+        const was = visits.before(), last = [...was.exhibits, ...was.places].map((id) => ({ id, place: placeFor(id) })).find((l) => l.place);
+        m.hail(greeting(visits.get().count, last?.place ? { title: last.place.label, go: last.place.id } : undefined), 9);
+      }
+      m.keepUp(dt, nav, v, (x, y, z) => Math.hypot(camera.position.x - x, camera.position.z - z) < 70 && canSee(camera, x, y, z));
+      if (!hailed.current) { m.hush(); m.told.clear(); }
+    } else { m.gesture = "none"; m.look = null; if (Math.hypot(p.x - v.x, p.z - v.z) < 9) { m.faceTo = Math.atan2(v.x - p.x, v.z - p.z); m.gesture = "wave"; m.look = { x: v.x, y: v.y + 1.6, z: v.z }; } }
+    m.before(); m.update(dt); m.after(dt, nav);
+    if (m.say) { ariaVoice.say(m.say); if (m.say.id !== "hello" && m.say.id !== "again") visits.saw(m.say.id); } else ariaVoice.say(null);
+    group.position.set(p.x, p.y, p.z); group.rotation.y = heading.current = m.heading;
+    aria.x = self[0].x = p.x; aria.y = self[0].floor = p.y; aria.z = self[0].z = p.z;
+    const d2 = camera.position.distanceToSquared(group.position), close = d2 < 17 * 17;
+    // She is in every picture now, so on a phone she is drawn in full only right in front of the camera.
+    c.lod = d2 > (phone.current ? 1.7 ** 2 : 15 * 15);
+    c.hidden = d2 > 9 && !canSee(camera, p.x, p.y, p.z);
+    group.visible = !c.hidden;
+    drawn(c);
+    if (close !== nearby) setNearby(close);
+    c.speed = m.stride; c.gesture = m.gesture; c.look = m.look;
+  }
+
   return (
     <group ref={body} position={[TOUR[0].robot[0], 0, TOUR[0].robot[1]]}
       onClick={(event) => { event.stopPropagation(); if (!touring) window.dispatchEvent(new CustomEvent("world:tour-start")); }}
       onPointerOver={() => { document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { document.body.style.cursor = ""; }}>
       <Suspense fallback={null}><Human person="aria" control={control} shadows /></Suspense>
-      {nearby && <Html position={[0, 2.0, 0]} occlude center zIndexRange={[5, 0]}>
+      {phone.current ? <mesh geometry={shade.geometry} material={shade.material} position-y={.035} scale={[.8, 1, .8]} dispose={null} /> : null}
+      {nearby && (touring || !following) && <Html position={[0, 2.0, 0]} occlude center zIndexRange={[5, 0]}>
         <span className={styles.guideTag}>{touring ? "ARIA" : "ARIA · TAP FOR A TOUR"}</span>
       </Html>}
     </group>

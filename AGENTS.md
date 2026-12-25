@@ -52,6 +52,11 @@ Check the working tree before editing and preserve unrelated changes.
   header explains how. Run `tests/museum.spec.ts` after layout edits.
   `architecture.ts` belongs to the lightweight walk at `/3d/walk`.
 - People are human. Do not add robots or film and game characters.
+- People walk on a baked navigation mesh. After changing `layout.ts`, a collider, a stair or a room, run
+  `npm run navmesh` and commit `public/models/world/navmesh-v1.json`; `tests/nav.spec.ts` fails when it is stale.
+  New walkers extend `Walker` in `components/world/walker.ts`.
+- Optional people ask `take()` in `components/world/draw-budget.ts` before they are drawn. Count anything new that is
+  always drawn near them with `count()`, or the budget takes it for part of the place.
 - Read `playerState` for the visitor's position. The camera is several metres
   behind in third person and follows the car while driving.
 - Stay within the draw budget in the world guide, and support the low tier.

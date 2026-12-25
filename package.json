@@ -9,7 +9,8 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "playwright test",
-    "lighthouse": "node scripts/lighthouse-check.mjs"
+    "lighthouse": "node scripts/lighthouse-check.mjs",
+    "navmesh": "node --no-warnings --experimental-transform-types --import ./scripts/ts-hook.mjs scripts/build-navmesh.mjs"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",
@@ -19,12 +20,15 @@
     "detect-gpu": "5.0.70",
     "gsap": "^3.13.0",
     "lucide-react": "^0.468.0",
+    "navcat": "0.5.0",
     "next": "^15.5.21",
     "postprocessing": "^6.39.5",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "resend": "^6.34.1",
-    "three": "^0.186.1"
+    "three": "^0.186.1",
+    "three-mesh-bvh": "0.10.1",
+    "yuka": "0.7.8"
   },
   "devDependencies": {
     "@eslint/eslintrc": "^3.3.7",

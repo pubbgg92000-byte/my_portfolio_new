@@ -18,7 +18,10 @@ import { MISSION, mission, useMission } from "./mission";
 import { Fireworks, MissionBeacon } from "./mission-beacon";
 import { MissionHud } from "./mission-hud";
 import { Hosts } from "./people-hosts";
+import { Shades } from "./people";
 import { IndoorPeople } from "./people-indoor-view";
+import { Townsfolk } from "./townsfolk-view";
+import { AriaCard } from "./aria-card";
 import { driveState } from "./drive-state";
 import { DriveHud, Joystick, leaveCar, MiniMap, RoomLabel, useDriving, viewer, ViewerProbe } from "./hud";
 import { Lighting } from "./lighting";
@@ -47,6 +50,7 @@ import { SecretToast } from "./secrets-toast";
 import { Ambience, setSound, useSound } from "./sound";
 import { Terrain } from "./terrain";
 import { SkyLife, Traffic } from "./traffic";
+import { WorldCursor } from "./cursor";
 import { DRIVE_TOGGLE_EVENT } from "./traffic-drive-physics";
 import styles from "./world.module.css";
 
@@ -102,14 +106,14 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
         {festive ? <><Carolers /><ChristmasMarket /></> : null}
       </Outdoors>
       <Museum onTicket={onTicket} />
-      <Guide />
+      <Guide entered={entered} />
       <GlbCats festive={festive} />
       <Player bridge={bridge} mode={cameraMode} />
       <NearbyPrompt />
       {bloom && tier === "high" && <Bloom />}
       <ViewerProbe />
       <PhotoCapture />
-      {entered && <><Hosts /><IndoorPeople /><MissionBeacon paused={touring || shooting} /><HiddenStars paused={touring || shooting} /><WorkRings paused={touring || shooting} /><Fireworks /></>}
+      {entered && <><Hosts /><Townsfolk hour={hour} /><IndoorPeople /><Shades /><MissionBeacon paused={touring || shooting} /><HiddenStars paused={touring || shooting} /><WorkRings paused={touring || shooting} /><Fireworks /></>}
       {entered && <Outdoors>
         <Stage delay={300}><City /></Stage>
         <Stage delay={1400}><Traffic /></Stage>
@@ -146,7 +150,7 @@ function Loading({ onEnter, onSkip, onContact, onTour, ready }: { onEnter: () =>
         <a href="/3d?fallback=1">2D version</a>
         <a href="/3d/walk">Lightweight walk</a>
       </p>
-      <small className={styles.keysHint}><kbd>W A S D</kbd> move · <kbd>Shift</kbd> run · <kbd>drag</kbd> look · <kbd>E</kbd> open or drive · <kbd>P</kbd> photo · <kbd>M</kbd> map</small>
+      <small className={styles.keysHint}><kbd>W A S D</kbd> move · <kbd>Shift</kbd> run · <kbd>drag</kbd> look · <kbd>E</kbd> open or drive · <kbd>P</kbd> photo · <kbd>M</kbd> map · the ring is your pointer</small>
       <small className={styles.touchHint}>Left thumb walks · drag the view to look · tap an exhibit or the car</small>
     </div>
   );
@@ -500,6 +504,7 @@ export function PortfolioWorld() {
         <button type="button" className={styles.prompt} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>Drive the car</button>
       ) : null}
       {entered && driving && panel === null ? <DriveHud /> : null}
+      {entered ? <WorldCursor /> : null}
 
       {entered && nearExhibit && panel === null && !(tourStep !== null && TOUR[tourStep].panel) ? (
         <button type="button" className={`${styles.prompt} ${tourStep !== null ? styles.promptHigh : ""}`} onClick={() => activate(nearExhibit)}>
@@ -514,6 +519,7 @@ export function PortfolioWorld() {
       {entered && shooting && panel === null ? <PhotoMode driving={driving} onClose={closePhoto} /> : null}
 
       {entered ? <SecretToast active={panel === null && tourStep === null} /> : null}
+      {entered && panel === null && tourStep === null && !shooting ? <AriaCard quiet={menuOpen} /> : null}
       {entered && panel === null && !driving ? <RoomLabel /> : null}
       {entered && panel === null ? <MiniMap onTravel={go} /> : null}
 

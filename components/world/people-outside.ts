@@ -7,7 +7,7 @@ import type { HumanGesture, Look, PersonId } from "./people-assets";
 import type { Agent, Hazard, PlayerInfo, Pt, Site } from "./people-crowd";
 
 /** What the renderer needs to know about anybody. */
-export type Body = Pick<Agent, "id" | "person" | "outfit" | "x" | "z" | "heading" | "stride" | "gesture" | "sit" | "look" | "floor"> & { /** Both hands hold a book. */ holding?: boolean };
+export type Body = Pick<Agent, "id" | "person" | "outfit" | "x" | "z" | "heading" | "stride" | "gesture" | "sit" | "look" | "floor"> & { /** Both hands hold a book. */ holding?: boolean; /** Left out of the picture just now (draw-budget.ts). */ gone?: boolean };
 type Box = [x0: number, z0: number, x1: number, z1: number];
 const cast = (list: [PersonId, number][]): Look[] => list.map(([person, outfit]) => ({ person, outfit }));
 

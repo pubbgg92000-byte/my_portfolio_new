@@ -552,3 +552,56 @@
   .world[data-driving] .missionCard.tripCard { display: flex; }
   .world[data-riding] .dashActions { grid-template-columns: auto auto; }
 }
+
+/* ARIA's caption, like a subtitle under the view. */
+.ariaCard, .ariaCall { position: absolute; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 12; color: var(--ink); background: var(--glass); border: 1px solid var(--glass-edge); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
+.ariaCard { display: flex; align-items: center; gap: 12px; width: max-content; max-width: min(560px, calc(100vw - 32px)); padding: 8px 8px 8px 16px; border-radius: 16px; }
+.ariaCard p { display: grid; gap: 1px; margin: 0; font-size: 14px; line-height: 1.4; }
+.ariaCard small { font-size: 11px; font-weight: 700; letter-spacing: .08em; color: #5e4210; }
+.ariaCard strong { font-size: 15px; }
+.ariaCard[data-idle] p { display: flex; align-items: baseline; gap: 6px; font-size: 13px; }
+.ariaActions { display: flex; flex: none; align-items: center; gap: 4px; }
+.ariaActions button, .ariaCall { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 11px; background: var(--ink); color: #fbf6ea; font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.ariaActions .ariaIcon { display: grid; place-items: center; width: 44px; padding: 0; background: transparent; color: var(--ink); }
+.ariaIcon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ariaIcon[aria-pressed="true"] { background: rgba(23, 35, 43, .12); }
+.world:has(.prompt) .ariaCard { bottom: 158px; }
+.ariaCall, .ariaCard[data-idle] { left: 16px; bottom: 72px; transform: none; }
+.world[data-driving] :is(.ariaCard, .ariaCall) { bottom: auto; top: 150px; }
+.world:has(.toast:not([hidden])) .ariaCard { display: none; }
+@media (max-width: 760px) {
+  .ariaCard, .ariaCall, .ariaCard[data-idle], .world:has(.prompt) .ariaCard { bottom: auto; top: 164px; }
+  .ariaCard { left: 12px; right: 12px; transform: none; width: auto; max-width: none; padding: 6px 6px 6px 12px; gap: 6px; }
+  .ariaCard > div:first-child { flex: 1; min-width: 0; }
+  .ariaCard p { font-size: 12.5px; }
+  .ariaCard strong { font-size: 13.5px; }
+  .ariaCard[data-idle] { right: auto; }
+  /* The words across the whole card, in two lines at most, and the buttons in a row beneath. */
+  .ariaCard:not([data-idle]) { flex-wrap: wrap; row-gap: 0; }
+  .ariaCard:not([data-idle]) > div:first-child { flex: 1 0 100%; }
+  .ariaCard:not([data-idle]) span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .ariaCard:not([data-idle]) .ariaActions { flex: 1; justify-content: flex-end; }
+  .ariaActions button:not(.ariaIcon) { min-height: 40px; }
+  .ariaActions button:not(.ariaIcon):first-child { margin-right: auto; }
+  .world:has(.ariaCard:not([data-idle])) .roomLabel { display: none; }
+  .world:has(.ariaCard[data-idle]) .roomLabel { top: 228px; }
+}
+@media (prefers-reduced-motion: no-preference) { .ariaCard p { animation: roomIn .3s ease-out; } }
+
+/* The mouse ring (cursor.tsx): drawn by the page, so it stays when the browser hides the pointer while keys are held. */
+.cursor { position: fixed; left: 0; top: 0; z-index: 60; width: 0; height: 0; pointer-events: none; opacity: 0; transition: opacity .2s; }
+.cursor[data-on="true"] { opacity: 1; }
+.cursor::before { content: ""; position: absolute; left: -15px; top: -15px; width: 30px; height: 30px; box-sizing: border-box; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1.5px rgba(16, 22, 28, .78), inset 0 0 0 1.5px rgba(16, 22, 28, .78); transition: transform .16s ease, opacity .16s ease, background .16s ease; }
+.cursor::after { content: ""; position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(16, 22, 28, .82); }
+.cursor[data-over="control"]::before { transform: scale(.4); opacity: 0; }
+.cursor[data-down="true"]::before { transform: scale(.78); background: rgba(255, 255, 255, .2); }
+.cursor[data-find="true"]::before { opacity: 1; transform: none; border-color: #ffd678; animation: cursorFind 1s ease-out infinite; }
+@keyframes cursorFind {
+  from { box-shadow: 0 0 0 1.5px rgba(16, 22, 28, .78), 0 0 0 0 rgba(255, 214, 120, .95); }
+  to { box-shadow: 0 0 0 1.5px rgba(16, 22, 28, .78), 0 0 0 30px rgba(255, 214, 120, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .cursor[data-find="true"]::before { animation: none; box-shadow: 0 0 0 1.5px rgba(16, 22, 28, .78), 0 0 0 6px rgba(255, 214, 120, .6); } }
+@media not ((hover: hover) and (pointer: fine)) { .cursor, .pointerHint { display: none; } }
+/* Under the car's buttons: where the pointer went, and the way out. */
+.pointerHint { margin: 0; max-width: 250px; padding: 6px 10px; border-radius: 10px; background: rgba(16, 26, 32, .78); color: #fbf6ea; font-size: 11.5px; line-height: 1.35; }
+.pointerHint kbd { font: 700 11px var(--font-mono), monospace; }

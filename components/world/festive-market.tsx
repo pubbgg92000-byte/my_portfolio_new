@@ -4,7 +4,7 @@ import { useLayoutEffect, useMemo } from "react";
 import { BoxGeometry, type BufferGeometry, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, MeshStandardMaterial, PlaneGeometry, Shape, ShapeGeometry, TorusGeometry } from "three";
 import { merge, painted } from "./env-geom";
 import { wreath } from "./festive";
-import { CIRCLE_OBSTACLES, MARKET_HUTS } from "./layout";
+import { CIRCLE_OBSTACLES, MARKET_HUTS, MARKET_WALLS } from "./layout";
 import { Sellers } from "./people-outside-view";
 import { isPhone } from "./quality";
 import { canvasTexture, displayFont, releaseCanvas } from "./textures";
@@ -87,7 +87,7 @@ export function ChristmasMarket() {
   useDispose(() => Object.values(kit).forEach((x) => x.dispose()), [kit]);
   // Solid only while they stand here.
   useLayoutEffect(() => {
-    const walls = MARKET_HUTS.map(({ x, z }) => ({ x, z, radius: 1.95 }));
+    const walls = MARKET_WALLS.map((w) => ({ ...w }));
     CIRCLE_OBSTACLES.push(...walls);
     return () => { for (const w of walls) { const i = CIRCLE_OBSTACLES.indexOf(w); if (i >= 0) CIRCLE_OBSTACLES.splice(i, 1); } };
   }, []);

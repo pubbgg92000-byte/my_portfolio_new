@@ -16,7 +16,7 @@ import { BEACH_RADIUS, beachHeight, CIRCLE_OBSTACLES, ISLAND_RADIUS, PIER, PLAZA
 import { Ripples } from "./ripples";
 import { Surface } from "./surface";
 import { isPhone } from "./quality";
-import { treeSpots } from "./tree-spots";
+import { treeSpots, trunks } from "./tree-spots";
 
 export const SUN: [number, number, number] = [120, 160, 90];
 
@@ -35,7 +35,7 @@ function Water() {
 function Forest({ season }: { season: Season }) {
   const spots = useMemo(() => treeSpots(isPhone()), []);
   useLayoutEffect(() => {
-    const colliders = spots.filter(t => t.kind !== "shrub").map(t => ({ x: t.x, z: t.z, radius: .34 * t.s }));
+    const colliders = trunks(spots);
     CIRCLE_OBSTACLES.push(...colliders);
     return () => { for (const collider of colliders) { const index = CIRCLE_OBSTACLES.indexOf(collider); if (index >= 0) CIRCLE_OBSTACLES.splice(index, 1); } };
   }, [spots]);

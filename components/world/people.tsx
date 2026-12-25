@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
-import { type Group, type InstancedMesh, Matrix4 } from "three";
+import { DynamicDrawUsage, type Group, type InstancedMesh, Matrix4 } from "three";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { Batch } from "./batch";
 import { contactShade } from "./contact-shadow";
@@ -33,10 +33,10 @@ export function Visitor({ agent, ground = false }: { agent: Body; ground?: boole
     const c = control.current;
     c.hidden = d2 > 90 * 90 || (d2 > 16 && !inPicture(camera, agent.x, y, agent.z));
     g.visible = !c.hidden;
-    // Low-detail mesh (15 m) and shadows (10 m) switch with a 2 m margin so nobody flickers at the border.
+    // Low-detail mesh (15 m) and shadows (8 m) switch with a margin so nobody flickers at the border.
     const sharp = PHONE() ? 6 : 15;
     c.lod = d2 > (c.lod ? sharp - 2 : sharp) ** 2;
-    c.shadow = d2 < (c.shadow ? 11 : 9) ** 2;
+    c.shadow = d2 < (c.shadow ? 8.5 : 7) ** 2;
     c.far = d2 > 30 * 30;
     g.position.set(agent.x, y, agent.z);
     g.rotation.y = agent.heading;
@@ -61,18 +61,35 @@ function Benches() {
 
 const shade = contactShade();
 const matrix = new Matrix4();
-/** A soft patch under every visitor, in one draw call: real shadows stop 10 m from the camera. */
-export function CrowdShades({ agents }: { agents: readonly Pick<Agent, "x" | "z" | "floor">[] }) {
+/** Everybody whose patch is drawn: each group of people hands in its list, and where it sits in the scene. */
+type Shaded = Pick<Agent, "x" | "z" | "floor"> & { /** Not drawn just now, so no shade either. */ gone?: boolean };
+const shaded = new Set<{ agents: readonly Shaded[]; anchor: { current: Group | null } }>();
+/** Most patches at once: the crowds, the people outside, the residents. */
+const SHADES = 192;
+/** A soft patch under every one of these people. Real shadows stop 8 m from the camera. */
+export function CrowdShades({ agents }: { agents: readonly Shaded[] }) {
+  const anchor = useRef<Group>(null);
+  useEffect(() => { const entry = { agents, anchor }; shaded.add(entry); return () => { shaded.delete(entry); }; }, [agents]);
+  // Drawn by `Shades`; this only marks the place in the scene, so a hidden group hides its patches too.
+  return <group ref={anchor} />;
+}
+/** The patches of all the groups, in one draw call for the whole world. Mounted once. */
+export function Shades() {
   const mesh = useRef<InstancedMesh>(null);
+  useLayoutEffect(() => { const m = mesh.current; m?.instanceMatrix.setUsage(DynamicDrawUsage); return () => { m?.dispose(); }; }, []);
   useFrame(() => {
     const m = mesh.current;
     if (!m) return;
-    agents.forEach((a, i) => m.setMatrixAt(i, matrix.makeScale(.8, 1, .8).setPosition(a.x, a.floor + .035, a.z)));
-    m.instanceMatrix.needsUpdate = true;
+    let n = 0;
+    for (const { agents, anchor } of shaded) {
+      let seen = !!anchor.current;
+      for (let o = anchor.current as Group["parent"]; o && seen; o = o.parent) seen = o.visible;
+      if (seen) for (const a of agents) if (!a.gone && n < SHADES) m.setMatrixAt(n++, matrix.makeScale(.8, 1, .8).setPosition(a.x, a.floor + .035, a.z));
+    }
+    m.count = n; m.instanceMatrix.needsUpdate = true;
   });
-  // `dispose={null}` protects the shared shadow, so the positions have to be freed here.
-  useLayoutEffect(() => { const m = mesh.current; return () => { m?.dispose(); }; }, [agents.length]);
-  return <instancedMesh ref={mesh} args={[shade.geometry, shade.material, agents.length]} frustumCulled={false} dispose={null} />;
+  // `dispose={null}` protects the shared shadow, so the positions are freed above.
+  return <instancedMesh ref={mesh} args={[shade.geometry, shade.material, SHADES]} frustumCulled={false} dispose={null} />;
 }
 
 type Standing = { x: number; z: number; floor?: number };

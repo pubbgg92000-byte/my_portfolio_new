@@ -5,6 +5,8 @@ const port = 3999;
 const channel = process.env.CI ? undefined : "chrome";
 
 export default defineConfig({
+  // navcat can only be imported, and tests are compiled to require().
+  tsconfig: "./tests/tsconfig.json",
   testDir: "./tests",
   timeout: 30_000,
   fullyParallel: true,

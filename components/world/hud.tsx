@@ -8,12 +8,14 @@ import { floorY, STOREY } from "./mansion-rooms";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, useTrip } from "./car-trip";
 import { HILLTOPS, SUMMIT, TRAIL } from "./hills";
-import { waypoint } from "./mission";
+import { draws } from "./draw-budget";
+import { aria, waypoint } from "./mission";
 import { playerState } from "./player-state";
 import { HOUSES, LANES } from "./quarter";
 import type { PlayerBridge } from "./player";
 import { DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveInput } from "./traffic-drive-physics";
 import { setSound, useSound } from "./sound";
+import { town } from "./townsfolk-view";
 import styles from "./world.module.css";
 
 /** Where the visitor is and which way they look, written by the canvas and read by the map. */
@@ -23,7 +25,7 @@ export function ViewerProbe() {
   const get = useThree((state) => state.get);
   useEffect(() => {
     // Development only: lets the profiling script read the scene.
-    if (process.env.NODE_ENV !== "production") (window as unknown as { __world?: unknown }).__world = Object.assign(() => get(), { player: playerState, drive: driveState });
+    if (process.env.NODE_ENV !== "production") (window as unknown as { __world?: unknown }).__world = Object.assign(() => get(), { player: playerState, drive: driveState, aria, town, draws });
   }, [get]);
   useFrame(({ camera }) => {
     const m = camera.matrixWorld.elements;
@@ -282,6 +284,7 @@ export function DriveHud() {
           </> : <button type="button" disabled={!slow} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>{slow ? "Get out" : "Slow down to get out"}</button>}
           <button type="button" aria-pressed={seat} onClick={view}><kbd>V</kbd>{seat ? "Rear view" : "Seat view"}</button>
           <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? "Sound on" : "Sound off"}</button>
+          <p className={styles.pointerHint}>Lost the pointer? Move the mouse: the ring marks it. <kbd>E</kbd> gets out, <kbd>Esc</kbd> closes anything open.</p>
         </div>
       </section>
       {riding ? null : <><div className={styles.wheel} role="application" aria-label="Steering: drag left or right"

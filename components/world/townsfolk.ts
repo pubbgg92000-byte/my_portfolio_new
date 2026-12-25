@@ -1,0 +1,451 @@
+// People with a life of their own: a role, a home, a job, places they like, and a memory of whom they met. yuka gives them
+// goals to weigh (Think), eyes (Vision) and a memory; the navmesh takes them anywhere on the island. No three.js, no React.
+import { CellSpacePartitioning, CompositeGoal, EntityManager, GameEntity, Goal, GoalEvaluator, MemorySystem, Think, Vision } from "yuka";
+import { exhibitNear, gist, GUIDED } from "./aria-talk";
+import { CAFE_KIOSK, groundHeight, MAKER_STREET, POND } from "./layout";
+import { floorY } from "./mansion-rooms";
+import type { Nav, Pt3 } from "./nav";
+import type { HumanGesture, PersonId } from "./people-assets";
+import { mulberry32 } from "./people-crowd";
+import type { Body } from "./people-outside";
+import { FINDS, QUARTER_BENCHES } from "./quarter";
+import { type Round, type Standing, Walker, wrapPi } from "./walker";
+
+type Doing = "tend" | "look" | "sit" | "photo" | "stroll" | "queue" | "lead" | "listen" | "home";
+type Spot = { at: Pt3; doing: Doing; /** Heading once there. */ face?: number; look?: { x: number; y: number; z: number }; seconds?: number };
+export type Resident = {
+  id: string; name: string; role: string; person: PersonId; outfit: number; /** Body height, 1 is average. */ size: number;
+  home: Pt3; /** Place, and hours from–to. */ work?: { spot: Spot; from: number; to: number };
+  /** How much they like company, sights and sitting down, 0–1. */ social: number; curious: number; lazy: number;
+  /** Shown on phones too. */ phone?: boolean; dog?: boolean; party?: number;
+};
+const g = (x: number, z: number, floor = 0): Pt3 => [x, groundHeight(x, z, floor), z];
+/** At their own door, facing the street and whoever comes by. */
+const tend = (x: number, z: number, lx: number, lz: number): Spot => ({ at: g(x, z), doing: "tend", face: Math.atan2(lx - x, lz - z), look: { x: lx, y: 1.4, z: lz }, seconds: 40 });
+
+export const RESIDENTS: Resident[] = [
+  { id: "ines", name: "Ines", role: "Museum guide", person: "elena", outfit: 5, size: 1, home: g(-13, 158), work: { spot: { at: g(-19.5, -26, floorY(0)), doing: "lead" }, from: 7, to: 23 }, social: .2, curious: .2, lazy: .1, phone: true, party: 0 },
+  { id: "tariq", name: "Tariq", role: "Visitor on the tour", person: "victor", outfit: 5, size: 1.03, home: g(12, 112), work: { spot: { at: g(-17, -25, floorY(0)), doing: "listen" }, from: 7, to: 23 }, social: .4, curious: .5, lazy: .3, party: 1 },
+  { id: "june", name: "June", role: "Visitor on the tour", person: "grace", outfit: 0, size: .97, home: g(13, 113), work: { spot: { at: g(-17, -27, floorY(0)), doing: "listen" }, from: 7, to: 23 }, social: .4, curious: .5, lazy: .3, party: 2 },
+  { id: "bala", name: "Bala", role: "Kite maker", person: "victor", outfit: 6, size: .96, home: g(-39.6, 150), work: { spot: tend(-44, 174.8, -44, 168), from: 9, to: 19 }, social: .7, curious: .4, lazy: .4, phone: true },
+  { id: "rukmini", name: "Rukmini", role: "Weaver", person: "maya", outfit: 5, size: .95, home: g(-55, 156), work: { spot: tend(-73.6, 169.4, -73.6, 176), from: 9, to: 18 }, social: .8, curious: .5, lazy: .4, phone: true },
+  { id: "dev", name: "Dev", role: "Musician", person: "leo", outfit: 0, size: 1.04, home: g(-82, 150), work: { spot: tend(-88, 169.3, -88, 176), from: 15, to: 23 }, social: .8, curious: .7, lazy: .5 },
+  { id: "hana", name: "Hana", role: "Photographer", person: "nina", outfit: 0, size: 1, home: g(-79.6, 196), social: .5, curious: 1, lazy: .2, phone: true },
+  { id: "marco", name: "Marco", role: "Gardener", person: "omar", outfit: 5, size: 1.02, home: g(12, 130), work: { spot: tend(-70, 9, POND.x, POND.z), from: 6, to: 14 }, social: .5, curious: .4, lazy: .4 },
+  { id: "lena", name: "Lena", role: "Out with the dog", person: "elena", outfit: 6, size: .98, home: g(-10, 70), social: .5, curious: .8, lazy: .2, dog: true },
+  { id: "otis", name: "Otis", role: "Retired sailor", person: "omar", outfit: 6, size: 1.01, home: g(13, 214), social: .9, curious: .5, lazy: .9 },
+  { id: "amara", name: "Amara", role: "Student", person: "maya", outfit: 6, size: 1.02, home: g(60, 126), work: { spot: tend(-56, 183.4, -58, 182.7), from: 10, to: 15 }, social: .6, curious: .8, lazy: .5 },
+  { id: "felix", name: "Felix", role: "Baker", person: "victor", outfit: 1, size: 1.06, home: g(-47, 156), work: { spot: tend(-49.6, 169.3, -49.6, 176), from: 5, to: 13 }, social: .7, curious: .3, lazy: .6 },
+];
+
+const LOOKS: Spot[] = [
+  ...FINDS.map((f): Spot => ({ at: g(...f.at), doing: "look", seconds: 14 })),
+  ...GUIDED.map((f): Spot => ({ at: [f.view[0], floorY(f.floor), f.view[1]], doing: "look", face: Math.atan2(f.x - f.view[0], f.z - f.view[1]), look: { x: f.x, y: f.y, z: f.z }, seconds: 18 })),
+  ...[[-20, 246], [24, 250], [0, 285]].map(([x, z]): Spot => ({ at: g(x, z), doing: "photo", face: x * .02, look: { x: x * 1.4, y: .5, z: 340 }, seconds: 9 })),
+  ...[[7, 24, 0, 5, -6], [-14, 32, 0, 3, 40], [-30, 172, -42, 5, 172], [-60, 8, -72, .4, -14]].map(([x, z, lx, ly, lz]): Spot => ({ at: g(x, z), doing: "photo", face: Math.atan2(lx - x, lz - z), look: { x: lx, y: ly, z: lz }, seconds: 9 })),
+];
+/** Benches in the old town nobody was given. The posed sitters have numbers 1 and 5. */
+const SEATS: Spot[] = QUARTER_BENCHES.filter((_, i) => i !== 1 && i !== 5).map((b): Spot => ({ at: g(b.x, b.z), doing: "sit", face: b.facing, seconds: 35 }));
+/** The queue at the café kiosk, first place first. */
+export const QUEUE: Spot[] = [0, 1, 2, 3].map((i) => ({ at: g(CAFE_KIOSK.x - CAFE_KIOSK.depth / 2 - 1.1 - i * 1, MAKER_STREET.z), doing: "queue", face: Math.PI / 2, look: { x: CAFE_KIOSK.x, y: 1.6, z: CAFE_KIOSK.z }, seconds: 7 }));
+
+/* ------------------------------------------------------------------ talking */
+
+export type Line = { text: string; until: number };
+/** [who, words, gesture]. 0 starts the conversation. Only things that are true of this island. */
+type Beat = [0 | 1, string, HumanGesture?, "nod"?];
+export const CHATS: Beat[][] = [
+  [[0, "Have you been up to the roof?", "talk"], [1, "Not yet. Is the view good?", "talk"], [0, "You can see the whole island.", "present"], [1, "Then I know where I am going next.", "none", "nod"]],
+  [[0, "The film in the open-air cinema is on.", "talk"], [1, "The one behind the lamp shop?", "talk"], [0, "Yes, through the little gate.", "present"], [1, "Save me a seat!", "wave"]],
+  [[0, "Do you know the clockmaker’s?", "talk"], [1, "Where every clock is on time?", "talk"], [0, "On your time. Go and look.", "present"], [1, "I will.", "none", "nod"]],
+  [[0, "I walked all the way from the pier.", "talk"], [1, "You could have taken the car.", "talk"], [0, "And missed the sea? Never.", "talk"], [1, "Ha! Fair enough.", "none", "nod"]],
+  [[0, "Which room did you like best?", "talk"], [1, "The theatre. I stayed for the whole reel.", "talk"], [0, "The library is lovely too.", "present"], [1, "I missed that one.", "none", "nod"]],
+  [[0, "Good to see you out and about.", "wave"], [1, "You too. Lovely walk today.", "talk"], [0, "Tea later, at the chai shop?", "talk"], [1, "Always.", "none", "nod"]],
+];
+/** Things people say when they notice the visitor. */
+export const hello = (hour: number, met: number) => met > 1 ? "We keep meeting!" : met === 1 ? "Hello again!" : hour < 4 || hour >= 17 ? "Good evening!" : hour < 12 ? "Good morning!" : "Good afternoon!";
+
+/* ------------------------------------------------------------------ one person */
+
+export class Person extends Walker {
+  readonly body: Body & { size: number };
+  readonly brain: Think<Person>; readonly eyes: Vision; readonly mind: MemorySystem;
+  town!: Town;
+  line: Line | null = null;
+  /** Wants, 0–1. They grow with time and go down when met. */
+  tired: number; lonely: number;
+  gesture: HumanGesture = "none"; look: Body["look"] = null; sitting = false; nodUntil = 0;
+  /** Out of sight, at home. */ indoors = false;
+  /** Stepping onto a bench or off it. */ slide: { x0: number; z0: number; x1: number; z1: number; k: number } | null = null;
+  partner: Person | null = null;
+  /** Times they greeted the visitor, whom they talked to last, and what they have seen today. */
+  greeted = 0; lastTalk = ""; readonly seen = new Set<string>();
+  helloAt = -1e9; startledAt = -1e9; reflexUntil = 0; duty = 0; seat: Spot | null = null;
+  constructor(readonly who: Resident, readonly index: number, readonly rng: () => number) {
+    super(who.home[0], who.home[1], who.home[2], rng() * 6.28 - 3.14);
+    this.name = who.name; this.tired = rng() * .5; this.lonely = rng() * .8;
+    this.pace = 1.12 + rng() * .3;
+    this.body = { id: 1000 + index, person: who.person, outfit: who.outfit, size: who.size, x: 0, z: 0, heading: 0, stride: 0, gesture: "none", sit: false, look: null, floor: 0 };
+    this.eyes = new Vision(this); this.eyes.fieldOfView = 2.6; this.eyes.range = 9;
+    this.mind = new MemorySystem(this); this.mind.memorySpan = 600;
+    this.brain = new Think<Person>(this);
+    for (const e of [new Duty(), new Sights(), new Company(), new Rest(), new HomeTime(), new Queueing()]) this.brain.addEvaluator(e);
+  }
+  get free() { return !this.partner && !this.sitting && !this.indoors && !this.settled && this.who.party === undefined && this.reflexUntil < this.town.time; }
+  say(text: string, seconds = 3.4) { this.line = { text, until: this.town.time + seconds }; }
+  facing(x: number, z: number) { this.faceTo = Math.atan2(x - this.position.x, z - this.position.z); }
+  slideTo(x: number, z: number) { this.slide = { x0: this.position.x, z0: this.position.z, x1: x, z1: z, k: 0 }; }
+  /** The seat has its own collision, so this short move goes past the walker. */
+  slideOn(dt: number) {
+    const s = this.slide;
+    if (!s) return;
+    s.k = Math.min(1, s.k + dt / .8);
+    const e = s.k * s.k * (3 - 2 * s.k);
+    this.position.x = s.x0 + (s.x1 - s.x0) * e; this.position.z = s.z0 + (s.z1 - s.z0) * e;
+    if (this.sitting && this.faceTo !== null) this.heading = wrapPi(this.heading + wrapPi(this.faceTo - this.heading) * Math.min(1, dt * 6));
+    if (s.k === 1) { this.slide = null; this.velocity.set(0, 0, 0); if (!this.sitting) this.settled = false; }
+  }
+  /** Copies what the renderer needs. */
+  show() {
+    const b = this.body, p = this.position, t = this.town.time;
+    b.x = p.x; b.z = p.z; b.floor = p.y; b.heading = this.heading; b.stride = this.stride; b.sit = this.sitting;
+    b.gesture = this.gesture;
+    // A nod is the head going down and up with the eyes.
+    b.look = t < this.nodUntil ? { x: p.x + Math.sin(this.heading) * 1.4, y: p.y + 1.6 - .55 * Math.max(0, Math.sin((this.nodUntil - t) * 9)), z: p.z + Math.cos(this.heading) * 1.4 } : this.look;
+  }
+}
+
+/* ------------------------------------------------------------------ goals */
+
+const { STATUS } = Goal;
+class WalkTo extends Goal<Person> {
+  private limit = 0;
+  constructor(owner: Person, readonly to: Pt3, readonly pace?: number) { super(owner); }
+  activate() {
+    const o = this.owner; o.gesture = "none"; o.look = null; o.faceTo = null;
+    if (this.pace) o.pace = this.pace;
+    const near = Math.hypot(o.position.x - this.to[0], o.position.z - this.to[2]) < .3;
+    this.status = near || o.goTo(o.town.nav, this.to) ? STATUS.ACTIVE : STATUS.FAILED;
+    this.limit = o.town.time + 420;
+  }
+  execute() {
+    if (this.status !== STATUS.ACTIVE || !this.owner.arrived) { if (this.owner.town.time > this.limit) this.status = STATUS.FAILED; return; }
+    this.status = Math.hypot(this.owner.position.x - this.to[0], this.owner.position.z - this.to[2]) < 1.7 ? STATUS.COMPLETED : STATUS.FAILED;
+  }
+  terminate() { this.owner.halt(); }
+}
+/** Doing something at a spot for a while. */
+class Stay extends Goal<Person> {
+  private until = 0;
+  constructor(owner: Person, readonly spot: Spot) { super(owner); }
+  activate() {
+    const o = this.owner, s = this.spot;
+    this.status = STATUS.ACTIVE; this.until = o.town.time + (s.seconds ?? 8) * (.7 + o.rng() * .6);
+    o.faceTo = s.face ?? o.heading; o.look = s.look ?? null;
+    if (s.doing === "home") o.indoors = true;
+    if (s.doing === "sit") { o.settled = o.sitting = true; o.seat = s; o.halt(); o.slideTo(s.at[0], s.at[2]); }
+  }
+  execute() {
+    const o = this.owner, t = o.town.time, k = Math.floor((t + o.index * 1.9) / 4.2) % 3;
+    if (t > this.until) { this.status = STATUS.COMPLETED; return; }
+    if (t < o.reflexUntil) return;
+    const { doing, look, face } = this.spot;
+    o.faceTo = face ?? o.faceTo; o.look = look ?? null;
+    if (doing === "tend") o.gesture = k === 0 ? "present" : k === 1 ? "look" : "none";
+    else if (doing === "photo") o.gesture = "phone";
+    else if (doing === "look") o.gesture = k === 0 ? "look" : "none";
+    else o.gesture = "none";
+    if (o.sitting) o.tired = Math.max(0, o.tired - .0006);
+  }
+  terminate() {
+    const o = this.owner;
+    o.gesture = "none"; o.indoors = false; o.look = null;
+    if (o.sitting) {
+      // Up, and one step to the front of the bench.
+      const x = o.position.x + Math.sin(o.heading) * .95, z = o.position.z + Math.cos(o.heading) * .95, at = o.town.nav.nearest([x, o.position.y, z], 1);
+      o.sitting = false; o.seat = null; o.tired = .05;
+      if (at) o.slideTo(at[0], at[2]); else o.settled = false;
+    }
+  }
+}
+class Outing extends CompositeGoal<Person> {
+  constructor(owner: Person, readonly to: Spot, readonly pace?: number) { super(owner); }
+  activate() {
+    const s = this.to, at: Pt3 = s.doing === "sit" ? [s.at[0] + Math.sin(s.face!) * 1.1, s.at[1], s.at[2] + Math.cos(s.face!) * 1.1] : s.at;
+    this.clearSubgoals(); this.status = STATUS.ACTIVE;
+    this.addSubgoal(new WalkTo(this.owner, at, this.pace)).addSubgoal(new Stay(this.owner, s));
+  }
+  execute() { this.activateIfInactive(); this.status = this.executeSubgoals(); }
+  terminate() { this.clearSubgoals(); }
+}
+/** Up to somebody, then taking turns. The other one stops for it (see Wait). */
+class Chat extends CompositeGoal<Person> {
+  private beat = -1; private next = 0; private script: Beat[] = []; private limit = 0; private walking = true;
+  constructor(owner: Person, readonly other: Person) { super(owner); }
+  activate() {
+    const o = this.owner, p = this.other;
+    if (!p.free || p === o) { this.status = STATUS.FAILED; return; }
+    o.partner = p; p.partner = o; p.brain.clearSubgoals(); p.brain.addSubgoal(new Wait(p, o)); p.brain.status = STATUS.ACTIVE;
+    this.script = CHATS[Math.floor(o.rng() * CHATS.length)]; this.limit = o.town.time + 40; this.status = STATUS.ACTIVE;
+    const d = Math.hypot(o.position.x - p.position.x, o.position.z - p.position.z) || 1, to = o.town.nav.nearest([p.position.x + (o.position.x - p.position.x) / d * 1.15, p.position.y, p.position.z + (o.position.z - p.position.z) / d * 1.15]);
+    if (!to) { this.status = STATUS.FAILED; return; }
+    this.addSubgoal(new WalkTo(o, to));
+  }
+  execute() {
+    this.activateIfInactive();
+    if (this.status !== STATUS.ACTIVE) return;
+    const o = this.owner, p = this.other, t = o.town.time, d = Math.hypot(o.position.x - p.position.x, o.position.z - p.position.z);
+    if (this.walking) {
+      const now = this.executeSubgoals();
+      if (now === STATUS.FAILED || t > this.limit) { this.status = STATUS.FAILED; return; }
+      if (d > 1.7 && now === STATUS.ACTIVE) return;
+      if (d > 2.4) { this.status = STATUS.FAILED; return; }
+      this.walking = false; this.clearSubgoals(); o.halt(); this.next = t + .5;
+    }
+    if (d > 3) { this.status = STATUS.FAILED; return; }
+    for (const [a, b] of [[o, p], [p, o]]) { a.facing(b.position.x, b.position.z); if (t >= a.nodUntil) a.look = { x: b.position.x, y: b.position.y + 1.6, z: b.position.z }; }
+    if (t < this.next) return;
+    this.beat++;
+    const now = this.script[this.beat];
+    if (!now) { this.status = STATUS.COMPLETED; return; }
+    const [who, words, gesture, nod] = now, speaker = who ? p : o, listener = who ? o : p, seconds = 1.6 + words.length * .055;
+    speaker.say(words, seconds); speaker.gesture = gesture ?? "talk"; listener.gesture = "none"; listener.line = null;
+    (nod ? speaker : listener).nodUntil = t + (nod ? 1.4 : .7);
+    this.next = t + seconds + .35;
+  }
+  terminate() {
+    this.clearSubgoals();
+    for (const [a, b] of [[this.owner, this.other], [this.other, this.owner]]) if (a.partner === b) { a.partner = null; a.gesture = "none"; a.look = null; a.line = null; a.lonely = this.beat > 0 ? 0 : .5; if (this.beat > 0) a.lastTalk = b.who.id; }
+  }
+}
+class Wait extends Goal<Person> {
+  constructor(owner: Person, readonly on: Person) { super(owner); }
+  activate() { this.status = STATUS.ACTIVE; this.owner.halt(); this.owner.gesture = "none"; }
+  execute() { if (this.owner.partner !== this.on) { this.status = STATUS.COMPLETED; return; } this.owner.facing(this.on.position.x, this.on.position.z); }
+  terminate() { this.owner.gesture = "none"; }
+}
+/** The museum guide goes from work to work and tells about it; the party follows and listens. */
+class Lead extends CompositeGoal<Person> {
+  private until = 0; private told = 0;
+  activate() {
+    const o = this.owner, f = GUIDED[o.duty % GUIDED.length], ax = f.view[0] - f.x, az = f.view[1] - f.z, d = Math.hypot(ax, az) || 1;
+    this.status = STATUS.ACTIVE; this.clearSubgoals();
+    // Beside the frame, so the party sees it.
+    const side = f.w / 2 + .5, at = o.town.nav.nearest([f.x + ax / d * 1.3 - az / d * side, floorY(f.floor), f.z + az / d * 1.3 + ax / d * side], 1.6);
+    if (!at) { this.status = STATUS.FAILED; return; }
+    o.town.party = { x: f.x, z: f.z, ax: ax / d, az: az / d, y: floorY(f.floor), h: f.y };
+    this.addSubgoal(new WalkTo(o, at, 1.05)); this.until = 0; this.told = 0;
+  }
+  execute() {
+    this.activateIfInactive();
+    if (this.status !== STATUS.ACTIVE) return;
+    const o = this.owner, t = o.town.time, p = o.town.party;
+    if (this.hasSubgoals() && this.executeSubgoals() !== STATUS.COMPLETED) return;
+    if (!p) { this.status = STATUS.FAILED; return; }
+    if (!this.until) { this.clearSubgoals(); this.until = t + 26; }
+    o.facing(p.x + p.ax * 3, p.z + p.az * 3);
+    if (t < o.reflexUntil) return;
+    const topic = exhibitNear(p.x + p.ax * 1.5, p.y, p.z + p.az * 1.5, 3), left = this.until - t, step = left > 21 ? 1 : left > 10 ? 2 : 3;
+    if (topic && step > this.told) { this.told = step; o.say(step === 1 ? `This is ${topic.title}.` : step === 2 ? gist(topic.text) : "Shall we look at the next one?", step === 2 ? 10 : 4); }
+    o.gesture = step === 1 ? "present" : step === 2 ? Math.floor(t / 5) % 2 ? "present" : "talk" : "none";
+    if (left < 0) { o.duty++; this.status = STATUS.COMPLETED; }
+  }
+  terminate() { this.clearSubgoals(); this.owner.gesture = "none"; }
+}
+class Listen extends CompositeGoal<Person> {
+  private key = "";
+  activate() { this.status = STATUS.ACTIVE; }
+  execute() {
+    this.activateIfInactive();
+    const o = this.owner, p = o.town.party;
+    if (!p) { this.status = STATUS.FAILED; return; }
+    const key = `${p.x},${p.z}`, t = o.town.time;
+    if (key !== this.key) {
+      this.key = key; this.clearSubgoals();
+      const s = (o.who.party! - 1.5) * 1.5, at = o.town.nav.nearest([p.x + p.ax * 2.9 - p.az * s, p.y, p.z + p.az * 2.9 + p.ax * s], 2);
+      if (at) this.addSubgoal(new WalkTo(o, at, 1.1 + o.index * .04));
+    }
+    if (this.hasSubgoals()) { if (this.executeSubgoals() === STATUS.ACTIVE) return; this.clearSubgoals(); }
+    o.facing(p.x, p.z);
+    if (t < o.reflexUntil) return;
+    o.look = Math.floor((t + o.index * 3) / 6) % 2 ? { x: p.x, y: p.h, z: p.z } : { x: o.town.guide!.position.x, y: o.town.guide!.position.y + 1.6, z: o.town.guide!.position.z };
+    if (t > o.nodUntil + 9 + o.index) o.nodUntil = t + 1.1;
+    if (!working(o)) this.status = STATUS.COMPLETED;
+  }
+  terminate() { this.clearSubgoals(); }
+}
+
+/* ------------------------------------------------------------------ what to do next */
+
+const working = (o: Person) => { const w = o.who.work, h = o.town.hour; return !!w && h >= w.from && h < w.to; };
+class Duty extends GoalEvaluator<Person> {
+  calculateDesirability(o: Person) { return !working(o) ? 0 : o.who.party !== undefined ? 2 : .75 - Math.min(.55, o.duty * .28) + o.rng() * .15; }
+  setGoal(o: Person) {
+    const { spot } = o.who.work!;
+    o.brain.clearSubgoals();
+    if (spot.doing === "lead") { o.brain.addSubgoal(new Lead(o)); return; }
+    if (spot.doing === "listen") { o.brain.addSubgoal(new Listen(o)); return; }
+    o.duty++; o.brain.addSubgoal(new Outing(o, spot));
+  }
+}
+/** Somewhere worth seeing: what they have not seen yet, and rather near than far. */
+class Sights extends GoalEvaluator<Person> {
+  calculateDesirability(o: Person) { return .25 + o.who.curious * .4 + o.rng() * .15; }
+  setGoal(o: Person) {
+    const near = LOOKS.map((s, i) => ({ s, k: Math.hypot(s.at[0] - o.position.x, s.at[2] - o.position.z) * (.5 + o.rng()) + (o.seen.has(String(i)) ? 400 : 0), i })).filter(({ s }) => !o.town.taken(s, o)).sort((a, b) => a.k - b.k)[0];
+    o.brain.clearSubgoals(); o.duty = Math.max(0, o.duty - 1);
+    if (!near) { o.brain.addSubgoal(new Stay(o, { at: o.at, doing: "stroll", seconds: 4 })); return; }
+    o.seen.add(String(near.i)); if (o.seen.size > LOOKS.length * .7) o.seen.clear();
+    const jitter = near.s.doing === "photo" ? o.town.nav.nearest([near.s.at[0] + (o.rng() - .5) * 2, near.s.at[1], near.s.at[2] + (o.rng() - .5) * 2]) : null;
+    o.brain.addSubgoal(new Outing(o, jitter ? { ...near.s, at: jitter } : near.s, 1.12 + o.rng() * .3));
+  }
+}
+class Company extends GoalEvaluator<Person> {
+  calculateDesirability(o: Person) { return o.town.companion(o) ? o.lonely * o.who.social * 1.1 : 0; }
+  setGoal(o: Person) { const p = o.town.companion(o); o.brain.clearSubgoals(); if (p) o.brain.addSubgoal(new Chat(o, p)); }
+}
+class Rest extends GoalEvaluator<Person> {
+  calculateDesirability(o: Person) { return o.town.bench(o) ? o.tired * (.6 + o.who.lazy * .5) : 0; }
+  setGoal(o: Person) { const s = o.town.bench(o); o.brain.clearSubgoals(); if (s) { o.seat = s; o.brain.addSubgoal(new Outing(o, s)); } }
+}
+class HomeTime extends GoalEvaluator<Person> {
+  // Some stay up: the streets are never quite empty.
+  calculateDesirability(o: Person) { const h = o.town.hour; return !working(o) && (h >= 23 || h < 5) && o.index % 3 === 1 ? .9 : 0; }
+  setGoal(o: Person) { o.brain.clearSubgoals(); o.brain.addSubgoal(new Outing(o, { at: o.who.home, doing: "home", seconds: 300 })); }
+}
+class Queueing extends GoalEvaluator<Person> {
+  calculateDesirability(o: Person) { return o.town.hour > 7 && o.town.hour < 21 && o.position.x > 0 && o.town.line.length < QUEUE.length && !o.town.line.includes(o) && o.town.time - o.town.servedAt.get(o)! > 600 ? .3 + o.rng() * .5 : 0; }
+  setGoal(o: Person) { o.brain.clearSubgoals(); o.town.line.push(o); o.brain.addSubgoal(new InLine(o)); }
+}
+/** Waiting at the café kiosk: move up as people are served. */
+class InLine extends CompositeGoal<Person> {
+  private place = -1; private front = 0;
+  activate() { this.status = STATUS.ACTIVE; }
+  execute() {
+    this.activateIfInactive();
+    const o = this.owner, i = o.town.line.indexOf(o), t = o.town.time;
+    if (i < 0) { this.status = STATUS.COMPLETED; return; }
+    if (i !== this.place) { this.place = i; this.front = 0; this.clearSubgoals(); this.addSubgoal(new WalkTo(o, QUEUE[i].at)); }
+    if (this.hasSubgoals()) { const s = this.executeSubgoals(); if (s === STATUS.ACTIVE) return; this.clearSubgoals(); if (s === STATUS.FAILED) { this.status = STATUS.FAILED; return; } }
+    o.faceTo = QUEUE[0].face!; o.look = QUEUE[0].look!;
+    if (i === 0) { this.front ||= t; o.gesture = t - this.front > 2 && t - this.front < 6 ? "talk" : "none"; if (t - this.front > 8) { o.say("Thank you!", 2.4); this.status = STATUS.COMPLETED; } }
+  }
+  terminate() { const l = this.owner.town.line, i = l.indexOf(this.owner); if (i >= 0) l.splice(i, 1); this.owner.town.servedAt.set(this.owner, this.owner.town.time); this.clearSubgoals(); this.owner.gesture = "none"; }
+}
+
+/* ------------------------------------------------------------------ the town */
+
+export type Visitor = { x: number; y: number; z: number; /** Flying, or in the car: nobody to say hello to. */ away?: boolean };
+export type Car = { x: number; z: number; radius: number; speed: number };
+/** People this far from the visitor think and move in larger steps (m). */
+const FAR = 60;
+
+export class Town {
+  readonly manager = new EntityManager(); readonly people: Person[]; readonly player = new GameEntity();
+  time = 0; hour = 12;
+  party: { x: number; z: number; ax: number; az: number; y: number; h: number } | null = null;
+  readonly line: Person[] = []; readonly servedAt = new Map<Person, number>();
+  /** Everyone else on the island, and the seats they use. */
+  others: readonly Standing[] = [];
+  dog: { x: number; y: number; z: number; heading: number; stride: number } | null = null;
+  private readonly rest: number[];
+  constructor(readonly nav: Nav, residents: readonly Resident[], seed = 7) {
+    this.manager.spatialIndex = new CellSpacePartitioning(620, 60, 680, 31, 6, 34);
+    this.people = residents.map((r, i) => new Person(r, i, mulberry32(seed * 977 + i * 131)));
+    this.rest = residents.map(() => 0);
+    this.player.updateNeighborhood = false;
+    for (const p of this.people) {
+      p.town = this; this.servedAt.set(p, -1e9);
+      const at = nav.nearest(p.who.home, 3); if (at) p.place(...at);
+      this.manager.add(p);
+    }
+    const walker = this.people.find((p) => p.who.dog);
+    if (walker) this.dog = { x: walker.position.x + .6, y: walker.position.y, z: walker.position.z, heading: 0, stride: 0 };
+  }
+  get guide() { return this.people.find((p) => p.who.party === 0); }
+  taken(s: Spot, by: Person) { return this.people.some((p) => p !== by && (Math.hypot(p.position.x - s.at[0], p.position.z - s.at[2]) < 1.6 && Math.abs(p.position.y - s.at[1]) < 2 || p.seat === s)) || this.others.some((o) => Math.hypot(o.x - s.at[0], o.z - s.at[2]) < 1 && Math.abs((o.floor ?? 0) - s.at[1]) < 2); }
+  bench(o: Person) { return SEATS.filter((s) => !this.taken(s, o)).sort((a, b) => Math.hypot(a.at[0] - o.position.x, a.at[2] - o.position.z) - Math.hypot(b.at[0] - o.position.x, b.at[2] - o.position.z))[0]; }
+  /** Somebody free to talk to, whom they did not just talk to. */
+  companion(o: Person) { return this.people.filter((p) => p !== o && p.free && p.who.id !== o.lastTalk && p.who.person !== o.who.person && Math.abs(p.position.y - o.position.y) < 1.5).map((p) => ({ p, d: Math.hypot(p.position.x - o.position.x, p.position.z - o.position.z) })).filter(({ d }) => d < 30).sort((a, b) => a.d - b.d)[0]?.p ?? null; }
+  /** Somewhere sensible in the middle of the day, so nobody starts at their front door. */
+  settle(hour: number) {
+    this.hour = hour;
+    for (const p of this.people) {
+      const spot = working(p) ? p.who.work!.spot : LOOKS[(p.index * 5 + 2) % LOOKS.length], at = this.nav.nearest(spot.at, 2);
+      if (at && !this.taken({ ...spot, at }, p)) { p.place(...at); if (spot.face !== undefined) p.heading = spot.face; }
+      p.show();
+    }
+    if (this.dog) { const w = this.people.find((p) => p.who.dog)!; this.dog.x = w.position.x + .6; this.dog.z = w.position.z; }
+  }
+  step(rawDt: number, hour: number, visitor: Visitor | null, cars: readonly Car[] = []) {
+    const dt = Math.min(rawDt, .1);
+    this.time += dt; this.hour = hour;
+    if (visitor) this.player.position.set(visitor.x, visitor.y, visitor.z);
+    const rounds: Round[] = cars.map((c) => ({ x: c.x, z: c.z, radius: c.radius, reach: c.radius + (c.speed > 1.5 ? 5 : 1.6) }));
+    if (visitor && !visitor.away) rounds.push({ x: visitor.x, z: visitor.z, radius: .4, reach: 2.2 });
+    for (const p of this.people) {
+      const d = visitor ? Math.hypot(visitor.x - p.position.x, visitor.z - p.position.z) : 0, i = p.index;
+      p.tired = Math.min(1, p.tired + dt / (p.sitting ? -60 : 420)); p.lonely = Math.min(1, p.lonely + dt / 90);
+      if (p.line && p.line.until < this.time) p.line = null;
+      p.others = this.others; p.rounds = p.position.y < 2.5 || !cars.length ? rounds : rounds.slice(cars.length);
+      // Minds tick a few times a second, one after another; far away once a second.
+      this.rest[i] -= dt;
+      if (this.rest[i] <= 0) {
+        this.rest[i] = d > FAR ? 1 : .2 + i * .007;
+        if (visitor) this.notice(p, visitor, cars, d);
+        if (!p.slide && (p.reflexUntil < this.time || p.settled || p.partner)) p.brain.execute();
+      }
+      p.active = !p.settled && !p.indoors;
+      // A reflex holds them where they are for a moment, and the way is kept.
+      p.paused = p.reflexUntil > this.time;
+      p.before();
+    }
+    this.manager.update(dt);
+    for (const p of this.people) {
+      if (p.active) p.after(dt, this.nav); else { p.stride = 0; p.slideOn(dt); }
+      p.show();
+    }
+    this.walkDog(dt);
+  }
+  /** The visitor tapped them. */
+  greet(p: Person) {
+    if (p.partner || p.indoors) return;
+    p.reflexUntil = this.time + 2.6; p.helloAt = this.time; p.say(hello(this.hour, p.greeted++), 2.6);
+    if (!p.sitting) { p.gesture = "wave"; p.facing(this.player.position.x, this.player.position.z); }
+  }
+  /** What they see: the visitor (hello), and cars coming close (step back). */
+  private notice(p: Person, v: Visitor, cars: readonly Car[], d: number) {
+    const t = this.time;
+    const car = cars.find((c) => c.speed > 2.5 && Math.hypot(c.x - p.position.x, c.z - p.position.z) < c.radius + 5.5);
+    if (car && p.position.y < 2.5 && !p.sitting) {
+      p.reflexUntil = t + 1.2; p.gesture = "none"; p.facing(car.x, car.z); p.look = { x: car.x, y: 1, z: car.z };
+      if (t - p.startledAt > 45) { p.startledAt = t; p.say(p.index % 2 ? "Whoa, careful!" : "Mind the people!", 2.6); }
+      return;
+    }
+    if (v.away || d > 9 || p.indoors || Math.abs(v.y - p.position.y) > 1.6) return;
+    // In front of them or right beside them, and not through a wall.
+    if (!p.eyes.visible(this.player.position) && d > 1.8 || !this.nav.clear(p.at, [v.x, v.y, v.z])) return;
+    if (!p.mind.hasRecord(this.player)) p.mind.createRecord(this.player);
+    const record = p.mind.getRecord(this.player);
+    if (!record.visible) { record.visible = true; record.timeBecameVisible = t; }
+    record.timeLastSensed = t; record.lastSensedPosition.copy(this.player.position);
+    if (p.partner || p.who.party !== undefined && d > 2.6) return;
+    if (d < 5.5 && t - p.helloAt > 75) {
+      p.helloAt = t; p.say(hello(this.hour, p.greeted++), 2.8); p.reflexUntil = t + 2.8; if (!p.sitting) p.gesture = "wave";
+    }
+    if (d < 5.5 && t < p.helloAt + 5 || d < 2.2) { p.look = { x: v.x, y: v.y + 1.6, z: v.z }; if (!p.sitting && p.stride < .2) p.facing(v.x, v.z); }
+  }
+  /** On the lead at the owner's left, trotting to keep up. */
+  private walkDog(dt: number) {
+    const d = this.dog, o = this.people.find((p) => p.who.dog);
+    if (!d || !o) return;
+    const s = Math.sin(o.heading), c = Math.cos(o.heading), tx = o.position.x + c * .62 + s * .35, tz = o.position.z - s * .62 + c * .35, dx = tx - d.x, dz = tz - d.z, off = Math.hypot(dx, dz);
+    if (off > 8) { d.x = tx; d.z = tz; }
+    const v = off < .12 && o.stride < .1 ? 0 : Math.min(2.6, off * 3.2), k = off > 1e-4 ? Math.min(1, v * dt / off) : 0;
+    d.x += dx * k; d.z += dz * k; d.y = groundHeight(d.x, d.z, o.position.y);
+    const moved = Math.hypot(dx, dz) * k / Math.max(dt, 1e-4);
+    d.stride += (moved - d.stride) * Math.min(1, dt * 8);
+    const to = moved > .1 ? Math.atan2(dx, dz) : o.heading;
+    d.heading = wrapPi(d.heading + wrapPi(to - d.heading) * Math.min(1, dt * 6));
+  }
+}
