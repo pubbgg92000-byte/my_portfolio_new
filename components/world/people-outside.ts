@@ -4,6 +4,7 @@ import { BANYAN, laneAt, QUARTER, QUARTER_BENCHES, QUARTER_SEATS } from "./quart
 import { CAFE_TABLES, FESTIVE_TREE, groundHeight, MARKET_HUTS, PIER, PLAZA, POND, RING, resolvePosition } from "./layout";
 import { HILLTOP } from "./hills";
 import type { HumanGesture, Look, PersonId } from "./people-assets";
+import { glanceUp } from "./people-cars";
 import type { Agent, Hazard, PlayerInfo, Pt, Site } from "./people-crowd";
 
 /** What the renderer needs to know about anybody. */
@@ -123,12 +124,18 @@ export const MARKET_SELLERS: PosedSite = {
 
 export const posedBody = (p: Posed, id: number): Body => ({ id, person: p.person, outfit: p.outfit, x: p.x, z: p.z, heading: p.facing, stride: 0, gesture: "none", sit: !!p.sit, look: null, floor: groundHeight(p.x, p.z, 0) + (p.up ?? 0), holding: p.prop === "book" });
 /** People at a table or side by side take turns to talk, and everybody looks up at a visitor who comes close. */
-export function stepPosed(site: PosedSite, bodies: Body[], time: number, player: PlayerInfo) {
+export function stepPosed(site: PosedSite, bodies: Body[], time: number, visitor: PlayerInfo) {
+  // Flying is not standing there: nobody looks up from a chat for a camera at 3 m, but now and then at one low overhead.
+  const player = visitor && visitor.height === undefined ? visitor : null;
   site.people.forEach((p, i) => {
     const b = bodies[i], near = player && Math.hypot(player.x - p.x, player.z - p.z) < 3.2;
     const act = p.act, beat = act ? (time + i * 3.7) % (act.on + act.off) : Infinity;
     b.gesture = act && beat < act.on ? act.gesture : "none";
     b.look = near ? { x: player.x, y: player.y ?? 1.7, z: player.z } : p.look ? { x: p.look[0], y: p.look[1], z: p.look[2] } : null;
+    if (visitor && visitor.height !== undefined) {
+      const up = glanceUp(i + site.id.length * 3, time, Math.hypot(visitor.x - p.x, visitor.z - p.z), visitor.height);
+      if (up) { b.look = { x: visitor.x, y: visitor.y ?? 1.7, z: visitor.z }; if (up === 2 && !p.sit && !p.phone) b.gesture = "wave"; }
+    }
   });
 }
 
@@ -193,8 +200,10 @@ export function createWalk(outing: Outing, start = 0): Walk {
   return w;
 }
 /** They keep to their path, and stop for anybody or any car in front of them. */
-export function stepWalk(w: Walk, dt: number, player: PlayerInfo, cars: Hazard[] = [], others: readonly { x: number; z: number }[] = []) {
+export function stepWalk(w: Walk, dt: number, visitor: PlayerInfo, cars: Hazard[] = [], others: readonly { x: number; z: number }[] = []) {
   let want = w.outing.speed;
+  // Nobody stops for a visitor who flies over.
+  const player = visitor && visitor.height === undefined ? visitor : null;
   const blocks = [...(player ? [{ x: player.x, z: player.z, radius: .5 }] : []), ...cars, ...others.map((o) => ({ x: o.x, z: o.z, radius: .3 }))];
   const walkers = [...w.bodies, ...(w.dog ? [w.dog] : [])];
   for (const b of walkers) for (const o of blocks) {
@@ -213,6 +222,10 @@ export function stepWalk(w: Walk, dt: number, player: PlayerInfo, cars: Hazard[]
     const near = player && Math.hypot(player.x - b.x, player.z - b.z) < 5;
     b.look = near ? { x: player.x, y: player.y ?? 1.7, z: player.z } : null;
     b.gesture = near && w.wait > .5 && w.wait < 3.3 && b.id === 0 ? "wave" : "none";
+    if (visitor && visitor.height !== undefined) {
+      const up = glanceUp(b.id * 3 + w.outing.id.length, w.s / Math.max(w.outing.speed, .1), Math.hypot(visitor.x - b.x, visitor.z - b.z), visitor.height);
+      if (up) b.look = { x: visitor.x, y: visitor.y ?? 1.7, z: visitor.z };
+    }
   }
 }
 /** For the tests: whether a person fits here without touching anything. */

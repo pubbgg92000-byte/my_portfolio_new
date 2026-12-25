@@ -3,10 +3,11 @@
 import { type GameEntity, SteeringBehavior, Vehicle, type Vector3 } from "yuka";
 import { groundHeight, resolvePosition } from "./layout";
 import type { Nav, Pt3 } from "./nav";
+import { detourAround } from "./people-cars";
 
 export type Standing = { x: number; z: number; floor?: number; /** Left out of the picture just now. */ gone?: boolean };
 /** Circles to stay clear of: `reach` is where people begin to give way. */
-export type Round = { x: number; z: number; radius: number; reach: number };
+export type Round = { x: number; z: number; radius: number; reach: number; /** Seconds a car has stood still, when it is one. */ still?: number };
 export const wrapPi = (a: number) => ((a + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
 /** How close two people come (m, centre to centre). */
 export const ELBOWS = .6;
@@ -79,6 +80,8 @@ export class Walker extends Vehicle {
   }
   get at(): Pt3 { return [this.position.x, this.position.y, this.position.z]; }
   get arrived() { return !this.route.length; }
+  /** Where they are going, whatever corner they are at. */
+  get target() { return this.goal; }
   goTo(nav: Nav, to: Pt3) {
     const path = nav.route(this.at, to);
     if (!path) return false;
@@ -103,7 +106,9 @@ export class Walker extends Vehicle {
       }
       // Out of the way of whoever walks into them, and never under a car.
       for (const o of this.rounds) {
-        const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), room = o.radius + this.girth + .25;
+        const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz), room = o.radius + this.girth + .25, inside = o.radius + this.girth;
+        // Never inside it, whatever the speed: put out at once.
+        if (d < inside) { const k = d > 1e-4 ? inside / d : 0; x = o.x + (d > 1e-4 ? dx * k : inside); z = o.z + dz * k; continue; }
         if (d < room && d > 1e-4) { x += dx / d * Math.min(room - d, 1.6 * dt); z += dz / d * Math.min(room - d, 1.6 * dt); }
       }
       [x, z] = resolvePosition(x, z, this.girth, f.y);
@@ -131,6 +136,11 @@ export class Walker extends Vehicle {
     // Held up by people or a corner: look for the way again, and give up in the end.
     if (!this.paused) this.stuckFor += dt;
     if (Math.hypot(x - this.mark.x, z - this.mark.z) > .5) { this.stuckFor = 0; this.mark = { x, z }; }
-    else if (this.stuckFor > 2.5) { this.stuckFor = 0; if (!nav || !this.goal || !this.goTo(nav, this.goal)) this.halt(); else if (Math.hypot(this.goal[0] - x, this.goal[2] - z) < 1.6) this.halt(); }
+    else if (this.stuckFor > 2.5) {
+      this.stuckFor = 0;
+      // A car that has stopped in the way: round it, not the same way again.
+      const round = nav && this.goal ? detourAround(this, nav) : null;
+      if (round) { this.route = round; return; }
+      if (!nav || !this.goal || !this.goTo(nav, this.goal)) this.halt(); else if (Math.hypot(this.goal[0] - x, this.goal[2] - z) < 1.6) this.halt(); }
   }
 }

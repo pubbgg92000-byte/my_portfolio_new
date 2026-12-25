@@ -2,7 +2,8 @@ import { expect, test } from "@playwright/test";
 import { CIRCLE_OBSTACLES, groundHeight, PAVEMENT_HEIGHT, SEA_LEVEL } from "../components/world/layout";
 import "../components/world/car-route";
 import { createCrowd, onRoad, stepCrowd, walkable } from "../components/world/people-crowd";
-import { CAROLERS, clearOf, createWalk, OUTINGS, OUTSIDE_SITES, POSED_SITES, stepWalk } from "../components/world/people-outside";
+import { CAROLERS, clearOf, createWalk, LOUNGERS, OUTINGS, OUTSIDE_SITES, POSED_SITES, stepWalk } from "../components/world/people-outside";
+import { PARKED } from "../components/world/traffic-drive-physics";
 import { treeSpots } from "../components/world/tree-spots";
 
 // The trees people can bump into, as the forest adds them.
@@ -78,4 +79,19 @@ test("feet meet the raised pavement along the ring road, and its gaps", () => {
   expect(groundHeight(36, 104.6)).toBe(PAVEMENT_HEIGHT);
   expect(groundHeight(36, 112)).toBe(0);
   expect(groundHeight(0, 119.3)).toBe(0);
+});
+
+test("nobody walks through a parked car, and a visitor in flight stops nobody", () => {
+  // The visitor's car in its bay beside the avenue, as three circles.
+  for (const outing of OUTINGS) for (const [x, z] of outing.path) for (const o of [1.35, 0, -1.35]) expect(Math.hypot(x - PARKED.x, z - (PARKED.z + o)), `${outing.id} passes the parked car`).toBeGreaterThan(1.3);
+  const walk = createWalk(OUTINGS[0]);
+  for (let i = 0; i < 90; i++) stepWalk(walk, 1 / 30, null);
+  const b = walk.bodies[0], above = { x: b.x + Math.sin(b.heading) * 3, z: b.z + Math.cos(b.heading) * 3, y: 12, height: 9 };
+  for (let i = 0; i < 300; i++) stepWalk(walk, 1 / 30, above);
+  expect(walk.speed).toBeGreaterThan(2);
+});
+
+test("every seat and lounger has room, and the people on them sit on clear ground", () => {
+  for (const l of LOUNGERS) expect(groundHeight(l.x, l.z, 0), `lounger at ${l.x.toFixed(0)}`).toBeGreaterThan(SEA_LEVEL);
+  for (const site of POSED_SITES) for (const p of site.people) expect(groundHeight(p.x, p.z, 0), `${site.id} ${p.person}`).toBeGreaterThan(SEA_LEVEL);
 });

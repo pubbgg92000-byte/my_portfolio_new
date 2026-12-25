@@ -9,6 +9,8 @@ export type Visits = {
 const KEY = "world-visits", SESSION = "world-visit-open", FRESH: Visits = { count: 0, places: [], exhibits: [], guide: true, speaker: false };
 const strings = (v: unknown) => Array.isArray(v) ? v.filter((s): s is string => typeof s === "string").slice(0, 6) : [];
 let state = FRESH, loaded = false, before: Visits | null = null;
+/** False once this browser has refused to keep the number: then it is good for this visit only. */
+let stored = true;
 const listeners = new Set<() => void>();
 
 function read(): Visits {
@@ -17,12 +19,12 @@ function read(): Visits {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<Visits> | null;
     if (s) state = { count: Number.isInteger(s.count) && s.count! >= 0 ? s.count! : 0, places: strings(s.places), exhibits: strings(s.exhibits), guide: s.guide !== false, speaker: s.speaker === true };
-  } catch { /* storage may be blocked */ }
+  } catch { stored = false; /* storage may be blocked */ }
   return state;
 }
 function write(next: Visits) {
   state = next;
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch { /* storage may be blocked */ }
+  try { localStorage.setItem(KEY, JSON.stringify(next)); stored = true; } catch { stored = false; /* storage may be blocked */ }
   listeners.forEach((l) => l());
 }
 const first = (id: string, list: string[]) => list[0] === id ? list : [id, ...list.filter((v) => v !== id)].slice(0, 6);
@@ -38,6 +40,10 @@ export const visits = {
     try { known = sessionStorage.getItem(SESSION) === "1"; sessionStorage.setItem(SESSION, "1"); } catch { /* storage may be blocked */ }
     if (!known || !now.count) write({ ...now, count: now.count + 1 });
   },
+  /** Whether the total is kept between visits. False when storage is blocked: the number then counts this visit only. */
+  persisted: () => (read(), stored),
+  /** For tests: forgets what is in memory, as a fresh page load would. Storage itself is left alone. */
+  reset() { state = FRESH; loaded = false; before = null; stored = true; },
   /** How things stood when this visit began. */
   before: () => before ?? read(),
   saw(id: string) {

@@ -21,6 +21,9 @@
  *   sim.signal(sim.time)                    // "green" | "amber" | "red" for the ring road
  */
 
+import { BAYS, HOME, planRoute, ROADS, type Stop } from "./car-route";
+import { CAR_HORN_EVENT, carEvent } from "./car-events";
+
 export type Lane = {
   length: number;
   n: number;
@@ -357,5 +360,479 @@ export class TrafficSim {
     }
     // Cars never overtake each other, so the cyclic order is stable; external cars can.
     if (this.cars.some((c) => c.external)) this.reorder();
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Ambient road traffic: cars with a destination.
+//
+// Every car in the pool arrives at a portal (the turning circle at the far end of the avenue), drives along the roads of
+// car-route.ts to a free marked bay, parks for a while, then drives to another bay or back out through the portal. Its
+// route is a polyline (`planRoute`) and its speed follows the same intelligent-driver rule as `TrafficSim`. Only the ring
+// road and the avenue south of it are used: nothing ever drives on the plaza, the fountain drive or the mansion forecourt.
+// Cars stop for the car ahead, for a red light at a stop line, for anybody on a marked crossing, and for people on the road.
+// Where roads meet, one car at a time uses the junction. Still deterministic: no Math.random, no DOM.
+// ---------------------------------------------------------------------------------------------
+
+/** Every car is drawn as a chain of circles this wide when looking for something in the way. */
+const RADIUS = 0.95;
+const NEVER = 1e5;
+
+/** A marked crossing: the stop line is at (x, z); cars that drive along (dx, dz) halt before it, and the crossing runs `depth` metres beyond. */
+export type Crossing = { x: number; z: number; dx: number; dz: number; half: number; depth: number };
+/** The zebra on the avenue, north of the ring road, as drawn by env-roads (ZEBRA). Ambient cars never reach it, but the plan covers it. */
+export const ZEBRA_CROSSINGS: Crossing[] = [
+  { x: 0, z: 99.3, dx: 0, dz: 1, half: 5, depth: 5.1 },
+  { x: 0, z: 104.4, dx: 0, dz: -1, half: 5, depth: 5.1 },
+];
+/** Where ambient cars must never be: the plaza and fountain drive, the avenue to the mansion, and the forecourt in front of the steps. */
+export const keepOut = (x: number, z: number) => Math.hypot(x, z - 30) < 33 || (Math.abs(x) < 11 && z > -12 && z < 104) || (Math.abs(x) < 20 && z > -12 && z < 12);
+/** The junction of the avenue and the ring road, where cars take turns. */
+export const inJunction = (x: number, z: number) => Math.abs(x) < 13.6 && z > 104 && z < 131;
+
+type Pt = { x: number; z: number };
+export type Person = { x: number; z: number; floor?: number };
+type Path = {
+  n: number; x: number[]; z: number[]; cum: number[]; hd: number[]; cv: number[]; limit: number[]; len: number;
+  /** Where the stop lines of crossings lie along the route, in metres: the crossing's index and the distance. */
+  lines: { c: number; s: number }[];
+  /** The stretches inside the junction. */
+  spans: { enter: number; exit: number }[];
+  portal: boolean;
+};
+export type AmbientSpec = { tag: number; length: number; width: number; wheelbase: number; wheelRadius: number; accel: number; headway: number; v0: number };
+export type AmbientOptions = {
+  cars: AmbientSpec[];
+  seed?: number;
+  crossings?: Crossing[];
+  signal?: SignalPlan;
+  /** How many cars stand in bays when the world opens (the rest arrive one by one). */
+  parked?: number;
+};
+type Phase = "away" | "drive" | "parked";
+type Agent = {
+  car: Car; index: number; phase: Phase; timer: number;
+  path: Path | null; s: number; at: number;
+  bay: number; leaving: number; visits: number;
+  holds: boolean; span: number; go: Set<number>;
+  // What the car sees, refreshed a few times a second.
+  gap: number; seen: number; gapAt: number; lead: number; margin: number; why: string; cap: number; limitS: number;
+  still: number; honk: number;
+  /** The car it waits behind, and seconds during which it ignores other cars to untangle a mutual block. */
+  blocker: number; ghost: number;
+};
+
+const mulberry = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
+const MAX_HONK = 20;
+const WAIT_TO_HONK = 6;
+
+function buildPath(route: { x: number[]; z: number[]; n: number; limit: number[] }, crossings: readonly Crossing[], portal: boolean): Path {
+  const { n, x, z } = route;
+  const cum = [0];
+  for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(x[i] - x[i - 1], z[i] - z[i - 1]));
+  const hd = x.map((_, i) => { const a = Math.max(0, i - 3), b = Math.min(n - 1, i + 3); return Math.atan2(x[b] - x[a], z[b] - z[a]); });
+  const cv = x.map((_, i) => {
+    const a = Math.max(0, i - 4), b = Math.min(n - 1, i + 4), d = cum[b] - cum[a];
+    return d > 0.1 ? wrapAngle(hd[b] - hd[a]) / d : 0;
+  });
+  const limit = [...route.limit];
+  // A car that leaves does not stop at the end of the road: it carries on at a gentle speed into the turning circle.
+  if (portal) for (let i = 0; i < n; i++) limit[i] = Math.max(limit[i], 5);
+  const lines: Path["lines"] = [];
+  crossings.forEach((c, k) => {
+    for (let i = 0; i < n - 1; i++) {
+      const a = (x[i] - c.x) * c.dx + (z[i] - c.z) * c.dz, b = (x[i + 1] - c.x) * c.dx + (z[i + 1] - c.z) * c.dz;
+      if (a >= 0 || b < 0) continue;
+      const t = -a / (b - a), px = x[i] + (x[i + 1] - x[i]) * t, pz = z[i] + (z[i + 1] - z[i]) * t;
+      const side = Math.abs((px - c.x) * c.dz - (pz - c.z) * c.dx);
+      if (side < c.half && Math.sin(hd[i]) * c.dx + Math.cos(hd[i]) * c.dz > 0.5) lines.push({ c: k, s: cum[i] + (cum[i + 1] - cum[i]) * t });
+    }
+  });
+  lines.sort((p, q) => p.s - q.s);
+  const spans: Path["spans"] = [];
+  for (let i = 0, from = -1; i < n; i++) {
+    const inside = inJunction(x[i], z[i]);
+    if (inside && from < 0) from = i;
+    if ((!inside || i === n - 1) && from >= 0) { spans.push({ enter: cum[from], exit: cum[inside ? i : i - 1] }); from = -1; }
+  }
+  return { n, x, z, cum, hd, cv, limit, len: cum[n - 1], lines, spans, portal };
+}
+
+/** The index of the path point at or before arc length `s`, searching forward from `from`. */
+function indexAt(path: Path, s: number, from: number) {
+  let i = Math.min(Math.max(0, from), path.n - 2);
+  while (i > 0 && path.cum[i] > s) i--;
+  while (i < path.n - 2 && path.cum[i + 1] <= s) i++;
+  return i;
+}
+function pointAt(path: Path, s: number, i: number, out: LanePoint) {
+  const span = path.cum[i + 1] - path.cum[i] || 1;
+  const t = Math.min(1, Math.max(0, (s - path.cum[i]) / span));
+  out.x = path.x[i] + (path.x[i + 1] - path.x[i]) * t;
+  out.z = path.z[i] + (path.z[i + 1] - path.z[i]) * t;
+  out.heading = path.hd[i] + wrapAngle(path.hd[i + 1] - path.hd[i]) * t;
+  out.curvature = path.cv[i] + (path.cv[i + 1] - path.cv[i]) * t;
+  return out;
+}
+
+/** Traffic with somewhere to go. It is a `TrafficSim` to everybody else (the same `cars`, `update`, `signal` and `lag`). */
+export class AmbientTraffic extends TrafficSim {
+  private readonly agents: Agent[] = [];
+  private readonly crossings: Crossing[];
+  private readonly rng: () => number;
+  private readonly signalPlan: SignalPlan;
+  private readonly portalStop: Stop;
+  private readonly portalPose: { x: number; z: number; heading: number };
+  private readonly spots: number[];
+  private clock = 0;
+  private tick = 0;
+  private lock = -1;
+  private lastHorn = -Infinity;
+  private people: readonly Person[] = [];
+  private small: Pt[] = [];
+  private solids: { x: number; z: number; r: number }[] = [];
+  private kept: Pt[] = [];
+  private readonly scratch: LanePoint = { x: 0, z: 0, heading: 0, curvature: 0 };
+  private readonly ring: Float64Array;
+
+  constructor(options: AmbientOptions) {
+    const plan = options.signal ?? { cycle: 40, green: 24, amber: 3 };
+    super([], { signal: plan });
+    this.signalPlan = plan;
+    this.crossings = options.crossings ?? ZEBRA_CROSSINGS;
+    this.rng = mulberry(options.seed ?? 7);
+    // The portal: the turning circle at the far end of the avenue. Cars leave just before its tip and arrive just after it.
+    const avenue = ROADS[2];
+    let tip = 0;
+    for (let i = 0; i < avenue.n; i++) if (avenue.z[i] > avenue.z[tip]) tip = i;
+    this.portalStop = { road: 2, i: tip - 4, side: 0, x: avenue.x[tip - 4], z: avenue.z[tip - 4], heading: avenue.heading[tip - 4] };
+    this.portalPose = { x: avenue.x[tip + 4], z: avenue.z[tip + 4], heading: avenue.heading[tip + 4] };
+    this.spots = BAYS.map((b, k) => (b.road < 3 && b !== HOME ? k : -1)).filter((k) => k >= 0);
+    this.ring = new Float64Array(options.cars.length * 6);
+    options.cars.forEach((spec, index) => {
+      const car: Car = {
+        id: index + 1, lane: 0, s: 0, v: 0, a: 0, v0: spec.v0, length: spec.length, width: spec.width, wheelbase: spec.wheelbase, wheelRadius: spec.wheelRadius,
+        distance: 0, x: NEVER, z: NEVER, heading: 0, curvature: 0, brake: 0, steer: 0, external: false, tag: spec.tag, accel: spec.accel, headway: spec.headway,
+        limitS: Infinity, leaderV: 0,
+      };
+      this.cars.push(car);
+      this.agents.push({
+        car, index, phase: "away", timer: 1 + index * 3.5, path: null, s: 0, at: 0, bay: -1, leaving: -1, visits: 0, holds: false, span: 0, go: new Set(),
+        gap: Infinity, seen: 0, gapAt: 0, lead: 0, margin: 0, why: "", cap: Infinity, limitS: Infinity, still: 0, honk: 0, blocker: -1, ghost: 0,
+      });
+    });
+    // Some cars are already parked when the world opens, so the kerbs are not empty.
+    const parked = Math.min(options.cars.length, options.parked ?? Math.round(options.cars.length * 0.4));
+    for (let i = 0; i < parked; i++) {
+      const a = this.agents[i], k = this.freeBay();
+      if (k < 0) break;
+      this.park(a, k);
+      a.timer = 6 + this.random() * 50;
+    }
+  }
+
+  private random() { return this.rng(); }
+
+  override get lag() { return this.clock; }
+
+  /** Whether the car is away from the island, driving, or standing in a bay. */
+  state(car: Car): Phase { return this.agents[car.id - 1].phase; }
+  /** Why the car is waiting right now: "car", "person", "obstacle", "light", "junction", or "" when it is free. */
+  why(car: Car) { return this.agents[car.id - 1].why; }
+  /** The bay the car stands in (or is driving to), or null. */
+  bayOf(car: Car): Stop | null { const k = this.agents[car.id - 1].bay; return k < 0 ? null : BAYS[k]; }
+  /** How many cars are on the island, driving or parked. */
+  get present() { return this.agents.filter((a) => a.phase !== "away").length; }
+
+  /** People on foot, with the visitor first when on foot. Cars stop for anybody on a crossing and slow beside anybody on the road. */
+  setPeople(people: readonly Person[]) { this.people = people; }
+  /** Bays near these points are kept free (the visitor's own car and where it is heading). */
+  keepFree(points: readonly Pt[]) { this.kept = points as Pt[]; }
+
+  /** Round things in the way: small ones (up to 0.7 m) are people, bigger ones, such as the visitor's car, are solid. */
+  override setObstacles(list: readonly Obstacle[]) {
+    this.small.length = 0;
+    this.solids.length = 0;
+    for (const o of list) {
+      if (o.radius < 0.7) this.small.push(o);
+      else this.solids.push({ x: o.x, z: o.z, r: o.radius });
+    }
+  }
+
+  override update(dt: number) {
+    this.clock += Math.min(Math.max(dt, 0), MAX_FRAME);
+    let guard = 20;
+    while (this.clock >= STEP && guard-- > 0) { this.advance(); this.clock -= STEP; }
+    if (guard <= 0) this.clock = 0;
+  }
+
+  // ---- bays and routes ----
+
+  private taken(k: number) { return this.agents.some((a) => a.bay === k || a.leaving === k); }
+  /** A bay nobody uses, away from the visitor's car, or -1. */
+  private freeBay(): number {
+    const ok = this.spots.filter((k) => {
+      const b = BAYS[k];
+      if (this.taken(k)) return false;
+      if (this.agents.some((a) => [a.bay, a.leaving].some((q) => q >= 0 && Math.hypot(BAYS[q].x - b.x, BAYS[q].z - b.z) < 10))) return false;
+      if (this.solids.some((o) => Math.hypot(o.x - b.x, o.z - b.z) < o.r + 6)) return false;
+      if (this.kept.some((p) => Math.hypot(p.x - b.x, p.z - b.z) < 10)) return false;
+      return Math.hypot(HOME.x - b.x, HOME.z - b.z) > 10;
+    });
+    return ok.length ? ok[Math.floor(this.random() * ok.length)] : -1;
+  }
+  private park(a: Agent, k: number) {
+    const b = BAYS[k], c = a.car;
+    a.bay = k; a.phase = "parked"; a.path = null; a.holds = false; a.why = "";
+    c.x = b.x; c.z = b.z; c.heading = b.heading; c.v = 0; c.a = 0; c.brake = 0; c.curvature = 0; c.steer = 0;
+    a.timer = 20 + this.random() * 50;
+  }
+  /** A route from where the car stands to a bay (or the portal) that keeps off the plaza, or null. */
+  private planFor(a: Agent, goal: number): Path | null {
+    const c = a.car;
+    const route = planRoute({ x: c.x, z: c.z, heading: c.heading }, goal < 0 ? this.portalStop : BAYS[goal]);
+    if (route.n < 12) return null;
+    for (let i = 0; i < route.n; i++) if (keepOut(route.x[i], route.z[i])) return null;
+    return buildPath(route, this.crossings, goal < 0);
+  }
+  private start(a: Agent, path: Path) {
+    a.path = path; a.s = 0; a.at = 0; a.phase = "drive"; a.holds = false; a.span = 0; a.go.clear(); a.still = 0; a.honk = 0; a.why = ""; a.blocker = -1; a.ghost = 0;
+    a.gap = Infinity; a.limitS = Infinity;
+  }
+  private leave(a: Agent) {
+    const c = a.car;
+    c.x = c.z = NEVER; c.v = 0; c.a = 0; c.brake = 0;
+    a.phase = "away"; a.path = null; a.bay = -1; a.leaving = -1; a.holds = false; a.why = ""; a.visits = 0;
+    a.timer = 8 + this.random() * 20;
+    if (this.lock === a.index) this.lock = -1;
+  }
+
+  private signalLeft(t = this.time) {
+    const p = this.signalPlan, c = (((t + (p.offset ?? 0)) % p.cycle) + p.cycle) % p.cycle;
+    return p.green + p.amber - c;
+  }
+
+  /** Whether somebody stands on the crossing or at its edge, about to step on. */
+  private occupied(cr: Crossing) {
+    const test = (p: Pt) => {
+      const rx = p.x - cr.x, rz = p.z - cr.z, along = rx * cr.dx + rz * cr.dz, across = Math.abs(rx * cr.dz - rz * cr.dx);
+      return along > -1.4 && along < cr.depth + 1.4 && across < cr.half + 2.5;
+    };
+    for (const p of this.small) if (test(p)) return true;
+    for (const p of this.people) if ((p.floor ?? 0) < 1 && test(p)) return true;
+    return false;
+  }
+
+  // ---- one fixed step ----
+
+  private advance() {
+    this.time += STEP;
+    if (++this.tick % 3 === 0) this.perceive();
+    for (const a of this.agents) {
+      if (a.phase === "away") {
+        if ((a.timer -= STEP) <= 0) this.arrive(a);
+      } else if (a.phase === "parked") {
+        if ((a.timer -= STEP) <= 0) this.depart(a);
+      } else this.drive(a);
+    }
+  }
+
+  private arrive(a: Agent) {
+    const c = a.car, pose = this.portalPose;
+    a.timer = 2;
+    if (this.agents.some((o) => o.phase !== "away" && Math.hypot(o.car.x - pose.x, o.car.z - pose.z) < 12)) return;
+    const k = this.freeBay();
+    if (k < 0) return;
+    c.x = pose.x; c.z = pose.z; c.heading = pose.heading;
+    const path = this.planFor(a, k);
+    if (!path) { c.x = c.z = NEVER; a.timer = 5; return; }
+    a.bay = k;
+    c.v = 6;
+    this.start(a, path);
+    this.place(a);
+  }
+
+  private depart(a: Agent) {
+    const c = a.car;
+    a.timer = 2;
+    // Wait for a gap in the traffic and for nobody to be walking about close by.
+    if (this.agents.some((o) => o !== a && o.phase === "drive" && Math.hypot(o.car.x - c.x, o.car.z - c.z) < 45)) return;
+    if (this.people.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < 3.5) || this.small.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < 3.5)) return;
+    const again = a.visits < 2 && this.random() < 0.3;
+    let goal = -1, path: Path | null = null;
+    if (again) {
+      const was = a.bay;
+      a.bay = -1;
+      goal = this.freeBay();
+      a.bay = was;
+      if (goal === was) goal = -1;
+      if (goal >= 0) path = this.planFor(a, goal);
+    }
+    if (!path) { goal = -1; path = this.planFor(a, -1); }
+    if (!path) { a.timer = 6; return; }
+    a.leaving = a.bay;
+    a.bay = goal;
+    a.visits++;
+    this.start(a, path);
+  }
+
+  // ---- looking ahead ----
+
+  private perceive() {
+    const list = this.agents;
+    // Everybody's circles, for the others to look at.
+    for (const a of list) {
+      const c = a.car, o = c.length / 2 - RADIUS, sx = Math.sin(c.heading) * o, sz = Math.cos(c.heading) * o, i = a.index * 6;
+      this.ring[i] = c.x + sx; this.ring[i + 1] = c.z + sz; this.ring[i + 2] = c.x; this.ring[i + 3] = c.z; this.ring[i + 4] = c.x - sx; this.ring[i + 5] = c.z - sz;
+    }
+    this.junction();
+    for (const a of list) if (a.phase === "drive") this.look(a);
+  }
+
+  /** The junction takes one car at a time: the nearest car that wants it gets it. */
+  private junction() {
+    const list = this.agents;
+    if (this.lock >= 0) {
+      const h = list[this.lock], span = h.path?.spans[h.span];
+      if (h.phase !== "drive" || !h.holds || !span) { h.holds = false; this.lock = -1; }
+      else if (h.s - h.car.length / 2 > span.exit) { h.holds = false; h.span++; this.lock = -1; }
+    }
+    if (this.lock >= 0) return;
+    let best: Agent | null = null, least = 30;
+    for (const a of list) {
+      if (a.phase !== "drive" || !a.path) continue;
+      const span = a.path.spans[a.span];
+      if (!span) continue;
+      const d = span.enter - (a.s + a.car.length / 2);
+      if (d > -0.5 && d < least) { least = d; best = a; }
+    }
+    if (best) { best.holds = true; this.lock = best.index; }
+  }
+
+  private look(a: Agent) {
+    const c = a.car, p = a.path!, L = c.length, v = c.v;
+    const reach = Math.min(70, 16 + v * 3.2), front = a.s + L / 2;
+    let gap = Infinity, lead = 0, margin = 0, why = "", cap = Infinity;
+    const take = (g: number, speed: number, m: number, w: string) => { if (g < gap) { gap = g; lead = speed; margin = m; why = w; } };
+
+    // Stop lines: red light, amber that can be stopped for, somebody on the crossing.
+    const light = this.signal();
+    p.lines.forEach((line, k) => {
+      const d = line.s - front;
+      if (d < -0.2 || d > reach + 20) return;
+      let hold = this.occupied(this.crossings[line.c]), w = hold ? "person" : "";
+      if (!hold && light !== "green" && !a.go.has(k)) {
+        const need = (v * v) / (2 * Math.max(d, 0.1));
+        if (light === "red") hold = true;
+        else if (need <= 3.5) hold = true;
+        else if (d / Math.max(v, 0.5) <= this.signalLeft() + 0.4 || need > 7) a.go.add(k);
+        else hold = true;
+        if (hold) w = "light";
+      }
+      if (hold) take(Math.max(0, d), 0, 0.3, w);
+    });
+
+    // The junction.
+    const span = p.spans[a.span];
+    if (span && !a.holds) {
+      const d = span.enter - front - 0.6;
+      if (d > -0.5 && d < reach + 20) take(Math.max(0, d), 0, 0.3, "junction");
+    }
+
+    // The road ahead: sample where the front of the car will be, metre by metre.
+    const near: number[] = [];
+    for (const o of this.agents) if (o !== a && o.phase !== "away" && Math.abs(o.car.x - c.x) < reach + 8 && Math.abs(o.car.z - c.z) < reach + 8) near.push(o.index);
+    const walkers: { x: number; z: number; r: number; solid: boolean }[] = [];
+    for (const q of this.small) if (Math.abs(q.x - c.x) < reach + 6 && Math.abs(q.z - c.z) < reach + 6) walkers.push({ x: q.x, z: q.z, r: 0.45, solid: false });
+    for (const q of this.people) if ((q.floor ?? 0) < 1 && Math.abs(q.x - c.x) < reach + 6 && Math.abs(q.z - c.z) < reach + 6) walkers.push({ x: q.x, z: q.z, r: 0.45, solid: false });
+    for (const q of this.solids) if (Math.abs(q.x - c.x) < reach + 8 && Math.abs(q.z - c.z) < reach + 8) walkers.push({ x: q.x, z: q.z, r: q.r, solid: true });
+    const pt = this.scratch, carHit = (2 * RADIUS + 0.2) ** 2;
+    let i = a.at;
+    scan: for (let k = 0; k <= reach && k < gap + 1; k++) {
+      const s = a.s + L / 2 - RADIUS + k;
+      if (s > p.len) break;
+      i = indexAt(p, s, i);
+      pointAt(p, s, i, pt);
+      for (const j of a.ghost > 0 ? [] : near) {
+        const o = this.agents[j].car, base = j * 6;
+        for (let m = 0; m < 6; m += 2) {
+          const dx = this.ring[base + m] - pt.x, dz = this.ring[base + m + 1] - pt.z;
+          if (dx * dx + dz * dz < carHit) {
+            take(Math.max(0, k - 1), Math.max(0, o.v * Math.cos(o.heading - pt.heading)), 1, "car"); a.blocker = j;
+            break scan;
+          }
+        }
+      }
+      for (const w of walkers) {
+        const dx = w.x - pt.x, dz = w.z - pt.z, d2 = dx * dx + dz * dz, hit = RADIUS + w.r + (w.solid ? 0.3 : 0.6);
+        if (d2 < hit * hit) { take(Math.max(0, k - 1), 0, w.solid ? 0.7 : 0.9, w.solid ? "obstacle" : "person"); break scan; }
+        if (!w.solid && k < 16 && d2 < (RADIUS + w.r + 1.4) ** 2) cap = 4.5;
+      }
+    }
+    if (why !== "car") a.blocker = -1;
+    a.gap = gap; a.seen = a.s; a.lead = lead; a.margin = margin; a.why = why; a.cap = cap; a.limitS = a.s + Math.max(0, gap - margin);
+  }
+
+  // ---- driving ----
+
+  private place(a: Agent) {
+    const c = a.car, p = a.path!;
+    a.at = indexAt(p, a.s, a.at);
+    const pt = pointAt(p, a.s, a.at, this.scratch);
+    c.x = pt.x; c.z = pt.z; c.heading = pt.heading; c.curvature = pt.curvature;
+    c.steer = Math.max(-0.49, Math.min(0.49, Math.atan(c.wheelbase * pt.curvature)));
+    c.s = a.s;
+  }
+
+  private drive(a: Agent) {
+    const c = a.car, p = a.path!;
+    // Free speed: what the road and its bends allow, the driver's liking, then the stop at the end of a bay route.
+    let vFree = Math.min(c.v0, p.limit[Math.min(p.n - 1, a.at + 2)], a.cap, a.ghost > 0 ? 3 : Infinity);
+    if (!p.portal) vFree = Math.min(vFree, Math.max(0.35, Math.sqrt(2 * 1.8 * Math.max(0, p.len - a.s))));
+    const free = 1 - Math.pow(c.v / Math.max(0.5, vFree), 4);
+    let acc = c.accel * free;
+    if (a.gap < Infinity) {
+      const gap = Math.max(0.05, a.gap - (a.s - a.seen)), dv = c.v - a.lead;
+      const want = a.margin + 1 + c.v * c.headway + (c.v * dv) / (2 * Math.sqrt(c.accel * COMFORT_BRAKE));
+      acc = c.accel * (free - Math.pow(Math.max(0, want) / gap, 2));
+    }
+    acc = Math.max(-MAX_BRAKE, Math.min(c.accel, acc));
+    const v0 = c.v;
+    let v1 = Math.max(0, v0 + acc * STEP), ds = ((v0 + v1) / 2) * STEP;
+    // Hard limits: never past the thing in the way, never past the end of the road.
+    const room = Math.min(a.limitS - a.s, p.len - a.s);
+    if (ds > room) { ds = Math.max(0, room); v1 = Math.min(v1, ds / STEP); }
+    c.v = v1; c.a = (v1 - v0) / STEP;
+    a.s += ds; c.distance += ds;
+    this.place(a);
+    const held = c.v < 0.3 && a.gap < Infinity;
+    const target = held ? 0.6 : c.a < -0.6 ? Math.min(1, 0.45 - c.a / 4) : 0;
+    c.brake += (target - c.brake) * Math.min(1, STEP * 12);
+
+    if (a.leaving >= 0 && a.s > 10) a.leaving = -1;
+    // Waiting behind something for long: say so, but not everywhere at once.
+    if (c.v < 0.2 && (a.why === "car" || a.why === "person" || a.why === "obstacle") && a.gap < 14) a.honk += STEP; else a.honk = 0;
+    if (a.honk > WAIT_TO_HONK && this.time - this.lastHorn > MAX_HONK) {
+      this.lastHorn = this.time;
+      a.honk = 0;
+      carEvent(CAR_HORN_EVENT, { x: c.x, z: c.z, own: false });
+    }
+    // Two cars that each wait for the other (one pulling out as one comes by): the later one eases through.
+    if (a.ghost > 0) a.ghost -= STEP;
+    else if (a.honk > 0 || (c.v < 0.1 && a.why === "car")) {
+      const other = a.blocker >= 0 ? this.agents[a.blocker] : null;
+      if (other && a.still > 6 && other.still > 6 && other.blocker === a.index && a.index > other.index) a.ghost = 4;
+    }
+    // A last resort for a jam nobody planned for: the car goes home and another arrives later.
+    a.still = c.v < 0.1 ? a.still + STEP : 0;
+    if (a.still > 90) { this.leave(a); return; }
+    if (p.portal) { if (a.s >= p.len - 0.6) this.leave(a); return; }
+    if (p.len - a.s < 0.25 && c.v < 0.5) { a.s = p.len; this.place(a); this.park(a, a.bay); a.timer = 20 + this.random() * 50; }
   }
 }
