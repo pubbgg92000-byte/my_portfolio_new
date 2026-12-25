@@ -8,18 +8,21 @@ import { treeColliders } from "../components/world/tree-spots";
 test.skip(({ isMobile }) => !!isMobile, "logic only");
 
 test("the coast road goes round the island without a step and nothing stands on it", () => {
-  const line = coastLine(.5), trees = treeColliders(false);
+  // Failures are collected and asserted once: an expect() for every tree at every point takes minutes.
+  const line = coastLine(.5), trees = treeColliders(false), bad: string[] = [];
   line.forEach(([x, z], i) => {
-    const [nx, nz] = line[(i + 1) % line.length], name = `${Math.round(x)},${Math.round(z)}`;
-    expect(Math.hypot(nx - x, nz - z), `${name} joins the next point`).toBeLessThan(3.4);
-    expect(Math.abs(coastDistance(x, z))).toBeLessThan(.01);
+    const [nx, nz] = line[(i + 1) % line.length], r = Math.hypot(x, z), check = (ok: boolean, what: string) => { if (!ok) bad.push(`${Math.round(x)},${Math.round(z)} ${what}`); };
+    check(Math.hypot(nx - x, nz - z) < 3.4, "joins the next point");
+    check(Math.abs(coastDistance(x, z)) < .01, "lies on the middle of the road");
     for (const side of [-2, 0, 2]) {
-      const k = 1 + side / Math.hypot(x, z), [rx, rz] = resolveCar(x * k, z * k, 1);
-      expect(Math.hypot(rx - x * k, rz - z * k), `${name}, ${side} m out, is free for a car`).toBeLessThan(.02);
+      const k = 1 + side / r, [rx, rz] = resolveCar(x * k, z * k, 1);
+      check(Math.hypot(rx - x * k, rz - z * k) < .02, `${side} m out, is free for a car`);
     }
-    for (const side of [-3.2, 0, 3.2]) { const k = 1 + side / Math.hypot(x, z); expect(hillHeight(x * k, z * k), `${name} lies above the hills' feet`).toBeLessThan(COAST.y); }
-    for (const t of trees) expect(Math.hypot(t.x - x, t.z - z), `${name} tree`).toBeGreaterThan(COAST.width / 2 + t.radius);
+    for (const side of [-3.2, 0, 3.2]) { const k = 1 + side / r; check(hillHeight(x * k, z * k) < COAST.y, "lies above the hills' feet"); }
+    for (const t of trees) check(Math.hypot(t.x - x, t.z - z) > COAST.width / 2 + t.radius, "is clear of trees");
   });
+  expect(line.length).toBeGreaterThan(100); expect(trees.length).toBeGreaterThan(100);
+  expect(bad).toEqual([]);
   expect(onCoastRoad(0, (COAST_GAP.from + COAST_GAP.to) / 2)).toBe(true);
 });
 
