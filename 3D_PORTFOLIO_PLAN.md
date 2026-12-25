@@ -551,26 +551,26 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 - The three windmills are two instanced meshes (`Windmills` in `climate.tsx`).
 - Worst frame over a full turn, production build, 25 December 2026 (triangles / draw calls). Each place is measured
   flying and on foot and the table shows the worse of the two. The gates are 150 draw calls on a desktop and 200,000
-  triangles on a phone; the worst of the sweep is 147 and 194k.
+  triangles on a phone; the worst of the sweep is 148 and 196k.
 
   | Place | Desktop, 20:00 | Desktop, 13:00 | Phone, 20:00 | Phone, 13:00 |
   | --- | --- | --- | --- | --- |
-  | Entrance | 413k / 144 | 396k / 142 | 170k / 98 | 169k / 96 |
-  | Estate gate | 413k / 145 | 386k / 139 | 175k / 93 | 172k / 91 |
-  | Entrance hall | 383k / 144 | 386k / 145 | 194k / 104 | 194k / 101 |
-  | Grand Hall of Mirrors | 380k / 143 | 374k / 141 | 171k / 100 | 170k / 99 |
-  | Skills garden | 466k / 141 | 380k / 137 | 188k / 100 | 187k / 97 |
-  | Terrace | 389k / 143 | 393k / 142 | 180k / 94 | 184k / 91 |
-  | Plaza | 432k / 136 | 413k / 129 | 190k / 85 | 186k / 84 |
-  | Forecourt and the row of cars | 413k / 142 | 397k / 143 | 191k / 96 | 190k / 92 |
-  | Experiments pavilion | 433k / 147 | 437k / 146 | 177k / 84 | 178k / 82 |
-  | Lantern Quarter | 403k / 133 | 401k / 131 | 171k / 92 | 174k / 91 |
-  | Beach | 376k / 132 | 377k / 131 | 177k / 96 | 176k / 95 |
-  | City | 410k / 135 | 411k / 129 | 181k / 90 | 181k / 88 |
-  | Maker Street | 398k / 145 | 402k / 142 | 178k / 105 | 181k / 103 |
-  | Park | 462k / 141 | 408k / 133 | 172k / 81 | 171k / 80 |
-  | Observatory | 340k / 128 | 342k / 124 | 174k / 87 | 178k / 84 |
-  | Hilltop car park | 342k / 118 | 342k / 115 | 171k / 83 | 173k / 82 |
+  | Entrance | 416k / 148 | 395k / 143 | 178k / 99 | 172k / 99 |
+  | Estate gate | 398k / 143 | 379k / 141 | 178k / 94 | 170k / 89 |
+  | Entrance hall | 381k / 144 | 383k / 145 | 196k / 104 | 186k / 101 |
+  | Grand Hall of Mirrors | 375k / 142 | 378k / 141 | 168k / 99 | 168k / 97 |
+  | Skills garden | 433k / 144 | 368k / 138 | 185k / 100 | 185k / 97 |
+  | Terrace | 387k / 144 | 389k / 144 | 181k / 97 | 185k / 94 |
+  | Plaza | 417k / 138 | 439k / 130 | 187k / 84 | 187k / 83 |
+  | Forecourt and the row of cars | 417k / 143 | 397k / 140 | 194k / 96 | 192k / 91 |
+  | Experiments pavilion | 436k / 147 | 443k / 146 | 179k / 85 | 180k / 83 |
+  | Lantern Quarter | 400k / 136 | 400k / 133 | 174k / 92 | 174k / 89 |
+  | Beach | 374k / 136 | 373k / 134 | 176k / 97 | 176k / 96 |
+  | City | 417k / 137 | 410k / 130 | 183k / 91 | 184k / 89 |
+  | Maker Street | 392k / 146 | 397k / 145 | 179k / 105 | 182k / 103 |
+  | Park | 462k / 141 | 401k / 131 | 173k / 81 | 168k / 79 |
+  | Observatory | 339k / 128 | 341k / 124 | 175k / 86 | 175k / 85 |
+  | Hilltop car park | 341k / 121 | 339k / 115 | 169k / 85 | 172k / 83 |
 
 - In development `window.__world.draws` shows the place, the room left and what was handed out.
 
