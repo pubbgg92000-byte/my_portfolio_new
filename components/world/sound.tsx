@@ -1,28 +1,28 @@
 "use client";
 
-// Ambient sound made in code: surf near the coast, wind, birds by day, crickets at night, footsteps.
-// Nothing is downloaded. Off until the visitor turns it on, and remembered on this device.
+// Sound made in code: surf near the coast, wind, birds by day, crickets at night; the feet, the cars and the
+// traffic come from sound-world.ts. Nothing is downloaded. Off until the visitor turns it on; the switch and the
+// volume are remembered on this device (sound-store.ts), and the N key mutes.
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { driveState } from "./drive-state";
 import { envState } from "./env-state";
 import { insideHall, ISLAND_RADIUS } from "./layout";
 import { playerState } from "./player-state";
 import { type Toast, TOAST_EVENT } from "./secrets";
+import { createSoundStore, DEFAULT_VOLUME } from "./sound-store";
+import { startWorldSound } from "./sound-world";
 import { driveAudio } from "./traffic-drive-physics";
 
-const KEY = "world-sound";
-const listeners = new Set<() => void>();
-let on = false;
+/** The car's older hum in traffic-drive.tsx stays silent for good: sound-synth.ts makes the car sounds now. */
 driveAudio.muted = true;
+export const soundStore = createSoundStore(() => (typeof localStorage === "undefined" ? null : localStorage));
+const OFF = { on: false, volume: DEFAULT_VOLUME };
 
-export function setSound(value: boolean) {
-  on = value;
-  driveAudio.muted = !value;
-  try { localStorage.setItem(KEY, value ? "on" : "off"); } catch { /* storage may be blocked */ }
-  listeners.forEach((listener) => listener());
-}
-const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-export const useSound = () => useSyncExternalStore(subscribe, () => on, () => false);
+export const setSound = (value: boolean) => soundStore.setOn(value);
+export const setVolume = (value: number) => soundStore.setVolume(value);
+export const useSound = () => useSyncExternalStore(soundStore.subscribe, () => soundStore.get().on, () => false);
+/** The switch and the volume together, for the HUD control. */
+export const useSoundSetting = () => useSyncExternalStore(soundStore.subscribe, soundStore.get, () => OFF);
 
 /** Two seconds of soft noise, looped for surf and wind. */
 function noise(context: AudioContext) {
@@ -41,7 +41,18 @@ export function Ambience({ active }: { active: boolean }) {
   const running = useRef(active);
   running.current = active;
   // Restore an earlier choice; browsers keep audio silent until the first click or key anyway.
-  useEffect(() => { try { if (localStorage.getItem(KEY) === "on") setSound(true); } catch { /* storage may be blocked */ } }, []);
+  useEffect(() => { soundStore.load(); }, []);
+  // N mutes and unmutes, unless the visitor is typing.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== "KeyN" || event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))) return;
+      setSound(!soundStore.get().on);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   useEffect(() => {
     if (!enabled || typeof AudioContext === "undefined") return;
     const context = new AudioContext();
@@ -66,13 +77,6 @@ export function Ambience({ active }: { active: boolean }) {
       gain.gain.linearRampToValueAtTime(0, start + length);
       oscillator.connect(gain).connect(master); oscillator.start(start); oscillator.stop(start + length + .05);
     };
-    const step = (indoors: boolean) => {
-      const source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain(), now = context.currentTime;
-      source.buffer = buffer;
-      filter.type = "bandpass"; filter.frequency.value = (indoors ? 900 : 480) * (.9 + Math.random() * .2); filter.Q.value = .8;
-      gain.gain.setValueAtTime(indoors ? 1.6 : 1.3, now); gain.gain.exponentialRampToValueAtTime(.001, now + (indoors ? .13 : .1));
-      source.connect(filter).connect(gain).connect(master); source.start(now, Math.random() * 1.5, .16);
-    };
     const secret = (event: Event) => {
       const kind = (event as CustomEvent<Toast>).detail.sound;
       if (kind === "star") [784, 988, 1175, 1568].forEach((f, i) => chirp(f, f * 1.002, i === 3 ? .7 : .22, .16, i * .11));
@@ -87,14 +91,18 @@ export function Ambience({ active }: { active: boolean }) {
       buzz.connect(filter).connect(gain).connect(master); buzz.start(now); buzz.stop(now + 2.5);
     };
     window.addEventListener(TOAST_EVENT, secret);
-    const resume = () => { if (running.current && context.state === "suspended") void context.resume(); };
+    const resume = () => { if (running.current && !document.hidden && context.state === "suspended") void context.resume(); };
     window.addEventListener("pointerdown", resume);
     window.addEventListener("keydown", resume);
-    let walked = 0, call = 2, last = performance.now();
+    // A hidden tab makes no sound at all, and stops the clock.
+    const visibility = () => { if (document.hidden) { if (context.state === "running") void context.suspend(); } else resume(); };
+    document.addEventListener("visibilitychange", visibility);
+    const stopWorld = startWorldSound(context, master, () => running.current);
+    let call = 2, last = performance.now();
     const timer = window.setInterval(() => {
       const now = performance.now(), dt = Math.min(.2, (now - last) / 1000), t = context.currentTime;
       last = now;
-      master.gain.setTargetAtTime(running.current ? .5 : 0, t, .3);
+      master.gain.setTargetAtTime(running.current ? .5 * soundStore.get().volume : 0, t, .3);
       if (!running.current || context.state !== "running") return;
       const x = driveState.active ? driveState.x : playerState.x, z = driveState.active ? driveState.z : playerState.z;
       const indoors = insideHall(x, z, driveState.active ? 0 : playerState.y), open = indoors ? .12 : 1;
@@ -107,18 +115,14 @@ export function Ambience({ active }: { active: boolean }) {
         if (night) for (let i = 0; i < 3; i++) chirp(4300, 4250, .035, .02 * open, i * .06);
         else if (!indoors) { const f = 2200 + Math.random() * 1600; for (let i = 0; i < 2 + Math.random() * 3; i++) chirp(f, f * (1.15 + Math.random() * .3), .09, .035, i * .15); }
       }
-      if (!driveState.active && playerState.speed > .4) {
-        walked += playerState.speed * dt;
-        // Half a gait cycle: one footstep.
-        const stride = playerState.speed > 4.8 ? 1.75 : playerState.speed > 1.9 ? 1.18 : .62;
-        if (walked > stride) { walked %= stride; step(indoors); }
-      }
     }, 60);
     return () => {
       window.clearInterval(timer);
       window.removeEventListener(TOAST_EVENT, secret);
       window.removeEventListener("pointerdown", resume);
       window.removeEventListener("keydown", resume);
+      document.removeEventListener("visibilitychange", visibility);
+      stopWorld();
       void context.close();
     };
   }, [enabled]);
