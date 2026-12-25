@@ -241,7 +241,9 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     }
     let moving = false;
     let sprint = false;
-    flying.pace = flight.current?.path ? Math.sin(flight.current.t * Math.PI) : 0;
+    const going = flight.current;
+    // A flight that begins with a cut is at its highest at once, so small things can stay out from its first frame.
+    flying.pace = !going?.path ? 0 : going.path.cut ? Math.cos(going.t * Math.PI / 2) : Math.sin(going.t * Math.PI);
     if (flight.current) {
       const f = flight.current;
       if (f.path && f.view) {
@@ -254,7 +256,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         camera.rotation.set(view.pitch, view.yaw, 0, "YXZ");
         yaw.current = r.yaw = f.toYaw; pitch.current = r.pitch = f.toPitch;
         if (avatar.current) {
-          avatar.current.visible = true; avatar.current.position.set(b.x, b.y, b.z); avatar.current.rotation.y = b.heading;
+          avatar.current.visible = camera.position.distanceTo(b) < 60; avatar.current.position.set(b.x, b.y, b.z); avatar.current.rotation.y = b.heading;
           Object.assign(control.current, { speed: 0, air: false, sit: false, gesture: "none", look: null, opacity: 1 });
           if (blob.current) blob.current.visible = false;
         }

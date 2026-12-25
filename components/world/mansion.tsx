@@ -13,7 +13,7 @@ import { experiments, projects } from "@/content/projects/projects";
 import { ContactShadows } from "./contact-shadow";
 import { doorsFacing, inView, looksAway, roomsFor } from "./mansion-sight";
 import { ANCHORS, FRAMES, PLACED, SHADES, mountSet, roomsFromOutside, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
-import { buildExterior, type Face, faceInView, porchBehind, sortByFace } from "./mansion-exterior-geo";
+import { buildExterior, type Face, faceInView, porchBehind, sideOf, sortByFace } from "./mansion-exterior-geo";
 import { insideHall } from "./layout";
 import { Builder } from "./mansion-build";
 import { buildGrounds } from "./gate";
@@ -23,7 +23,7 @@ import { roomsDrawn, setMansionState } from "./mansion-state";
 import { disposeMansionMaterials, getMansionMaterials, mansionFill } from "./mansion-materials";
 import { EntranceDoors } from "./entrance-doors";
 import { buildRoomGeometry, type RoomGeo } from "./mansion-room-geo";
-import { PROPS, ROOMS, floorY, propUrl, type PropKey } from "./mansion-rooms";
+import { FLOOR_BASE, PROPS, ROOMS, floorY, propUrl, type PropKey } from "./mansion-rooms";
 import { Model, toFloat } from "./model";
 import { playerState } from "./player-state";
 import { LiveScreen, VideoScreen } from "./live-screens";
@@ -101,7 +101,9 @@ function Exterior() {
     return Object.entries(buildExterior(phone)).map(([k, shell]) => {
       // The gate and pavilion follow the house in the same mesh and are always drawn.
       const own = shell.index ? shell.index.count : shell.attributes.position.count, extra = grounds[k];
-      const geometry = extra ? mergeGeometries([shell, ...extra])! : shell;
+      // The cards of the doors stay last, so that they can be left out.
+      const geometry = extra ? mergeGeometries(k === "card" ? [...extra, shell] : [shell, ...extra])! : shell;
+      geometry.userData.doors = shell.userData.doors;
       if (extra) [shell, ...extra].forEach((x) => x.dispose());
       geometry.computeBoundingSphere();
       return { k, geometry, show: k === "card" ? null : sortByFace(geometry, own) };
@@ -112,7 +114,13 @@ function Exterior() {
   useStats("exterior", parts.length + 1, parts.reduce((n, p) => n + trisOf(p.geometry), 2));
   useFrame(({ camera }) => {
     const inside = camera.position.x > -48 && camera.position.x < 48 && camera.position.z < -6 && camera.position.z > -50.4 && camera.position.y < ROOF.y;
-    if (cards.current) cards.current.visible = !inside;
+    if (cards.current) {
+      cards.current.visible = !inside;
+      // The rooms behind the front doors and the balcony door are drawn from close by. Further off a card stands in for them.
+      const { geometry } = cards.current, all = geometry.index!.count, doors = (geometry.userData.doors as number) ?? 0;
+      const front = Math.hypot(camera.position.x, camera.position.y - FLOOR_BASE, camera.position.z + 6) > 30, upstairs = playerState.y > floorY(1) - 1;
+      geometry.setDrawRange(0, front ? all : upstairs ? all - doors : all - doors / 2);
+    }
     // Standing in the front doorway and looking in, the front wall is all round the picture but never in it.
     const { x, z } = camera.position, look = camera.matrixWorld.elements;
     // Sides of the house the camera has its back to.
@@ -122,7 +130,7 @@ function Exterior() {
       terrace: z > -50 && looksAway(camera, 0, 1),
     };
     const inward = porchBehind(z, look[10], look[9]), doorway = inward && Math.abs(x) < .9;
-    for (const { k, show } of parts) show?.((face) => (k === "fresco" && face === "roof") || !behind[face] && !(doorway && face === "front") && !(inward && face === "porch") && faceInView(face, camera.position));
+    for (const { k, show } of parts) show?.((face) => (k === "fresco" && face === "roof") || !behind[sideOf(face)] && !(doorway && sideOf(face) === "front") && !(inward && face === "porch") && faceInView(face, camera.position));
   });
   return <>
     <group>{parts.map(({ k, geometry }) => (
@@ -408,7 +416,7 @@ export function Mansion() {
   });
   useDispose(() => { clearGeoCache(); disposeMansionMaterials(); }, []);
   const stable = useMemo(() => ids, [ids]);
-  // Seen from outside, the rooms show only at an open doorway that faces the camera.
+  // Seen from outside, the rooms show only at an open doorway that faces the camera, and only from where any would be mounted.
   const interior = useRef<Group>(null);
   useFrame(({ camera }) => {
     if (!interior.current) return;
@@ -416,7 +424,7 @@ export function Mansion() {
     if (insideHall(x, z, y) || roomAt(x, z, y - 1.7)) { interior.current.visible = true; return; }
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
-    interior.current.visible = doorsFacing(x, z).some((d) => { doorway.center.set(d.x, d.y, d.z); doorway.radius = d.r; return frustum.intersectsSphere(doorway); });
+    interior.current.visible = doorsFacing(x, z).some((d) => { if (Math.hypot(d.x - x, d.y - y, d.z - z) > 40) return false; doorway.center.set(d.x, d.y, d.z); doorway.radius = d.r; return frustum.intersectsSphere(doorway); });
   });
   const shades = useMemo(() => SHADES.filter((s) => ids.includes(s.room)), [ids]);
   return (

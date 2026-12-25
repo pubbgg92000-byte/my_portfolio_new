@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { BoxGeometry, type BufferGeometry, PerspectiveCamera, Vector3 } from "three";
+import { BoxGeometry, type BufferGeometry, PerspectiveCamera, PlaneGeometry, Vector3 } from "three";
 import { createPatch } from "../components/world/env-grass";
 import { buildExterior, type Face, faceInView, porchBehind, sortByFace } from "../components/world/mansion-exterior-geo";
 import { roomsFromOutside } from "../components/world/mansion-derive";
@@ -23,8 +23,20 @@ test("the facade keeps every triangle, and drops the sides that face away", () =
   show(() => true);
   expect(triangles(stone, stone.drawRange.count)).toEqual(before);
   const from = (x: number, y: number, z: number) => { show((f) => faceInView(f, { x, y, z })); return drawn(stone); };
-  expect(from(0, 3, 90)).toBeLessThan(before.length * .68);
-  expect(from(0, 40, 90), "every side counts from high up").toBe(before.length);
+  expect(from(0, 3, 90)).toBeLessThan(before.length * .55);
+  // From high up the railings all round the roof are in sight, and still none of the far walls.
+  expect(from(0, 40, 90)).toBeGreaterThan(from(0, 3, 90));
+  expect(from(0, 40, 90)).toBeLessThan(before.length * .75);
+  const p = stone.attributes.position, low = [...stone.index!.array].slice(0, stone.drawRange.count).filter((i) => p.getZ(i) < -50.4 && p.getY(i) > 5 && p.getY(i) < 26);
+  expect(low.length / 3, "stonework on the back wall, apart from pieces at the corners").toBeLessThan(700);
+});
+
+test("stonework at a corner goes with the side it looks out from", () => {
+  const strip = (x: number, z: number, turn: number) => new PlaneGeometry(1, 6).rotateY(turn).translate(x, 6, z);
+  // On the east corner of the front: a strip of the front wall, one of the side wall, and a column of the end pavilion.
+  const parts = [strip(47.8, -5.6, 0), strip(48.4, -6.2, Math.PI / 2), strip(47.4, -3.4, Math.PI / 2)], g = mergeGeometries(parts)!, show = sortByFace(g);
+  show((f) => f !== "east"); expect(drawn(g), "all but the side wall").toBe(4);
+  show((f) => f === "east"); expect(drawn(g), "the side wall").toBe(2);
 });
 
 test("nothing outside the house is hidden with a side", () => {

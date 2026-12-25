@@ -78,7 +78,9 @@ export function roomsInSight(at: Point, view = { angle: 0, half: Math.PI }) {
       // In the doorway itself, everything beyond it is in sight.
       if (off > .5 || Math.abs((way.axis === "x" ? at.x : at.z) - way.c) > way.half) {
         const p = Math.atan2(x - sx - at.x, z - sz - at.z), wide = turn(Math.atan2(x + sx - at.x, z + sz - at.z) - p), gap = Math.abs(wide) / 2 + .01;
-        const d = turn(p + wide / 2 - middle), lo = Math.max(-half, d - gap), hi = Math.min(half, d + gap);
+        const d = turn(p + wide / 2 - middle);
+        // A view this wide can meet the doorway from both ends, so the doorway counts whole.
+        const whole = half + gap >= Math.PI, lo = whole ? d - gap : Math.max(-half, d - gap), hi = whole ? d + gap : Math.min(half, d + gap);
         if (lo >= hi) continue;
         m = middle + (lo + hi) / 2; h = (hi - lo) / 2;
       }

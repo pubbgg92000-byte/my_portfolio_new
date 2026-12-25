@@ -14,8 +14,13 @@ performance targets. See the [README](README.md) for setup and
 - Visitors arrive outside the estate gate ([gate.tsx](components/world/gate.tsx)), with the mansion framed behind it.
   Eighteen steps lead up to the portico. The name on the gate and the frieze is
   drawn from hand-made letter shapes in [name-letters.ts](components/world/name-letters.ts).
-- `FLOOR_BASE` and `STOREY` in `mansion-rooms.ts` set the height of the building. `STEPS`, `PORTICO` and `GATE` in
-  `layout.ts` drive the drawing, the colliders and the camera together.
+- `FLOOR_BASE` and `STOREY` in `mansion-rooms.ts` set the height of the building. `STEPS`, `PORTICO`, `LOGGIA` (the
+  columned pavilions at both ends of the front) and `GATE` in `layout.ts`, and `TOWERS` (the domed corners of the roof)
+  in `mansion-derive.ts`, drive the drawing, the colliders and the camera together.
+- The front doors are two arched glass leaves, 6.9 m high ([entrance-doors.tsx](components/world/entrance-doors.tsx)).
+  Within 30 m the rooms behind them are drawn; from further off a lit card stands in, the last triangles of the `card`
+  mesh. The ground floor of the front has windows down to the floor. Bays with work on their inside show a window from
+  outside only.
 - Exhibit screens are live. `demo` in `projects.ts` is a silent recording of the public site, made with
   `node scripts/record-demos.mjs [slug]`; use a new version number when you replace one. `live` picks a drawing in
   [live-draw.ts](components/world/live-draw.ts): Mood Clock with the visitor's own time, SnowDesk and OpenFlow.
@@ -306,6 +311,9 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
   cull a whole instanced group. Set `count` back to the full number before computing the bounds of such a group.
 - The facade is sorted by side (`sortByFace`) on every device. Sides that face away drop out of the index, with no
   extra draw calls. Anything outside the house must come after the `count` it is given, or it can vanish with a side.
+  Railings on the roof are sorted apart (`front rail` and so on), because they show across the roof from high up when the walls below them do not.
+- `jumpWatch` in `fly-in.ts` makes the timed checks (`Outdoors`, `Near`, the mansion) run at once when the camera cuts to
+  another place. Without it, one place's details are drawn for a moment on top of the next one's.
 - Grass is a square of cells that wraps round the camera (`createPatch`). Only the cells in view are drawn.
 - Festive bulbs are flat discs that face the camera, two triangles each.
 - Shadows cover a smaller area, and cars, lamps, far buildings and kerbs do not cast any.

@@ -238,7 +238,9 @@ const STREET_FURNITURE_Z = [72, 88, 138, 160, 182, 204, 244];
 const STREET_FURNITURE: Box[] = [-1, 1].flatMap((side) => STREET_FURNITURE_Z.flatMap((z) => [box(side * 12.25, z, 1.2, 2.8), box(side * 12, z - 4 * side, 2.1, 3.4)]));
 
 /** Portico columns: x of each, all on z = -1.8. The widest gap frames the front doors. */
-export const PORTICO = [-15, -9.6, -4.2, 4.2, 9.6, 15] as const;
+export const PORTICO = [-15, -11.9, -5.2, 5.2, 11.9, 15] as const;
+/** The columned pavilions at both ends of the front: columns at plus and minus each x, all on `z`, under a balcony. */
+export const LOGGIA = { x: [36, 42, 47.4], z: -3.4, radius: .72, from: 34.9, to: 48.5 } as const;
 /** The fir on the plaza (dressed at Christmas) and the two planters in front of the steps, drawn in festive.tsx. */
 export const FESTIVE_TREE = { x: 15, z: 18.5, radius: 2.5 } as const;
 /** Christmas market huts on the lawn beside the plaza, open side to the fountain (festive-market.tsx, in season only). */
@@ -261,6 +263,7 @@ export const OBSTACLES: Box[] = [
   // Walls beside the front steps, the portico columns, and the piers and fence of the estate gate.
   ...[-1, 1].map((side) => box(side * (STEPS.front.half + .7), PLINTH.maxZ + STEPS.front.run / 2, 1.4, STEPS.front.run)),
   ...PORTICO.map((x) => box(x, -1.8, 1.9, 1.9)),
+  ...LOGGIA.x.flatMap((x) => [-x, x].map((at) => box(at, LOGGIA.z, 1.6, 1.6))),
   ...GATE.piers.map((x) => box(x, GATE.z, 1.9, 1.9)),
   ...[-1, 1].map((side) => box(side * (GATE.piers[3] + GATE.fenceTo) / 2, GATE.z, GATE.fenceTo - GATE.piers[3], .3)),
   ...BUILDINGS.map((b) => box(b.x, b.z, b.width + 1, b.depth + 1)),

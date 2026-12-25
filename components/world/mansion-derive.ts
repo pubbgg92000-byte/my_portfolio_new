@@ -142,7 +142,7 @@ for (const r of ROOMS) {
     if (c - w / 2 < seg.a - EPS || c + w / 2 > seg.b + EPS) { problems.push(`${r.id}: door to ${d.to} does not fit its wall segment`); continue; }
     if (seg.doors.some((o) => Math.abs(o.c - c) < (o.w + w) / 2 + 0.3)) continue; // the other room already declared this doorway
     const kind = d.kind ?? (d.to === "out" ? "arch" : "arch");
-    const tall = kind === "front" ? 6.6 : kind === "garden" || kind === "double" ? 4.2 : w > 3 ? 4.4 : 3.5;
+    const tall = kind === "front" ? 6.9 : kind === "garden" || kind === "double" ? 4.2 : w > 3 ? 4.4 : 3.5;
     seg.doors.push({ c, w, bottom: 0, h: tall, arch: true, kind: "door", style: kind, to: d.to });
     DOORS.push({ room: r.id, to: toId, floor: r.floor, axis: m.axis, line: m.line, c, w, edge: edge!, kind, seg });
   }
@@ -200,8 +200,10 @@ for (const s of WALLS) {
   for (let i = 0; i < Math.max(n, 1); i++) {
     const c = s.a + step * (i + 0.5);
     if (len < 3.4) continue;
-    if (blocked.some(([lo, hi]) => c + 1.2 > lo && c - 1.2 < hi)) { if (s.doors.every((d) => Math.abs(c - d.c) > d.w / 2 + 2)) s.blind.push(c); continue; }
-    s.windows.push({ c, w: 2.4, bottom: 1.1, h: 4.6, arch: s.floor < 2, kind: "window" });
+    // The ground floor of the front is glass from floor to ceiling.
+    const tall = s.floor === 0 && s.axis === "x" && s.outward > 0, w = tall ? 3.4 : 2.4;
+    if (blocked.some(([lo, hi]) => c + w / 2 > lo && c - w / 2 < hi)) { if (s.doors.every((d) => Math.abs(c - d.c) > d.w / 2 + 2)) s.blind.push(c); continue; }
+    s.windows.push({ c, w, bottom: tall ? .12 : 1.1, h: tall ? 6.3 : 4.6, arch: s.floor < 2, kind: "window" });
   }
 }
 
@@ -316,6 +318,9 @@ const PEDESTALS = ROOMS.flatMap((r) => (r.pedestals ?? []).map((p) => {
 }));
 for (const p of PEDESTALS) FURNITURE.push({ floor: p.floor, box: box(p.x - .5, p.z - .5, p.x + .5, p.z + .5), h: 1.7 });
 for (const r of ROOMS) if (r.empty) for (const e of emptyFurniture(r)) FURNITURE.push({ floor: r.floor, box: box(e.x - e.w / 2, e.z - e.d / 2, e.x + e.w / 2, e.z + e.d / 2), h: 1.2 });
+/** Domed towers on the corners of the roof: their middles and half their width. */
+const TOWERS = { half: 3.6, top: 13.5, at: [[-43, -11.8], [43, -11.8], [-43, -44.2], [43, -44.2]] } as const;
+for (const [x, z] of TOWERS.at) sets[3].push(box(x - TOWERS.half - .3, z - TOWERS.half - .3, x + TOWERS.half + .3, z + TOWERS.half + .3));
 /** Double front doors, on walls that run east to west. `y` and `z` are the hinge line; open leaves stand inside the room, clear of the opening. */
 const FRONT_DOORS = DOORS.filter((d) => d.kind === "front" && d.axis === "x").map((d) => {
   const inner = d.line - d.seg.outward * (d.seg.t / 2 - 0.06), opening = d.seg.doors.find((o) => o.c === d.c)!;
@@ -324,7 +329,7 @@ const FRONT_DOORS = DOORS.filter((d) => d.kind === "front" && d.axis === "x").ma
     const edge = d.c + side * hinge, tip = inner - d.seg.outward * leaf;
     FURNITURE.push({ floor: d.floor, box: box(Math.min(edge, edge + side * 0.25), Math.min(inner, tip), Math.max(edge, edge + side * 0.25), Math.max(inner, tip)), h: 4 });
   }
-  return { x: d.c, y: floorY(d.floor), z: inner, hinge, leaf, height: opening.h - opening.w / 2 };
+  return { x: d.c, y: floorY(d.floor), z: inner, hinge, leaf, height: opening.h };
 });
 for (const f of FURNITURE) at(f.floor).push(f.box);
 
@@ -426,7 +431,7 @@ function inside(r: Room, x: number, z: number, pad = 0) {
 const outline = ROOMS.filter((r) => !(r.open && !r.parent) && r.floor === 0).map((r) => r.bounds);
 const MANSION_OUTLINE = ROOMS.filter(isReal).map((r) => ({ id: r.id, name: r.name, floor: r.floor, bounds: r.bounds }));
 
-  return { room, roomById, isReal, covers, centre, ceilingY, WALLS, DOORS, problems, FRAMES, RAILS, PLACED, SHADES, PEDESTALS, FURNITURE, FRONT_DOORS, COLLIDERS, ROOF, rampHeight, floorsAt, FOOTPRINT, roomAt, LINKS, mountSet, ANCHORS, DOOR_SIGNS, inside, outline, MANSION_OUTLINE };
+  return { room, roomById, isReal, covers, centre, ceilingY, WALLS, DOORS, problems, FRAMES, RAILS, PLACED, SHADES, PEDESTALS, FURNITURE, FRONT_DOORS, TOWERS, COLLIDERS, ROOF, rampHeight, floorsAt, FOOTPRINT, roomAt, LINKS, mountSet, ANCHORS, DOOR_SIGNS, inside, outline, MANSION_OUTLINE };
 }
 
 const D = derive(ROOMS_REG, STAIRS_REG);
@@ -446,6 +451,7 @@ export const SHADES = D.SHADES;
 export const PEDESTALS = D.PEDESTALS;
 export const FURNITURE = D.FURNITURE;
 export const FRONT_DOORS = D.FRONT_DOORS;
+export const TOWERS = D.TOWERS;
 export const COLLIDERS = D.COLLIDERS;
 export const rampHeight = D.rampHeight;
 export const floorsAt = D.floorsAt;

@@ -1,5 +1,6 @@
 // The camera's flight to a place picked from the map or the list: up over the island, then down behind the visitor who already
 // stands there. No three.js, so tests/fly-in.spec.ts can check that no flight goes through anything.
+import { ROOF, TOWERS } from "./mansion-derive";
 import { HOUSES, QUARTER } from "./quarter";
 import { ALL_GROUND_OBSTACLES, BUILDINGS, groundHeight, LANDMARKS, LIGHTHOUSE } from "./layout";
 import { castArm, clearPivot, type Env, shoulderRoom } from "./people-player";
@@ -7,14 +8,24 @@ import { castArm, clearPivot, type Env, shoulderRoom } from "./people-player";
 export type Spot = readonly [x: number, y: number, z: number];
 export type Flight = { points: readonly [Spot, Spot, Spot, Spot]; seconds: number; /** It starts in the sky near the place, not where the visitor was. */ cut: boolean; };
 
-/** How fast the camera is flying: 0 at rest and at both ends of a flight, 1 halfway. `Outdoors` skips more small things then. */
+/** How fast the camera is flying: 0 at rest and at the end of a flight, 1 halfway, or from the start when it begins with a cut. `Outdoors` skips more small things then. */
 export const flying = { pace: 0 };
+/** Checks that run a few times a second call this too, so that they run at once when the camera cuts to another place. */
+export function jumpWatch(metres: number) {
+  let x = 0, y = 0, z = 0;
+  return {
+    /** Whether the camera is that far from where the last check left it. */
+    far: (p: { x: number; y: number; z: number }) => Math.abs(p.x - x) + Math.abs(p.y - y) + Math.abs(p.z - z) > metres,
+    mark: (p: { x: number; y: number; z: number }) => { x = p.x; y = p.y; z = p.z; },
+  };
+}
 
 type Block = { minX: number; maxX: number; minZ: number; maxZ: number; top: number };
 const around = (x: number, z: number, half: number, top: number): Block => ({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, top });
 /** The tall things on the island, a little larger than they are. */
 const TALL: Block[] = [
   { minX: -50, maxX: 50, minZ: -50.4, maxZ: 1, top: 28 }, around(0, -41, 12, 48), // the mansion and its dome
+  ...TOWERS.at.map(([x, z]) => around(x, z, TOWERS.half + 1, ROOF.y + TOWERS.top)),
   ...BUILDINGS.map((b) => ({ minX: b.x - b.width / 2 - 1.5, maxX: b.x + b.width / 2 + 1.5, minZ: b.z - b.depth / 2 - 1.5, maxZ: b.z + b.depth / 2 + 1.5, top: b.height + 8 })),
   around(LANDMARKS.tower.x, LANDMARKS.tower.z, 16, LANDMARKS.tower.height + 3), around(LANDMARKS.simple.x, LANDMARKS.simple.z, 11, LANDMARKS.simple.height + 3),
   around(LANDMARKS.office.x, LANDMARKS.office.z, 15, 30), around(LANDMARKS.store.x, LANDMARKS.store.z, 25, 17),
@@ -87,7 +98,9 @@ export function planFlight(from: Spot, to: Spot, yaw: number, outside: boolean, 
     };
     if (clear(flight, 0)) return flight;
   }
-  for (const [back, up, lift] of [[42, 24, 1.6], [30, 30, 2.5], [20, 40, 6], [10, 55, 12], [-26, 26, 12]]) for (const side of [0, .5, -.5, 1, -1]) {
+  // Phones start nearer and lower, where less of the island is in the picture.
+  const starts = [[42, 24, 1.6], [30, 30, 2.5], [20, 40, 6], [10, 55, 12], [-26, 26, 12]];
+  for (const [back, up, lift] of light ? [[30, 15, 1.6], ...starts] : starts) for (const side of [0, .5, -.5, 1, -1]) {
     const x = to[0] + (backX + backZ * side) * back, z = to[2] + (backZ - backX * side) * back;
     const flight: Flight = { cut: true, seconds: 2, points: [[x, to[1] + up, z], [x + (to[0] - x) * .35, to[1] + up * .55, z + (to[2] - z) * .35], [to[0] + backX * 5 * Math.sign(back), to[1] + lift, to[2] + backZ * 5 * Math.sign(back)], to] };
     if (clear(flight, 0)) return flight;

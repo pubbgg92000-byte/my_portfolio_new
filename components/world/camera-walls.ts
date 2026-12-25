@@ -1,6 +1,6 @@
 // What stops the camera: real heights, unlike the flat outlines that stop people. No three.js, so tests/camera.spec.ts can check it.
-import { groundHeight, insideHall, PORTICO, resolvePosition } from "./layout";
-import { ceilingY, FURNITURE, RAILS, rampHeight, ROOF, roomAt, STAIRS, WALLS } from "./mansion-derive";
+import { groundHeight, insideHall, LOGGIA, PORTICO, resolvePosition } from "./layout";
+import { ceilingY, FURNITURE, RAILS, rampHeight, ROOF, roomAt, STAIRS, TOWERS, WALLS } from "./mansion-derive";
 import { FLOOR_BASE, floorY, STOREY } from "./mansion-rooms";
 import { inQuarter, QUARTER_OVERHEAD } from "./quarter";
 
@@ -16,6 +16,7 @@ export function cameraBlocked(x: number, y: number, z: number, radius: number, f
   // On the roof: the deck, the balustrade, the stair pavilion and the dome.
   if (floor > ROOF.y - 1 && y > ROOF.y - 1.5) {
     if (y < ROOF.y + radius) return true;
+    if (y < ROOF.y + TOWERS.top && TOWERS.at.some(([tx, tz]) => Math.max(Math.abs(x - tx), Math.abs(z - tz)) < TOWERS.half + .4 + radius)) return true;
     if (y > ROOF.y + 3.4) return Math.hypot(x, z + 41) < 9.4 + radius && y < ROOF.y + 16;
     const [rx, rz] = resolvePosition(x, z, radius, floor);
     return Math.hypot(rx - x, rz - z) > .01 && (y < ROOF.y + 2 || Math.abs(x) < 12);
@@ -61,6 +62,10 @@ export function cameraBlocked(x: number, y: number, z: number, radius: number, f
   if (!inside) {
     // The portico: columns, the balcony floor, and the entablature above it.
     for (const cx of PORTICO) if (Math.hypot(x - cx, z + 1.8) < 1.15 + radius && y > FLOOR_BASE - .1) return true;
+    // The pavilions at both ends: columns, and the balcony they carry.
+    const end = Math.abs(x);
+    if (y > FLOOR_BASE - .1 && y < floorY(2) + 1.2 + radius && LOGGIA.x.some((cx) => Math.hypot(end - cx, z - LOGGIA.z) < 1 + radius)) return true;
+    if (end > LOGGIA.from - .3 - radius && end < LOGGIA.to + .3 + radius && z > -6.2 && z < LOGGIA.z + 1.3 + radius && y > floorY(2) - 1.3 - radius && y < floorY(2) + 1.2 + radius) return true;
     const slab = floorY(1);
     if (Math.abs(x) < 15.5 + radius && z > -6.2 && z < -1.3 + radius && y > slab - .55 - radius && y < slab + radius && floor < slab - 1) return true;
     if (Math.abs(x) < 17.5 + radius && z > -6.2 && z < .4 + radius && y > floorY(2) - 2 - radius) return true;

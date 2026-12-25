@@ -7,7 +7,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
 import { Sphere, type Group, type InstancedMesh, type Mesh, type Object3D, type SkinnedMesh } from "three";
-import { flying } from "./fly-in";
+import { flying, jumpWatch } from "./fly-in";
 import { DOORS, WALLS, roomAt } from "./mansion-derive";
 import { isPhone } from "./quality";
 import { createCone } from "./view-cone";
@@ -128,12 +128,12 @@ function seen(mesh: Mesh, gaps: Gap[], house: Gap | null, x: number, y: number, 
 }
 
 const isMany = (mesh: Mesh) => "isInstancedMesh" in mesh || "isBatchedMesh" in mesh;
-/** Objects whose radius covers less than this fraction of their distance are only a few pixels tall. In flight the limit rises to about twice that. */
+/** Objects whose radius covers less than this fraction of their distance are only a few pixels tall. In flight the limit rises to about twice that, and nearly three times on phones. */
 const SPECK = 0.008, PHONE_SPECK = 0.012;
 /** False for things that cannot matter to the picture: specks, and characters behind the camera (three.js cannot cull those itself). */
 function counts(mesh: Mesh, cone: ReturnType<typeof createCone>, y: number, speck: number) {
   if (isMany(mesh)) return true;
-  const drawn = mesh.layers.isEnabled(0), least = speck * (drawn ? 1 : 1.2) * (1 + flying.pace * 1.2);
+  const drawn = mesh.layers.isEnabled(0), least = speck * (drawn ? 1 : 1.2) * (1 + flying.pace * (speck > SPECK ? 1.8 : 1.2));
   const bone = (mesh as SkinnedMesh).skeleton?.bones[0];
   if (bone) {
     const e = bone.matrixWorld.elements;
@@ -150,12 +150,12 @@ function counts(mesh: Mesh, cone: ReturnType<typeof createCone>, y: number, spec
 /** `windows`: also keep what shows through windows (land and sky); the busy city is only drawn through doors. */
 export function Outdoors({ children, windows = false }: { children: ReactNode; windows?: boolean }) {
   const root = useRef<Group>(null);
-  const state = useRef({ wait: 0, cone: createCone() });
+  const state = useRef({ wait: 0, cone: createCone(), watch: jumpWatch(8) });
   const speck = useMemo(() => isPhone() ? PHONE_SPECK : SPECK, []);
   useFrame(({ camera }, dt) => {
     const s = state.current, group = root.current;
-    if (!group || (s.wait -= dt) > 0) return;
-    s.wait = 0.08;
+    if (!group || (s.wait -= dt) > 0 && !s.watch.far(camera.position)) return;
+    s.wait = 0.08; s.watch.mark(camera.position);
     const { x, y, z } = camera.position;
     const inside = openings(x, y, z, windows), house = inside ? null : shadowOfHouse(x, y, z);
     group.visible = !inside || inside.length > 0;

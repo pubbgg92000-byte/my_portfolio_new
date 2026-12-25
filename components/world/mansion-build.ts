@@ -45,23 +45,17 @@ export class Builder {
     this.quadAuto(key, [P(a, 1, -1), P(b, 1, -1), P(b, 1, 1), P(a, 1, 1)], [1, 0, 0], color);
   }
 
-  /** Axis-aligned box. tile = metres per texture repeat. */
-  box(key: string, cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, color: string | number = "#ffffff", tile = 2) {
+  /** Axis-aligned box. tile = metres per texture repeat. `omit` names the sides nobody can see, such as the back of a moulding. */
+  box(key: string, cx: number, cy: number, cz: number, sx: number, sy: number, sz: number, color: string | number = "#ffffff", tile = 2, omit = "") {
     const x0 = cx - sx / 2, x1 = cx + sx / 2, y0 = cy - sy / 2, y1 = cy + sy / 2, z0 = cz - sz / 2, z1 = cz + sz / 2;
     const u = (a: number, c: number): [number, number][] => [[a / tile, c / tile], [(a + 0) / tile, c / tile], [0, 0], [0, 0]];
     void u;
-    // +z
-    this.quad(key, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], color, [[x0 / tile, y0 / tile], [x1 / tile, y0 / tile], [x1 / tile, y1 / tile], [x0 / tile, y1 / tile]]);
-    // -z
-    this.quad(key, [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1], color, [[x1 / tile, y0 / tile], [x0 / tile, y0 / tile], [x0 / tile, y1 / tile], [x1 / tile, y1 / tile]]);
-    // +x
-    this.quad(key, [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0], color, [[z1 / tile, y0 / tile], [z0 / tile, y0 / tile], [z0 / tile, y1 / tile], [z1 / tile, y1 / tile]]);
-    // -x
-    this.quad(key, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], color, [[z0 / tile, y0 / tile], [z1 / tile, y0 / tile], [z1 / tile, y1 / tile], [z0 / tile, y1 / tile]]);
-    // +y
-    this.quad(key, [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], color, [[x0 / tile, z1 / tile], [x1 / tile, z1 / tile], [x1 / tile, z0 / tile], [x0 / tile, z0 / tile]]);
-    // -y
-    this.quad(key, [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], color, [[x0 / tile, z0 / tile], [x1 / tile, z0 / tile], [x1 / tile, z1 / tile], [x0 / tile, z1 / tile]]);
+    if (!omit.includes("+z")) this.quad(key, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], [0, 0, 1], color, [[x0 / tile, y0 / tile], [x1 / tile, y0 / tile], [x1 / tile, y1 / tile], [x0 / tile, y1 / tile]]);
+    if (!omit.includes("-z")) this.quad(key, [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], [0, 0, -1], color, [[x1 / tile, y0 / tile], [x0 / tile, y0 / tile], [x0 / tile, y1 / tile], [x1 / tile, y1 / tile]]);
+    if (!omit.includes("+x")) this.quad(key, [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], [1, 0, 0], color, [[z1 / tile, y0 / tile], [z0 / tile, y0 / tile], [z0 / tile, y1 / tile], [z1 / tile, y1 / tile]]);
+    if (!omit.includes("-x")) this.quad(key, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], [-1, 0, 0], color, [[z0 / tile, y0 / tile], [z1 / tile, y0 / tile], [z1 / tile, y1 / tile], [z0 / tile, y1 / tile]]);
+    if (!omit.includes("+y")) this.quad(key, [[x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0]], [0, 1, 0], color, [[x0 / tile, z1 / tile], [x1 / tile, z1 / tile], [x1 / tile, z0 / tile], [x0 / tile, z0 / tile]]);
+    if (!omit.includes("-y")) this.quad(key, [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], color, [[x0 / tile, z0 / tile], [x1 / tile, z0 / tile], [x1 / tile, z1 / tile], [x0 / tile, z1 / tile]]);
   }
 
   /** Box with only its top face missing/included choices kept simple: horizontal slab facing up and/or down. */
@@ -152,7 +146,7 @@ export class Builder {
   }
 
   /** Arch-shaped flat strip (door/window architrave) on one face. */
-  archStrip(key: string, seg: WallSeg, y0: number, o: Opening, off: number, facing: 1 | -1, width: number, color: string | number) {
+  archStrip(key: string, seg: WallSeg, y0: number, o: Opening, off: number, facing: 1 | -1, width: number, color: string | number, n = 14) {
     const r = o.w / 2;
     const spring = o.bottom + o.h - r;
     const cu = o.c - seg.a;
@@ -167,7 +161,6 @@ export class Builder {
       for (const q of order) { b.pos.push(...q); b.nor.push(...nrm); b.uv.push(q[0] / 2 + q[2] / 2, q[1] / 2); b.col.push(tmp.r, tmp.g, tmp.b); }
       b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     };
-    const n = 14;
     for (let i = 0; i < n; i++) {
       const a0 = Math.PI - (i / n) * Math.PI, a1 = Math.PI - ((i + 1) / n) * Math.PI;
       const p = (a: number, rr: number) => mk(cu + Math.cos(a) * rr, spring + Math.sin(a) * rr);
@@ -245,6 +238,9 @@ export class Builder {
       else this.quad(key, [p00, p10, p11, p01], n, color, uv);
     }
   }
+
+  /** How many triangle corners a material has so far. */
+  corners(key: string) { return this.bucket(key).idx.length; }
 
   build(): Record<string, BufferGeometry> {
     const out: Record<string, BufferGeometry> = {};

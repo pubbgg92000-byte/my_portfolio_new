@@ -14,7 +14,7 @@ import { Model, type ModelName, Near } from "./model";
 import { isPhone } from "./quality";
 import { DeerHerd } from "./deer";
 import { MarketHall } from "./market-hall";
-import { textTexture } from "./textures";
+import { canvasTexture, displayFont, releaseCanvas, textTexture } from "./textures";
 import { FacadeBuildings } from "./env-buildings";
 import { boxAt, merge, painted } from "./env-geom";
 import { TreeField, type TreeSpot } from "./env-trees";
@@ -22,6 +22,7 @@ import { SeaLife } from "./sea-life-view";
 import type { Season } from "./climate";
 import { StreetLamps } from "./env-lamps";
 import { seasonStore } from "./env-state";
+import { useDispose } from "./use-dispose";
 import { NatureDetails } from "./terrain";
 import { ContactPier, ExperimentStands, JourneyWalk, Lighthouse, ProjectAvenue, SkillsGarden } from "./places";
 
@@ -73,24 +74,31 @@ function Wildlife() {
 /** Stone plinth with a small caption sign for outdoor exhibits. */
 function Plinth({ x, z, width, depth, label }: { x: number; z: number; width: number; depth: number; label: string }) {
   const sign = useMemo(() => textTexture(512, 96, "#17232b", [[label, 40, "#f3e6c8", 700, 6]]), [label]);
+  const stand = useMemo(() => merge([painted(boxAt(width, .4, depth, 0, .2, 0), "#e4ddcf"), painted(boxAt(.12, .8, .12, 0, .4, depth / 2 + .75), "#2c3438")]), [width, depth]);
+  useDispose(() => { sign.dispose(); stand.dispose(); }, [sign, stand]);
   return (
     <group position={[x, 0, z]}>
-      <mesh position-y={0.2} receiveShadow><boxGeometry args={[width, 0.4, depth]} /><meshStandardMaterial color="#e4ddcf" /></mesh>
+      <mesh geometry={stand} receiveShadow><meshStandardMaterial vertexColors /></mesh>
       <mesh position={[0, 0.85, depth / 2 + 0.6]} rotation-x={-0.35}><planeGeometry args={[3.2, 0.6]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
-      <mesh position={[0, 0.4, depth / 2 + 0.75]}><boxGeometry args={[0.12, 0.8, 0.12]} /><meshStandardMaterial color="#2c3438" /></mesh>
     </group>
   );
 }
 
 function Helipad({ x, z }: { x: number; z: number }) {
-  const mark = useMemo(() => textTexture(256, 256, "#3c444a", [["H", 170, "#f3efe2", 700]]), []);
-  return (
-    <group position={[x, 0.07, z]}>
-      <mesh rotation-x={-Math.PI / 2} receiveShadow><circleGeometry args={[7, 40]} /><meshStandardMaterial color="#3c444a" roughness={0.9} /></mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.01}><ringGeometry args={[6.2, 6.6, 40]} /><meshBasicMaterial color="#f2c46d" /></mesh>
-      <mesh rotation-x={-Math.PI / 2} position-y={0.02}><planeGeometry args={[6, 6]} /><meshBasicMaterial map={mark} transparent alphaTest={0.5} /></mesh>
-    </group>
-  );
+  // The ring and the letter are painted on, so the pad is one mesh.
+  const mark = useMemo(() => {
+    const px = 512 / 14, map = canvasTexture({
+      width: 512, height: 512, background: "#3c444a",
+      draw: (c) => {
+        c.strokeStyle = "#f2c46d"; c.lineWidth = .4 * px; c.beginPath(); c.arc(256, 256, 6.4 * px, 0, Math.PI * 2); c.stroke();
+        c.fillStyle = "#f3efe2"; c.font = `700 ${4.2 * px}px ${displayFont()}`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("H", 256, 262);
+      },
+    });
+    releaseCanvas(map);
+    return map;
+  }, []);
+  useDispose(() => mark.dispose(), [mark]);
+  return <mesh position={[x, 0.07, z]} rotation-x={-Math.PI / 2} receiveShadow><circleGeometry args={[7, 40]} /><meshStandardMaterial map={mark} roughness={0.9} /></mesh>;
 }
 
 /** Outdoor exhibits: every model sits on the ground at its menu location. */

@@ -3,6 +3,7 @@
 import { useAnimations, useGLTF } from "@react-three/drei";
 import { type ThreeElements, useFrame } from "@react-three/fiber";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { jumpWatch } from "./fly-in";
 import { Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, MeshStandardMaterial, type Object3D, SRGBColorSpace, type Texture, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -318,9 +319,10 @@ export function Near({ x, z, radius, children }: { x: number; z: number; radius:
   const [near, setNear] = useState(false);
   const root = useRef<Group>(null);
   const elapsed = useRef(Math.random() * .3);
+  const watch = useMemo(() => jumpWatch(15), []);
   useFrame(({ camera }, delta) => {
-    if ((elapsed.current += delta) < .3) return;
-    elapsed.current = 0;
+    if ((elapsed.current += delta) < .3 && !watch.far(camera.position)) return;
+    elapsed.current = 0; watch.mark(camera.position);
     const distance = Math.hypot(camera.position.x - x, camera.position.y, camera.position.z - z);
     if (!near) { if (distance < radius) setNear(true); return; }
     if (root.current) root.current.visible = distance < radius * (root.current.visible ? 1.2 : 1);

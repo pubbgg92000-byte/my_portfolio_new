@@ -25,6 +25,18 @@ function freeSpans(seg: WallSeg, gap = 0.35): [number, number][] {
   if (seg.b > cur) out.push([cur, seg.b]);
   return out;
 }
+/** What is left of a stretch of wall below the sills: windows that reach the floor take their part out. */
+function underWindows(seg: WallSeg, lo: number, hi: number): [number, number][] {
+  const out: [number, number][] = [];
+  let cur = lo;
+  for (const w of [...seg.windows].sort((p, q) => p.c - q.c)) {
+    if (w.bottom > 1 || w.c < lo || w.c > hi) continue;
+    if (w.c - w.w / 2 - .2 > cur) out.push([cur, w.c - w.w / 2 - .2]);
+    cur = w.c + w.w / 2 + .2;
+  }
+  if (hi > cur) out.push([cur, hi]);
+  return out;
+}
 
 export type RoomGeo = Record<string, BufferGeometry>;
 
@@ -108,9 +120,11 @@ export function buildRoomGeometry(r: Room): RoomGeo {
     const spans = freeSpans(s, 0.0);
     const hung = FRAMES.filter((f) => f.room === r.id && Math.abs((s.axis === "x" ? f.z : f.x) - s.line) < 0.9);
     for (const [lo, hi] of spans) {
-      put("trim", lo, hi, 0.14, 0.28, 0.05, trim);
-      put("wall", lo, hi, 0.66, 0.78, 0.035, panel);
-      put("trim", lo, hi, 1.08, 0.07, 0.075, trim);
+      for (const [a, b] of underWindows(s, lo, hi)) {
+        put("trim", a, b, 0.14, 0.28, 0.05, trim);
+        put("wall", a, b, 0.66, 0.78, 0.035, panel);
+        put("trim", a, b, 1.08, 0.07, 0.075, trim);
+      }
       put("trim", lo, hi, STOREY - 0.2, 0.4, 0.14, trim);
       put("gold", lo, hi, STOREY - 0.43, 0.05, 0.1, "#d9b46a");
       put("trim", lo, hi, 4.9, 0.07, 0.06, trim);

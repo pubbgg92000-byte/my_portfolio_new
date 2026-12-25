@@ -169,7 +169,7 @@ export function Festive({ on }: { on: boolean }) {
     const papers = [["#b91f2e", "#e8c46a"], ["#1f5a4d", "#f3ead8"], ["#f3ead8", "#b91f2e"], ["#274b7d", "#e8c46a"]];
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + rnd(i) * .2, r = FESTIVE_TREE.radius * .7, [p, q] = papers[i % 4]; solid.push(...gift(x + Math.cos(a) * r, z + Math.sin(a) * r, .42 + rnd(i, 2) * .3, .36 + rnd(i, 3) * .36, a * 1.7, p, q, light).map((g) => g.translate(0, .8, 0))); }
     for (const p of PLANTERS) solid.push(at(new CylinderGeometry(p.radius * .86, p.radius * .86, .14, 24), p.x, .68, p.z, "#f4f8fb"), ...snowman(p.x, p.z, .62, p.x < 0 ? .35 : -.35, light));
-    solid.push(...wreath(-3.75, FLOOR_BASE + 4.3, -4.9, .55, light), ...wreath(3.75, FLOOR_BASE + 4.3, -4.9, .55, light), ...GATE.piers.flatMap((px, i) => wreath(px, i % 3 ? 4.2 : 2.9, GATE.z + .84, .62, light)));
+    solid.push(...wreath(-4.05, FLOOR_BASE + 4.3, -4.9, .55, light), ...wreath(4.05, FLOOR_BASE + 4.3, -4.9, .55, light), ...GATE.piers.flatMap((px, i) => wreath(px, i % 3 ? 4.2 : 2.9, GATE.z + .84, .62, light)));
     // Evergreen garland along the balcony rail.
     const rail = floorY(1) + 1.05;
     for (let i = 0; i < 10; i++) for (let j = 0; j < (light ? 7 : 13); j++) { const t = j / (light ? 7 : 13); solid.push(painted(new ConeGeometry(.13, .46, 4).toNonIndexed().rotateZ(Math.PI / 2 + (j % 2 ? .5 : -.5)).translate(-15 + (i + t) * 3, rail - Math.sin(t * Math.PI) * .5, -1.36), j % 2 ? "#1d4a33" : "#2d6743")); }

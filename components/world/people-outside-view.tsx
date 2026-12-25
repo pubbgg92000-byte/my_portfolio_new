@@ -109,7 +109,7 @@ export function OutsidePeople() {
 function Seasonal({ site }: { site: PosedSite }) {
   const phone = useMemo(isPhone, []);
   const [near, setNear] = useState(false);
-  useFrame(() => { const reach = (phone ? 30 : 48) + (near ? 5 : 0), here = Math.hypot(playerState.x - site.at[0], playerState.z - site.at[1]) < reach; if (here !== near) setNear(here); });
+  useFrame(() => { const reach = (phone ? 30 : 38) + (near ? 3 : 0), here = Math.hypot(playerState.x - site.at[0], playerState.z - site.at[1]) < reach; if (here !== near) setNear(here); });
   return near ? <Suspense fallback={null}><Posed site={site} phone={phone} /></Suspense> : null;
 }
 /** Singers beside the plaza. */

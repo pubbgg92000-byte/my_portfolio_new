@@ -3,7 +3,9 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import type { Group } from "three";
+import { jumpWatch } from "./fly-in";
 import { Mansion } from "./mansion";
+import { ROOF, TOWERS } from "./mansion-derive";
 import { hiddenByTown } from "./quarter";
 import { Outdoors } from "./outdoors";
 import { Fountain } from "./fountain";
@@ -27,7 +29,8 @@ function TicketBooth({ onOpen }: { onOpen: () => void }) {
 }
 
 /** The mansion with its porch, and the dome that rises above it. */
-const BULK = [{ minX: -50, maxX: 50, minZ: -50.4, maxZ: 36, top: 29 }, { minX: -12, maxX: 12, minZ: -53, maxZ: -29, top: 49 }];
+const BULK = [{ minX: -50, maxX: 50, minZ: -50.4, maxZ: 36, top: 29 }, { minX: -12, maxX: 12, minZ: -53, maxZ: -29, top: 49 },
+  ...TOWERS.at.map(([x, z]) => ({ minX: x - 4, maxX: x + 4, minZ: z - 4, maxZ: z + 4, top: ROOF.y + TOWERS.top }))];
 
 export function Museum({ onTicket }: { onTicket: () => void }) {
   const directions = useMemo(() => textTexture(512,160,"#194b48",[
@@ -38,10 +41,11 @@ export function Museum({ onTicket }: { onTicket: () => void }) {
   const signs = useRef<Group>(null);
   useFrame(({ camera }) => { signs.current?.children.forEach((sign) => { sign.visible = Math.hypot(camera.position.x - sign.position.x, camera.position.z - sign.position.z) < 110; }); });
   // Down in the alleys of the Lantern Quarter the houses hide the whole mansion.
-  const house = useRef<Group>(null), wait = useRef(0);
-  useFrame(({ camera: { position: { x, y, z } } }, delta) => {
-    if ((wait.current -= delta) > 0 || !house.current) return;
-    wait.current = .15; house.current.visible = !BULK.every((b) => hiddenByTown(x, y, z, b));
+  const house = useRef<Group>(null), wait = useRef(0), watch = useMemo(() => jumpWatch(8), []);
+  useFrame(({ camera: { position } }, delta) => {
+    if ((wait.current -= delta) > 0 && !watch.far(position) || !house.current) return;
+    const { x, y, z } = position;
+    wait.current = .15; watch.mark(position); house.current.visible = !BULK.every((b) => hiddenByTown(x, y, z, b));
   });
   return (
     <group>

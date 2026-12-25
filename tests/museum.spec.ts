@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { BASE, UPPER } from "../components/world/architecture";
 import { cat, pets } from "../components/world/companions";
 import { groundHeight, insideHall, PLACES, resolvePosition } from "../components/world/layout";
-import { derive, DOORS, FRAMES, PLACED, problems, ROOF, roomAt, ANCHORS, DOOR_SIGNS, WALLS, wallSpans } from "../components/world/mansion-derive";
+import { derive, DOORS, FRAMES, PLACED, problems, ROOF, roomAt, ANCHORS, DOOR_SIGNS, TOWERS, WALLS, wallSpans } from "../components/world/mansion-derive";
 import { buildExterior } from "../components/world/mansion-exterior-geo";
 import { FLOOR_GUIDE, GUIDES, roomSummary, roomWork, whereabouts } from "../components/world/mansion-guide";
 import { STARS } from "../components/world/secrets";
@@ -271,7 +271,7 @@ test("the roof is a walkable floor with the balustrade, stair pavilion and dome 
   expect(insideHall(0, -9, ROOF.y)).toBe(false);
   expect(insideHall(0, -9, floorY(2))).toBe(true);
   expect(resolvePosition(0, -9, 0.3, ROOF.y)).toEqual([0, -9]);
-  for (const [x, z] of [[0, -5.5], [48.2, -20], [-48.2, -20], [0, -50.3], [0, -41], [ROOF.stair.x, ROOF.stair.z]]) {
+  for (const [x, z] of [...TOWERS.at, [0, -5.5], [48.2, -20], [-48.2, -20], [0, -50.3], [0, -41], [ROOF.stair.x, ROOF.stair.z]]) {
     const [rx, rz] = resolvePosition(x, z, 0.3, ROOF.y);
     expect(Math.hypot(rx - x, rz - z), `${x},${z}`).toBeGreaterThan(0.1);
   }
