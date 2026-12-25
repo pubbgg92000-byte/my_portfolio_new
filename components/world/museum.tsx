@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import type { Group } from "three";
 import { Mansion } from "./mansion";
+import { hiddenByTown } from "./quarter";
 import { Outdoors } from "./outdoors";
 import { Fountain } from "./fountain";
 import { PAVILION } from "./gate";
@@ -25,6 +26,9 @@ function TicketBooth({ onOpen }: { onOpen: () => void }) {
   );
 }
 
+/** The mansion with its porch, and the dome that rises above it. */
+const BULK = [{ minX: -50, maxX: 50, minZ: -50.4, maxZ: 36, top: 29 }, { minX: -12, maxX: 12, minZ: -53, maxZ: -29, top: 49 }];
+
 export function Museum({ onTicket }: { onTicket: () => void }) {
   const directions = useMemo(() => textTexture(512,160,"#194b48",[
     ["↑   PORTFOLIO MANSION",38,"#fff9eb",700,2],
@@ -33,14 +37,22 @@ export function Museum({ onTicket }: { onTicket: () => void }) {
   // A signpost is only a few pixels tall from further away.
   const signs = useRef<Group>(null);
   useFrame(({ camera }) => { signs.current?.children.forEach((sign) => { sign.visible = Math.hypot(camera.position.x - sign.position.x, camera.position.z - sign.position.z) < 110; }); });
+  // Down in the alleys of the Lantern Quarter the houses hide the whole mansion.
+  const house = useRef<Group>(null), wait = useRef(0);
+  useFrame(({ camera: { position: { x, y, z } } }, delta) => {
+    if ((wait.current -= delta) > 0 || !house.current) return;
+    wait.current = .15; house.current.visible = !BULK.every((b) => hiddenByTown(x, y, z, b));
+  });
   return (
     <group>
       <group ref={signs}>{[230, 121].map(z => <group key={z} position={[11.5,0,z]} rotation-y={-.28}>
         <mesh position-y={1.35}><boxGeometry args={[.16,2.7,.16]} /><meshStandardMaterial color="#bb8945" /></mesh>
         <mesh position-y={2.7}><boxGeometry args={[4.8,1.5,.15]} /><meshBasicMaterial map={directions} /></mesh>
       </group>)}</group>
-      <Mansion />
-      <Outdoors><Fountain /></Outdoors>
+      <group ref={house}>
+        <Mansion />
+        <Outdoors><Fountain /></Outdoors>
+      </group>
       <TicketBooth onOpen={onTicket} />
     </group>
   );

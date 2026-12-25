@@ -4,6 +4,7 @@ import { CatmullRomCurve3, Vector3 } from "three";
 
 import { COLLIDERS, FRAMES, MANSION_OUTLINE, ROOF, floorsAt, rampHeight } from "./mansion-derive";
 import { FLOOR_BASE, STAIRS, STOREY, floorY } from "./mansion-rooms";
+import { BANYAN, QUARTER, QUARTER_BOXES, QUARTER_LAMPS } from "./quarter";
 
 export const ISLAND_RADIUS = 236;
 export const BEACH_RADIUS = 262;
@@ -144,6 +145,7 @@ export const PLACES: Place[] = [
   { id: "beach", label: "Beach & pier", position: [0, 226], yaw: Math.PI },
   { id: "projects", label: "Project Avenue", position: [9.2, 70], yaw: 2.67, description: "A display for every project along the avenue" },
   { id: "makers", label: "Maker Street", position: [12, MAKER_STREET.z], yaw: -Math.PI / 2, description: "Eight shops, one for each experiment, and a café" },
+  { id: "quarter", label: "Lantern Quarter", position: [-13, QUARTER.street.z], yaw: Math.PI / 2, description: "Old town: narrow alleys with a clockmaker, a bookshop and more to find" },
   { id: "skills", label: "Skills Garden", position: [0, -58], yaw: 0, description: "One glowing pillar per skill group" },
   { id: "journey", label: "Journey Walk", position: [-72, -47], yaw: 0, description: "Career milestones along a lantern path" },
   { id: "contact", label: "Contact Pier", position: [0, 284], yaw: Math.PI, description: "Email, résumé and socials at the end of the pier" },
@@ -246,6 +248,7 @@ export const PLANTERS = [{ x: -13.4, z: 11.2, radius: 1.05 }, { x: 13.4, z: 11.2
 export const GATE = { z: 65, piers: [-13, -6.6, 6.6, 13], fenceTo: 36 } as const;
 
 export const OBSTACLES: Box[] = [
+  ...QUARTER_BOXES,
   ...[230,121].map(z=>box(11.5,z,.25,.25)), // signposts (museum.tsx)
   box(42, 30, 6.4, 6.4), // clock tower
   ...SHOPS.map((s) => box(s.x, s.z + (s.rotation ? 1 : -1) * SHOP.depth / 2, SHOP.width + .4, SHOP.depth + .4)),
@@ -286,12 +289,12 @@ export const OBSTACLES: Box[] = [
 export const ALL_GROUND_OBSTACLES: Box[] = [...OBSTACLES, ...COLLIDERS[0]];
 
 export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [
-  FESTIVE_TREE, ...PLANTERS, ...HILL_POSTS,
+  { x: BANYAN.x, z: BANYAN.z, radius: BANYAN.seat }, FESTIVE_TREE, ...PLANTERS, ...HILL_POSTS,
   ...[-1, 1].flatMap(side => [0, 1, 2].flatMap(i => [{ x: side * (18 + i * 12), z: 240 - i * 4, radius: .8 }, { x: side * (18 + i * 12) + 2, z: 240 - i * 4, radius: .12 }])),
   ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].map(([x, z]) => ({ x, z, radius: 1 })),
   { x: POND.x, z: POND.z, radius: POND.radius + 0.5 },
   ...CAFE_TABLES.map(({ x, z }) => ({ x, z, radius: 1.15 })),
-  ...MAKER_LAMPS.map(({ x, z }) => ({ x, z, radius: .16 })),
+  ...[...MAKER_LAMPS, ...QUARTER_LAMPS].map(({ x, z }) => ({ x, z, radius: .16 })),
 ];
 
 /** Keep the visitor on the island, at most waist-deep in the sea (or on the pier) and outside every obstacle, using the colliders of their storey. */
@@ -329,7 +332,7 @@ export function resolvePosition(x: number, z: number, radius = 0.45, previous: n
 export const AVENUE_WALL = {
   x: AVENUE.width / 2 + 2.35, width: 0.5,
   /** [side, from, to]: side -1 is west. */
-  stretches: [[-1, AVENUE.from, 97], [-1, 120, AVENUE.to], [1, AVENUE.from, 97], [1, 120, MAKER_STREET.z - 5.4], [1, MAKER_STREET.z + 5.4, AVENUE.to]],
+  stretches: [[-1, AVENUE.from, 97], [-1, 120, QUARTER.street.z - 4.6], [-1, QUARTER.street.z + 4.6, AVENUE.to], [1, AVENUE.from, 97], [1, 120, MAKER_STREET.z - 5.4], [1, MAKER_STREET.z + 5.4, AVENUE.to]],
 } as const;
 /** Ten lamps around the plaza (drawn in env-lamps). */
 export const PLAZA_LAMPS = Array.from({ length: 10 }, (_, i) => {

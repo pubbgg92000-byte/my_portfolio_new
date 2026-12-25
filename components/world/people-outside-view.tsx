@@ -81,10 +81,10 @@ function Outing({ outing }: { outing: Outing }) {
   return <><CrowdShades agents={walk.bodies} />{walk.bodies.map((b) => <Visitor key={b.id} agent={b} ground />)}{walk.dog ? <Suspense fallback={null}><Dog walk={walk} /></Suspense> : null}</>;
 }
 
-type Entry = { id: string; box: readonly number[]; phone: boolean; draw: (phone: boolean) => ReactNode };
+type Entry = { id: string; box: readonly number[]; phone: boolean; reach?: number; draw: (phone: boolean) => ReactNode };
 const ENTRIES: Entry[] = [
   ...OUTSIDE_SITES.map((s): Entry => ({ id: s.id, box: s.bounds, phone: s.phone > 0, draw: (phone) => <Strollers site={s} phone={phone} /> })),
-  ...POSED_SITES.map((s): Entry => ({ id: s.id, box: [...s.at, ...s.at], phone: s.people.some((p) => p.phone), draw: (phone) => <Posed site={s} phone={phone} /> })),
+  ...POSED_SITES.map((s): Entry => ({ id: s.id, box: [...s.at, ...s.at], reach: s.reach, phone: s.people.some((p) => p.phone), draw: (phone) => <Posed site={s} phone={phone} /> })),
   ...OUTINGS.map((o): Entry => ({ id: o.id, box: [0, 1].flatMap((f) => [0, 1].map((k) => Math[f ? "max" : "min"](...o.path.map((p) => p[k])))), phone: !!o.phone, draw: () => <Outing outing={o} /> })),
 ];
 const away = ([x0, z0, x1, z1]: readonly number[]) => Math.hypot(Math.max(x0 - playerState.x, 0, playerState.x - x1), Math.max(z0 - playerState.z, 0, playerState.z - z1));
@@ -98,7 +98,7 @@ export function OutsidePeople() {
     if ((wait.current -= delta) > 0) return;
     wait.current = .4;
     const was = on.split(","), reach = phone ? 32 : 58;
-    const next = ENTRIES.filter((e) => (!phone || e.phone) && away(e.box) < reach + (was.includes(e.id) ? 10 : 0)).map((e) => e.id).join(",");
+    const next = ENTRIES.filter((e) => (!phone || e.phone) && away(e.box) < Math.min(reach, e.reach ?? reach) + (was.includes(e.id) ? e.reach ? 4 : 10 : 0)).map((e) => e.id).join(",");
     if (next !== on) setOn(next);
   });
   const ids = on.split(",");

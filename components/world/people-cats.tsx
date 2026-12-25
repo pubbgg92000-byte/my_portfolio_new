@@ -37,8 +37,8 @@ function santaHat() {
   return merge([painted(flat(cone), "#c4202c"), painted(flat(new TorusGeometry(.5, .13, 7, 16).rotateX(Math.PI / 2).translate(0, .06, 0)), "#f6f3ee"), painted(flat(new SphereGeometry(.17, 10, 8).translate(.62, .98, 0)), "#f6f3ee")]);
 }
 
-type CatProps = { name: string; url: string; pet: { x: number; z: number }; offset: number; festive: boolean };
-function Cat({ name, url, pet, offset, festive }: CatProps) {
+type CatProps = { name: string; url: string; pet: { x: number; z: number }; offset: number; festive: boolean; text?: string };
+function Cat({ name, url, pet, offset, festive, text = "Purrs. One of Arvind’s own cats." }: CatProps) {
   const gltf = useGLTF(url);
   const root = useRef<Group>(null);
   const clock = useThree((state) => state.clock);
@@ -102,13 +102,16 @@ function Cat({ name, url, pet, offset, festive }: CatProps) {
   });
   return (
     <group ref={root} position={[pet.x, y, pet.z]} scale={SCALE}
-      onClick={(event) => { event.stopPropagation(); react.current = clock.elapsedTime + 2.2; toast({ title: name, text: "Purrs. One of Arvind’s own cats.", sound: "purr" }); }}
+      onClick={(event) => { event.stopPropagation(); react.current = clock.elapsedTime + 2.2; toast({ title: name, text, sound: "purr" }); }}
       onPointerOver={() => { document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { document.body.style.cursor = ""; }}>
       {rig && <primitive object={rig.scene} />}
     </group>
   );
 }
+
+/** A cat that lives in the courtyard of the Lantern Quarter. */
+export const YardCat = ({ at }: { at: { x: number; z: number } }) => <Cat {...CATS[1]} name="Courtyard cat" text="Purrs, and goes back to watching the well." pet={at} festive={false} offset={5} />;
 
 /** Beside the middle market hut, where the visitor passes. */
 const HUT = MARKET_HUTS[1], MARKET_SPOT = { x: HUT.x + Math.sin(HUT.facing) * 2 + Math.cos(HUT.facing) * 2.3, z: HUT.z + Math.cos(HUT.facing) * 2 - Math.sin(HUT.facing) * 2.3 };

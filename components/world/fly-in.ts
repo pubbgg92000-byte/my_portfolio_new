@@ -1,5 +1,6 @@
 // The camera's flight to a place picked from the map or the list: up over the island, then down behind the visitor who already
 // stands there. No three.js, so tests/fly-in.spec.ts can check that no flight goes through anything.
+import { HOUSES, QUARTER } from "./quarter";
 import { ALL_GROUND_OBSTACLES, BUILDINGS, groundHeight, LANDMARKS, LIGHTHOUSE } from "./layout";
 import { castArm, clearPivot, type Env, shoulderRoom } from "./people-player";
 
@@ -17,6 +18,7 @@ const TALL: Block[] = [
   ...BUILDINGS.map((b) => ({ minX: b.x - b.width / 2 - 1.5, maxX: b.x + b.width / 2 + 1.5, minZ: b.z - b.depth / 2 - 1.5, maxZ: b.z + b.depth / 2 + 1.5, top: b.height + 8 })),
   around(LANDMARKS.tower.x, LANDMARKS.tower.z, 16, LANDMARKS.tower.height + 3), around(LANDMARKS.simple.x, LANDMARKS.simple.z, 11, LANDMARKS.simple.height + 3),
   around(LANDMARKS.office.x, LANDMARKS.office.z, 15, 30), around(LANDMARKS.store.x, LANDMARKS.store.z, 25, 17),
+  ...HOUSES.map((h) => ({ minX: h.minX - 1, maxX: h.maxX + 1, minZ: h.minZ - 1, maxZ: h.maxZ + 1, top: h.h + 3.5 })), around(QUARTER.square.x, QUARTER.square.z, 7, 15),
   around(42, 30, 4.5, 34), around(LIGHTHOUSE.x, LIGHTHOUSE.z, 5, 32),
 ];
 /** Whether the camera would be inside something, or in the ground. */
@@ -68,7 +70,8 @@ export function viewTrack(f: Flight, from: View, look: Spot, to: View) {
   };
 }
 
-const clear = (f: Flight, from: number) => { for (let t = from; t <= .985; t += .004) if (blockedAt(...flightAt(f, t))) return false; return true; };
+/** Checked more closely at the end, where the path is low and could brush the corner of something. */
+const clear = (f: Flight, from: number) => { for (let t = from; t <= .986; t += t < .75 ? .004 : .0005) if (blockedAt(...flightAt(f, t))) return false; return true; };
 
 /**
  * A flight from the camera's spot to its spot behind the visitor. `yaw` is the view on arrival. `outside` is false when the

@@ -61,6 +61,7 @@ float growMask(vec2 p){
   if (abs(p.x + 76.) < 4.1 && abs(p.y - 57.) < 3.6) return 0.; // sculpture stand
   if (abs(p.x - 87.) < 7.6 && abs(p.y + 85.) < 7.1) return 0.; // loft stand
   if (p.x > 8. && p.x < 103. && abs(p.y - 192.) < 16.5) return 0.; // Maker Street
+  if (p.x > -95. && p.x < -8. && abs(p.y - 172.) < 4.4 || p.x > -95. && p.x < -23. && p.y > 123. && p.y < 212. || length(p - vec2(-103., 172.)) < 11.) return 0.; // Lantern Quarter
   if (length(p - vec2(0., -72.)) < 20.6) return 0.; // Skills Garden
   float verge = 1. - smoothstep(0., 14., rs - ${RING.roadWidth / 2 + 2.2});
   return .55 + .45 * verge;

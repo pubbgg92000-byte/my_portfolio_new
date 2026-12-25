@@ -6,6 +6,7 @@ import { LOUNGERS, OUTINGS, OUTSIDE_SITES, POSED_SITES } from "./people-outside"
 /** Ground kept free of trees so that the work and the sights stay in view: [minX, minZ, maxX, maxZ]. */
 const CLEARINGS = [
   [8, 174, 104, 210], // Maker Street
+  [-117, 120, -9, 217], // Lantern Quarter
   [62, 42, 101, 74], [-86, 50, -66, 78], // aviation lawn and sculpture, with their viewpoints
   ...PROJECT_SLOTS.map((s) => s.x < 0 ? [-24, s.z - 15, -8, s.z + 5] : [8, s.z - 15, 24, s.z + 5]),
 ];

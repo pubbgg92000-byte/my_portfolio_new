@@ -9,12 +9,12 @@ import { playerState } from "./player-state";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
 
-type Spot = { position: [number, number, number]; rotY: number; room: string };
+type Spot = { position: [number, number, number]; rotY: number; /** Left out outdoors. */ room?: string };
 /** Screens only run this close, and only in the visitor's room. */
 const NEAR = 15;
 const reach = ({ position: [x, y, z], room }: Spot, near = NEAR) => {
   const d = Math.hypot(playerState.x - x, playerState.z - z);
-  return d < near && Math.abs(playerState.y - y) < 5 && roomAt(playerState.x, playerState.z, playerState.y)?.id === room ? d : Infinity;
+  return d < near && Math.abs(playerState.y - y) < 5 && (!room || roomAt(playerState.x, playerState.z, playerState.y)?.id === room) ? d : Infinity;
 };
 
 /** A picture redrawn a few times a second while someone is there to see it. */

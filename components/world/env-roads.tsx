@@ -8,6 +8,7 @@ import { useWorldMaterial } from "./env-materials";
 import { signal } from "./env-state";
 import { bayAt, KERB_BAYS } from "./car-route";
 import { AVENUE, AVENUE_WALL, MAKER_STREET, MEDIAN, RING } from "./layout";
+import { QUARTER } from "./quarter";
 import type { Season } from "./climate";
 import { TreeField, type TreeSpot } from "./env-trees";
 import { useDispose } from "./use-dispose";
@@ -35,7 +36,7 @@ function avenueMarks() {
 function avenueKerbs() {
   const parts = [];
   const north = [AVENUE.from, RING.halfDepth - RING.roadWidth / 2 - 2], start = RING.halfDepth + RING.roadWidth / 2 + 2;
-  for (const [side, from, to] of [[-1, ...north], [1, ...north], [-1, start, AVENUE.to], [1, start, MAKER_STREET.z - 5], [1, MAKER_STREET.z + 5, AVENUE.to]]) {
+  for (const [side, from, to] of [[-1, ...north], [1, ...north], [-1, start, QUARTER.street.z - 4], [-1, QUARTER.street.z + 4, AVENUE.to], [1, start, MAKER_STREET.z - 5], [1, MAKER_STREET.z + 5, AVENUE.to]]) {
     // The kerb stops at each parking bay and goes on behind it.
     const cuts = KERB_BAYS.filter((b) => Math.abs(b.x) < 10 && Math.sign(b.x) === side && b.z > from && b.z < to).sort((a, b) => a.z - b.z);
     let at = from;
@@ -64,7 +65,7 @@ const bayEnds = () => KERB_BAYS.filter((b) => Math.abs(b.x) > 10 || b.z < 0).fla
 /** Footpaths behind the avenue walls, where people walk past the project boards. */
 function footpaths() {
   const ring = RING.halfDepth, clear = RING.roadWidth / 2 + 2.6;
-  return merge(([[-1, 55, ring - clear], [1, 55, ring - clear], [-1, ring + clear, 236], [1, ring + clear, MAKER_STREET.z - 6.1], [1, MAKER_STREET.z + 6.1, 236]] as const)
+  return merge(([[-1, 55, ring - clear], [1, 55, ring - clear], [-1, ring + clear, QUARTER.street.z - 4], [-1, QUARTER.street.z + 4, 236], [1, ring + clear, MAKER_STREET.z - 6.1], [1, MAKER_STREET.z + 6.1, 236]] as const)
     .map(([side, from, to]) => new PlaneGeometry(3.7, to - from).rotateX(-Math.PI / 2).translate(side * 9.45, .05, (from + to) / 2)));
 }
 function avenueWalls() {
@@ -107,7 +108,7 @@ export function Roads({ season }: { season: Season }) {
     const pts = ringPointsForPlanting();
     for (const p of pts) spots.push({ x: p.x, z: p.z, s: .62, kind: "shrub", sx: 1.5, rot: Math.atan2(p.tx, p.tz) + Math.PI / 2, y: ROAD_Y + .3 });
     for (const side of [-1, 1]) for (const [from, to] of [[AVENUE.from + 2, ZEBRA.stopNorth - 5], [RING.halfDepth + RING.roadWidth / 2 + 4, AVENUE.to - 3]]) {
-      for (let z = from; z < to; z += 2.6) if (side < 0 || Math.abs(z - MAKER_STREET.z) > 6.4) spots.push({ x: side * (AVENUE.width / 2 + 2.35), z, s: .7, kind: "shrub", sx: 1.7, rot: Math.PI / 2, y: .78 });
+      for (let z = from; z < to; z += 2.6) if (Math.abs(z - (side < 0 ? QUARTER.street.z : MAKER_STREET.z)) > (side < 0 ? 5.6 : 6.4)) spots.push({ x: side * (AVENUE.width / 2 + 2.35), z, s: .7, kind: "shrub", sx: 1.7, rot: Math.PI / 2, y: .78 });
     }
     return spots;
   }, []);

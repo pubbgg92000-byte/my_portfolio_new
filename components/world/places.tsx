@@ -47,12 +47,20 @@ export const clickToOpen = clickable;
 const PAVILION = ["snowdesk", "openflow", "nexadesk", "interview-coach", "3d-animal-world", "forest-life", "mood-clock", "studioflow"]
   .flatMap((slug) => experiments.find((e) => e.slug === slug) ?? []);
 
+/** The machines in the games room of the Lantern Quarter, in the order of quarter-build.ts. */
+export const QUARTER_GAMES = ["3d-animal-world", "forest-life", "mood-clock", "interview-coach"] as const;
+const GAME_SPOTS = [[-70.9, 134.3], [-69.6, 134.2], [-67.4, 134.2], [-66.4, 135.2]];
+
 /** Everything in the world with a details panel, used for the "Press E" proximity prompt. */
 const AIRCRAFT = [{ x: 73, z: 49, reach: 13 }, { x: 92, z: 52, reach: 9 }];
 export const INTERACTABLES: { /** Offered in this room only, so never through a wall. */ room?: string; upper?: boolean; /** Floor height in metres (prefer this over `upper`). */ floor?: number; x: number; z: number; label: string; panel: WorldPanel; /** Prompt distance in metres (default 9). */ reach?: number; /** Size of the ring of light on the floor (default 1). */ ring?: number }[] = [
   ...PEDESTALS.map((p) => ({ floor: p.y, x: p.x, z: p.z, reach: 2.8, label: `Look at ${museumObject(p.object).title.toLowerCase()} · ${museumObject(p.object).theme}`, panel: { kind: "object" as const, object: p.object } })),
   ...PROJECT_SLOTS.flatMap((slot, i) => projects[i] ? [{ floor: 0, ...projectSpot(slot), reach: 7, label: `Read ${projects[i].title} case study`, panel: { kind: "project" as const, slug: projects[i].slug } }] : []),
   ...SHOPS.flatMap((shop, i) => experiments[i] ? [{ floor: 0, ...shopSpot(shop), reach: 6, label: `Open ${experiments[i].title}`, panel: { kind: "experiment" as const, slug: experiments[i].slug } }] : []),
+  ...QUARTER_GAMES.flatMap((slug, i) => { const e = experiments.find((q) => q.slug === slug); return e ? [{ floor: 0, x: GAME_SPOTS[i][0], z: GAME_SPOTS[i][1], reach: 1.1, ring: .5, label: `Open ${e.title}`, panel: { kind: "experiment" as const, slug } }] : []; }),
+  { floor: 0, x: -71, z: 150.3, reach: 2.6, ring: .6, label: "See the Mood Clock", panel: { kind: "experiment", slug: "mood-clock" } },
+  ...[[-60.4, 180.1], [-56.4, 180.1], [-60.8, 182.7], [-56.4, 185.2], [-60.4, 185.2]].map(([x, z], i) => ({ floor: 0, x, z, reach: 1.6, ring: .55, label: `Browse ${profile.skillGroups[i].title} skills`, panel: { kind: "skill" as const, index: i } })),
+  { floor: 0, x: -66.5, z: 200.4, reach: 2.6, label: "See all the work in the film", panel: { kind: "directory" } },
   ...SKILLS.pillars.map((p, i) => ({ floor: 0, x: p.x, z: p.z, ring: 1.9, label: `See ${profile.skillGroups[i].title} skills & proof`, panel: { kind: "skill" as const, index: i } })),
   ...JOURNEY.stops.map((x, i) => ({ floor: 0, x, z: JOURNEY.z + 3, label: `Read ${profile.journey[i].period}: ${profile.journey[i].title}`, panel: { kind: "journey" as const, index: i } })),
   { floor: SUMMIT.y, x: HILLTOP.telescope.x, z: HILLTOP.telescope.z, reach: 3.2, label: "See all the work on the island", panel: { kind: "directory" } },

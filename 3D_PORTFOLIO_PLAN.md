@@ -88,6 +88,7 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
 | Hero and camera | [Player](components/world/player.tsx) with the tested physics in [people-player.ts](components/world/people-player.ts). It publishes [playerState](components/world/player-state.ts); read that, not the camera, for the visitor's position. |
 | Actions and photos | [hero-actions.ts](components/world/hero-actions.ts) holds the shared state, [photo.tsx](components/world/photo.tsx) the buttons, viewfinder and capture. |
 | People | [Human](components/world/people-human.tsx), [visitors](components/world/people.tsx), [ARIA](components/world/guide.tsx) and the [cats](components/world/people-cats.tsx). |
+| Lantern Quarter | `quarter.ts` (plan: lanes, houses, rooms, seats, signs, hidden places), `quarter-build.ts` (geometry) and [quarter-view.tsx](components/world/quarter-view.tsx). |
 | Mansion | `mansion-rooms.ts` (data), `mansion-derive.ts` (walls, doors, collisions), `mansion-sight.ts` (what a room lets you see), `mansion-*-geo.ts` (geometry) and [mansion.tsx](components/world/mansion.tsx). |
 | Vehicles | `traffic-sim.ts` (car following), `traffic-drive-physics.ts` (handling), `traffic-drive.tsx` (the visitor's car) and [driveState](components/world/drive-state.ts). |
 | Sound | [sound.tsx](components/world/sound.tsx) generates surf, wind, birds and footsteps. It is off until the visitor turns it on. |
@@ -245,6 +246,16 @@ tries steeper paths until one is clear of the mansion, buildings, towers and exh
 place from the sky first. Trips indoors, short trips, first person and reduced motion skip the flight.
 `tests/fly-in.spec.ts` checks every pair of outdoor places for collisions and for turning too fast. A new tall building or
 tower outside `BUILDINGS` needs a line in `TALL`.
+
+## Lantern Quarter
+
+An old town west of Project Avenue: one street, narrow alleys, two courtyards, a banyan square and four rooms to walk into.
+
+- Everything starts in `quarter.ts`. Add a house to `HOUSES` and the walls, collisions, camera, map and tests follow. A house with a `room` is hollow; `solidsOf` cuts its door.
+- `LANES` are paved and free to walk. `tests/quarter.spec.ts` walks from the avenue to every lane, room, prompt and hidden place, so a blocked alley fails the test.
+- `FINDS` are the five hidden places. Entering one shows a note once per browser.
+- Signs are in Telugu and English (`SIGNS`). Have somebody who reads Telugu check new ones.
+- The houses are one mesh that is always there. Doors, stalls and furniture are a second mesh sorted by place, which draws only the squares near the camera. In the alleys, `hiddenByTown` skips the whole mansion when the houses cover it.
 
 ## What is skipped when nobody can see it
 

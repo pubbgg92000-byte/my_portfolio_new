@@ -1,5 +1,6 @@
 // Life around the island beyond the plaza: people on the beach, the pier, the ring road, at the market, the café and the pond,
 // joggers and families out for a walk. Pure data and maths like people-crowd.ts; tests/people-outside.spec.ts simulates it.
+import { BANYAN, laneAt, QUARTER, QUARTER_BENCHES, QUARTER_SEATS } from "./quarter";
 import { CAFE_TABLES, FESTIVE_TREE, groundHeight, MARKET_HUTS, PIER, PLAZA, POND, RING, resolvePosition } from "./layout";
 import { HILLTOP } from "./hills";
 import type { HumanGesture, Look, PersonId } from "./people-assets";
@@ -31,11 +32,17 @@ const sand = (side: number) => (x: number, z: number) => { const r = Math.hypot(
 const shore = (side: number) => [17, 27, 38, 50, 62].map((x) => { const z = Math.sqrt(258 ** 2 - x * x); return [side * x, z, side * x * 1.4, .4, z * 1.4]; });
 const CITY: Box = [22, RING.halfDepth + 6.3, 106, 134], MARKET: Box = [-147, -30, -130, 14], PARK: Box = [-98, 6, -44, 27];
 
+const OLD_TOWN: Box = [-111, 163, -24, 181];
+/** The middle of Lantern Street and round the banyan. */
+const oldTown = (x: number, z: number) => laneAt(x, z) === "street" && x < -24 && Math.abs(z - QUARTER.street.z) < 3.3 && !(x > -48.8 && x < -44.2 && z < 171.4) && !(x > -35.6 && x < -30.6 && z > 172.6)
+  || Math.hypot(x - BANYAN.x, z - BANYAN.z) > BANYAN.seat + .8 && Math.hypot(x - BANYAN.x, z - BANYAN.z) < 8.6;
+
 export const OUTSIDE_SITES: OutsideSite[] = [
   area("beach-east", [14.5, 228, 72, 259], sand(1), 6, shore(1), [[21, 247], [48, 243]], 4, 2, 61, [["leo", 0], ["grace", 0], ["maya", 3], ["omar", 2]]),
   area("beach-west", [-72, 228, -14.5, 259], sand(-1), 6, shore(-1), [[-24, 247], [-46, 244]], 4, 1, 62, [["nina", 0], ["omar", 1], ["maya", 1], ["leo", 0]]),
   area("city", CITY, inside(CITY), 6, [[40, 121.6, 40, 1, 112], [66, 121.6, 66, 1, 112], [88, 122, 118, 14, 139], [58, 130, 90, 16, 60]], [[33, 126], [72, 127]], 5, 2, 63, [["grace", 0], ["victor", 1], ["leo", 0], ["elena", 4], ["omar", 3]]),
   area("market", MARKET, inside(MARKET), 6, [-26, -17, -8, 1, 10].map((z) => [-145.6, z, -150, 1.4, z]), [[-136, -20], [-137, 4]], 5, 2, 64, [["maya", 2], ["grace", 0], ["omar", 4], ["elena", 2], ["leo", 0]]),
+  area("old-town", OLD_TOWN, oldTown, 4, [[-32, 170, -32, 1.8, 166], [-47, 171.8, -47, 1.6, 169], [-43.6, 174.6, -43.6, 3.6, 177], [-59, 170, -59, 1.6, 164], [-73.6, 169.6, -73.6, 3.4, 167], [-87, 174.6, -87, 3.4, 177]], [[-39.6, 172], [-78, 172.4]], 5, 2, 66, [["maya", 0], ["omar", 2], ["elena", 0], ["leo", 0], ["grace", 0]]),
   area("park", PARK, inside(PARK), 6, [[-88, 8, POND.x, .3, POND.z], [-72, 7.4, POND.x, .3, POND.z], [-60, 8, POND.x, .3, POND.z]], [[-80, 22], [-50, 23]], 3, 1, 65, [["elena", 3], ["leo", 0], ["grace", 0]]),
 ];
 
@@ -58,11 +65,14 @@ export const CAFE_SEATS = CAFE_TABLES.flatMap((t, i) => [0, 1, 2].map((k) => {
 export const LOUNGERS = [-1, 1].flatMap((s) => [0, 1, 2].map((i) => ({ x: s * (18 + i * 12) + Math.sin(.25 * s) * .75, z: 240 - i * 4 + Math.cos(.25 * s) * .75, facing: .25 * s })));
 const cafe = (seat: number, person: PersonId, outfit: number, phone = false): Posed => ({ ...CAFE_SEATS[seat], person, outfit, sit: true, phone, look: [CAFE_TABLES[Math.floor(seat / 3)].x, 1.1, CAFE_TABLES[Math.floor(seat / 3)].z] });
 const lounge = (i: number, person: PersonId, outfit: number, phone = false): Posed => ({ ...LOUNGERS[i], person, outfit, sit: true, phone, look: [LOUNGERS[i].x * 1.6, .5, 330] });
+/** Whoever sits in the Lantern Quarter: benches at the cinema and the well, and the seat round the banyan. */
+const TAKEN_QUARTER = [1, 5, QUARTER_BENCHES.length + 2];
+const rest = (i: number, person: PersonId, outfit: number, look: [number, number, number], phone = false): Posed => ({ x: QUARTER_SEATS[TAKEN_QUARTER[i]].x, z: QUARTER_SEATS[TAKEN_QUARTER[i]].z, facing: QUARTER_SEATS[TAKEN_QUARTER[i]].facing, person, outfit, sit: true, phone, look });
 /** Seats nobody has taken, for the visitor. */
 const TAKEN_CHAIRS = [0, 1, 4, 9], TAKEN_LOUNGERS = [0, 4];
-export const OUTSIDE_SEATS = [...CAFE_SEATS.filter((_, i) => !TAKEN_CHAIRS.includes(i)), ...LOUNGERS.filter((_, i) => !TAKEN_LOUNGERS.includes(i))].map((s) => ({ ...s, floor: 0 }));
+export const OUTSIDE_SEATS = [...CAFE_SEATS.filter((_, i) => !TAKEN_CHAIRS.includes(i)), ...LOUNGERS.filter((_, i) => !TAKEN_LOUNGERS.includes(i)), ...QUARTER_SEATS.filter((_, i) => !TAKEN_QUARTER.includes(i))].map((s) => ({ ...s, floor: 0 }));
 
-export type PosedSite = { id: string; at: Pt; people: Posed[] };
+export type PosedSite = { id: string; at: Pt; people: Posed[]; /** Metres from which they are there, for people behind walls. */ reach?: number };
 const rail = PIER.width / 2 - .62, { fire, telescope } = HILLTOP;
 export const POSED_SITES: PosedSite[] = [
   { id: "pier", at: [0, 272], people: [
@@ -72,6 +82,22 @@ export const POSED_SITES: PosedSite[] = [
   ] },
   { id: "cafe", at: [92, 192], people: [cafe(TAKEN_CHAIRS[0], "grace", 0, true), cafe(TAKEN_CHAIRS[1], "leo", 0), cafe(TAKEN_CHAIRS[2], "elena", 1), cafe(TAKEN_CHAIRS[3], "victor", 3)] },
   { id: "loungers", at: [0, 240], people: [lounge(TAKEN_LOUNGERS[0], "maya", 2, true), lounge(TAKEN_LOUNGERS[1], "elena", 4)] },
+  { id: "chai", at: [-58, 166], reach: 34, people: [
+    { person: "omar", outfit: 1, x: -59.6, z: 162.85, facing: 0, act: { gesture: "talk", on: 5, off: 7 }, look: [-59, 1.5, 170], phone: true },
+    { person: "victor", outfit: 2, x: -57.6, z: 166.4, facing: -2.4, sit: true, look: [-61, 1.2, 166.6] },
+    { person: "elena", outfit: 3, x: -61, z: 166.6, facing: 2.2, sit: true, look: [-57.6, 1.2, 166.4], phone: true },
+  ] },
+  { id: "flower-seller", at: [-30, 168], reach: 40, people: [{ person: "grace", outfit: 0, x: -29.7, z: 168.6, facing: -.3, act: { gesture: "talk", on: 4, off: 9 }, look: [-31, 1.5, 172], phone: true }] },
+  { id: "potter", at: [-40, 190], reach: 18, people: [{ person: "victor", outfit: 4, x: -40.6, z: 189.9, facing: -side, look: [-44, .6, 190.6], phone: true }] },
+  { id: "bookseller", at: [-60, 182.7], reach: 15, people: [{ person: "nina", outfit: 0, x: -60.6, z: 183.4, facing: side, look: [-54, 1.5, 182.7], act: { gesture: "talk", on: 4, off: 9 }, phone: true }] },
+  { id: "clockmaker", at: [-72, 150], reach: 15, people: [{ person: "victor", outfit: 0, x: -72.7, z: 151.6, facing: side + .5, look: [-68, 1.5, 150.3], act: { gesture: "look", on: 5, off: 8 }, phone: true }] },
+  { id: "player-two", at: [-68, 136], reach: 15, people: [{ person: "sam", outfit: 0, x: -69.6, z: 133.75, facing: Math.PI, look: [-69.6, 1.3, 132.4], phone: true }] },
+  { id: "well", at: [-53, 142], reach: 22, people: [
+    { person: "mia", outfit: 0, x: -57.4, z: 147.9, facing: 2.2, look: [-56, 0, 146.8], phone: true },
+    rest(1, "maya", 1, [-57, .8, 147]),
+  ] },
+  { id: "cinema", at: [-66, 196], reach: 24, people: [rest(0, "leo", 0, [-66.5, 3, 202.8], true)] },
+  { id: "banyan", at: [BANYAN.x, BANYAN.z], reach: 40, people: [rest(2, "omar", 4, [-90, 1.2, 174])] },
   { id: "summit", at: [fire.x, fire.z], people: [
     { person: "nina", outfit: 0, x: fire.x - 2.3, z: fire.z + 1, facing: Math.atan2(2.3, -1), act: { gesture: "talk", on: 5, off: 6 }, look: [fire.x - 1.4, 28.6, fire.z - 1.9], phone: true },
     { person: "omar", outfit: 3, x: fire.x - 1.4, z: fire.z - 1.9, facing: Math.atan2(1.4, 1.9), act: { gesture: "talk", on: 4, off: 8 }, look: [fire.x - 2.3, 28.6, fire.z + 1] },

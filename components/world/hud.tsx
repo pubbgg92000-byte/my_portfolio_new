@@ -10,6 +10,7 @@ import { CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, useTrip } from "./
 import { HILLTOPS, SUMMIT, TRAIL } from "./hills";
 import { waypoint } from "./mission";
 import { playerState } from "./player-state";
+import { HOUSES, LANES } from "./quarter";
 import type { PlayerBridge } from "./player";
 import { DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveInput } from "./traffic-drive-physics";
 import { setSound, useSound } from "./sound";
@@ -73,7 +74,7 @@ const indoors = ({ position: [x, z], floor }: (typeof PLACES)[number]) => inside
 const MAP_NAMES: Record<string, [name: string, side: "left" | "right" | "above" | "below" | "upper-left"]> = {
   entrance: ["Mansion", "right"], projects: ["Project Avenue", "upper-left"], makers: ["Maker Street", "right"], skills: ["Skills Garden", "above"],
   journey: ["Journey Walk", "left"], contact: ["Contact Pier", "right"], observatory: ["Observatory", "right"], lighthouse: ["Lighthouse", "right"],
-  aviation: ["Aircraft", "right"], pavilion: ["Pavilion", "right"], park: ["Pond park", "left"], sculpture: ["Sculptures", "below"], city: ["City", "below"],
+  quarter: ["Lantern Quarter", "left"], aviation: ["Aircraft", "right"], pavilion: ["Pavilion", "right"], park: ["Pond park", "left"], sculpture: ["Sculptures", "below"], city: ["City", "below"],
   architecture: ["Architecture", "right"], coast: ["Coast", "left"],
 };
 
@@ -165,6 +166,8 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         <rect x={at(-RING.halfWidth)} y={at(-RING.halfDepth)} width={at(RING.halfWidth * 2)} height={at(RING.halfDepth * 2)} rx={at(RING.corner)} fill="none" stroke="#5a6268" strokeWidth={at(RING.roadWidth)} />
         <line x1="0" x2="0" y1={at(AVENUE.from)} y2={at(AVENUE.to)} stroke="#5a6268" strokeWidth={at(AVENUE.width)} />
         <line x1={at(MAKER_STREET.from)} x2={at(MAKER_STREET.square.x)} y1={at(MAKER_STREET.z)} y2={at(MAKER_STREET.z)} stroke="#e9dcc0" strokeWidth={at(MAKER_STREET.halfWidth * 2)} strokeLinecap="round" />
+        {LANES.map((l) => <rect key={l.id} x={at(l.minX)} y={at(l.minZ)} width={at(l.maxX - l.minX)} height={at(l.maxZ - l.minZ)} fill="#e9dcc0" />)}
+        {HOUSES.map((h) => <rect key={h.id} x={at(h.minX)} y={at(h.minZ)} width={at(h.maxX - h.minX)} height={at(h.maxZ - h.minZ)} fill={h.room ? "#f0c274" : "#c08d6d"} />)}
         <line x1="0" x2="0" y1={at(PIER.from)} y2={at(PIER.to)} stroke="#a77b52" strokeWidth={at(PIER.width)} />
         <rect x={at(HALL.minX)} y={at(HALL.minZ)} width={at(HALL.maxX - HALL.minX)} height={at(HALL.maxZ - HALL.minZ)} fill="#fffaf0" stroke="#c9973f" strokeWidth={size} />
         {rooms.map(({ id, bounds: [x0, z0, x1, z1] }) => <rect key={id} x={at(x0)} y={at(z0)} width={at(x1 - x0)} height={at(z1 - z0)} fill={id === here ? "#f2cf85" : "#fffaf0"} stroke="#a88a4e" strokeWidth={at(.35)} />)}
