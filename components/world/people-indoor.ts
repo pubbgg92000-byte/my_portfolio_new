@@ -44,8 +44,10 @@ function frameSpots(rooms: string[], inZone: Site["inZone"]): LookSpot[] {
     });
   });
 }
-const pedestalSpots = (rooms: string[]): LookSpot[] => PEDESTALS.filter((p) => rooms.includes(p.room)).flatMap((p) =>
-  [[1.5, .3], [-1.5, -.3]].map(([dx, dz]) => ({ x: p.x + dx, z: p.z + dz, look: { x: p.x, y: p.y + 1.25, z: p.z } })));
+/** Two places by each pedestal, on either side. Those inside furniture, another pedestal or beyond the wing's walls are left out. */
+const pedestalSpots = (rooms: string[], inZone: Site["inZone"]): LookSpot[] => PEDESTALS.filter((p) => rooms.includes(p.room)).flatMap((p) =>
+  [[1.5, .3], [-1.5, -.3], [.3, 1.5], [-.3, -1.5]].map(([dx, dz]) => ({ x: p.x + dx, z: p.z + dz, look: { x: p.x, y: p.y + 1.25, z: p.z } }))
+    .filter((s) => { const [rx, rz] = resolvePosition(s.x, s.z, .4, floorY(p.floor)); return inZone(s.x, s.z) && Math.hypot(rx - s.x, rz - s.z) < .001; }).slice(0, 2));
 
 export type IndoorSite = Site & { id: string; rooms: string[]; indoor: { floor: number }; bounds: [number, number, number, number]; people: number; phone: number; seed: number };
 
@@ -63,7 +65,7 @@ function wing(id: string, rooms: string[], people: number, phone: number, seed: 
   }
   return {
     id, rooms, bounds, people, phone, seed, inZone, nodes, benches: false, indoor: { floor: floorY(room(rooms[0]).floor) },
-    looks: [...frameSpots(rooms, inZone), ...pedestalSpots(rooms)],
+    looks: [...frameSpots(rooms, inZone), ...pedestalSpots(rooms, inZone)],
     chats: chats.map(([x, z]) => ({ a: [x - .5, z] as Pt, b: [x + .5, z] as Pt })),
     spawn: [[1, (r) => { const [x0, z0, x1, z1] = boxes[Math.floor(r() * boxes.length)]; return [x0 + r() * (x1 - x0), z0 + r() * (z1 - z0)]; }]],
     cast: cast.map(([person, outfit]): Look => ({ person, outfit })),

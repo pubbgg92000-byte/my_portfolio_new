@@ -49,6 +49,38 @@ export function emptyFurniture(r: Room): EmptyPiece[] {
   return out;
 }
 
+/**
+ * The size of each prop's model before it is fitted (m: across, high, deep), read from the GLB files in public/models/mansion.
+ * mansion.tsx scales a model to its `h` (or its longest side to `len`), so this gives the footprint that is really drawn.
+ */
+const NATURAL: Partial<Record<Prop["m"], [number, number, number]>> = {
+  sofa: [1.57, .795, .658], armchair: [.848, 1.065, .766], chair: [.434, .973, .576], table: [2.256, .877, 1.39], coffee: [1.54, .523, .973],
+  ottoman: [.884, .624, .621], shelf: [1.003, 2.08, .257], console: [1.543, .949, .586], clock: [.626, 2.191, .427], bed: [1.492, 1.534, 2.04],
+  cabinet: [2.022, 2.235, .67], plant: [.585, 1.335, .634], plant2: [.701, .84, .65], nightstand: [.568, .7, .424],
+};
+/** Pieces that stop a walker. Everything else is small, hangs, or stands on one of these. */
+export const SOLID_PROPS = new Set<Prop["m"]>(["sofa", "armchair", "chair", "table", "coffee", "ottoman", "shelf", "console", "clock", "bed", "cabinet", "bookcase", "plant", "plant2", "nightstand"]);
+/** The floor outline of a placed prop as it is drawn: centre, half across (hw), half deep (hd, towards its front), and the turn. */
+export function propFootprint(p: Pick<Placed, "m" | "x" | "z" | "rotY" | "scale">) {
+  const s = p.scale;
+  let w: number, d: number, h: number, forward = 0;
+  if (p.m === "bookcase") { w = 3 * s; d = .64; h = 5.7; forward = .27; } // addBookcase: the back is at the point and the case stands .6 in front of it
+  else {
+    const n = NATURAL[p.m];
+    if (!n) return null;
+    const spec = PROPS[p.m] as { h?: number; len?: number };
+    const f = spec.h ? spec.h / n[1] : spec.len ? spec.len / Math.max(n[0], n[2]) : 1;
+    [w, h, d] = [n[0] * f * s, n[1] * f * s, n[2] * f * s];
+  }
+  return { x: p.x + Math.sin(p.rotY) * forward, z: p.z + Math.cos(p.rotY) * forward, hw: w / 2, hd: d / 2, rot: p.rotY, h };
+}
+/** The smallest upright box round a turned rectangle. */
+export function footprintBox(f: { x: number; z: number; hw: number; hd: number; rot: number }): Box {
+  const c = Math.abs(Math.cos(f.rot)), n = Math.abs(Math.sin(f.rot));
+  const hx = f.hw * c + f.hd * n, hz = f.hw * n + f.hd * c;
+  return { minX: f.x - hx, maxX: f.x + hx, minZ: f.z - hz, maxZ: f.z + hz };
+}
+
 export function derive(ROOMS: Room[], STAIRS: Stair[]) {
 const room = (id: string) => ROOMS.find((r) => r.id === id)!;
 const byId = new Map(ROOMS.map((r) => [r.id, r]));
@@ -213,8 +245,13 @@ const at = (k: number) => sets[Math.max(0, Math.min(2, k))];
 /** The roof deck: its height, and where the spiral stair from the sky lounge comes up (through a small pavilion). */
 const ROOF = { y: floorY(3) + 0.4, stair: { x: 9.6, z: -14, radius: 1.3 }, door: { x: 9.6, z: -11.6 } } as const;
 // The fourth storey is the open roof: its balustrade, the stair pavilion and the drum of the dome.
-sets[3].push(box(-49, -51, 49, -49.9), box(-49, -6.1, 49, -5), box(-49, -51, -47.9, -5), box(47.9, -51, 49, -5), box(8, -15.6, 11.2, -12.4));
-for (let i = 0; i < 12; i++) { const z = -9.4 + (18.8 * (i + 0.5)) / 12, half = Math.sqrt(9.4 ** 2 - z * z); sets[3].push(box(-half, -41 + z - 0.8, half, -41 + z + 0.8)); }
+sets[3].push(box(-49.7, -51.7, 49.7, -50.4), box(-49.7, -5.6, 49.7, -4.3), box(-49.7, -51.7, -48.4, -4.3), box(48.4, -51.7, 49.7, -4.3), box(ROOF.stair.x - 1.6, ROOF.stair.z - 1.6, ROOF.stair.x + 1.6, ROOF.stair.z + 1.6));
+for (const b of ROOF_BENCHES) sets[3].push(box(b.x - 1.1, b.z - .3, b.x + 1.1, b.z + .3));
+// The drum of the dome is drawn round (radius 9.3 at the foot). Slices as wide as the circle is at their nearer end, so no corner of the circle is open.
+for (let i = 0; i < 24; i++) {
+  const z0 = -9.3 + (18.6 * i) / 24, z1 = z0 + 18.6 / 24, half = Math.sqrt(Math.max(0, 9.3 ** 2 - Math.min(Math.abs(z0), Math.abs(z1)) ** 2));
+  sets[3].push(box(-half, -41 + z0, half, -41 + z1));
+}
 sets[2].push(box(8.5, -15.1, 10.7, -12.9));
 
 for (const s of WALLS) {
@@ -239,15 +276,18 @@ const rampInfo = (st: Stair) => {
 };
 for (const st of STAIRS) {
   const { x0, z0, x1, z1, along } = rampInfo(st);
+  // The plaster sides are drawn 0.2 m thick inside the ramp's edges (addFlight), with the hand rail on top.
   for (const k of [st.floor, st.floor + 1]) {
-    if (along === "z") { at(k).push(box(x0 - 0.1, z0, x0 + 0.1, z1), box(x1 - 0.1, z0, x1 + 0.1, z1)); }
-    else { at(k).push(box(x0, z0 - 0.1, x1, z0 + 0.1), box(x0, z1 - 0.1, x1, z1 + 0.1)); }
+    if (along === "z") { at(k).push(box(x0, z0, x0 + 0.2, z1), box(x1 - 0.2, z0, x1, z1)); }
+    else { at(k).push(box(x0, z0, x1, z0 + 0.2), box(x0, z1 - 0.2, x1, z1)); }
   }
-  // Keep visitors from walking under the flight from its high end on the lower floor.
-  if (st.dir === "n") at(st.floor).push(box(x0, z0 - 0.7, x1, z0 - 0.3));
-  if (st.dir === "s") at(st.floor).push(box(x0, z1 + 0.3, x1, z1 + 0.7));
-  if (st.dir === "e") at(st.floor).push(box(x1 + 0.3, z0, x1 + 0.7, z1));
-  if (st.dir === "w") at(st.floor).push(box(x0 - 0.7, z0, x0 - 0.3, z1));
+  // A flight from the ground floor is open underneath at its high end: addFlight closes that end with a plaster wall, which is this.
+  if (st.floor === 0) {
+    if (st.dir === "n") at(0).push(box(x0, z0 - 0.1, x1, z0 + 0.1));
+    if (st.dir === "s") at(0).push(box(x0, z1 - 0.1, x1, z1 + 0.1));
+    if (st.dir === "e") at(0).push(box(x1 - 0.1, z0, x1 + 0.1, z1));
+    if (st.dir === "w") at(0).push(box(x0 - 0.1, z0, x0 + 0.1, z1));
+  }
 }
 
 const stairEnds = (st: Stair) => {
@@ -303,12 +343,9 @@ for (const r of ROOMS) {
     PLACED.push(placed);
     const shade = FOOT[p.m] ?? SMALL_FOOT[p.m];
     if (shade && !p.y && !hang(p.m)) SHADES.push({ room: r.id, x, y: floorY(r.floor), z, w: shade[0] * placed.scale, d: shade[1] * placed.scale, rotY: placed.rotY });
-    const fp = FOOT[p.m];
-    if (!fp || p.y || hang(p.m)) continue;
-    let [w, d] = [fp[0] * placed.scale, fp[1] * placed.scale];
-    if (Math.abs(Math.sin(placed.rotY)) > 0.7) [w, d] = [d, w];
-    const spec = PROPS[p.m] as { h?: number };
-    FURNITURE.push({ floor: r.floor, box: box(x - w / 2, z - d / 2, x + w / 2, z + d / 2), h: (spec.h ?? 1.1) * placed.scale });
+    if (p.y || hang(p.m) || !SOLID_PROPS.has(p.m)) continue;
+    const fp = propFootprint(placed);
+    if (fp) FURNITURE.push({ floor: r.floor, box: footprintBox(fp), h: fp.h });
   }
 }
 const PEDESTALS = ROOMS.flatMap((r) => (r.pedestals ?? []).map((p) => {
@@ -433,6 +470,9 @@ const MANSION_OUTLINE = ROOMS.filter(isReal).map((r) => ({ id: r.id, name: r.nam
 
   return { room, roomById, isReal, covers, centre, ceilingY, WALLS, DOORS, problems, FRAMES, RAILS, PLACED, SHADES, PEDESTALS, FURNITURE, FRONT_DOORS, TOWERS, COLLIDERS, ROOF, rampHeight, floorsAt, FOOTPRINT, roomAt, LINKS, mountSet, ANCHORS, DOOR_SIGNS, inside, outline, MANSION_OUTLINE };
 }
+
+/** The three stone benches on the roof, looking out over the front (drawn in mansion-exterior-geo): a seat 2.2 m long and 0.6 m deep. */
+export const ROOF_BENCHES = [-9, -3.5, 3.5].map((x) => ({ x, z: -7.6 }));
 
 const D = derive(ROOMS_REG, STAIRS_REG);
 export const room = D.room;
