@@ -112,7 +112,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       <fog attach="fog" args={[sky, weather === "rain" ? 80 : 160, weather === "rain" ? 400 : 820]} />
       <Lighting hour={hour} weather={weather} shadows={tier !== "low"} />
       <Outdoors windows>
-        <Terrain night season={season} />
+        <Terrain night season={season} frozen={festive} />
         <Climate time={time} season={season} weather={weather} wind={wind} />
         <Festive on={festive} />
         {festive ? <><Carolers /><ChristmasMarket /></> : null}

@@ -53,7 +53,7 @@ export function VisitorCounter({ hidden = false }: { hidden?: boolean }) {
       <button type="button" className={styles.chip} aria-expanded={open} aria-controls={id} aria-describedby={`${id}-note`}
         onClick={() => setPinned(!pinned)} onFocus={(e) => { if (e.currentTarget.matches(":focus-visible")) setPeek(true); }}>
         <span className={styles.long}>{chipText(city)}</span>
-        <span className={styles.short}>{city.visits} visits · {city.people} here</span>
+        <span className={styles.short}>{city.visits} {city.visits === 1 ? "visit" : "visits"} · {city.people} here</span>
       </button>
       <span id={`${id}-note`} className={styles.sr}>{`${WORDS.visits}: ${visitsNote(city)}. ${WORDS.city}: ${WORDS.cityNote}.`}</span>
       <div id={id} className={styles.panel} hidden={!open}>

@@ -643,7 +643,8 @@
 
 /* The visitor counter sits under the name plate, clear of the compass and the mission card. */
 .visitorSlot { position: absolute; top: 78px; left: 16px; z-index: 6; }
-@media (max-width: 720px) { .visitorSlot { top: 62px; left: 10px; } }
+/* On a phone the counter and the compass share one line. */
+@media (max-width: 760px) { .visitorSlot { top: 62px; left: 10px; } .world:not([data-driving]) .compass { margin-left: 164px; } }
 
 /* The wardrobe: a card beside the character, a sheet under him on phones. */
 .wardrobe { position: absolute; top: 50%; right: 24px; z-index: 16; width: min(376px, calc(100% - 32px)); max-height: calc(100svh - 24px); overflow-y: auto; transform: translateY(-50%); padding: 16px; border-radius: 20px; background: rgba(250, 247, 240, .97); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(15, 28, 35, .35); color: var(--ink); }

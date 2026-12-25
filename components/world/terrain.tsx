@@ -1,7 +1,8 @@
 "use client";
 
 import { Batch } from "./batch";
-import { useLayoutEffect, useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { RingGeometry } from "three";
 import type { Season } from "./climate";
 import { HillGround, Hilltop } from "./hilltop";
@@ -10,7 +11,7 @@ import { grassUniforms, useWorldMaterial } from "./env-materials";
 import { Roads } from "./env-roads";
 import { seasonStore } from "./env-state";
 import { TreeField } from "./env-trees";
-import { useWaterMaterial } from "./env-water";
+import { pondIce, useWaterMaterial } from "./env-water";
 import { Model, Near } from "./model";
 import { LADDER } from "./afloat";
 import { BoatView } from "./boat-view";
@@ -100,13 +101,20 @@ function beachGeometry() {
   return ring;
 }
 
-export function Terrain({ season = "summer" }: { night?: boolean; season?: Season }) {
+export function Terrain({ season = "summer", frozen = false }: { night?: boolean; season?: Season; frozen?: boolean }) {
   const grass = useWorldMaterial("grass", { scale: .19, detile: true, grass: true, vary: .55, wet: .3, normalScale: .45 });
   const beach = useMemo(beachGeometry, []);
   const sand = useWorldMaterial("coast_sand_01", { scale: .2, detile: true, vary: .25, wet: .6, gain: 2.1, color: "#ffeccb", normalScale: .6 });
   const paving = useWorldMaterial("concrete_pavers", { scale: .6, vary: .12, wet: .8, gain: 2.4, color: "#efe6d4", normalScale: .6 });
   const forecourt = useWorldMaterial("concrete_pavers", { scale: .5, vary: .12, wet: .8, gain: 2.6, color: "#e8e0d0" });
-  const pond = useWaterMaterial({ centre: [POND.x, POND.z], shore: POND.radius, span: 1, pond: true, shallow: "#5cb8ae", deep: "#1c6578", waveAmp: .4 });
+  const pond = useWaterMaterial({ centre: [POND.x, POND.z], shore: POND.radius, span: 1, pond: true, shallow: "#5cb8ae", deep: "#1c6578", waveAmp: .4, freezes: true });
+  // The pond is already frozen when the world opens in December; changing the setting lets it freeze or thaw in a few seconds.
+  const opened = useRef(false);
+  useFrame((_, dt) => {
+    const to = frozen ? 1 : 0;
+    pondIce.value = opened.current ? pondIce.value + Math.max(-dt / 4, Math.min(dt / 4, to - pondIce.value)) : to;
+    opened.current = true;
+  });
   useLayoutEffect(() => {
     seasonStore.set(season);
     const s = SEASONS[season];

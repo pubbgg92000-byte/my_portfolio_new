@@ -620,6 +620,11 @@ painted, not glass, so its seat view looks from the top of the canopy (`view`) a
   The boat stops at the pier, the shallows, the small island and passing boats. Left out at sea it returns to its
   mooring once the visitor is more than 170 m away from it.
 - Flying, calling the car and quick travel all work from the water and from the boat.
+- Shallow water shows caustics, the light that waves focus on the sand, and small bubbles that rise and pop. Both are in
+  the water shader (`env-water.tsx`), fade out 75 m and 22 m from the camera, and add no draw calls or triangles.
+- The pond freezes over while Christmas is on, by date or from **Menu → Season & weather**. The ice grows from the bank
+  in about four seconds and thaws the same way (`freezes` and `pondIce`). It changes how the pond looks, not where people
+  may walk. The sea and the fountain stay open, so swimming and the boat work all year.
 - The boat is one draw call, its wake a second one while it moves. Walkers and ARIA stay ashore: the navigation mesh
   ends where wading ends.
 
