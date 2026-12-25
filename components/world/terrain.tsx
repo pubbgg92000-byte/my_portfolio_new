@@ -12,7 +12,7 @@ import { seasonStore } from "./env-state";
 import { TreeField } from "./env-trees";
 import { useWaterMaterial } from "./env-water";
 import { Model, Near } from "./model";
-import { BEACH_RADIUS, beachHeight, CIRCLE_OBSTACLES, ISLAND_RADIUS, PIER, PLAZA, POND, SEA_LEVEL } from "./layout";
+import { AVENUE, BEACH_RADIUS, beachHeight, CIRCLE_OBSTACLES, ISLAND_RADIUS, PIER, PLAZA, POND, SEA_LEVEL } from "./layout";
 import { Ripples } from "./ripples";
 import { Surface } from "./surface";
 import { isPhone } from "./quality";
@@ -49,7 +49,9 @@ export function NatureDetails() {
 
 function Pier() {
   const length = PIER.to - PIER.from + 6;
-  const rails = useMemo(() => Array.from({ length: 11 }, (_, i) => -length / 2 + 1 + i * (length - 2) / 10), [length]);
+  // The rails start where the avenue ends: the deck's first metres lie on the road, and a car in either lane must get past them.
+  const railLength = PIER.to - AVENUE.to, railZ = (AVENUE.to + PIER.to) / 2 - ((PIER.from + PIER.to) / 2 - 3);
+  const rails = useMemo(() => Array.from({ length: 11 }, (_, i) => railZ - railLength / 2 + 1 + i * (railLength - 2) / 10), [railLength, railZ]);
   return (
     <group position={[PIER.x, 0, (PIER.from + PIER.to) / 2 - 3]}>
       <mesh position-y={0.25} receiveShadow castShadow><boxGeometry args={[PIER.width, 0.3, length]} /><Surface asset="wood_planks" repeat={[2, 16]} color="#d8c3a2" /></mesh>
@@ -60,7 +62,7 @@ function Pier() {
         </mesh>
       )))}
       {[-1, 1].map(side => <group key={side}>
-        <mesh position={[side * (PIER.width / 2 - .1), .95, 0]}><boxGeometry args={[.08, .08, length]} /><meshStandardMaterial color="#8a6a4a" roughness={.9} /></mesh>
+        <mesh position={[side * (PIER.width / 2 - .1), .95, railZ]}><boxGeometry args={[.08, .08, railLength]} /><meshStandardMaterial color="#8a6a4a" roughness={.9} /></mesh>
         {rails.map((z, i) => <mesh key={i} position={[side * (PIER.width / 2 - .1), .62, z]}><boxGeometry args={[.1, .75, .1]} /><meshStandardMaterial color="#8a6a4a" roughness={.9} /></mesh>)}
       </group>)}
       </Batch>

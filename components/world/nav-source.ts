@@ -2,7 +2,7 @@
  * The walkable world as plain triangles, made from the same colliders and floors the visitor walks on. scripts/build-navmesh.mjs turns
  * it into public/models/world/navmesh-v1.json, which people, animals and ARIA find their way with (nav.ts).
  */
-import { ALL_GROUND_OBSTACLES, AVENUE_WALL, FIXED_CIRCLES, groundHeight, MARKET_WALLS, OBSTACLES, PIER, STEPS, PLINTH } from "./layout";
+import { ALL_GROUND_OBSTACLES, box, FIXED_CIRCLES, groundHeight, MARKET_WALLS, OBSTACLES, PIER, PORTICO, STEPS, PLINTH, WALKER_BARRIERS } from "./layout";
 // The parking bays cut gaps into the pavement when this file loads, and the ground is lower there.
 import "./car-route";
 import { treeColliders } from "./tree-spots";
@@ -68,7 +68,10 @@ export function navSource() {
   for (const k of [1, 2]) for (const o of COLLIDERS[k]) block(o, floorY(k) - .2, floorY(k) + 3);
   // The fixed things, every tree trunk, and the Christmas huts in or out of season. Not the list that changes while the world runs.
   for (const c of [...FIXED_CIRCLES, ...MARKET_WALLS, ...treeColliders(false)]) { const y = groundHeight(c.x, c.z, 0); round(c.x, c.z, c.radius, y - .5, y + 3); }
-  for (const [side, from, to] of AVENUE_WALL.stretches) { const x = side * AVENUE_WALL.x; block({ minX: x - .25, maxX: x + .25, minZ: from, maxZ: to }, -.5, 2); }
+  // What stops a walker only: the avenue's hedge wall and the pier's rails.
+  for (const o of WALKER_BARRIERS) block(o, -.5, 2);
+  // The portico's columns rise through the terrace above the door (the boxes in OBSTACLES, which are blocked at the ground only).
+  for (const x of PORTICO) block(box(x, -1.8, 1.9, 1.9), floorY(1) - .2, floorY(1) + 3);
   return { positions, indices };
 }
 /** Changes whenever the walkable world does, so tests can tell a stale navmesh file. */

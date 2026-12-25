@@ -1,5 +1,5 @@
 // World layout in metres. North is -z; the visitor spawns south of the museum facing north.
-import { HILL_POSTS, hillHeight, SUMMIT } from "./hills";
+import { HILL_BOXES, HILL_CAR_POSTS, HILL_POSTS, hillHeight, SUMMIT } from "./hills";
 import { CatmullRomCurve3, Vector3 } from "three";
 
 import { COLLIDERS, FRAMES, MANSION_OUTLINE, ROOF, floorsAt, rampHeight } from "./mansion-derive";
@@ -153,7 +153,8 @@ export const PLACES: Place[] = [
   { id: "aviation", label: "Aviation lawn", position: [65, 68], yaw: -.72, description: "A helicopter and a vintage plane. Press E beside one to see the island from the air" },
   { id: "sculpture", label: "Sculpture grove", position: [-77, 75], yaw: 0, description: "Creatures among trees" },
   { id: "architecture", label: "Architecture garden", position: [64, -68], yaw: 0, description: "Downloaded gallery house and loft displays" },
-  { id: "observatory", label: "Hilltop observatory", position: [SUMMIT.x - 3.6, SUMMIT.z + 5.4], yaw: Math.PI, pitch: -.12, description: "Follow the lantern trail for a view over the whole island" },
+  // Beside the gap in the deck's west rail, looking east at the drum and its dome (observatory.ts DECK and OBSERVATORY).
+  { id: "observatory", label: "Hilltop observatory", position: [SUMMIT.x - 3.5, SUMMIT.z - 5.2], yaw: -Math.PI / 2, pitch: .1, description: "A dome that opens after dark, a telescope and a deck over the whole island. Drive up or walk the lantern trail" },
   { id: "coast", label: "Tropical coast", position: [-30, 240], yaw: 2.45, description: "Beach grasses, water and the tropical island" },
 ];
 
@@ -266,6 +267,7 @@ function outline(x: number, z: number, width: number, depth: number, rotation: n
 
 export const OBSTACLES: Box[] = [
   ...QUARTER_BOXES,
+  ...HILL_BOXES, // the observatory deck's rails and benches (observatory.ts)
   ...[230,121].map(z=>box(11.5,z,.25,.25)), // signposts (museum.tsx)
   box(42, 30, 6.4, 6.4), // clock tower
   ...SHOPS.map((s) => box(s.x, s.z + (s.rotation ? 1 : -1) * SHOP.depth / 2, SHOP.width + .4, SHOP.depth + .4)),
@@ -306,6 +308,7 @@ export const ALL_GROUND_OBSTACLES: Box[] = [...OBSTACLES, ...COLLIDERS[0]];
 /** Round things that never move. The navigation mesh is baked from these (nav-source.ts). */
 export const FIXED_CIRCLES: readonly { x: number; z: number; radius: number }[] = [
   { x: BANYAN.x, z: BANYAN.z, radius: BANYAN.seat }, FESTIVE_TREE, ...PLANTERS, ...HILL_POSTS,
+  { x: 14.5, z: 60.5, radius: .6 }, // the welcome sign inside the gate (visitor-count.ts VISITOR_SIGN, which imports this file)
   // Beach loungers (terrain.tsx BeachFurniture): a seat 1.2 x 2.4 turned a quarter of a radian, its backrest reaching .4 behind it, and a parasol pole 2 m off.
   ...[-1, 1].flatMap((side) => [0, 1, 2].flatMap((i) => {
     const x = side * (18 + i * 12), z = 240 - i * 4, turn = .25 * side;
@@ -372,8 +375,8 @@ export const AVENUE_WALL = {
 /** The avenue's hedge wall and the pier rails stop a visitor too: both are drawn in full, and nobody can step through them. */
 export const WALKER_BARRIERS: Box[] = [
   ...AVENUE_WALL.stretches.map(([side, from, to]) => box(side * AVENUE_WALL.x, (from + to) / 2, AVENUE_WALL.width, to - from)),
-  // The pier's rails run the whole deck (terrain.tsx Pier: z 230 to 300, rails at 2.9 each side).
-  ...[-1, 1].map((side) => box(side * (PIER.width / 2 - .1), 265, .2, 70)),
+  // The pier's rails start where the avenue ends, so its last metres stay clear for a car in either lane (terrain.tsx Pier: rails at 2.9 each side).
+  ...[-1, 1].map((side) => box(side * (PIER.width / 2 - .1), (AVENUE.to + PIER.to) / 2, .2, PIER.to - AVENUE.to)),
 ];
 /** Ten lamps around the plaza (drawn in env-lamps). */
 export const PLAZA_LAMPS = Array.from({ length: 10 }, (_, i) => {
@@ -391,12 +394,13 @@ const CAR_BOXES: Box[] = [
   { minX: -STEPS.front.half, maxX: STEPS.front.half, minZ: 0, maxZ: PLINTH.maxZ + STEPS.front.run }, { minX: -STEPS.back.half, maxX: STEPS.back.half, minZ: PLINTH.minZ - STEPS.back.run, maxZ: -52 },
   { minX: PLINTH.minX - STEPS.west.run, maxX: -48, minZ: STEPS.west.at - STEPS.west.half, maxZ: STEPS.west.at + STEPS.west.half },
   // Pier rails.
-  ...[-1, 1].map((side) => box(side * (PIER.width / 2 - 0.1), 265, 0.2, 70)),
+  ...[-1, 1].map((side) => box(side * (PIER.width / 2 - 0.1), (AVENUE.to + PIER.to) / 2, 0.2, PIER.to - AVENUE.to)),
 ];
 const CAR_POSTS: { x: number; z: number; radius: number }[] = [
   ...PLAZA_LAMPS.map(({ x, z }) => ({ x, z, radius: 0.15 })),
   ...SIGNAL_POLES.map((p) => ({ ...p, radius: 0.15 })), // crossing signals
   ...[-1, 1].map((side) => ({ x: side * (MEDIAN.gap + MEDIAN.half), z: RING.halfDepth, radius: MEDIAN.half })), // rounded median ends
+  ...HILL_CAR_POSTS, // reflector posts beside the hill road and round the car park at the top (hill-road.ts)
 ];
 
 /** Signed distance to the ring-road centre line: negative inside the ring. */

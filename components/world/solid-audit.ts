@@ -7,6 +7,9 @@
  */
 import { CITY } from "./city-forms";
 import { SEATS, standSpot } from "./hero-actions";
+import { HILL_ROAD } from "./hill-road";
+import { DECK, OBSERVATORY, OBSERVATORY_BOXES, OBSERVATORY_DOOR } from "./observatory";
+import { VISITOR_SIGN } from "./visitor-count";
 import {
   AVENUE, AVENUE_WALL, BENCH_SPOTS, CAFE_KIOSK, CAFE_TABLES, CONTACT_BOOTH, FESTIVE_TREE, GATE, insideHall, JOURNEY, LIGHTHOUSE, LOGGIA, MAKER_STREET, MAKER_LAMPS,
   PIER, PLACES, PLANTERS, PLAZA, PLAZA_LAMPS, PLINTH, PORTICO, POND, PROJECT_SLOTS, projectSpot, RING, ringCurve, SHOP, SHOPS, shopSpot, SKILLS, STEPS, WADE_RADIUS,
@@ -173,8 +176,8 @@ export const SOLID_SOURCES: Record<string, () => Solid[]> = {
     one("contact-booth", "kiosk", box(CONTACT_BOOTH.x, CONTACT_BOOTH.z - .1, 4.9, 2.5)),
     one("lighthouse", "lighthouse", disc(LIGHTHOUSE.x, LIGHTHOUSE.z, 5.4)),
   ],
-  // terrain.tsx Pier: rails .1 wide on both sides of the whole deck (z 230 to 300).
-  "pier rails": () => [-1, 1].map((k) => one(`pier-rail-${k}`, "wall or fence", box(k * (PIER.width / 2 - .1), 265, .1, 70))),
+  // terrain.tsx Pier: rails .1 wide on both sides of the deck, from the end of the avenue (z 238) to the end of the pier (z 300).
+  "pier rails": () => [-1, 1].map((k) => one(`pier-rail-${k}`, "wall or fence", box(k * (PIER.width / 2 - .1), (AVENUE.to + PIER.to) / 2, .1, PIER.to - AVENUE.to))),
   "signposts": () => [230, 121].map((z, i) => one(`signpost-${i}`, "sign", box(11.5, z, .25, .25))),
   // The low hedge wall along the avenue is .5 wide and .88 high: a visitor cannot walk through it (no jump clears it).
   "avenue wall": () => AVENUE_WALL.stretches.map(([side, from, to], i) => one(`avenue-wall-${i}`, "wall or fence", box(side * AVENUE_WALL.x, (from + to) / 2, AVENUE_WALL.width, to - from))),
@@ -193,6 +196,17 @@ export const SOLID_SOURCES: Record<string, () => Solid[]> = {
   planters: () => PLANTERS.map((p, i) => one(`festive-planter-${i}`, "planter", disc(p.x, p.z, p.radius))),
   trees,
   lamps,
+  // observatory-view.tsx: the deck's rails are .12 thick with a gap on the west side and its four benches are 1.6 x .6. The drum is a
+  // ring wall from 4.5 to 5.2 m, open for 1.9 m at the door on its south side: 36 pieces of it, each turned to face outwards.
+  observatory: () => {
+    const { x, z, radius, inner, door } = OBSERVATORY, mid = (radius + inner) / 2, jamb = Math.asin(door.width / 2 / radius), step = (Math.PI * 2 - jamb * 2) / 36;
+    return [
+      ...OBSERVATORY_BOXES.map((b, i) => one(`deck-${i}`, i < 5 ? "fence" : "bench", box((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, b.maxX - b.minX, b.maxZ - b.minZ))),
+      ...Array.from({ length: 36 }, (_, k) => { const a = door.a + jamb + (k + .5) * step; return one(`drum-${k}`, "building", box(x + Math.sin(a) * mid, z + Math.cos(a) * mid, step * mid, radius - inner, a)); }),
+    ];
+  },
+  // visitor-sign.tsx: the welcome sign inside the gate, a board on two posts.
+  "welcome sign": () => [one("welcome-sign", "sign", disc(VISITOR_SIGN.x, VISITOR_SIGN.z, VISITOR_SIGN.radius))],
   // The models: the size of these is in the GLB, which a pure test cannot open. They are checked to be solid, not for their size.
   models: () => [
     ...[[-162 - .9, -12, 27.2, 45.6, "market hall and stalls"], [162, -16, 30, 30, "tower"], [160, 30, 18, 18, "office tower"], [-160, 34, 22, 26, "office"], [73, 49, 17, 12, "helicopter"], [92, 52, 14, 12, "vintage plane"],
@@ -253,6 +267,13 @@ export const FREE_SOURCES: Record<string, () => Free[]> = {
     line("west-steps-down", "steps", [[PLINTH.minX + .95, STEPS.west.at], [PLINTH.minX - STEPS.west.run - 3, STEPS.west.at]], { climb: true }),
     // In front of the portico columns (z -2.95 to -.65) and behind the rail (z 1.75).
     line("plinth-terrace", "terrace", [[-40, .4], [40, .4]]),
+  ],
+  // The observatory: in by the gap in the deck's west rail, round the drum to the door on its south side and in to the telescope.
+  // The road up the hill is for a car as well.
+  observatory: () => [
+    line("observatory-deck", "observatory", [[DECK.minX - 3, DECK.gap.z], [DECK.minX + 1.2, DECK.gap.z], [DECK.minX + 1.2, OBSERVATORY_DOOR.z + 1], [OBSERVATORY_DOOR.x, OBSERVATORY_DOOR.z + 1]]),
+    line("observatory-door", "observatory", [[OBSERVATORY_DOOR.x, OBSERVATORY_DOOR.z + 1], [OBSERVATORY.x, OBSERVATORY.z + 2]]),
+    line("hill-road", "road", HILL_ROAD.map((p) => [p.x, p.z] as [number, number]), { car: true }),
   ],
   // The pier, and the sea waded into up to WADE_RADIUS and out again; the beach.
   water: () => [

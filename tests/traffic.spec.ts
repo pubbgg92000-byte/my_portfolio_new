@@ -182,7 +182,7 @@ test("drive: walls, median, steps, posts and rails stop the car from every angle
   const solids: [string, number, number, number, number][] = [
     ["wall", 7.2, 7.5, 60.2, 96.8], ["wall", -7.5, -7.2, 60.2, 96.8], ["wall north of Maker Street", 7.2, 7.5, 120.2, 186.4], ["wall south of Maker Street", 7.2, 7.5, 197.6, 237.8], ["wall north of Lantern Street", -7.5, -7.2, 120.2, 167.2], ["wall south of Lantern Street", -7.5, -7.2, 176.8, 237.8],
     ["front steps", -14.8, 14.8, 2, 5.1], ["median east", 119.5, 120.5, -80, 80], ["median north", -90, 90, -112.5, -111.5], ["median south", 9, 90, 111.5, 112.5],
-    ["rail", 2.85, 2.95, 232, 290], ["signal", 6.05, 6.15, 98.05, 98.15],
+    ["rail", 2.85, 2.95, 240, 290], ["signal", 6.05, 6.15, 98.05, 98.15],
   ];
   for (const [name, x0, x1, z0, z1] of solids) for (let i = 0; i < 16; i++) {
     const angle = (i / 16) * Math.PI * 2, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;

@@ -3,6 +3,8 @@ import { BOULDERS, GRID, hillHeight, hillSlope, HILLTOP, LANTERNS, PINES, SUMMIT
 import { AVENUE, groundHeight, PAVEMENT_HEIGHT, pavementGaps, PLACES, resolvePosition, ringDistance, RING } from "../components/world/layout";
 import { newBody, stepBody } from "../components/world/people-player";
 import { stopsFor } from "../components/world/car-route";
+import { HILL_PARKING } from "../components/world/hill-road";
+import { DECK } from "../components/world/observatory";
 
 /** The raised strip on both sides of the ring road, apart from the avenue and the parking bays. */
 const onPavement = (x: number, z: number) => {
@@ -44,7 +46,7 @@ test("a visitor can follow the trail to the observatory with both feet on the gr
   expect(i).toBe(TRAIL.length);
 });
 
-test("nothing stands on the trail or in the camp, and the car stops at its foot", () => {
+test("nothing stands on the trail or in the camp, quick travel arrives at the deck and the car stops in a bay at the top", () => {
   for (const p of [...PINES, ...BOULDERS]) {
     expect(trailAt(p.x, p.z).d).toBeGreaterThan(2);
     expect(Math.hypot(p.x - SUMMIT.x, p.z - SUMMIT.z)).toBeGreaterThan(SUMMIT.flat);
@@ -54,7 +56,10 @@ test("nothing stands on the trail or in the camp, and the car stops at its foot"
   const place = PLACES.find((p) => p.id === "observatory")!;
   const [x, z] = resolvePosition(...place.position, .5, SUMMIT.y);
   expect(Math.hypot(x - place.position[0], z - place.position[1])).toBeLessThan(.01);
-  expect(Math.hypot(x - HILLTOP.telescope.x, z - HILLTOP.telescope.z)).toBeLessThan(8);
+  // Quick travel arrives beside the gap in the deck's west rail, on the level top.
+  expect(Math.hypot(x - DECK.minX, z - DECK.gap.z)).toBeLessThan(4);
+  expect(Math.hypot(x - SUMMIT.x, z - SUMMIT.z)).toBeLessThan(SUMMIT.flat);
+  // The car takes the road up and stops in one of the bays at the top.
   const stop = stopsFor("observatory")[0];
-  expect(Math.hypot(stop.x - TRAIL[0].x, stop.z - TRAIL[0].z)).toBeLessThan(20);
+  expect(HILL_PARKING.some((b) => b.x === stop.x && b.z === stop.z)).toBe(true);
 });

@@ -46,6 +46,8 @@ export const OBSERVATORY_WALL: { x: number; z: number; radius: number }[] = (() 
     if (away * ring < door.width / 2 + .65) continue;
     out.push({ x: x + Math.sin(a) * ring, z: z + Math.cos(a) * ring, radius: .45 });
   }
+  // The door's two jambs: the wall is drawn right up to the opening, so a smaller circle closes each end of the ring.
+  for (const side of [-1, 1]) { const a = door.a + side * (door.width / 2 + .35) / ring; out.push({ x: x + Math.sin(a) * ring, z: z + Math.cos(a) * ring, radius: .35 }); }
   return out;
 })();
 export const OBSERVATORY_PIER = { x: OBSERVATORY.x, z: OBSERVATORY.z, radius: SCOPE.pier + .05 };
