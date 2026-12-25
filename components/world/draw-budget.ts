@@ -5,7 +5,7 @@
  */
 type Count = { calls: number; triangles: number };
 /** A little under the gates: the place can grow by a few draws from one frame to the next as the camera turns. */
-export const LIMIT: Count = { calls: 146, triangles: 194_000 };
+export const LIMIT: Count = { calls: 144, triangles: 192_000 };
 /** Triangles of a person, the largest of the models: in full and in low detail. Each is one draw, and one more for a shadow. */
 export const PERSON = { sharp: 9_000, plain: 3_100 };
 /** The dog, its shadow, the lead and the shade under it. */

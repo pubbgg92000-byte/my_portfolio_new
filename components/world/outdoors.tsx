@@ -108,6 +108,18 @@ function entry(x: number, z: number, tx: number, tz: number) {
   return t0 < t1 && t1 < 1 ? t0 : null;
 }
 
+/**
+ * Whether a ball at (cx, cy, cz) is wholly behind the house and below its roof line for a camera outside at (x, y, z).
+ * For the parts of a batch, which `Outdoors` can only hide all together.
+ */
+export function behindHouse(cx: number, cy: number, cz: number, r: number, x: number, y: number, z: number) {
+  const house = shadowOfHouse(x, y, z), d = Math.hypot(cx - x, cz - z);
+  if (!house || !(d > r)) return false;
+  if (Math.abs(turn(Math.atan2(cx - x, cz - z) - house.angle)) + Math.asin(r / d) > house.half) return false;
+  const t = entry(x, z, cx, cz);
+  return t !== null && y + ((cy + r - y) / (d - r)) * t * d <= HOUSE.top;
+}
+
 function seen(mesh: Mesh, gaps: Gap[], house: Gap | null, x: number, y: number, z: number) {
   const many = isMany(mesh);
   // Moving fleets opt out of culling because their stored bounds go stale.

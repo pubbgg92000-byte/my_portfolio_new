@@ -11,7 +11,8 @@ import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Matrix4, Me
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { painted } from "./env-geom";
 import { carCircles, CAR_SPECS, drivewayFrom, fleet, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, whereabouts } from "./garage";
-import { CIRCLE_OBSTACLES } from "./layout";
+import { CIRCLE_OBSTACLES, insideHall } from "./layout";
+import { behindHouse } from "./outdoors";
 import { isPhone, worldQuality } from "./quality";
 import { driveObstacles } from "./traffic-drive-physics";
 import { type BakedPart, bakeVehicle, batchShapes, buildLuxury, luxuryMaterials, plain, useDeferredDispose } from "./traffic-vehicles";
@@ -111,12 +112,15 @@ function Row({ cars, onPick }: { cars: Frozen[]; onPick: (id: string) => void })
   });
 
   useFrame(({ camera }) => {
+    // From deep inside the house no door shows the forecourt, yet a batch counts as seen through one: only the hall by the doors keeps the row.
+    const reach = insideHall(camera.position.x, camera.position.z, camera.position.y) ? 45 : phone ? 90 : 200;
     const moved = rig.seen !== fleet.revision || rig.current !== fleet.current;
     if (moved) { rig.seen = fleet.revision; rig.current = fleet.current; syncParked(); }
     cars.forEach((c, i) => {
       const at = whereabouts(c.id);
       if (!at) return;
-      const show = c.id !== fleet.current && Math.hypot(camera.position.x - at.x, camera.position.z - at.z) < (phone ? 90 : 200);
+      const { x, y, z } = camera.position;
+      const show = c.id !== fleet.current && Math.hypot(x - at.x, z - at.z) < reach && !behindHouse(at.x, at.y + 1, at.z, 3.2, x, y, z);
       for (const b of rig.batches) {
         const id = b.ids[i][0];
         if (moved) b.mesh.setMatrixAt(id, rig.at.makeRotationY(at.heading).setPosition(at.x, at.y, at.z));

@@ -34,7 +34,8 @@ function Pavilion() {
       <mesh position-y={5.6} castShadow><cylinderGeometry args={[10, 10, 10, 48, 1, true]} /><meshStandardMaterial color="#9cc6d6" metalness={0.5} roughness={0.1} transparent opacity={0.55} /></mesh>
       <mesh position-y={11.1} castShadow><cylinderGeometry args={[12, 11, 1, 48]} /><meshStandardMaterial color="#26323a" metalness={0.4} roughness={0.4} /></mesh>
       <mesh position={[0, 12.6, 0]} rotation-y={Math.PI / 4}><planeGeometry args={[14, 2.2]} /><meshBasicMaterial map={sign} toneMapped={false} side={2} /></mesh>
-      <ExperimentStands />
+      {/* The stands and their six pictures (a draw each) are behind glass: nothing to read from the plaza, 80 m away. */}
+      <Near x={62} z={-22} radius={55}><ExperimentStands /></Near>
     </group>
   );
 }
@@ -145,13 +146,14 @@ export function City() {
       <JourneyWalk />
       <Near x={CONTACT_BOOTH.x} z={CONTACT_BOOTH.z} radius={120}><ContactPier /></Near>
       <Near x={LIGHTHOUSE.x} z={LIGHTHOUSE.z} radius={170}><Lighthouse /></Near>
-      {/* West landmarks. */}
-      <Near x={-162} z={10} radius={isPhone() ? 105 : 150}>
+      {/* West landmarks. Each tower is a draw per material (six), and Near keeps what it has shown until 1.2 radii: a radius
+          of 120 stops short of the plaza, the gate and the avenue, where the frame is full already. */}
+      <Near x={-162} z={10} radius={isPhone() ? 105 : 120}>
         <MarketHall />
         <Model name="office" length={LANDMARKS.office.length} position={[LANDMARKS.office.x, 0, LANDMARKS.office.z]} rotation-y={LANDMARKS.office.rotation} />
       </Near>
       {/* East landmarks. */}
-      <Near x={162} z={8} radius={150}>
+      <Near x={162} z={8} radius={isPhone() ? 105 : 120}>
         <Model name="tower-building" height={LANDMARKS.tower.height} position={[LANDMARKS.tower.x, 0, LANDMARKS.tower.z]} rotation-y={LANDMARKS.tower.rotation} />
         <Model name="simple-building" height={LANDMARKS.simple.height} position={[LANDMARKS.simple.x, 0, LANDMARKS.simple.z]} rotation-y={LANDMARKS.simple.rotation} />
       </Near>
