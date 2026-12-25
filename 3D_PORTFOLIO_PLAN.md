@@ -343,6 +343,8 @@ autopilot as plain functions. `car-trip.ts` holds the current ride, and
 - Bays are chosen from the positions in `PLACES`, so a new place outdoors gets one
   without extra work. `env-roads.tsx` cuts the kerb and paints it. A bay must stay
   more than 3 m from every lane, or traffic will wait behind the parked car.
+- A car pulls into a bay forwards over 15 m. The hill road joins the ring only 10 m before
+  one bay, so a car coming down drives past that one and reverses in (`reverseIn`).
 - The car stops for traffic, the visitor and a red crossing light. If it has waited
   5 seconds for another car it drives on, and if it is stuck for 25 seconds it
   continues from the next clear stretch.
@@ -542,26 +544,26 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 - The three windmills are two instanced meshes (`Windmills` in `climate.tsx`).
 - Worst frame over a full turn, production build, 25 December 2026 (triangles / draw calls). Each place is measured
   flying and on foot and the table shows the worse of the two. The gates are 150 draw calls on a desktop and 200,000
-  triangles on a phone; the worst of the sweep is 148 and 195k.
+  triangles on a phone; the worst of the sweep is 147 and 194k.
 
   | Place | Desktop, 20:00 | Desktop, 13:00 | Phone, 20:00 | Phone, 13:00 |
   | --- | --- | --- | --- | --- |
-  | Entrance | 411k / 146 | 400k / 143 | 170k / 98 | 168k / 96 |
-  | Estate gate | 414k / 144 | 374k / 139 | 174k / 94 | 173k / 91 |
-  | Entrance hall | 381k / 144 | 385k / 144 | 195k / 100 | 193k / 94 |
-  | Grand Hall of Mirrors | 381k / 143 | 383k / 142 | 170k / 99 | 172k / 99 |
-  | Skills garden | 469k / 144 | 380k / 139 | 187k / 101 | 187k / 98 |
-  | Terrace | 390k / 143 | 392k / 142 | 181k / 98 | 186k / 96 |
-  | Plaza | 418k / 136 | 417k / 130 | 186k / 89 | 190k / 88 |
-  | Forecourt and the row of cars | 417k / 143 | 393k / 140 | 191k / 96 | 191k / 93 |
-  | Experiments pavilion | 430k / 148 | 431k / 145 | 177k / 84 | 179k / 82 |
-  | Lantern Quarter | 397k / 132 | 402k / 131 | 172k / 92 | 171k / 91 |
-  | Beach | 375k / 132 | 373k / 130 | 176k / 96 | 176k / 93 |
-  | City | 403k / 134 | 405k / 129 | 180k / 85 | 181k / 83 |
-  | Maker Street | 397k / 145 | 401k / 142 | 179k / 100 | 180k / 97 |
-  | Park | 462k / 142 | 400k / 131 | 169k / 82 | 166k / 79 |
-  | Observatory | 341k / 128 | 344k / 125 | 175k / 89 | 179k / 86 |
-  | Hilltop car park | 343k / 119 | 342k / 116 | 171k / 88 | 173k / 87 |
+  | Entrance | 413k / 144 | 396k / 142 | 170k / 98 | 169k / 96 |
+  | Estate gate | 413k / 145 | 386k / 139 | 175k / 93 | 172k / 91 |
+  | Entrance hall | 383k / 144 | 386k / 145 | 194k / 104 | 194k / 101 |
+  | Grand Hall of Mirrors | 380k / 143 | 374k / 141 | 171k / 100 | 170k / 99 |
+  | Skills garden | 466k / 141 | 380k / 137 | 188k / 100 | 187k / 97 |
+  | Terrace | 389k / 143 | 393k / 142 | 180k / 94 | 184k / 91 |
+  | Plaza | 432k / 136 | 413k / 129 | 190k / 85 | 186k / 84 |
+  | Forecourt and the row of cars | 413k / 142 | 397k / 143 | 191k / 96 | 190k / 92 |
+  | Experiments pavilion | 433k / 147 | 437k / 146 | 177k / 84 | 178k / 82 |
+  | Lantern Quarter | 403k / 133 | 401k / 131 | 171k / 92 | 174k / 91 |
+  | Beach | 376k / 132 | 377k / 131 | 177k / 96 | 176k / 95 |
+  | City | 410k / 135 | 411k / 129 | 181k / 90 | 181k / 88 |
+  | Maker Street | 398k / 145 | 402k / 142 | 178k / 105 | 181k / 103 |
+  | Park | 462k / 141 | 408k / 133 | 172k / 81 | 171k / 80 |
+  | Observatory | 340k / 128 | 342k / 124 | 174k / 87 | 178k / 84 |
+  | Hilltop car park | 342k / 118 | 342k / 115 | 171k / 83 | 173k / 82 |
 
 - In development `window.__world.draws` shows the place, the room left and what was handed out.
 
