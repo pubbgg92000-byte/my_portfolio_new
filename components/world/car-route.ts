@@ -78,8 +78,8 @@ const road = (id: Road["id"], points: Pt[], from: End, to: End, speed: number, b
 export const ROADS: Road[] = [
   road("ring-out", ringLane(RING_LANE, false), "W", "E", 16, 4.4),
   road("ring-in", ringLane(-RING_LANE, true), "E", "W", 16, 4.4),
-  road("avenue", avenueLoop(), "S", "S", 13, 3.3),
-  road("plaza", plazaLoop(), "N", "N", 10, 3.3),
+  road("avenue", avenueLoop(), "S", "S", 13, 3.65),
+  road("plaza", plazaLoop(), "N", "N", 10, 3.65),
 ];
 
 /** Across the junction: from the end of one road to the start of another. */

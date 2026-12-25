@@ -3,6 +3,10 @@
 // Car space: metres, +Y up, the car faces +Z, the origin on the ground under the middle. Right-hand drive: the driver sits at -X
 // (traffic keeps left in this world), `fl` is the left door at +X and `fr` the driver's door at -X.
 import type { BodySpec } from "./traffic-vehicles";
+import suv from "../../public/models/vehicles/ev-coupe-suv-v1.json";
+import gt from "../../public/models/vehicles/grand-tourer-v1.json";
+import saloon from "../../public/models/vehicles/saloon-v1.json";
+import roadster from "../../public/models/vehicles/roadster-v1.json";
 
 type V3 = [number, number, number];
 export type CarSpec = {
@@ -14,15 +18,43 @@ export type CarSpec = {
   steering: { at: V3; tilt: number };
   /** Each door turns about a vertical line at its front edge. */
   doorFl: { hinge: V3 }; doorFr: { hinge: V3 };
-  /** From the hips up to the roof lining (m). An open car has no lining: a number nobody reaches. */
+  /** Height of the roof lining above the ground at each seat (m), as in the JSON beside the models. An open car has no lining. */
   roofDriver: number; roofPassenger: number;
   triangles: number;
-  /** A Blender model to use in place of the shape built in code (see the node contract in 3D_PORTFOLIO_PLAN.md). */
+  /** The Blender model (see the node contract in scripts/blender/cars/check.py). */
   url?: string;
   paint: string;
 };
+/** Light versions of a model for the parked row (`lod`) and for phones (`far`). */
+export type ModelUrls = { full: string; lod: string; far: string | null };
 
-/** The sizes of the shapes built in code. `open` has no roof or rear window. */
+const DIR = "/models/vehicles/";
+/** Cars that have no roof. */
+export const OPEN_CARS = new Set(["roadster"]);
+
+/** The Blender cars, straight from the JSON files written with them: no number is typed twice. */
+function fromJson(j: typeof suv, paint: string): CarSpec {
+  return {
+    id: j.id, name: j.name, electric: j.electric, length: j.length, width: j.width, height: j.height, wheelbase: j.wheelbase, track: j.track, wheelRadius: j.wheelRadius,
+    seatDriver: j.seatDriver as V3, seatPassenger: j.seatPassenger as V3, eyeDriver: j.eyeDriver as V3,
+    steering: { at: j.steering.at as V3, tilt: j.steering.tilt }, doorFl: { hinge: j.doorFl.hinge as V3 }, doorFr: { hinge: j.doorFr.hinge as V3 },
+    roofDriver: j.roofDriver, roofPassenger: j.roofPassenger, triangles: j.triangles, url: `${DIR}${j.id}-v1.glb`, paint,
+  };
+}
+/** The driver's head room: from the hips to the roof lining (an open car has none to speak of). */
+export const headroom = (spec: CarSpec, seat: V3 | null = spec.seatPassenger) => (OPEN_CARS.has(spec.id) || !seat ? 9 : spec.roofPassenger - seat[1]);
+
+/** The visitor's own car is the first one: a deep sapphire. The others differ from it and from the red concept car. */
+export const CAR_SPECS: CarSpec[] = [
+  fromJson(suv, "#12305c"), fromJson(gt, "#c6cbd2"), fromJson(saloon, "#202328"), fromJson(roadster, "#e2d3a6"),
+];
+export const HOME_CAR = "ev-coupe-suv";
+export const MODEL_URLS: Record<string, ModelUrls> = Object.fromEntries([
+  ...[suv, gt, saloon, roadster].map((j) => [j.id, { full: `${DIR}${j.id}-v1.glb`, lod: j.lod.url, far: j.far.url }] as const),
+  ["concept", { full: "/models/vehicles/concept-car-v1.glb", lod: "/models/vehicles/concept-car-lod-v1.glb", far: null }],
+]);
+
+/** The sizes of the shapes built in code, the fallback while a model loads. `open` has no roof or rear window. */
 export type CarShape = BodySpec & { open?: boolean };
 export const SHAPES: Record<string, CarShape> = {
   "ev-coupe-suv": { length: 4.78, width: 1.95, wheelbase: 2.95, wheelRadius: .37, belt: 1.02, roof: 1.62, hood: .92, nose: .62, trunk: 1.12, gFrontBase: 1.0, gFrontTop: .3, gRearTop: -1.35, gRearBase: -2.1 },
@@ -30,44 +62,29 @@ export const SHAPES: Record<string, CarShape> = {
   saloon: { length: 4.95, width: 1.89, wheelbase: 2.95, wheelRadius: .35, belt: .95, roof: 1.48, hood: .88, nose: .62, trunk: .96, gFrontBase: 1.0, gFrontTop: .3, gRearTop: -1.05, gRearBase: -1.6 },
   roadster: { length: 4.15, width: 1.88, wheelbase: 2.5, wheelRadius: .34, belt: .8, roof: 1.04, hood: .66, nose: .46, trunk: .78, gFrontBase: .62, gFrontTop: .2, gRearTop: -.3, gRearBase: -.6, open: true },
 };
+// The fallback follows the real sizes.
+for (const c of CAR_SPECS) Object.assign(SHAPES[c.id], { length: c.length, width: c.width, wheelbase: c.wheelbase, wheelRadius: c.wheelRadius, roof: OPEN_CARS.has(c.id) ? c.height - .06 : c.height - .02 });
 
 /** The door opening along the car: from the back edge to the hinge at the front, clear of both wheel arches. */
 export const doorZone = (s: CarShape) => { const reach = s.wheelbase / 2 - (s.wheelRadius + .09); return { back: -reach + .05, front: reach - .05 }; };
-/** The sill below the doors and the thickness of a door (m). */
+/** The sill below the doors and the thickness of a door (m), of the shapes built in code. */
 export const SILL = .3, DOOR_THICK = .09;
-/** The hinge line of the doors: at the front edge of the opening, in the middle of the door's thickness. */
-const hinge = (s: CarShape, side: 1 | -1): V3 => [side * (s.width / 2 - DOOR_THICK / 2 - .005), SILL, doorZone(s).front];
 
-function make(id: string, name: string, electric: boolean, paint: string, hip: number, hipZ: number, lining: number | null): CarSpec {
-  const s = SHAPES[id], x = .38, steerAt: V3 = [-x, hip + .5, hipZ + .64];
-  return {
-    id, name, electric, length: s.length, width: s.width, height: s.roof + .02, wheelbase: s.wheelbase, track: s.width - .22, wheelRadius: s.wheelRadius,
-    seatDriver: [-x, hip, hipZ], seatPassenger: [x, hip, hipZ], eyeDriver: [-x, hip + .72, hipZ + .1],
-    steering: { at: steerAt, tilt: .5 }, doorFl: { hinge: hinge(s, 1) }, doorFr: { hinge: hinge(s, -1) },
-    roofDriver: lining === null ? 9 : lining - hip, roofPassenger: lining === null ? 9 : lining - hip,
-    triangles: 6500, paint,
-  };
-}
-export const CAR_SPECS: CarSpec[] = [
-  make("ev-coupe-suv", "Electric coupé SUV", true, "#2b4560", .55, -.35, 1.52),
-  make("grand-tourer", "Grand tourer", false, "#6a2128", .34, -.4, 1.28),
-  make("saloon", "Saloon", false, "#1a1c20", .45, -.35, 1.4),
-  make("roadster", "Roadster", false, "#b9a68b", .3, -.2, null),
-];
-/** The visitor's own car beside the avenue, in its model (traffic-vehicles.ts, GLB_CARS.sports). One seat, in the middle. */
+/** The original red concept car, in its model (traffic-vehicles.ts, GLB_CARS.sports). One seat, in the middle: nobody rides beside the driver. */
 export const CONCEPT_SPEC: CarSpec = {
   id: "concept", name: "Concept car", electric: true, length: 4.4, width: 2.04, height: 1.2, wheelbase: 2.83, track: 1.78, wheelRadius: .387,
   seatDriver: [0, .5, -.3], seatPassenger: null, eyeDriver: [0, 1.17, -.3],
   steering: { at: [0, .95, .3], tilt: .5 }, doorFl: { hinge: [1, .4, .8] }, doorFr: { hinge: [-1, .4, .8] },
   roofDriver: 9, roofPassenger: 9, triangles: 0, paint: "#ffffff",
 };
-export const ALL_SPECS: CarSpec[] = [CONCEPT_SPEC, ...CAR_SPECS];
-export const specOf = (id: string) => ALL_SPECS.find((s) => s.id === id) ?? CONCEPT_SPEC;
+export const ALL_SPECS: CarSpec[] = [...CAR_SPECS, CONCEPT_SPEC];
+export const specOf = (id: string) => ALL_SPECS.find((s) => s.id === id) ?? CAR_SPECS[0];
 
 // ---- The row in front of the mansion ------------------------------------------------------------------------------------------
-/** Where the four cars stand: nose out, in a row on the east forecourt in front of the pavilion, outside the plaza where visitors stroll. */
+/** Where the four cars stand: nose out, in a row on the east forecourt in front of the pavilion, outside the plaza where visitors stroll.
+ *  The red concept car stands first; the electric coupé SUV is the visitor's own and waits in its bay beside the avenue. */
 export const PORCH_CARS = [
-  { id: "ev-coupe-suv", x: 36, z: 6.8, heading: 0, radius: 1.1 },
+  { id: "concept", x: 36, z: 6.8, heading: 0, radius: 1.1 },
   { id: "grand-tourer", x: 40.5, z: 6.8, heading: 0, radius: 1.1 },
   { id: "saloon", x: 45, z: 6.8, heading: 0, radius: 1.1 },
   { id: "roadster", x: 49.5, z: 6.8, heading: 0, radius: 1.1 },
@@ -104,7 +121,7 @@ export type Whereabouts = Spot & { y: number; away: boolean };
 const place = new Map<string, Whereabouts>(PORCH_CARS.map((c) => [c.id, { x: c.x, z: c.z, heading: c.heading, y: 0, away: false }]));
 export const whereabouts = (id: string) => place.get(id);
 /** `current` is the car the driving code moves and draws itself (the last one the visitor drove); the row draws all the others. `revision` counts moves. */
-export const fleet = { current: "concept", revision: 0 };
+export const fleet = { current: HOME_CAR as string, revision: 0 };
 export function setWhereabouts(id: string, at: Spot & { y?: number }) {
   fleet.revision++;
   const w = place.get(id);
@@ -120,8 +137,8 @@ export const SIT_HIP = .48;
  * seated at the doorway with the hips just over the sill, then on the seat. `y` is where the soles of the feet would be.
  */
 export function boardingPoints(spec: CarSpec, side: 1 | -1 = -1) {
-  const [sx, sy, sz] = spec.seatDriver, shape = SHAPES[spec.id];
-  const half = (shape?.width ?? spec.width) / 2;
+  const [sx, sy, sz] = spec.seatDriver;
+  const half = spec.width / 2;
   const hips = Math.max(sy, SILL + .04);
   return {
     outside: { x: side * (half + .7), y: 0, z: sz },
@@ -131,3 +148,6 @@ export function boardingPoints(spec: CarSpec, side: 1 | -1 = -1) {
     head: .88,
   };
 }
+
+/** Where nothing may stand for good: the carriageway of the avenue from the ring road to the gate, the drive round the plaza in front of the steps, and the steps. */
+export const blocksEntrance = (x: number, z: number) => (Math.abs(x) < 4.6 && z > 44 && z < 125) || Math.hypot(x, z - 30) < 17.5 || (Math.abs(x) < 18 && z < 18);

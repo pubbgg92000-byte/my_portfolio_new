@@ -248,7 +248,7 @@ export type BakedVehicle = {
   /** The driver's door (-X) and the passenger's (+X): each turns about `hinge`, its parts are centred on it. */
   doors?: { parts: BakedPart[]; hinge: [number, number, number] }[];
   /** The steering wheel, centred on its middle. */
-  steering?: { parts: BakedPart[]; at: [number, number, number] };
+  steering?: { parts: BakedPart[]; at: [number, number, number]; /** How the node is turned at rest (parts are in the node's own frame); its local Z is the column. */ basis?: Matrix4 };
 };
 
 const WHEEL = /wheel_(f|r)(l|r)/;
@@ -290,10 +290,18 @@ export function bakeVehicle(scene: Object3D): BakedVehicle {
     return { parts: found[k], hub: [c.x, c.y, c.z] as [number, number, number] };
   });
   const about = (key: string) => { const at = origin[key]; found[key].forEach((p) => p.geometry.translate(-at.x, -at.y, -at.z)); return at.toArray() as [number, number, number]; };
+  // The steering node has a rest rotation of its own: its parts go into its frame, and the car turns them about that frame's Z.
+  let basis: Matrix4 | undefined;
+  if (found.steering) {
+    const node = scene.getObjectByName("steering")!, rotation = new Matrix4().extractRotation(node.matrixWorld);
+    basis = rotation.clone(); const inverse = rotation.clone().invert();
+    found.steering.forEach((p) => p.geometry.translate(-origin.steering.x, -origin.steering.y, -origin.steering.z).applyMatrix4(inverse));
+    origin.steering.set(0, 0, 0);
+  }
   const baked: BakedVehicle = { bodies, wheels };
   if (found.door_fr && found.door_fl) baked.doors = [{ parts: found.door_fr, hinge: about("door_fr") }, { parts: found.door_fl, hinge: about("door_fl") }];
   else for (const k of ["door_fl", "door_fr"]) if (found[k]) bodies.push(...found[k]);
-  if (found.steering) baked.steering = { parts: found.steering, at: about("steering") };
+  if (found.steering) baked.steering = { parts: found.steering, at: scene.getObjectByName("steering")!.getWorldPosition(new Vector3()).toArray() as [number, number, number], basis };
   return baked;
 }
 
@@ -315,13 +323,13 @@ export function useDeferredDispose(dispose: () => void) {
 
 const rotateYQuarter = (g: BufferGeometry) => g.rotateY(-Math.PI / 2);
 /** Triangles without indices, with nothing but positions and normals: any two such geometries can share a batch. */
-const plain = (g: BufferGeometry) => {
+export const plain = (g: BufferGeometry) => {
   const n = g.index ? g.toNonIndexed() : g.clone();
   for (const key of Object.keys(n.attributes)) if (key !== "position" && key !== "normal") n.deleteAttribute(key);
   if (!n.attributes.normal) n.computeVertexNormals();
   return n;
 };
-const dark = (g: BufferGeometry, hex: string) => painted(plain(g), hex);
+export const dark = (g: BufferGeometry, hex: string) => painted(plain(g), hex);
 const box = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0) => new BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z);
 /** A bar of square section between two points of the car's middle plane (or off it, by `x`). */
 function strut(a: Vector3, b: Vector3, thick: number, deep = thick) {
