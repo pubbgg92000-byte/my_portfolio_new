@@ -23,12 +23,12 @@ import { envState, signal } from "./env-state";
 import { isPhone, worldQuality } from "./quality";
 import { STARS, useStars } from "./secrets";
 import {
-  collideCircles, DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveAudio, driveInput, driveObstacles, exitBeside, newBody, STEP, stepDrive, terrainY, worldFromLayout,
+  collideCircles, DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveInput, driveObstacles, exitBeside, newBody, STEP, stepDrive, terrainY, worldFromLayout,
 } from "./traffic-drive-physics";
 import { type BakedVehicle, bakeVehicle, batchShapes, buildLuxury, useDeferredDispose } from "./traffic-vehicles";
 import type { TrafficSim } from "./traffic-sim";
 import { type Ahead, bayAt, HILL_STOPS, HOME, nearestStop, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
-import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress } from "./car-trip";
+import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, type Trip } from "./car-trip";
 import { glowing } from "./glow";
 import { hillHeight } from "./hills";
 import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
@@ -217,10 +217,13 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     dist: 7, pull: 1, look3: new Vector3(), ready: false,
     pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0, brake: 0, y: 0.1, tp: 0, tr: 0,
     acc: 0, markAt: 0, markIdx: 0, reduced: false, noTraffic: new Float32Array(sim.cars.length * 6),
-    audio: null as null | { ctx: AudioContext; osc: OscillatorNode; gain: GainNode; filter: BiquadFilterNode },
     m: new Matrix4(), a: new Matrix4(), b: new Matrix4(), c: new Color(),
     /** Getting in or out, the doors (driver's, passenger's) now and where they are heading, and the passenger door's countdown. */
     seq: null as Seq | null, door: [0, 0] as [number, number], doorTo: [0, 0] as [number, number], passenger: -1, motor: false,
+    /** A leave that was asked for while the body was still getting in: it gets out as soon as it is seated. `there` is the trip an arrival leaves showing. */
+    leaveNext: null as null | { onDone: (() => void) | null; there?: Trip },
+    /** A ride that was asked for while the body was still getting out: it starts once the visitor stands on the ground. */
+    rideNext: null as string | null,
     pose: new Matrix4(), base: new Matrix4(), world: new Matrix4(), q: new Quaternion(), e: new Euler(0, 0, 0, "YXZ"), v: new Vector3(), w: new Vector3(), u: new Vector3(),
     own: [{ x: 0, z: 0, radius: 1.3 }, { x: 0, z: 0, radius: 1.3 }], wheel: 0, lastImpact: 0, lastSurface: 0.1, seen: -1, rideOutAt: -1, view: false, sat: 0,
   }), [sim]);
@@ -234,22 +237,6 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     window.dispatchEvent(new CustomEvent(DRIVE_PROMPT_EVENT, { detail: { near, driving, label: text } }));
   };
   const fire = (name: string, extra: object = {}) => carEvent(name, { x: st.body.x, z: st.body.z, own: true, ...extra });
-
-  const startAudio = () => {
-    if (st.audio || typeof AudioContext === "undefined") return;
-    try {
-      const ctx = new AudioContext();
-      const osc = ctx.createOscillator(), gain = ctx.createGain(), filter = ctx.createBiquadFilter();
-      osc.type = "sawtooth"; osc.frequency.value = 50; filter.type = "lowpass"; filter.frequency.value = 380; gain.gain.value = 0;
-      osc.connect(filter); filter.connect(gain); gain.connect(ctx.destination); osc.start();
-      st.audio = { ctx, osc, gain, filter };
-    } catch { st.audio = null; }
-  };
-  const stopAudio = () => {
-    if (!st.audio) return;
-    try { st.audio.osc.stop(); void st.audio.ctx.close(); } catch { /* already closed */ }
-    st.audio = null;
-  };
 
   /** Makes another car the one that is simulated and drawn here; the one it replaces stays exactly where it stands. */
   const makeCurrent = (id: string) => {
@@ -281,12 +268,11 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     if (!at) return;
     if (toCar(playerState.x, playerState.z, at) > 6 && !anywhere) return;
     if (id !== st.cur) makeCurrent(id);
-    st.auto = null; trip.clear();
+    st.auto = null; st.leaveNext = null; trip.clear();
     st.fov = (camera as PerspectiveCamera).fov; st.near0 = (camera as PerspectiveCamera).near;
     st.camYaw = st.body.heading; st.ready = false;
     st.look.yaw = st.look.pitch = 0;
     driveState.active = true; driveState.exit = null; driveState.electric = car().electric;
-    startAudio();
     setPrompt(false, true);
     window.dispatchEvent(new CustomEvent(DRIVE_EVENT, { detail: { active: true } }));
     const local = carLocal(playerState.x, playerState.z);
@@ -327,24 +313,34 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     if (id === "observatory" && !HILL_STOPS.length) return; // no road up the hill yet: not offered by car
     const to = PLACES.find((p) => p.id === id) ?? (id === "observatory" ? { id, label: "Observatory", position: [0, 0] as [number, number] } : null);
     if (!to) return;
-    if (!driveState.active && !car().seatPassenger) {
+    // Half-way out of the car: setting off now would send it away empty once the visitor is out. The ride waits for the ground,
+    // and for the walking code to take the spot beside the door (getting in again would wipe it).
+    if ((driveState.active && st.seq?.kind === "out") || driveState.exit) { st.rideNext = id; return; }
+    const aboard = driveState.active;
+    if (!aboard && !car().seatPassenger) {
       // The concept car has a single seat: the ride takes the visitor's own car, which has one for ARIA.
       makeCurrent(HOME_CAR);
       toast({ title: "Your car", text: `The concept car has only one seat, so the ${specOf(HOME_CAR).name} takes you.` });
     }
-    if (!driveState.active) {
+    if (!aboard) {
       if (Math.hypot(playerState.x - st.body.x, playerState.z - st.body.z) > 9 || !canStart()) {
         const kerb = nearestStop(playerState.x, playerState.z);
         place(kerb.x, kerb.z, kerb.heading);
       }
-      enter(st.cur, true);
     } else if (!canStart()) { const kerb = nearestStop(st.body.x, st.body.z); place(kerb.x, kerb.z, kerb.heading); }
     const { stop, route } = routeTo(id, st.body);
+    const there = Math.hypot(stop.x - st.body.x, stop.z - st.body.z) < 10;
+    if (!aboard && there) {
+      // The car would stop at the kerb it starts from: nobody gets in for that, the visitor goes straight to the place.
+      window.dispatchEvent(new CustomEvent("world:go", { detail: id }));
+      return;
+    }
+    if (!aboard) enter(st.cur, true);
     setOff(route, stop);
     ride.to = id;
     const goal = id === "observatory" && stop ? { x: stop.x, z: stop.z } : { x: to.position[0], z: to.position[1] };
     trip.set({ mode: "riding", label: to.label, goal, route });
-    if (Math.hypot(stop.x - st.body.x, stop.z - st.body.z) < 10) arrive();
+    if (there) arrive();
   };
   const arrive = () => {
     const now = trip.get(), body = st.body;
@@ -364,7 +360,10 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
         exit.x = x; exit.z = z; break;
       }
     });
-    trip.set({ ...now, mode: "there", route: null });
+    const there: Trip = { ...now, mode: "there", route: null };
+    // Still getting in: the leave waits for the seat and clears the trip when it runs, so it carries the arrival with it.
+    if (st.leaveNext) st.leaveNext.there = there;
+    trip.set(there);
   };
   const skip = () => {
     if (!st.auto || !st.stop) return;
@@ -375,7 +374,13 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
 
   /** Brings the car to a stop, opens the doors, walks the body out; then hands the visitor back to the walking code. */
   const leave = (force = false, onDone: (() => void) | null = null) => {
-    if (!driveState.active || st.seq) return;
+    if (force) st.rideNext = null; // quick travel or the tour after a ride was asked for: the later wish counts
+    if (!driveState.active) return;
+    if (st.seq) {
+      // Quick travel, the tour or the end of a ride may ask while the body is still getting in: that is not dropped, it waits for the seat.
+      if (force && st.seq.kind === "in") st.leaveNext = { onDone };
+      return;
+    }
     if (!force && Math.abs(st.body.vf) > 3) return;
     const taken = (x: number, z: number) => sim.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 2.5);
     const spot = exitBeside(st.body, -1, worldFromLayout, taken);
@@ -394,7 +399,6 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     driveState.active = false; driveState.speed = 0;
     const cam = camera as PerspectiveCamera;
     cam.fov = st.fov; cam.near = st.near0; cam.updateProjectionMatrix();
-    stopAudio();
     st.near = true; // force the next frame to re-evaluate and re-send the prompt
     setPrompt(false, false);
     setWhereabouts(st.cur, { x: st.body.x, z: st.body.z, heading: st.body.heading, y: st.y });
@@ -435,7 +439,6 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const pause = (e: Event) => {
       st.paused = Boolean((e as CustomEvent<{ paused?: boolean }>).detail?.paused);
       clear();
-      if (st.paused) { void st.audio?.ctx.suspend(); } else if (driveState.active) { void st.audio?.ctx.resume(); }
     };
     window.addEventListener("world:drive-pause", pause);
     const requests: [string, (e: Event) => void][] = [
@@ -476,13 +479,12 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       window.removeEventListener("pointermove", pmove);
       window.removeEventListener("pointerup", pup);
       window.removeEventListener("pointercancel", pup);
-      stopAudio();
       if (driveState.active) { driveState.active = false; driveState.speed = 0; window.dispatchEvent(new CustomEvent(DRIVE_EVENT, { detail: { active: false } })); }
       for (const o of st.own) { const i = driveObstacles.indexOf(o); if (i >= 0) driveObstacles.splice(i, 1); }
       clearParked();
       st.keys.clear();
     };
-  }, [gl, st]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gl, st]);
   useDeferredDispose(() => {
     if (builtRef.current) disposeRig(builtRef.current.rig);
     fx.plane.dispose(); fx.tex.dispose(); fx.shadow.dispose(); fx.head.dispose(); fx.tail.dispose(); fx.markMat.dispose(); fx.marks.dispose();
@@ -555,8 +557,13 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
         }
         if (t >= slideEnd && st.door[0] < .02) {
           st.seq = null;
-          if (!st.motor) { st.motor = true; fire(CAR_POWER_EVENT, { on: true, electric: spec.electric }); }
-          st.passenger = hasSeat() ? 0 : -1;
+          const next = st.leaveNext;
+          st.leaveNext = null;
+          if (next) { api.current.leave(true, next.onDone); if (next.there) trip.set(next.there); }
+          else {
+            if (!st.motor) { st.motor = true; fire(CAR_POWER_EVENT, { on: true, electric: spec.electric }); }
+            st.passenger = hasSeat() ? 0 : -1;
+          }
         }
       } else {
         const u = slide ? smooth((t - SWING * .6) / slide) : 1;
@@ -581,12 +588,16 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       if (was !== is) fire(CAR_DOOR_EVENT, { open: is });
     }
 
+    // A ride that was asked for while getting out: the visitor is on the ground now and the walking code has taken the spot beside the door.
+    if (st.rideNext && !driveState.active && !driveState.exit) { const id = st.rideNext; st.rideNext = null; api.current.rideTo(id); }
+
     // Input. Nothing steers while the visitor is getting in or out.
     const k = st.keys;
     const keyThrottle = (k.has("w") || k.has("arrowup") ? 1 : 0) - (k.has("s") || k.has("arrowdown") ? 1 : 0);
     const keySteer = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0);
-    const auto = st.auto ? autopilot(st.auto, dt) : null;
+    // The car does not set off by itself while somebody is getting in or out.
     const locked = !!st.seq;
+    const auto = st.auto && !locked ? autopilot(st.auto, dt) : null;
     const input = auto ?? (active && !locked
       ? { throttle: clamp(keyThrottle + driveInput.throttle, -1, 1), steer: clamp(keySteer + driveInput.steer, -1, 1), handbrake: k.has(" ") || driveInput.handbrake }
       : { throttle: 0, steer: 0, handbrake: true });
@@ -723,6 +734,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       ride.seat.pitch = -(st.tp + st.pitch); ride.seat.roll = st.tr + st.roll;
       ride.headroom = headroom(spec); ride.door = st.door[1];
       if (now - st.rideOutAt > .25) { st.rideOutAt = now; const o = exitBeside(b, 1); ride.out.x = o.x; ride.out.z = o.z; }
+      ride.moved?.();
     } else { ride.door = 0; }
 
     // Tyre marks while sliding or braking hard.
@@ -740,16 +752,6 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       }
       fx.marks.count = Math.min(260, st.markIdx);
       fx.marks.instanceMatrix.needsUpdate = true;
-    }
-
-    // Sound.
-    if (st.audio) {
-      const { ctx, osc, gain, filter } = st.audio;
-      const sp = Math.abs(b.vf);
-      const target = driveAudio.muted || !active ? 0 : 0.035 + 0.02 * Math.abs(input.throttle);
-      osc.frequency.setTargetAtTime(48 + sp * 4.2 + Math.abs(input.throttle) * 14, ctx.currentTime, 0.08);
-      filter.frequency.setTargetAtTime(260 + sp * 22, ctx.currentTime, 0.1);
-      gain.gain.setTargetAtTime(target, ctx.currentTime, 0.15);
     }
 
     // The cameras. Back to the walking camera's lens when the visitor is out.

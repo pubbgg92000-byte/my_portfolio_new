@@ -11,10 +11,7 @@ import { playerState } from "./player-state";
 import { type Toast, TOAST_EVENT } from "./secrets";
 import { createSoundStore, DEFAULT_VOLUME } from "./sound-store";
 import { startWorldSound } from "./sound-world";
-import { driveAudio } from "./traffic-drive-physics";
 
-/** The car's older hum in traffic-drive.tsx stays silent for good: sound-synth.ts makes the car sounds now. */
-driveAudio.muted = true;
 export const soundStore = createSoundStore(() => (typeof localStorage === "undefined" ? null : localStorage));
 const OFF = { on: false, volume: DEFAULT_VOLUME };
 
@@ -40,6 +37,7 @@ export function Ambience({ active }: { active: boolean }) {
   const enabled = useSound();
   const running = useRef(active);
   running.current = active;
+  const audio = useRef<AudioContext | null>(null);
   // Restore an earlier choice; browsers keep audio silent until the first click or key anyway.
   useEffect(() => { soundStore.load(); }, []);
   // N mutes and unmutes, unless the visitor is typing.
@@ -56,6 +54,7 @@ export function Ambience({ active }: { active: boolean }) {
   useEffect(() => {
     if (!enabled || typeof AudioContext === "undefined") return;
     const context = new AudioContext();
+    audio.current = context;
     const master = context.createGain();
     master.gain.value = 0;
     master.connect(context.destination);
@@ -123,8 +122,15 @@ export function Ambience({ active }: { active: boolean }) {
       window.removeEventListener("keydown", resume);
       document.removeEventListener("visibilitychange", visibility);
       stopWorld();
+      audio.current = null;
       void context.close();
     };
   }, [enabled]);
+  // Back in a tab that was hidden: `active` turns true a render after the listener above has run, so the context is woken here.
+  // Otherwise the world stayed silent until the next key or click.
+  useEffect(() => {
+    const context = audio.current;
+    if (active && context?.state === "suspended" && !document.hidden) void context.resume();
+  }, [active]);
   return null;
 }

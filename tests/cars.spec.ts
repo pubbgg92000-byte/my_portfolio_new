@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { blocksEntrance, boardingPoints, carCircles, CAR_SPECS, drivewayFrom, headroom, HOME_CAR, MODEL_URLS, OPEN_CARS, PORCH_CARS, SIT_HIP, specOf } from "../components/world/garage";
+import { blocksEntrance, boardingPoints, carCircles, CAR_SPECS, drivewayFrom, forecourtMesh, headroom, HOME_CAR, MODEL_URLS, OPEN_CARS, PORCH_CARS, SIT_HIP, specOf } from "../components/world/garage";
 import { bayAt, HILL_STOPS, HOME, newPilot, pilot, porchBay, remaining, routeFor, stopsFor, type Stop } from "../components/world/car-route";
 import { CIRCLE_OBSTACLES, LOGGIA, MARKET_WALLS, PORTICO, resolvePosition, STEPS } from "../components/world/layout";
 import { HILL_PARKING, HILL_ROAD, HILL_TURN, padCut } from "../components/world/hill-road";
@@ -122,6 +122,39 @@ test("the four cars stand apart, clear of the steps, doors and columns, with roo
     }
     expect(reached).toBe(true);
   } finally { for (const o of mine) CIRCLE_OBSTACLES.splice(CIRCLE_OBSTACLES.indexOf(o), 1); }
+});
+
+test("the forecourt paving faces up everywhere, and the driveway is one strip without notches", () => {
+  const { position, color, way } = forecourtMesh();
+  expect(position.length % 9).toBe(0);
+  expect(color.length).toBe(position.length);
+  let up = 0;
+  const strip: { ax: number; az: number; bx: number; bz: number; cx: number; cz: number }[] = [];
+  for (let i = 0; i < position.length; i += 9) {
+    const [ax, ay, az, bx, by, bz, cx, cy, cz] = position.slice(i, i + 9);
+    // Flat, a few centimetres over the ground.
+    expect(ay === by && by === cy && ay > 0 && ay < .06, `triangle ${i / 9} at height ${ay}`).toBe(true);
+    // The y of the normal: a triangle that faces down is drawn from behind, lit from below and nearly black.
+    const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
+    expect(ny, `triangle ${i / 9} near ${ax.toFixed(1)},${az.toFixed(1)} faces down`).toBeGreaterThan(0);
+    up++;
+    if (color[i] < .5 && i >= 18) strip.push({ ax, az, bx, bz, cx, cz });
+  }
+  expect(up).toBeGreaterThan(40);
+  // The driveway: two triangles to a step, each quad starting on the edge the one before ended on.
+  expect(strip.length).toBe((way.length - 1) * 2);
+  for (let k = 2; k < strip.length; k += 2) {
+    const before = strip[k - 1], now = strip[k];
+    // Quad k: a = left of the point before, b = its right. The one before ended on c (right) and e (left) of the same point.
+    expect(Math.hypot(now.ax - before.cx, now.az - before.cz), `left edge at step ${k / 2}`).toBeLessThan(1e-9);
+    expect(Math.hypot(now.bx - before.bx, now.bz - before.bz), `right edge at step ${k / 2}`).toBeLessThan(1e-9);
+  }
+  // It starts under the apron and ends where the avenue's own paving begins, 8 m east of its middle.
+  expect(way[0][1]).toBeLessThan(PORCH_CARS[0].z + 8.3);
+  const [x, z] = way[way.length - 1];
+  expect(x).toBeGreaterThan(8);
+  expect(x).toBeLessThan(10.5);
+  expect(z).toBeGreaterThan(53);
 });
 
 test("the driveway keeps off the plaza and every car drives out of its bay to the ring road without touching anything", () => {

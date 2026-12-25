@@ -12,8 +12,6 @@ export const DRIVE_PROMPT_EVENT = "world:drive-prompt";
 
 /** Shared input. Keyboard writes into it; the touch HUD may write too (throttle -1..1, steer -1 left..1 right). */
 export const driveInput = { throttle: 0, steer: 0, handbrake: false };
-/** Quiet engine sound; the HUD may set `muted`. */
-export const driveAudio = { muted: false };
 /** Extra obstacles for the traffic simulation (the player's car circles); read by Traffic. */
 export const driveObstacles: { x: number; z: number; radius: number }[] = [];
 

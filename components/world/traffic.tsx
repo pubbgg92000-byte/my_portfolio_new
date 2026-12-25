@@ -20,7 +20,7 @@ import { POND } from "./layout";
 import { painted } from "./env-geom";
 import { trip } from "./car-trip";
 import { Model, type ModelName } from "./model";
-import { bakeVehicle, batchShapes, boatMaterial, buildBoat, buildHelicopter, type BoatKind, carMaterials, PAINTS, useDeferredDispose } from "./traffic-vehicles";
+import { bakeVehicle, batchShapes, boatMaterial, buildBoat, buildHelicopter, type BoatKind, carMaterials, PAINTS } from "./traffic-vehicles";
 import { AmbientTraffic, type Car } from "./traffic-sim";
 import { createCone } from "./view-cone";
 import { isPhone, QUALITY_EVENT, type QualityTier, worldQuality } from "./quality";
@@ -204,11 +204,12 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
     rig.flat.forEach((m) => group.add(m));
     return () => { rig.flat.forEach((m) => group.remove(m)); };
   }, [rig]);
-  useDeferredDispose(() => {
+  // Freed with the rig, not with the component: a change of quality builds another traffic, and the rig with it.
+  useDispose(() => {
     rig.flat.forEach((m) => m.dispose());
     rig.plane.dispose(); rig.glowTex.dispose();
     rig.shadowMat.dispose(); rig.poolMat.dispose();
-  });
+  }, [rig]);
 
   const t = useMemo<Tmp & { obs: { x: number; z: number; radius: number }[]; keep: { x: number; z: number }[]; end: { x: number; z: number } }>(() => ({ a: new Matrix4(), b: new Matrix4(), m: new Matrix4(), c: new Color(), obs: [], keep: [], end: { x: 0, z: 0 } }), []);
 
@@ -341,13 +342,13 @@ function ModelFleet({ sim, shared, far }: { sim: AmbientTraffic; shared: FleetSh
     shared.ready = true;
     return () => { shared.ready = false; rig.all.forEach((m) => g.remove(m)); };
   }, [rig, shared]);
-  useDeferredDispose(() => {
+  useDispose(() => {
     rig.all.forEach((m) => m.dispose());
     Object.values(rig.mats).forEach((m) => m.dispose());
     rig.trim.dispose(); rig.metal.dispose();
     rig.owned.forEach((g) => g.dispose());
     rig.baked.forEach((b) => { b.bodies.forEach((p) => p.geometry.dispose()); b.wheels.forEach((w) => w.parts.forEach((p) => p.geometry.dispose())); });
-  });
+  }, [rig]);
   const t = useMemo<Tmp>(() => ({ a: new Matrix4(), b: new Matrix4(), m: new Matrix4(), c: new Color() }), []);
   useFrame(({ camera }) => {
     const { on, headI } = lighting();

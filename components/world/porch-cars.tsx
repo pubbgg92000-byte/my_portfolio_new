@@ -10,7 +10,7 @@ import { Component, type ReactNode, Suspense, useMemo } from "react";
 import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Matrix4, MeshStandardMaterial, type Object3D, type Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { painted } from "./env-geom";
-import { carCircles, CAR_SPECS, drivewayFrom, fleet, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, whereabouts } from "./garage";
+import { carCircles, CAR_SPECS, fleet, forecourtMesh, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, whereabouts } from "./garage";
 import { CIRCLE_OBSTACLES, insideHall } from "./layout";
 import { behindHouse } from "./outdoors";
 import { isPhone, worldQuality } from "./quality";
@@ -19,6 +19,8 @@ import { type BakedPart, bakeVehicle, batchShapes, buildLuxury, luxuryMaterials,
 
 /** The row's cars, concept car first. */
 export const ROW_IDS: string[] = PORCH_CARS.map((c) => c.id);
+/** Every car that is drawn here while it is parked: the visitor's own and the row. The one being driven draws itself (traffic-drive.tsx). */
+const PARKED_IDS: string[] = [HOME_CAR, ...ROW_IDS];
 /** All of the row stands there on phones too: the far models are small enough. */
 export const rowSize = () => PORCH_CARS.length;
 
@@ -81,7 +83,7 @@ export function syncParked(on = true) {
   }
   owned.length = 0;
   if (!on) return;
-  for (const id of [HOME_CAR, ...ROW_IDS]) {
+  for (const id of PARKED_IDS) {
     const at = whereabouts(id);
     if (!at || id === fleet.current) continue;
     for (const circle of carCircles(at, id === "concept" ? 1.1 : 1.05)) { owned.push(circle); CIRCLE_OBSTACLES.push(circle); driveObstacles.push(circle); }
@@ -117,13 +119,13 @@ function Row({ cars, onPick }: { cars: Frozen[]; onPick: (id: string) => void })
     const moved = rig.seen !== fleet.revision || rig.current !== fleet.current;
     if (moved) { rig.seen = fleet.revision; rig.current = fleet.current; syncParked(); }
     cars.forEach((c, i) => {
+      // A car that has no place yet (the visitor's own, before the driving code has put it in its bay) is not drawn at all.
       const at = whereabouts(c.id);
-      if (!at) return;
       const { x, y, z } = camera.position;
-      const show = c.id !== fleet.current && Math.hypot(x - at.x, z - at.z) < reach && !behindHouse(at.x, at.y + 1, at.z, 3.2, x, y, z);
+      const show = !!at && c.id !== fleet.current && Math.hypot(x - at.x, z - at.z) < reach && !behindHouse(at.x, at.y + 1, at.z, 3.2, x, y, z);
       for (const b of rig.batches) {
         const id = b.ids[i][0];
-        if (moved) b.mesh.setMatrixAt(id, rig.at.makeRotationY(at.heading).setPosition(at.x, at.y, at.z));
+        if (moved && at) b.mesh.setMatrixAt(id, rig.at.makeRotationY(at.heading).setPosition(at.x, at.y, at.z));
         b.mesh.setVisibleAt(id, show);
       }
     });
@@ -143,16 +145,16 @@ function Row({ cars, onPick }: { cars: Frozen[]; onPick: (id: string) => void })
 
 /** The cars in code: what the row shows until the models are in. */
 function BuiltRow({ onPick }: { onPick: (id: string) => void }) {
-  const cars = useMemo(() => ROW_IDS.filter((id) => CAR_SPECS.some((c) => c.id === id)).map(builtFrozen), []);
+  const cars = useMemo(() => PARKED_IDS.filter((id) => CAR_SPECS.some((c) => c.id === id)).map(builtFrozen), []);
   return <Row cars={cars} onPick={onPick} />;
 }
 /** The light Blender models of the row. */
 function ModelRow({ onPick }: { onPick: (id: string) => void }) {
   const phone = useMemo(isPhone, []);
-  const urls = ROW_IDS.map((id) => (phone ? MODEL_URLS[id].far ?? MODEL_URLS[id].lod : MODEL_URLS[id].lod));
+  const urls = PARKED_IDS.map((id) => (phone ? MODEL_URLS[id].far ?? MODEL_URLS[id].lod : MODEL_URLS[id].lod));
   const scenes = useGLTF(urls).map((g) => g.scene) as Object3D[];
   const key = scenes.map((o) => o.uuid).join();
-  const cars = useMemo(() => ROW_IDS.map((id, i) => {
+  const cars = useMemo(() => PARKED_IDS.map((id, i) => {
     const spec = specOf(id), concept = id === "concept";
     return freeze(id, bakeVehicle(scenes[i]), concept ? null : new Color(spec.paint), concept);
   }), [key]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -170,43 +172,23 @@ export class Guard extends Component<{ fallback: ReactNode; children: ReactNode 
 // ---- The forecourt -----------------------------------------------------------------------------------------------------------
 /**
  * A paved apron with a bay line round each car and the driveway to the avenue, so the row does not stand on the snowy lawn. One merged
- * mesh with colours in its vertices: a single draw call, which is the only one the row adds to its four.
+ * mesh with colours in its vertices (`forecourtMesh` in garage.ts): a single draw call, which is the only one the row adds to its four.
  */
 function forecourtGeometry() {
-  const pos: number[] = [], col: number[] = [];
-  const quad = (a: [number, number], b: [number, number], c: [number, number], e: [number, number], y: number, rgb: [number, number, number]) => {
-    for (const [x, z] of [a, b, c, a, c, e]) { pos.push(x, y, z); col.push(...rgb); }
-  };
-  const asphalt: [number, number, number] = [.2, .21, .23], paint: [number, number, number] = [.82, .8, .72];
-  // The apron: from just in front of the porch to a little beyond the way out of the row.
-  const x0 = PORCH_CARS[0].x - 2.7, x1 = PORCH_CARS[PORCH_CARS.length - 1].x + 2.7, z0 = PORCH_CARS[0].z - 2.9, z1 = PORCH_CARS[0].z + 8.3;
-  quad([x0, z0], [x0, z1], [x1, z1], [x1, z0], .03, asphalt);
-  // The driveway: a ribbon along the way out as far as the lane of the avenue, wider than a car.
-  const way = drivewayFrom(PORCH_CARS[PORCH_CARS.length - 1]).filter((p, i) => i % 2 === 0 && p[1] > z1 - 1 && p[0] > 8);
-  for (let i = 1; i < way.length; i++) {
-    const [ax, az] = way[i - 1], [bx, bz] = way[i], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l * 2.1, nz = (bx - ax) / l * 2.1;
-    quad([ax + nx, az + nz], [ax - nx, az - nz], [bx - nx, bz - nz], [bx + nx, bz + nz], .03, asphalt);
-  }
-  // Bay lines: both sides and the back of each bay.
-  for (const c of PORCH_CARS) {
-    const half = specOf(c.id).width / 2 + .35, front = c.z - 2.6, back = c.z + 2.9;
-    for (const side of [-1, 1]) quad([c.x + side * half - .05, front], [c.x + side * half - .05, back], [c.x + side * half + .05, back], [c.x + side * half + .05, front], .045, paint);
-    quad([c.x - half, front - .1], [c.x - half, front], [c.x + half, front], [c.x + half, front - .1], .045, paint);
-  }
+  const { position, color } = forecourtMesh();
   const g = new BufferGeometry();
-  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
-  g.setAttribute("color", new Float32BufferAttribute(col, 3));
-  g.setAttribute("normal", new Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
-  // The quads above are wound either way; the material draws both faces.
+  g.setAttribute("position", new Float32BufferAttribute(position, 3));
+  g.setAttribute("color", new Float32BufferAttribute(color, 3));
+  g.setAttribute("normal", new Float32BufferAttribute(position.map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
   return g;
 }
 function Forecourt() {
   const { geometry, material } = useMemo(() => ({
     geometry: forecourtGeometry(),
-    material: new MeshStandardMaterial({ vertexColors: true, roughness: .95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: 2 }),
+    material: new MeshStandardMaterial({ vertexColors: true, roughness: .95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
   }), []);
   useDeferredDispose(() => { geometry.dispose(); material.dispose(); });
-  return <mesh geometry={geometry} material={material} receiveShadow />;
+  return <mesh name="forecourt" geometry={geometry} material={material} receiveShadow />;
 }
 
 export function PorchCars({ onPick }: { onPick: (id: string) => void }) {

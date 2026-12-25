@@ -115,6 +115,40 @@ export function drivewayFrom(c: Spot): [number, number][] {
   });
 }
 
+/**
+ * The paving the row stands on, as flat triangles with a colour each: the apron, the driveway as far as the avenue's lane, and a bay
+ * line round each car. Every triangle is wound to face up: a face seen from behind is lit from below and comes out nearly black.
+ * The driveway is one strip whose quads share their edges, so a bend has no notches.
+ */
+export function forecourtMesh() {
+  const position: number[] = [], color: number[] = [];
+  type P = [number, number];
+  /** a → b → c → e must run anticlockwise seen from above (north up). */
+  const quad = (a: P, b: P, c: P, e: P, y: number, rgb: [number, number, number]) => {
+    for (const [x, z] of [a, b, c, a, c, e]) { position.push(x, y, z); color.push(...rgb); }
+  };
+  const asphalt: [number, number, number] = [.2, .21, .23], paint: [number, number, number] = [.82, .8, .72];
+  const first = PORCH_CARS[0], last = PORCH_CARS[PORCH_CARS.length - 1];
+  // The apron: from just in front of the porch to a little beyond the way out of the row.
+  const x0 = first.x - 2.7, x1 = last.x + 2.7, z0 = first.z - 2.9, z1 = first.z + 8.3;
+  quad([x0, z0], [x0, z1], [x1, z1], [x1, z0], .03, asphalt);
+  // The driveway: a ribbon along the way out as far as the lane of the avenue, wider than a car.
+  const way = drivewayFrom(last).filter((p, i) => i % 2 === 0 && p[1] > z1 - 1 && p[0] > 8);
+  const edges = way.map(([x, z], i) => {
+    const [ax, az] = way[Math.max(0, i - 1)], [bx, bz] = way[Math.min(way.length - 1, i + 1)], l = Math.hypot(bx - ax, bz - az) || 1;
+    const nx = -(bz - az) / l * 2.1, nz = (bx - ax) / l * 2.1;
+    return { left: [x - nx, z - nz] as P, right: [x + nx, z + nz] as P };
+  });
+  for (let i = 1; i < edges.length; i++) quad(edges[i - 1].left, edges[i - 1].right, edges[i].right, edges[i].left, .03, asphalt);
+  // Bay lines: both sides and the back of each bay.
+  for (const c of PORCH_CARS) {
+    const half = specOf(c.id).width / 2 + .35, front = c.z - 2.6, back = c.z + 2.9;
+    for (const side of [-1, 1]) quad([c.x + side * half - .05, front], [c.x + side * half - .05, back], [c.x + side * half + .05, back], [c.x + side * half + .05, front], .045, paint);
+    quad([c.x - half, front - .1], [c.x - half, front], [c.x + half, front], [c.x + half, front - .1], .045, paint);
+  }
+  return { position, color, way };
+}
+
 // ---- Where every car is -----------------------------------------------------------------------------------------------------
 /** A car's place now. The row gives the four their starting places; the concept car starts in its bay (PARKED in traffic-drive-physics.ts). */
 export type Whereabouts = Spot & { y: number; away: boolean };
