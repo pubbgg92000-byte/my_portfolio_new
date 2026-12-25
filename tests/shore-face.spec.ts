@@ -63,3 +63,11 @@ test("aircraft: the view from the air is offered beside both", () => {
 test("prompts: every exhibit can be opened from the room it hangs in", () => {
   for (const i of INTERACTABLES) if (i.room) expect(roomAt(i.x, i.z, i.floor!)?.id, i.label).toBe(i.room);
 });
+
+test("a laugh opens the mouth and narrows the eyes; surprise lifts the brows and does not blink", () => {
+  for (let i = 0; i < 600; i++) {
+    const laugh = faceAt(i / 60, .3, true, true, "laugh"), wow = faceAt(i / 60, .3, false, true, "surprised");
+    expect(laugh.jaw).toBeGreaterThan(.15); expect(laugh.jaw).toBeLessThanOrEqual(1); expect(laugh.lids).toBeGreaterThanOrEqual(.4); expect(laugh.smile).toBeGreaterThan(1);
+    expect(wow.lids).toBe(0); expect(wow.brow).toBeGreaterThan(1); expect(wow.jaw).toBeGreaterThan(.3); expect(wow.smile).toBe(0);
+  }
+});

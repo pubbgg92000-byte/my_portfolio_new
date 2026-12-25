@@ -45,8 +45,9 @@ export const HERO_ID: PersonId = "daniel";
 
 export const CLIPS = ["Idle", "Look", "Walk", "Run", "Talk", "Wave", "Sit", "Present", "Sprint", "Clap", "Cheer", "Phone"] as const;
 export type ClipName = typeof CLIPS[number];
-export type HumanGesture = "none" | "wave" | "talk" | "present" | "look" | "clap" | "cheer" | "phone";
-export const GESTURE_CLIP: Record<HumanGesture, ClipName | null> = { none: null, wave: "Wave", talk: "Talk", present: "Present", look: "Look", clap: "Clap", cheer: "Cheer", phone: "Phone" };
+export type HumanGesture = "none" | "wave" | "talk" | "present" | "look" | "clap" | "cheer" | "phone" | "laugh" | "surprised";
+/** A laugh borrows the hands of talking; surprise is all in the face (people-face.ts). */
+export const GESTURE_CLIP: Record<HumanGesture, ClipName | null> = { none: null, wave: "Wave", talk: "Talk", present: "Present", look: "Look", clap: "Clap", cheer: "Cheer", phone: "Phone", laugh: "Talk", surprised: null };
 
 const smooth = (a: number, b: number, v: number) => { const x = Math.min(1, Math.max(0, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
 

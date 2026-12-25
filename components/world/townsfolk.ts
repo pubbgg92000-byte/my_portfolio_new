@@ -2,7 +2,8 @@
 // goals to weigh (Think), eyes (Vision) and a memory; the navmesh takes them anywhere on the island. No three.js, no React.
 import { CellSpacePartitioning, CompositeGoal, EntityManager, GameEntity, Goal, GoalEvaluator, MemorySystem, Think, Vision } from "yuka";
 import { exhibitNear, gist, GUIDED } from "./aria-talk";
-import { CAFE_KIOSK, groundHeight, MAKER_STREET, POND } from "./layout";
+import { CAFE_KIOSK, groundHeight, insideHall, MAKER_STREET, POND } from "./layout";
+import { PAVILION } from "./gate-place";
 import { floorY } from "./mansion-rooms";
 import type { Nav, Pt3 } from "./nav";
 import type { HumanGesture, PersonId } from "./people-assets";
@@ -50,6 +51,13 @@ const SEATS: Spot[] = QUARTER_BENCHES.filter((_, i) => i !== 1 && i !== 5).map((
 /** The queue at the café kiosk, first place first. */
 export const QUEUE: Spot[] = [0, 1, 2, 3].map((i) => ({ at: g(CAFE_KIOSK.x - CAFE_KIOSK.depth / 2 - 1.1 - i * 1, MAKER_STREET.z), doing: "queue", face: Math.PI / 2, look: { x: CAFE_KIOSK.x, y: 1.6, z: CAFE_KIOSK.z }, seconds: 7 }));
 
+/** The queue at the ticket pavilion on the plaza, in front of its window (entry is free, but people like a ticket). */
+export const TICKET_QUEUE: Spot[] = [0, 1, 2].map((i) => {
+  const [x, , z] = PAVILION.at, s = Math.sin(PAVILION.turn), c = Math.cos(PAVILION.turn), out = 2.9 + i;
+  return { at: g(x + s * out, z + c * out), doing: "queue", face: PAVILION.turn + Math.PI, look: { x, y: 1.6, z }, seconds: 7 };
+});
+type Waiting = { spots: Spot[]; people: Person[] };
+
 /* ------------------------------------------------------------------ talking */
 
 export type Line = { text: string; until: number };
@@ -58,9 +66,9 @@ type Beat = [0 | 1, string, HumanGesture?, "nod"?];
 export const CHATS: Beat[][] = [
   [[0, "Have you been up to the roof?", "talk"], [1, "Not yet. Is the view good?", "talk"], [0, "You can see the whole island.", "present"], [1, "Then I know where I am going next.", "none", "nod"]],
   [[0, "The film in the open-air cinema is on.", "talk"], [1, "The one behind the lamp shop?", "talk"], [0, "Yes, through the little gate.", "present"], [1, "Save me a seat!", "wave"]],
-  [[0, "Do you know the clockmaker’s?", "talk"], [1, "Where every clock is on time?", "talk"], [0, "On your time. Go and look.", "present"], [1, "I will.", "none", "nod"]],
-  [[0, "I walked all the way from the pier.", "talk"], [1, "You could have taken the car.", "talk"], [0, "And missed the sea? Never.", "talk"], [1, "Ha! Fair enough.", "none", "nod"]],
-  [[0, "Which room did you like best?", "talk"], [1, "The theatre. I stayed for the whole reel.", "talk"], [0, "The library is lovely too.", "present"], [1, "I missed that one.", "none", "nod"]],
+  [[0, "Do you know the clockmaker’s?", "talk"], [1, "Where every clock is on time?", "surprised"], [0, "On your time. Go and look.", "present"], [1, "I will.", "none", "nod"]],
+  [[0, "I walked all the way from the pier.", "talk"], [1, "You could have taken the car.", "talk"], [0, "And missed the sea? Never.", "talk"], [1, "Ha! Fair enough.", "laugh"]],
+  [[0, "Which room did you like best?", "talk"], [1, "The theatre. I stayed for the whole reel.", "talk"], [0, "All of it?", "surprised"], [1, "Twice!", "laugh"], [0, "The library is lovely too.", "present"], [1, "I missed that one.", "none", "nod"]],
   [[0, "Good to see you out and about.", "wave"], [1, "You too. Lovely walk today.", "talk"], [0, "Tea later, at the chai shop?", "talk"], [1, "Always.", "none", "nod"]],
 ];
 /** Things people say when they notice the visitor. */
@@ -317,23 +325,29 @@ class HomeTime extends GoalEvaluator<Person> {
   setGoal(o: Person) { o.brain.clearSubgoals(); o.brain.addSubgoal(new Outing(o, { at: o.who.home, doing: "home", seconds: 300 })); }
 }
 class Queueing extends GoalEvaluator<Person> {
-  calculateDesirability(o: Person) { return o.town.hour > 7 && o.town.hour < 21 && o.position.x > 0 && o.town.line.length < QUEUE.length && !o.town.line.includes(o) && o.town.time - o.town.servedAt.get(o)! > 600 ? .3 + o.rng() * .5 : 0; }
-  setGoal(o: Person) { o.brain.clearSubgoals(); o.town.line.push(o); o.brain.addSubgoal(new InLine(o)); }
+  /** The café's line for those east of the avenue, the ticket pavilion's for those on the plaza. */
+  private open(o: Person) {
+    const t = o.town, line = o.position.x > 0 ? t.lines[0] : o.position.y < 2.5 && !insideHall(o.position.x, o.position.z) && Math.hypot(o.position.x - PAVILION.at[0], o.position.z - PAVILION.at[2]) < 60 ? t.lines[1] : null;
+    return line && line.people.length < line.spots.length && !t.lines.some((l) => l.people.includes(o)) ? line : null;
+  }
+  calculateDesirability(o: Person) { return o.town.hour > 7 && o.town.hour < 21 && this.open(o) && o.town.time - o.town.servedAt.get(o)! > 600 ? .3 + o.rng() * .5 : 0; }
+  setGoal(o: Person) { const line = this.open(o); o.brain.clearSubgoals(); if (line) { line.people.push(o); o.brain.addSubgoal(new InLine(o, line)); } }
 }
-/** Waiting at the café kiosk: move up as people are served. */
+/** Waiting at a window: move up as people are served. */
 class InLine extends CompositeGoal<Person> {
   private place = -1; private front = 0;
+  constructor(owner: Person, readonly line: Waiting) { super(owner); }
   activate() { this.status = STATUS.ACTIVE; }
   execute() {
     this.activateIfInactive();
-    const o = this.owner, i = o.town.line.indexOf(o), t = o.town.time;
+    const o = this.owner, { spots, people } = this.line, i = people.indexOf(o), t = o.town.time;
     if (i < 0) { this.status = STATUS.COMPLETED; return; }
-    if (i !== this.place) { this.place = i; this.front = 0; this.clearSubgoals(); this.addSubgoal(new WalkTo(o, QUEUE[i].at)); }
+    if (i !== this.place) { this.place = i; this.front = 0; this.clearSubgoals(); this.addSubgoal(new WalkTo(o, spots[i].at)); }
     if (this.hasSubgoals()) { const s = this.executeSubgoals(); if (s === STATUS.ACTIVE) return; this.clearSubgoals(); if (s === STATUS.FAILED) { this.status = STATUS.FAILED; return; } }
-    o.faceTo = QUEUE[0].face!; o.look = QUEUE[0].look!;
+    o.faceTo = spots[0].face!; o.look = spots[0].look!;
     if (i === 0) { this.front ||= t; o.gesture = t - this.front > 2 && t - this.front < 6 ? "talk" : "none"; if (t - this.front > 8) { o.say("Thank you!", 2.4); this.status = STATUS.COMPLETED; } }
   }
-  terminate() { const l = this.owner.town.line, i = l.indexOf(this.owner); if (i >= 0) l.splice(i, 1); this.owner.town.servedAt.set(this.owner, this.owner.town.time); this.clearSubgoals(); this.owner.gesture = "none"; }
+  terminate() { const l = this.line.people, i = l.indexOf(this.owner); if (i >= 0) l.splice(i, 1); this.owner.town.servedAt.set(this.owner, this.owner.town.time); this.clearSubgoals(); this.owner.gesture = "none"; }
 }
 
 /* ------------------------------------------------------------------ the town */
@@ -347,7 +361,7 @@ export class Town {
   readonly manager = new EntityManager(); readonly people: Person[]; readonly player = new GameEntity();
   time = 0; hour = 12;
   party: { x: number; z: number; ax: number; az: number; y: number; h: number } | null = null;
-  readonly line: Person[] = []; readonly servedAt = new Map<Person, number>();
+  readonly lines: Waiting[] = [{ spots: QUEUE, people: [] }, { spots: TICKET_QUEUE, people: [] }]; readonly servedAt = new Map<Person, number>();
   /** Everyone else on the island, and the seats they use. */
   others: readonly Standing[] = [];
   dog: { x: number; y: number; z: number; heading: number; stride: number } | null = null;

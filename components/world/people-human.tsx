@@ -16,6 +16,8 @@ export type HumanControl = {
   speed: number;
   sit?: boolean;
   gesture?: HumanGesture;
+  /** Whether the mouth moves. Left out, it follows the gesture. */
+  speaking?: boolean;
   /** World point to look at (head and neck turn towards it). */
   look?: { x: number; y: number; z: number } | null;
   /** Lets far characters animate at a lower rate. Set by Human itself. */
@@ -171,7 +173,7 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     const near = !c.far && !c.lod;
     if (near) face.before();
     mixer.update(step);
-    if (near) face.after(step, age, g > 0 && (c.gesture === "talk" || c.gesture === "present"), !!c.look || c.gesture === "wave");
+    if (near) face.after(step, age, c.speaking ?? (still && (c.gesture === "talk" || c.gesture === "present" || c.gesture === "surprised")), !!c.look || c.gesture === "wave", c.gesture === "laugh" || c.gesture === "surprised" ? c.gesture : null);
     if (c.holding) hold();
     if (phone) phone.visible = weights.Phone > .5;
     if (head && neck) {

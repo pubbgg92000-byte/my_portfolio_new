@@ -180,7 +180,7 @@ export type Agent = {
   id: number; person: PersonId; /** Which of their outfits; 0 is the original. */ outfit: number; /** Floor height (m). */ floor: number; x: number; z: number; heading: number; speed: number; pref: number;
   state: AgentState; timer: number; path: Pt[]; arrival: Arrival; look: { x: number; y: number; z: number } | null;
   /** Speed the feet show (m/s): how fast the body really moved. */ stride: number;
-  gesture: HumanGesture; sit: boolean; partner: number; waveCool: number; faceTo: number;
+  gesture: HumanGesture; sit: boolean; partner: number; waveCool: number; greeted?: boolean; faceTo: number;
   /** True while stepping onto a bench seat. */ seating: boolean;
   sx: number; sz: number; sT: number;
 };
@@ -324,7 +324,9 @@ export function stepCrowd(c: Crowd, rawDt: number, visitor: PlayerInfo = null, c
           want *= Math.max(.25, 1 - Math.abs(wrapPi(dir - a.heading)) / 2.2);
         }
         if (!a.seating && player && a.waveCool <= 0 && dp < 8 && dp > 2.2 && rng() < dt * .6) {
-          a.state = "wave"; a.timer = 2.8; a.waveCool = 70; a.gesture = "wave"; a.faceTo = Math.atan2(player.x - a.x, player.z - a.z);
+          a.state = "wave"; a.timer = 2.8; a.waveCool = 70;
+          // Somebody who has waved knows the visitor by now: next time they stop for a look, without waving again.
+          a.gesture = a.greeted ? "none" : "wave"; a.greeted = true; a.faceTo = Math.atan2(player.x - a.x, player.z - a.z);
         }
       }
       if (a.state === "walk") a.look = !a.seating && player && dp < 8 ? { x: player.x, y: player.y ?? 1.7, z: player.z } : null;

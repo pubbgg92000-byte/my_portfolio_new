@@ -4,7 +4,7 @@ import { resolvePosition } from "@/components/world/layout";
 import { Nav, unpackNav } from "@/components/world/nav";
 import { count, draws, LIMIT, openDraws, PERSON, take } from "@/components/world/draw-budget";
 import { OUTFITS } from "@/components/world/people-assets";
-import { CHATS, hello, QUEUE, RESIDENTS, Town } from "@/components/world/townsfolk";
+import { CHATS, hello, QUEUE, RESIDENTS, TICKET_QUEUE, Town } from "@/components/world/townsfolk";
 import { wrapPi } from "@/components/world/walker";
 
 const nav = new Nav(unpackNav(JSON.parse(readFileSync("public/models/world/navmesh-v1.json", "utf8"))));
@@ -127,11 +127,28 @@ test("the optional people only get what the place leaves of a frame, and come ba
 });
 
 test("homes, workplaces and the café queue are on the mesh and clear of everything solid", () => {
-  const spots = [...RESIDENTS.map((r) => [`${r.id} home`, r.home] as const), ...RESIDENTS.flatMap((r) => r.work ? [[`${r.id} work`, r.work.spot.at] as const] : []), ...QUEUE.map((q, i) => [`queue ${i}`, q.at] as const)];
+  const spots = [...RESIDENTS.map((r) => [`${r.id} home`, r.home] as const), ...RESIDENTS.flatMap((r) => r.work ? [[`${r.id} work`, r.work.spot.at] as const] : []), ...TICKET_QUEUE.map((q, i) => [`ticket ${i}`, q.at] as const), ...QUEUE.map((q, i) => [`queue ${i}`, q.at] as const)];
   for (const [name, at] of spots) {
     const on = nav.nearest(at, 1.2);
     expect(on, `${name} is on the mesh`).not.toBeNull();
     const [rx, rz] = resolvePosition(on![0], on![2], .25, on![1]);
     expect(Math.hypot(rx - on![0], rz - on![2]), `${name} is clear of solid things`).toBeLessThan(.03);
   }
+});
+
+test("people queue at the ticket pavilion too, one behind the other, and are served in turn", () => {
+  let longest = 0, served = 0;
+  for (const seed of [1, 5, 9]) {
+    const town = new Town(nav, RESIDENTS, seed);
+    town.settle(11);
+    let before = 0;
+    for (let i = 0; i < 1800 * 10; i++) {
+      town.step(.1, 11, null);
+      const n = town.lines[1].people.length;
+      longest = Math.max(longest, n); if (n < before) served++;
+      before = n;
+    }
+  }
+  expect(longest).toBeGreaterThan(0); expect(longest).toBeLessThanOrEqual(TICKET_QUEUE.length);
+  expect(served).toBeGreaterThan(0);
 });
