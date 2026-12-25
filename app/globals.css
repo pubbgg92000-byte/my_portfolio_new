@@ -2627,7 +2627,8 @@ summary:focus-visible {
   position: sticky;
   top: 110px;
   width: 100%;
-  aspect-ratio: 4/5;
+  /* The whole photo, uncropped. */
+  aspect-ratio: 1328/1723;
   border: 1px solid rgba(255, 255, 255, .13);
   border-radius: 8px;
   display: grid;
@@ -2644,22 +2645,6 @@ summary:focus-visible {
   border-radius: 50%;
   filter: drop-shadow(0 0 25px rgba(255, 106, 0, .18));
   animation: ringTurn 28s linear infinite
-}
-
-.about-portrait strong {
-  font: 700 clamp(5rem, 10vw, 9rem)/1 var(--font-geist);
-  letter-spacing: -.07em;
-  color: #fff;
-  text-shadow: 0 0 42px rgba(255, 106, 0, .32)
-}
-
-.about-portrait span {
-  position: absolute;
-  bottom: 26px;
-  color: #9e9ea5;
-  font: 700 10px var(--font-mono);
-  letter-spacing: .14em;
-  text-transform: uppercase
 }
 
 .portrait-orbit {
@@ -4038,21 +4023,7 @@ summary:focus-visible {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center;
-  filter: saturate(1.04) contrast(1.04)
-}
-
-.about-portrait::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  background: linear-gradient(180deg, transparent 48%, rgba(5, 5, 5, .82) 100%), radial-gradient(circle at 50% 42%, transparent 34%, rgba(5, 5, 5, .18) 72%);
-  pointer-events: none
-}
-
-.about-portrait span {
-  z-index: 2
+  object-position: center top
 }
 
 .about-portrait {
@@ -4128,8 +4099,7 @@ summary:focus-visible {
 
   .about-portrait {
     width: min(360px, 100%);
-    margin: 0 auto;
-    aspect-ratio: 1
+    margin: 0 auto
   }
 
   .about-copy,
@@ -6442,7 +6412,6 @@ body:has(.command-palette[open]) {
   .currently-building aside strong,
   .node-arc,
   .section-kicker,
-  .about-portrait span,
   .about-journey span,
   .skill-panel p, .skill-panel small, .skill-panel em,
   .resume-actions a, .resume-actions button,

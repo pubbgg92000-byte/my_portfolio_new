@@ -169,9 +169,8 @@ const contactCards = [
 export function AboutSection() {
   return (
     <section id="about" className="story-section about-section" aria-labelledby="about-title">
-      <div className="about-portrait" aria-label="Animated Arvind identity portrait">
-        <img {...responsiveImage("/images/profile/Arvind_profile.webp")} sizes="(max-width: 780px) 80vw, 420px" alt="Portrait of Arvind" loading="lazy" decoding="async" width="900" height="900" />
-        <span>Frontend + Automation</span>
+      <div className="about-portrait">
+        <img {...responsiveImage("/images/profile/arvind-v2.webp")} sizes="(max-width: 780px) 80vw, 420px" alt="Portrait of Arvind" loading="lazy" decoding="async" width="1328" height="1723" />
       </div>
       <div className="about-copy">
         <p className="section-kicker">Frontend Developer</p>

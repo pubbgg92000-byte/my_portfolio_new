@@ -119,7 +119,7 @@ export function Directory({ standalone = false }: { standalone?: boolean }) {
       </section>
 
       <section id="about" className={styles.dirSection}>
-        <img {...responsiveImage(profile.portraitUrl)} sizes="96px" loading="lazy" decoding="async" alt={profile.name} width={96} height={96} className={styles.portrait} />
+        <img src={profile.faceUrl} loading="lazy" decoding="async" alt={profile.name} width={96} height={96} className={styles.portrait} />
         <h2>{profile.name}</h2>
         <p>{profile.availability}</p>
         <div className={styles.dirActions}>

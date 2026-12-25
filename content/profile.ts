@@ -8,7 +8,9 @@ export const profile = {
     "I design and build polished product interfaces, internal tools, business websites, and modern frontend experiences with practical automation support and scalable engineering.",
   availability: "Open to full-time and freelance work",
   resumeUrl: "/resume.pdf",
-  portraitUrl: "/images/profile/Arvind_profile.webp",
+  portraitUrl: "/images/profile/arvind-v2.webp",
+  /** The head alone, square, for small sizes. */
+  faceUrl: "/images/profile/arvind-face-v2.webp",
   socials: {
     github: "https://github.com/pubbgg92000-byte",
     linkedin: "https://www.linkedin.com/in/mangalarapu-arvind-dev/",
