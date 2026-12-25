@@ -27,7 +27,7 @@ import {
 } from "./traffic-drive-physics";
 import { type BakedVehicle, bakeVehicle, batchShapes, buildLuxury, useDeferredDispose } from "./traffic-vehicles";
 import type { TrafficSim } from "./traffic-sim";
-import { type Ahead, bayAt, freeStop, HILL_STOPS, HOME, nearestStop, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
+import { type Ahead, bayAt, freeStop, HILL_STOPS, HOME, kerbNear, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
 import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, type Trip } from "./car-trip";
 import { glowing } from "./glow";
 import { hillHeight } from "./hills";
@@ -294,7 +294,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   /** Where the visitor's other cars stand. */
   const others = () => [HOME_CAR, ...ROW_IDS].filter((id) => id !== st.cur).flatMap((id) => whereabouts(id) ?? []);
   /** The kerb nearest to a point; the visitor's bay has a second place behind it. */
-  const kerbAt = (x: number, z: number) => freeStop(nearestStop(x, z), others());
+  const kerbAt = (x: number, z: number) => freeStop(kerbNear(x, z), others());
   /** Whether the camera may have this spot in the picture. */
   const inView = (x: number, z: number) => {
     const c = camera.position, d = Math.hypot(x - c.x, z - c.z);

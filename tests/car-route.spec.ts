@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { bayAt, BAYS, freeStop, HILL_STOPS, HOME, newPilot, onRoad, pilot, planRoute, remaining, ROADS, routeFor, routeTo, SPARE, stopsFor } from "../components/world/car-route";
+import { bayAt, BAYS, freeStop, HILL_STOPS, HOME, kerbNear, nearestStop, newPilot, onRoad, pilot, planRoute, remaining, ROADS, routeFor, routeTo, SPARE, stopsFor } from "../components/world/car-route";
 import { carCircles, freeRowPlace, PORCH_CARS, setWhereabouts, whereabouts } from "../components/world/garage";
 import { CIRCLE_OBSTACLES, PLACES, resolveCar } from "../components/world/layout";
 import { newBody, STEP, stepDrive, worldFromLayout } from "../components/world/traffic-drive-physics";
@@ -49,6 +49,45 @@ test("the car drives itself from its bay to every place and back without touchin
     expect(r.off, `${name} stays on its lane`).toBeLessThan(hill ? 2.2 : 1.45);
     expect(r.t, `${name} takes`).toBeLessThan(hill ? 200 : 120);
   }
+});
+
+test("from the hilltop the car stands in every bay, also in the one right after the hill road joins the ring", () => {
+  let reversed = 0;
+  for (const from of HILL_STOPS) for (const to of BAYS) {
+    const r = ride(from, to), name = `${Math.round(from.z)} to ${Math.round(to.x)},${Math.round(to.z)}`;
+    expect(r.done, `${name} arrives`).toBe(true);
+    expect(Math.hypot(r.b.x - to.x, r.b.z - to.z), `${name} stops in the bay`).toBeLessThan(1.5);
+    expect(angle(r.b.heading, to.heading), `${name} stands straight`).toBeLessThan(.2);
+    expect(r.impact, `${name} hits nothing`).toBeLessThan(.5);
+    const back = routeFor(from, to).back;
+    if (back?.[back.length - 1]) reversed++;
+  }
+  // Only that one bay is too close to pull into forwards.
+  expect(reversed).toBe(HILL_STOPS.length);
+});
+
+test("called from the hilltop to a kerb near the junction, the car comes the short way wherever on the hill road it starts", () => {
+  // A call puts a car that is far away on its route, 60 m before the end: here that can be the last metres of the hill road.
+  for (const x of [-60, -55, -48, -44, -41, -39, -35, -30, -25]) {
+    const stop = nearestStop(x, -122.6), whole = routeFor(HILL_STOPS[0], stop);
+    for (const left of [70, 65, 60, 55, 50]) {
+      const i = whole.n - left, from = { x: whole.x[i], z: whole.z[i], heading: Math.atan2(whole.x[i + 1] - whole.x[i], whole.z[i + 1] - whole.z[i]) };
+      const r = ride(from, stop), name = `${x}, ${left} m before the end`;
+      expect(r.length, `${name}: no way round the ring`).toBeLessThan(120);
+      expect(r.done, `${name} arrives`).toBe(true);
+      expect(Math.hypot(r.b.x - stop.x, r.b.z - stop.z), `${name} stops in the bay`).toBeLessThan(1.6);
+      expect(angle(r.b.heading, stop.heading), `${name} stands straight`).toBeLessThan(.2);
+      expect(r.impact, `${name} hits nothing`).toBeLessThan(.5);
+    }
+  }
+});
+
+test("a called car comes to the painted bay when one is a few steps away", () => {
+  for (const b of BAYS.filter((s) => s !== SPARE)) for (const along of [-6, 0, 6]) {
+    const x = b.x + Math.sin(b.heading) * along, z = b.z + Math.cos(b.heading) * along;
+    expect(BAYS, `${Math.round(x)},${Math.round(z)}`).toContain(kerbNear(x, z));
+  }
+  expect(kerbNear(0, -20)).toBe(HOME);
 });
 
 test("the car waits at the crossing on red and behind whatever stands on the road", () => {

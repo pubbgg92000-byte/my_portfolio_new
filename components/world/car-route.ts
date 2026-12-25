@@ -162,6 +162,11 @@ for (const place of PLACES) {
   byPlace.set(place.id, stops);
 }
 BAYS.push(SPARE);
+/** Where a car comes to for somebody at (x, z): the nearest kerb, or the painted bay when there is one within a few steps of it. */
+export function kerbNear(x: number, z: number): Stop {
+  const kerb = nearestStop(x, z);
+  return BAYS.find((b) => b !== SPARE && b.road === kerb.road && Math.abs(b.i - kerb.i) < 10) ?? kerb;
+}
 /** `stop` while none of the visitor's other cars stands there. Else the place behind their bay, and if that is taken too the nearest free kerb of the avenue. */
 export function freeStop(stop: Stop, others: readonly { x: number; z: number }[]): Stop {
   const taken = (s: Stop) => others.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < 5.5);
@@ -282,6 +287,18 @@ function planPoints(from: { x: number; z: number; heading: number }, stop: Stop)
     return [x + Math.cos(h[i]) * side, z - Math.sin(h[i]) * side];
   });
   return { points: shifted, speeds };
+}
+/** With less road than this before the bay the car cannot pull in forwards: it drives past and reverses in. */
+const PULL_IN = PULL + 9;
+/** Along the lane past a bay close ahead, then back into it on the curve a car takes when it pulls out. */
+function reverseIn(start: Stop, stop: Stop): Leg & { back: boolean[] } {
+  const r = ROADS[stop.road], far = Math.min(r.n - 1, stop.i + PULL + 2), points: Pt[] = [], speeds: number[] = [], back: boolean[] = [];
+  for (let i = start.i; i < far; i++) { points.push([r.x[i], r.z[i]]); speeds.push(r.speed); back.push(false); }
+  for (let i = far; i >= stop.i; i--) {
+    const t = clamp((far - i) / PULL, 0, 1), side = stop.side * t * t * (3 - 2 * t);
+    points.push([r.x[i] + Math.cos(r.heading[i]) * side, r.z[i] - Math.sin(r.heading[i]) * side]); speeds.push(2.5); back.push(true);
+  }
+  return { points, speeds, back };
 }
 /** Speeds for the bends and the stop at the end, and where the crossing's stop lines are. */
 export function finishRoute(shifted: Pt[], speeds: number[], back?: boolean[]): Route {
@@ -469,33 +486,40 @@ function descend(from: Spot, road: Pt[], bay: boolean): Leg & { back: boolean[] 
   return { points, speeds: [...best.path.map(() => 2.5), ...down.slice(1).map(() => 10)], back };
 }
 
+/** On the hill road or its car park. At the foot, beside the ring road, a car counts when it stands above the junction or faces down the hill. */
+function onHill(from: Spot, road: Pt[]) {
+  if (hillRoadAt(from.x, from.z).d >= HILL_ROAD_WIDTH / 2 + 3 && padCut(from.x, from.z).d >= 0) return false;
+  const [ux, uz] = roadDir(road, 0), above = (from.x - road[0][0]) * ux + (from.z - road[0][1]) * uz;
+  return above > 1 || Math.abs(wrap(from.heading - Math.atan2(-ux, -uz))) < .6;
+}
 /**
  * The route to a stop from anywhere: from a bay in the row in front of the mansion the car first takes the driveway, from the top of
  * the hill it first comes down the hill road; the stop may be a bay up the hill, which the way leads to through the ring road.
  */
 export function routeFor(from: Spot, stop: Stop): Route {
   const road = hillPoints(HILL_ROAD);
-  let start = from, before: Leg | null = null;
+  let start = from, before: Leg | null = null, joined: Stop | null = null;
   const bay = porchBay(from);
   if (bay) {
     const way = drivewayFrom(bay);
     for (let z = way[way.length - 1][1] + 1; z <= MERGE; z++) way.push([LANE, z]);
     before = { points: way, speeds: way.map(() => 5) };
     start = { x: LANE, z: MERGE, heading: 0 };
-  } else if (road.length && (hillRoadAt(from.x, from.z).d < HILL_ROAD_WIDTH / 2 + 3 || padCut(from.x, from.z).d < 0) && Math.hypot(from.x - road[0][0], from.z - road[0][1]) > 8) {
+  } else if (road.length && onHill(from, road)) {
     const inBay = HILL_STOPS.some((s) => Math.hypot(s.x - from.x, s.z - from.z) < 2.5 && Math.abs(wrap(s.heading - from.heading)) < .6);
     const down = descend(from, road, inBay), foot = junction(road[0]);
     const lead = toward(down.points[down.points.length - 1], [foot.x, foot.z], 8);
     before = { points: [...down.points, ...lead.points.slice(1)], speeds: [...down.speeds, ...lead.speeds.slice(1)], back: [...down.back, ...lead.points.slice(1).map(() => false)] };
-    start = { x: foot.x, z: foot.z, heading: foot.heading };
+    start = joined = foot;
   }
   let main: Leg;
   if (isHill(stop) && road.length) {
     const foot = junction(road[0]), first = planPoints(start, foot), up = climb(foot, stop, road);
     main = { points: [...first.points, ...up.points.slice(1)], speeds: [...first.speeds, ...up.speeds.slice(1)] };
-  } else main = planPoints(start, stop);
+  } else if (joined && stop.road === joined.road && stop.i > joined.i && stop.i - joined.i < PULL_IN) main = reverseIn(joined, stop);
+  else main = planPoints(start, stop);
   if (!before) return finishRoute(main.points, main.speeds);
   const points = [...before.points, ...main.points.slice(1)];
-  const back = [...(before.back ?? before.points.map(() => false)), ...main.points.slice(1).map(() => false)];
+  const back = [...(before.back ?? before.points.map(() => false)), ...(main.back ?? main.points.map(() => false)).slice(1)];
   return finishRoute(points, [...before.speeds, ...main.speeds.slice(1)], back);
 }
