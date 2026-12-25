@@ -6,7 +6,8 @@ import { CAFE_KIOSK, groundHeight, MAKER_STREET, POND } from "./layout";
 import { floorY } from "./mansion-rooms";
 import type { Nav, Pt3 } from "./nav";
 import type { HumanGesture, PersonId } from "./people-assets";
-import { mulberry32 } from "./people-crowd";
+import { CarSense, type Car, glanceUp, senseCars } from "./people-cars";
+import { mulberry32, onRoad } from "./people-crowd";
 import type { Body } from "./people-outside";
 import { FINDS, QUARTER_BENCHES } from "./quarter";
 import { type Round, type Standing, Walker, wrapPi } from "./walker";
@@ -80,6 +81,8 @@ export class Person extends Walker {
   partner: Person | null = null;
   /** Times they greeted the visitor, whom they talked to last, and what they have seen today. */
   greeted = 0; lastTalk = ""; readonly seen = new Set<string>();
+  /** What they do about cars and a visitor overhead (people-cars.ts). */
+  readonly sense = new CarSense();
   helloAt = -1e9; startledAt = -1e9; reflexUntil = 0; duty = 0; seat: Spot | null = null;
   constructor(readonly who: Resident, readonly index: number, readonly rng: () => number) {
     super(who.home[0], who.home[1], who.home[2], rng() * 6.28 - 3.14);
@@ -335,8 +338,8 @@ class InLine extends CompositeGoal<Person> {
 
 /* ------------------------------------------------------------------ the town */
 
-export type Visitor = { x: number; y: number; z: number; /** Flying, or in the car: nobody to say hello to. */ away?: boolean };
-export type Car = { x: number; z: number; radius: number; speed: number };
+export type Visitor = { x: number; y: number; z: number; /** Flying, or in the car: nobody to say hello to, and nobody to make room for. */ away?: boolean; /** Flying: metres above the ground below, and `y` is the camera. */ height?: number };
+export type { Car };
 /** People this far from the visitor think and move in larger steps (m). */
 const FAR = 60;
 
@@ -349,6 +352,9 @@ export class Town {
   others: readonly Standing[] = [];
   dog: { x: number; y: number; z: number; heading: number; stride: number } | null = null;
   private readonly rest: number[];
+  /** The cars of the last step, and when somebody next glances at one. */
+  private cars: readonly Car[] = [];
+  private glanceNext = 8; private readonly gaze = mulberry32(4711);
   constructor(readonly nav: Nav, residents: readonly Resident[], seed = 7) {
     this.manager.spatialIndex = new CellSpacePartitioning(620, 60, 680, 31, 6, 34);
     this.people = residents.map((r, i) => new Person(r, i, mulberry32(seed * 977 + i * 131)));
@@ -381,25 +387,36 @@ export class Town {
     const dt = Math.min(rawDt, .1);
     this.time += dt; this.hour = hour;
     if (visitor) this.player.position.set(visitor.x, visitor.y, visitor.z);
-    const rounds: Round[] = cars.map((c) => ({ x: c.x, z: c.z, radius: c.radius, reach: c.radius + (c.speed > 1.5 ? 5 : 1.6) }));
+    this.cars = cars;
+    const rounds: Round[] = cars.map((c) => ({ x: c.x, z: c.z, radius: c.radius, reach: c.radius + (c.speed > 1.5 ? 5 : 1.6), still: c.still }));
     if (visitor && !visitor.away) rounds.push({ x: visitor.x, z: visitor.z, radius: .4, reach: 2.2 });
     for (const p of this.people) {
       const d = visitor ? Math.hypot(visitor.x - p.position.x, visitor.z - p.position.z) : 0, i = p.index;
       p.tired = Math.min(1, p.tired + dt / (p.sitting ? -60 : 420)); p.lonely = Math.min(1, p.lonely + dt / 90);
       if (p.line && p.line.until < this.time) p.line = null;
+      const up = visitor?.height !== undefined ? glanceUp(i, this.time, d, visitor.height) : 0;
       p.others = this.others; p.rounds = p.position.y < 2.5 || !cars.length ? rounds : rounds.slice(cars.length);
       // Minds tick a few times a second, one after another; far away once a second.
       this.rest[i] -= dt;
       if (this.rest[i] <= 0) {
         this.rest[i] = d > FAR ? 1 : .2 + i * .007;
         if (visitor) this.notice(p, visitor, cars, d);
-        if (!p.slide && (p.reflexUntil < this.time || p.settled || p.partner)) p.brain.execute();
+        if (!p.slide && (p.reflexUntil < this.time || p.settled || p.partner) && (p.sense.mode === "none" || p.sense.mode === "kerb")) p.brain.execute();
       }
       p.active = !p.settled && !p.indoors;
-      // A reflex holds them where they are for a moment, and the way is kept.
-      p.paused = p.reflexUntil > this.time;
+      // Cars: look before the kerb, and step out of the way of one that is coming.
+      const s = p.sense;
+      if (p.active && !p.sitting && !p.slide && p.position.y < 2.5) {
+        if (senseCars(p, s, this.time, dt, cars, this.nav) && this.time - p.startledAt > 45) { p.startledAt = this.time; p.say(p.index % 2 ? "Whoa, careful!" : "Mind the people!", 2.6); p.gesture = "none"; }
+      } else s.reset();
+      if (up) this.skyward(p, visitor!, up, d);
+      else if (s.waving) { s.waving = false; p.gesture = "none"; }
+      if (this.time < s.glanceUntil && s.mode !== "look" && !p.partner) { p.look = s.glanceAt; if (p.stride < .2 && !p.sitting && s.mode === "none") p.facing(s.glanceAt.x, s.glanceAt.z); }
+      // A reflex holds them where they are for a moment, and the way is kept. A step aside is no reflex to stand still for.
+      p.paused = p.reflexUntil > this.time && s.mode !== "dodge" || s.mode === "kerb" || s.mode === "look";
       p.before();
     }
+    this.passers(cars, visitor);
     this.manager.update(dt);
     for (const p of this.people) {
       if (p.active) p.after(dt, this.nav); else { p.stride = 0; p.slideOn(dt); }
@@ -416,13 +433,13 @@ export class Town {
   /** What they see: the visitor (hello), and cars coming close (step back). */
   private notice(p: Person, v: Visitor, cars: readonly Car[], d: number) {
     const t = this.time;
-    const car = cars.find((c) => c.speed > 2.5 && Math.hypot(c.x - p.position.x, c.z - p.position.z) < c.radius + 5.5);
+    const car = cars.find((c) => c.vx === undefined && c.speed > 2.5 && Math.hypot(c.x - p.position.x, c.z - p.position.z) < c.radius + 5.5);
     if (car && p.position.y < 2.5 && !p.sitting) {
       p.reflexUntil = t + 1.2; p.gesture = "none"; p.facing(car.x, car.z); p.look = { x: car.x, y: 1, z: car.z };
       if (t - p.startledAt > 45) { p.startledAt = t; p.say(p.index % 2 ? "Whoa, careful!" : "Mind the people!", 2.6); }
       return;
     }
-    if (v.away || d > 9 || p.indoors || Math.abs(v.y - p.position.y) > 1.6) return;
+    if (v.away || v.height !== undefined || d > 9 || p.indoors || Math.abs(v.y - p.position.y) > 1.6) return;
     // In front of them or right beside them, and not through a wall.
     if (!p.eyes.visible(this.player.position) && d > 1.8 || !this.nav.clear(p.at, [v.x, v.y, v.z])) return;
     if (!p.mind.hasRecord(this.player)) p.mind.createRecord(this.player);
@@ -434,6 +451,43 @@ export class Town {
       p.helloAt = t; p.say(hello(this.hour, p.greeted++), 2.8); p.reflexUntil = t + 2.8; if (!p.sitting) p.gesture = "wave";
     }
     if (d < 5.5 && t < p.helloAt + 5 || d < 2.2) { p.look = { x: v.x, y: v.y + 1.6, z: v.z }; if (!p.sitting && p.stride < .2) p.facing(v.x, v.z); }
+  }
+  /** A visitor low overhead: now and then somebody looks up, and one in a while waves. Never anybody who moves for them. */
+  private skyward(p: Person, v: Visitor, what: 1 | 2, d: number) {
+    const s = p.sense;
+    if (p.indoors || Math.abs(p.position.y - (v.y - v.height!)) > 2 || d >= 18) return;
+    s.glanceAt.x = v.x; s.glanceAt.y = v.y; s.glanceAt.z = v.z; s.glanceUntil = this.time + .3;
+    if (what === 2 && !p.sitting && p.stride < .2 && !p.partner && (p.gesture === "none" || p.gesture === "wave")) { p.gesture = "wave"; s.waving = true; }
+    else if (s.waving) { s.waving = false; p.gesture = "none"; }
+  }
+  /** Slow cars drawing a glance: now and then one or two people near by turn their heads. */
+  private passers(cars: readonly Car[], v: Visitor | null) {
+    if (this.time < this.glanceNext) return;
+    this.glanceNext = this.time + 6 + this.gaze() * 9;
+    for (const c of cars) {
+      if (c.speed < 1.5 || c.speed > 7) continue;
+      let n = 0;
+      for (const p of this.people) {
+        if (n >= 1 + Math.floor(this.gaze() * 1.99) || p.indoors || p.position.y > 2.5 || p.sense.mode !== "none" || this.time < p.sense.glanceUntil) continue;
+        if (Math.hypot(p.position.x - c.x, p.position.z - c.z) > 11 || v && Math.hypot(v.x - p.position.x, v.z - p.position.z) > 70) continue;
+        const s = p.sense; s.glanceAt.x = c.x; s.glanceAt.y = 1.2; s.glanceAt.z = c.z; s.glanceUntil = this.time + 1.6 + this.gaze(); n++;
+      }
+      if (n) return;
+    }
+  }
+  /** A horn at (x, z) from a car heading `heading` (rad), or null when that is not known: everybody within 25 m looks; those in front of it within 8 m hurry off the road. */
+  horn(x: number, z: number, heading: number | null = null) {
+    const at = this.cars.find((c) => Math.hypot(c.x - x, c.z - z) < 4 && c.vx !== undefined && c.speed > .5);
+    const h = heading ?? (at ? Math.atan2(at.vx!, at.vz!) : null), fx = h === null ? 0 : Math.sin(h), fz = h === null ? 0 : Math.cos(h);
+    for (const p of this.people) {
+      const dx = p.position.x - x, dz = p.position.z - z, d = Math.hypot(dx, dz), s = p.sense;
+      if (d > 25 || p.indoors || p.position.y > 2.5) continue;
+      s.glanceAt.x = x; s.glanceAt.y = 1.3; s.glanceAt.z = z; s.glanceUntil = this.time + 1.4 + this.gaze();
+      const front = h !== null && dx * fx + dz * fz > 0 && Math.abs(dx * fz - dz * fx) < 4;
+      if (front && d < 8 && s.mode === "none" && !p.sitting && !p.indoors && (onRoad(p.position.x, p.position.z) || Math.abs(p.position.z - 101.8) < 2) && !s.force) {
+        s.force = { x: x - fx * 2, z: z - fz * 2, radius: 1.3, speed: 6, vx: fx * 6, vz: fz * 6 };
+      }
+    }
   }
   /** On the lead at the owner's left, trotting to keep up. */
   private walkDog(dt: number) {

@@ -1,6 +1,7 @@
 // Pure crowd behaviour for the visitors: where they may stand, where they go and what they do there.
 // No three.js and no React, so tests/people.spec.ts can simulate ten minutes in a few seconds.
 import { AVENUE, BENCH_SPOTS, MAKER_STREET, PLAZA, PLINTH, PROJECT_SLOTS, RING, resolvePosition, SHOPS, shopSpot, STEPS } from "./layout";
+import { arrival, FAST, glanceUp } from "./people-cars";
 import { OUTFITS, VISITOR_IDS, type HumanGesture, type Look, type PersonId } from "./people-assets";
 
 export type Pt = [number, number];
@@ -184,9 +185,10 @@ export type Agent = {
   sx: number; sz: number; sT: number;
 };
 export type Crowd = { agents: Agent[]; world: World; site: Site; graph: Graph; rng: () => number; time: number; /** Bench the player sits on, or -1. */ reserved?: number };
-export type PlayerInfo = { x: number; z: number; y?: number } | null;
+/** `y` is the eye; `height` is there only in flight: metres above the ground below, and nobody makes room for a visitor who flies. */
+export type PlayerInfo = { x: number; z: number; y?: number; height?: number } | null;
 /** A moving or parked car (circle) the visitors give way to. */
-export type Hazard = { x: number; z: number; radius: number; speed: number };
+export type Hazard = { x: number; z: number; radius: number; speed: number; /** Where it is going, when known: people step out of the way of a car on course for them. */ vx?: number; vz?: number };
 
 export function mulberry32(seed: number) {
   let a = seed >>> 0;
@@ -292,8 +294,10 @@ function arrive(c: Crowd, a: Agent) {
   } else { a.state = "wait"; a.timer = .4 + c.rng() * 2.5; }
 }
 
-export function stepCrowd(c: Crowd, rawDt: number, player: PlayerInfo = null, cars: Hazard[] = []) {
+export function stepCrowd(c: Crowd, rawDt: number, visitor: PlayerInfo = null, cars: Hazard[] = []) {
   const dt = Math.min(rawDt, .1);
+  // A visitor in flight is not on the ground: nobody makes room for them.
+  const player = visitor && visitor.height === undefined ? visitor : null;
   c.time += dt;
   const { agents, world, rng } = c;
   // People looking at the work indoors only turn to the visitor when they come right up to them.
@@ -382,6 +386,13 @@ export function stepCrowd(c: Crowd, rawDt: number, player: PlayerInfo = null, ca
       }
       dir = Math.atan2(Math.sin(dir) + ax, Math.cos(dir) + az);
     }
+    // A car on course for them within a second and a half: a quick step to the side, and a look at it.
+    if (!a.sit) for (const car of cars) {
+      if (car.vx === undefined || car.speed < FAST || arrival(car, a.x, a.z, car.radius + AGENT_RADIUS + .4, 1.5) >= 1.5) continue;
+      const sp = Math.hypot(car.vx, car.vz ?? 0) || 1, nx = -(car.vz ?? 0) / sp, nz = car.vx / sp, s = (a.x - car.x) * nx + (a.z - car.z) * nz >= 0 ? 1 : -1;
+      for (const k of [s, -s]) { const px = a.x + nx * k * 2.8 * dt, pz = a.z + nz * k * 2.8 * dt; if (walkable(world, px, pz, ownBench(a))) { a.x = px; a.z = pz; break; } }
+      a.look = { x: car.x, y: 1, z: car.z };
+    }
     // Anyone standing near a car steps aside, away from it.
     if (!a.sit && a.state !== "walk") for (const car of cars) {
       const dx = a.x - car.x, dz = a.z - car.z, d = Math.hypot(dx, dz);
@@ -439,6 +450,10 @@ export function stepCrowd(c: Crowd, rawDt: number, player: PlayerInfo = null, ca
     const off = wrapPi(Math.atan2(dx, dz) - a.heading);
     a.heading = wrapPi(a.heading + Math.sign(off) * Math.min(Math.abs(off), Math.max(9 * dt, Math.abs(off) - .5)));
   });
+  // Somebody flying low overhead draws a look, now and then from one person.
+  if (visitor && visitor.height !== undefined) for (const a of agents) {
+    if (glanceUp(a.id, c.time, Math.hypot(visitor.x - a.x, visitor.z - a.z), visitor.height)) a.look = { x: visitor.x, y: visitor.y ?? 1.7, z: visitor.z };
+  }
 }
 
 /** Segments from each tour camera spot to ARIA, to keep visitors out of the shot. Give a floor height for the rooms on that floor. */

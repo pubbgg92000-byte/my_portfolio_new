@@ -7,6 +7,7 @@ import { driveState } from "./drive-state";
 import { merge, painted } from "./env-geom";
 import { CrowdShades, useSharedCrowd, Visitor } from "./people";
 import { Dog } from "./people-dog";
+import { carWatch } from "./people-cars";
 import { createCrowd, type Hazard, type PlayerInfo, stepCrowd } from "./people-crowd";
 import { CAROLERS, createWalk, MARKET_SELLERS, type Outing, OUTINGS, type OutsideSite, OUTSIDE_SITES, POSED_SITES, posedBody, type PosedSite, stepPosed, stepWalk } from "./people-outside";
 import { groundHeight } from "./layout";
@@ -17,19 +18,22 @@ import { useDispose } from "./use-dispose";
 
 const groundAt = (x: number, z: number) => groundHeight(x, z, 0);
 /** The visitor and their car, read once a frame by whoever has to give way to them. */
-const player = { x: 0, z: 0, y: 1.6 }, cars: Hazard[] = [];
-function look(): PlayerInfo {
-  player.x = playerState.x; player.z = playerState.z; player.y = playerState.y + 1.6;
-  cars.length = 0;
-  if (driveState.moving) for (const o of driveObstacles) cars.push({ x: o.x, z: o.z, radius: o.radius, speed: Math.abs(driveState.speed) });
+const player: { x: number; z: number; y: number; height?: number } = { x: 0, z: 0, y: 1.6 };
+let cars: readonly Hazard[] = [];
+function look(time: number): PlayerInfo {
+  // In flight `playerState.y` is already the camera, and `height` says so: nobody makes room for it.
+  const fly = playerState.fly && !driveState.active;
+  player.x = playerState.x; player.z = playerState.z; player.y = fly ? playerState.y : playerState.y + 1.6;
+  player.height = fly ? Math.max(0, playerState.y - playerState.ground) : undefined;
+  cars = carWatch.update(driveObstacles, time, driveState);
   return player;
 }
 
 function Strollers({ site, phone }: { site: OutsideSite; phone: boolean }) {
   const crowd = useMemo(() => createCrowd(phone ? site.phone : site.people, site.seed, [], site), [site, phone]);
   useSharedCrowd(crowd.agents);
-  useFrame((_, delta) => {
-    stepCrowd(crowd, Math.min(delta, .1), look(), cars);
+  useFrame(({ clock }, delta) => {
+    stepCrowd(crowd, Math.min(delta, .1), look(clock.elapsedTime), cars as Hazard[]);
     for (const a of crowd.agents) a.floor = groundAt(a.x, a.z);
   });
   return <><CrowdShades agents={crowd.agents} />{crowd.agents.map((a) => <Visitor key={a.id} agent={a} ground />)}</>;
@@ -65,7 +69,7 @@ function Posed({ site, phone }: { site: PosedSite; phone: boolean }) {
   useSharedCrowd(bodies);
   const held = useMemo(() => { const geometry = props(shown); return geometry && { geometry, material: new MeshStandardMaterial({ vertexColors: true, roughness: .6 }) }; }, [shown]);
   useDispose(() => { held?.geometry.dispose(); held?.material.dispose(); }, [held]);
-  useFrame(({ clock }) => stepPosed(shown, bodies, clock.elapsedTime, look()));
+  useFrame(({ clock }) => stepPosed(shown, bodies, clock.elapsedTime, look(clock.elapsedTime)));
   const standing = useMemo(() => bodies.filter((b) => !b.sit), [bodies]);
   return <>
     {held ? <mesh geometry={held.geometry} material={held.material} /> : null}
@@ -77,7 +81,7 @@ function Posed({ site, phone }: { site: PosedSite; phone: boolean }) {
 function Outing({ outing }: { outing: Outing }) {
   const walk = useMemo(() => createWalk(outing, .1), [outing]);
   useSharedCrowd(walk.bodies);
-  useFrame((_, delta) => stepWalk(walk, Math.min(delta, .1), look(), cars));
+  useFrame(({ clock }, delta) => stepWalk(walk, Math.min(delta, .1), look(clock.elapsedTime), cars as Hazard[]));
   return <><CrowdShades agents={walk.bodies} />{walk.bodies.map((b) => <Visitor key={b.id} agent={b} ground />)}{walk.dog ? <Suspense fallback={null}><Dog walk={walk} /></Suspense> : null}</>;
 }
 
