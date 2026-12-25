@@ -1,0 +1,10 @@
+.controls { display: inline-flex; align-items: center; gap: .5rem; }
+.toggle {
+  min-width: 44px; min-height: 44px; padding: 0 .9rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, .35); background: rgba(20, 20, 24, .6); color: inherit; font: inherit;
+}
+.toggle[aria-pressed="true"] { background: rgba(255, 255, 255, .2); }
+.volume { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; font-size: .85em; }
+.volume input { width: 6.5rem; min-height: 44px; cursor: pointer; accent-color: currentColor; }
+.toggle:focus-visible, .volume input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (max-width: 640px) { .volume span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } .volume input { width: 5rem; } }
