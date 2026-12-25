@@ -32,9 +32,9 @@ export const TALL: Block[] = [
   ...HOUSES.map((h) => ({ minX: h.minX - 1, maxX: h.maxX + 1, minZ: h.minZ - 1, maxZ: h.maxZ + 1, top: h.h + 3.5 })), around(QUARTER.square.x, QUARTER.square.z, 7, 15),
   around(42, 30, 4.5, 34), around(LIGHTHOUSE.x, LIGHTHOUSE.z, 5, 32),
 ];
-/** Whether the camera would be inside something, or in the ground. */
 /** The round things a camera could fly into: the fountain, the lighthouse's base, pavilions, benches and trunks. Not thin posts, and not the pond's deep middle, which is only water. */
 const BULKY = FIXED_CIRCLES.filter((c) => c !== POND_DEEP && c.radius >= .4);
+/** Whether the camera would be inside something, or in the ground. */
 export function blockedAt(x: number, y: number, z: number) {
   if (y < groundHeight(x, z, 0) + .2) return true;
   if (TALL.some((b) => y < b.top && x > b.minX && x < b.maxX && z > b.minZ && z < b.maxZ)) return true;
