@@ -1,0 +1,72 @@
+{
+ "id": "saloon",
+ "name": "Saloon",
+ "electric": false,
+ "length": 5.108,
+ "width": 1.905,
+ "widthWithMirrors": 1.905,
+ "height": 1.527,
+ "wheelbase": 3.05,
+ "track": 1.64,
+ "wheelRadius": 0.36,
+ "seatDriver": [
+  -0.37,
+  0.46,
+  -0.28
+ ],
+ "seatPassenger": [
+  0.37,
+  0.46,
+  -0.28
+ ],
+ "eyeDriver": [
+  -0.37,
+  1.18,
+  -0.36
+ ],
+ "steering": {
+  "at": [
+   -0.37,
+   0.84,
+   0.3
+  ],
+  "tilt": 0.44
+ },
+ "doorFl": {
+  "hinge": [
+   0.798,
+   0.944,
+   0.74
+  ]
+ },
+ "doorFr": {
+  "hinge": [
+   -0.798,
+   0.944,
+   0.74
+  ]
+ },
+ "roofDriver": 1.433,
+ "roofPassenger": 1.433,
+ "triangles": 13382,
+ "bounds": {
+  "min": [
+   -0.953,
+   0.0,
+   -2.554
+  ],
+  "max": [
+   0.953,
+   1.527,
+   2.554
+  ]
+ },
+ "lod": {
+  "url": "/models/vehicles/saloon-lod-v1.glb",
+  "triangles": 1944
+ },
+ "far": {
+  "url": "/models/vehicles/saloon-far-v1.glb",
+  "triangles": 644
+ }
+}
