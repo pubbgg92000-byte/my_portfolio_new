@@ -4,19 +4,22 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AdditiveBlending, BufferGeometry, CanvasTexture, Color, type Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
-  PlaneGeometry, SRGBColorSpace, SphereGeometry,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, type Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  PlaneGeometry, SRGBColorSpace, SphereGeometry, Uint32BufferAttribute, Vector3,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { playerState } from "./player-state";
 import { DriveCar } from "./traffic-drive";
 import { driveObstacles } from "./traffic-drive-physics";
 import { driveState } from "./drive-state";
 import { envState, setAvenueSignal } from "./env-state";
-import { POND, ringCurve } from "./layout";
+import { crowdNow } from "./hero-actions";
+import { POND } from "./layout";
+import { painted } from "./env-geom";
+import { trip } from "./car-trip";
 import { Model, type ModelName } from "./model";
-import { BODIES, bakeVehicle, batchShapes, boatMaterial, buildBoat, buildCar, buildHelicopter, buildWheel, type BoatKind, type BodyType, carMaterials, GLB_CARS, PAINTS, useDeferredDispose } from "./traffic-vehicles";
-import { type Car, type Gate, makeLane, TrafficSim } from "./traffic-sim";
-import { ZEBRA } from "./env-roads";
+import { BODIES, bakeVehicle, batchShapes, boatMaterial, buildBoat, buildCar, buildHelicopter, buildWheel, type BoatKind, type BodySpec, type BodyType, carMaterials, GLB_CARS, PAINTS, useDeferredDispose } from "./traffic-vehicles";
+import { AmbientTraffic, type Car, type TrafficSim } from "./traffic-sim";
 import { createCone } from "./view-cone";
 import { isPhone, QUALITY_EVENT, type QualityTier, worldQuality } from "./quality";
 import { useDispose } from "./use-dispose";
@@ -77,39 +80,61 @@ type Pose = { base: Matrix4; body: Matrix4 };
 type Spring = { pitch: number; pv: number; roll: number; rv: number; heave: number; hv: number };
 type Tmp = { a: Matrix4; b: Matrix4; m: Matrix4; c: Color };
 
+/**
+ * Ambient traffic: the same twelve cars as before (six on a phone), but each has a destination: it arrives at the far end of the
+ * avenue, parks in a marked bay for a while, then parks elsewhere or leaves (traffic-sim.ts, AmbientTraffic).
+ */
 function useTrafficSim(tier: QualityTier) {
   return useMemo(() => {
-    const outer = ringCurve(3).getSpacedPoints(480).slice(0, -1).map((p) => [p.x, p.z] as [number, number]);
-    const inner = ringCurve(-3).getSpacedPoints(440).slice(0, -1).map((p) => [p.x, p.z] as [number, number]).reverse();
-    // Avenue shuttle: a short loop beside the zebra (north branch on the left, as the ring drives left-hand traffic).
-    const pts: [number, number][] = [];
-    const top = ZEBRA.stopNorth - 31, bottom = ZEBRA.stopSouth + 1.2, lx = 2.4, r = lx;
-    for (let z = bottom; z >= top; z -= 2) pts.push([-lx, z]);
-    for (let i = 1; i < 12; i++) { const a = (i / 12) * Math.PI; pts.push([-Math.cos(a) * lx, top - Math.sin(a) * r]); }
-    for (let z = top; z <= bottom; z += 2) pts.push([lx, z]);
-    for (let i = 1; i < 12; i++) { const a = (i / 12) * Math.PI; pts.push([Math.cos(a) * lx, bottom + Math.sin(a) * r]); }
-    const lanes = [makeLane(outer), makeLane(inner), makeLane(pts, 0.5)];
-    const nearest = (lane: ReturnType<typeof makeLane>, x: number, z: number) => {
-      let best = Infinity, s = 0;
-      for (let i = 0; i < lane.n; i++) { const d = Math.hypot(lane.x[i] - x, lane.z[i] - z); if (d < best) { best = d; s = i * lane.ds; } }
-      return s;
-    };
-    // The only stop lines are the zebra's: north branch halts at the south line, south branch at the north line.
-    const gates: Gate[] = [{ lane: 2, s: nearest(lanes[2], -lx, ZEBRA.stopSouth) }, { lane: 2, s: nearest(lanes[2], lx, ZEBRA.stopNorth) }];
-    const sim = new TrafficSim(lanes, { gates, signal: { cycle: 40, green: 24, amber: 3 } });
-    const plan: [number, number][] = tier === "low" || isPhone() ? [[0, 3], [1, 2], [2, 1]] : [[0, 6], [1, 4], [2, 2]];
     const order: number[] = [0, 1, 5, 2, 4, 3, 1, 5, 0, 2, 4, 1, 3, 0];
-    let k = 0;
-    for (const [lane, count] of plan) {
-      for (let i = 0; i < count; i++, k++) {
-        const type = order[k % order.length];
-        const sp = TYPE_SPEC[type];
-        const s = (i / count) * lanes[lane].length + lane * 31 + ((k * 37) % 17);
-        sim.spawn({ lane, s, v: 4, v0: lane === 2 ? 6 : 9 + ((k * 5) % 4), length: sp.length, width: sp.width, wheelbase: sp.wheelbase, wheelRadius: sp.wheelRadius, accel: 1.6 + (k % 4) * 0.25, headway: 0.9 + (k % 3) * 0.2, tag: type * 100 + (k * 7) % PAINTS.length });
-      }
-    }
-    return sim;
+    const count = tier === "low" || isPhone() ? 6 : 12;
+    const cars = Array.from({ length: count }, (_, k) => {
+      const type = order[k % order.length], sp = TYPE_SPEC[type];
+      return { tag: type * 100 + (k * 7) % PAINTS.length, length: sp.length, width: sp.width, wheelbase: sp.wheelbase, wheelRadius: sp.wheelRadius, accel: 1.6 + (k % 4) * 0.25, headway: 0.9 + (k % 3) * 0.2, v0: 9 + ((k * 5) % 4) * 1.2 };
+    });
+    return new AmbientTraffic({ cars, seed: 11 });
   }, [tier]);
+}
+
+// ---- Drivers ----------------------------------------------------------------------------------
+
+/** A seated driver: head, shoulders, arms to the wheel, hands, the seats. Facing +z, on the right of the car (left-hand traffic). */
+type Seat = { x: number; z: number; belt: number; roof: number; shirt: string; phone: boolean };
+function driverGeometry(seat: Seat): BufferGeometry {
+  const { x, z, belt, roof, shirt, phone } = seat;
+  const head = Math.min(roof - 0.22, belt + 0.42), shoulder = head - 0.2, wheelY = shoulder - 0.3, wheelZ = z + 0.5;
+  const part = (g: BufferGeometry, hex: string) => { g.deleteAttribute("uv"); return painted(g.toNonIndexed(), hex); };
+  const box = (w: number, h: number, d: number, px: number, py: number, pz: number, hex: string) => part(new BoxGeometry(w, h, d).translate(px, py, pz), hex);
+  const limb = (from: [number, number, number], to: [number, number, number], size: number, hex: string) => {
+    const a = new Vector3(...from), b = new Vector3(...to), mid = a.clone().add(b).multiplyScalar(0.5);
+    const g = new BoxGeometry(size, size, a.distanceTo(b)).applyMatrix4(new Matrix4().lookAt(a, b, new Vector3(0, 1, 0)).setPosition(mid));
+    return part(g, hex);
+  };
+  const skin = "#c99673", seatColor = "#1f2125";
+  const parts = [
+    box(0.4, 0.5, 0.22, x, shoulder - 0.25, z, shirt),
+    box(0.2, 0.23, 0.21, x, head, z + 0.03, skin), box(0.215, 0.07, 0.225, x, head + 0.13, z + 0.02, "#2b1d15"),
+    box(0.46, 0.62, 0.09, x, shoulder - 0.3, z - 0.2, seatColor), box(0.46, 0.1, 0.5, x, shoulder - 0.62, z, seatColor),
+  ];
+  if (!phone) {
+    for (const side of [-1, 1]) {
+      parts.push(limb([x + side * 0.22, shoulder - 0.08, z + 0.02], [x + side * 0.15, wheelY, wheelZ], 0.085, shirt), box(0.075, 0.075, 0.075, x + side * 0.15, wheelY, wheelZ, skin));
+    }
+    parts.push(box(0.36, 0.05, 0.05, x, wheelY, wheelZ + 0.03, "#15161a"));
+    // The empty seat beside the driver keeps the inside from looking hollow.
+    parts.push(box(0.46, 0.62, 0.09, -x, shoulder - 0.3, z - 0.2, seatColor), box(0.46, 0.1, 0.5, -x, shoulder - 0.62, z, seatColor));
+  }
+  const out = mergeGeometries(parts, false)!;
+  parts.forEach((g) => g.dispose());
+  return out;
+}
+const SHIRTS = ["#3f5f8a", "#8a4a3f", "#4a7a5d", "#c19a3f", "#6b4a8a"];
+/** The car's trim with its driver in the same geometry, so both are drawn in the same batch. */
+function trimWithDriver(trim: BufferGeometry, spec: BodySpec, shirt: string): BufferGeometry {
+  const driver = driverGeometry({ x: -spec.width * 0.22, z: spec.gFrontBase - 0.95, belt: spec.belt, roof: spec.roof, shirt, phone: isPhone() });
+  const merged = mergeGeometries([trim, driver], false)!;
+  driver.dispose(); trim.dispose();
+  return merged;
 }
 
 const hubs = (sp: { width: number; wheelbase: number; wheelRadius: number }): [number, number, number][] => [
@@ -159,12 +184,14 @@ function drawn(cone: ReturnType<typeof createCone>, car: { x: number; z: number 
   return cone.sees(car.x, car.z, 3, 26) && cone.distance(car.x, car.z) < farthest;
 }
 
-function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
+function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
   const root = useRef<Group>(null);
   const rig = useMemo(() => {
     const mats = carMaterials();
-    const geos = TYPES.map(buildCar);
-    const wheelGeo = buildWheel(0.33, 0.22, isPhone() ? 10 : 22);
+    // Tinted, not opaque: the driver shows through the windows.
+    mats.glass.transparent = true; mats.glass.opacity = 0.55; mats.glass.depthWrite = false;
+    const geos = TYPES.map((t, k) => { const g = buildCar(t); g.trim = trimWithDriver(g.trim, g.spec, SHIRTS[k % SHIRTS.length]); return g; });
+    const wheelGeo = buildWheel(0.33, 0.22, isPhone() ? 8 : 16);
     const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const glowTex = radialTexture();
     const shadowMat = new MeshBasicMaterial({ map: glowTex, color: "#000000", transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
@@ -203,7 +230,7 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
     rig.shadowMat.dispose(); rig.poolMat.dispose();
   });
 
-  const t = useMemo<Tmp & { obs: { x: number; z: number; radius: number }[] }>(() => ({ a: new Matrix4(), b: new Matrix4(), m: new Matrix4(), c: new Color(), obs: [] }), []);
+  const t = useMemo<Tmp & { obs: { x: number; z: number; radius: number }[]; keep: { x: number; z: number }[]; end: { x: number; z: number } }>(() => ({ a: new Matrix4(), b: new Matrix4(), m: new Matrix4(), c: new Color(), obs: [], keep: [], end: { x: 0, z: 0 } }), []);
 
   useFrame(({ camera }, delta) => {
     const dt = Math.min(delta, 0.05);
@@ -212,6 +239,12 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
     if (!driveState.active && playerState.y < 1.5) t.obs.push({ x: playerState.x, z: playerState.z, radius: 0.5 });
     for (const o of driveObstacles) t.obs.push(o);
     sim.setObstacles(t.obs);
+    sim.setPeople(crowdNow.people);
+    // Where the visitor's own car is heading is no place to park.
+    const route = trip.get().route;
+    t.keep.length = 0;
+    if (route && route.n) { t.end.x = route.x[route.n - 1]; t.end.z = route.z[route.n - 1]; t.keep.push(t.end); }
+    sim.keepFree(t.keep);
     sim.update(delta);
     setAvenueSignal(sim.signal());
 
@@ -272,6 +305,27 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
   return <group ref={root} />;
 }
 
+/** Where the driver of the retro car sits: on the right, a little behind the middle, in the model's own space. Null if the model's axes are not what we expect. */
+function retroSeat(baked: ReturnType<typeof bakeVehicle>): (Seat & { forward: number; ground: number }) | null {
+  const h = baked.wheels.map((w) => w.hub);
+  if (h.length < 4) return null;
+  const front = (h[0][2] + h[1][2]) / 2, rear = (h[2][2] + h[3][2]) / 2, forward = Math.sign(front - rear);
+  const along = Math.abs(front - rear), across = Math.abs((h[0][0] + h[1][0]) / 2 - (h[2][0] + h[3][0]) / 2);
+  // The right-hand front wheel is the second one; it must lie on the right of the direction of travel.
+  if (!forward || along < across || Math.sign(h[1][0]) !== -forward) return null;
+  const ground = h[0][1] - GLB_CARS.retro.wheelRadius;
+  return { x: -Math.abs(h[1][0]) * 0.5, z: forward * (rear + (front - rear) * 0.42), belt: 0.85, roof: 1.3, shirt: "#8a4a3f", phone: isPhone(), forward, ground };
+}
+
+/** Gives `g` the same attributes (and an index, if it has one) as `sample`, so a batch accepts both. */
+function matchLayout(g: BufferGeometry, sample: BufferGeometry) {
+  const n = g.attributes.position.count;
+  for (const name of Object.keys(g.attributes)) if (!sample.attributes[name]) g.deleteAttribute(name);
+  for (const [name, a] of Object.entries(sample.attributes)) if (!g.attributes[name]) g.setAttribute(name, new Float32BufferAttribute(new Float32Array(n * a.itemSize), a.itemSize));
+  if (sample.index) g.setIndex(new Uint32BufferAttribute(Uint32Array.from({ length: n }, (_, i) => i), 1));
+  return g;
+}
+
 /** Detailed retro cars (Blender-split GLB): batched body parts and four separately spinning wheels. */
 function GlbFleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
   const { scene } = useGLTF(GLB_CARS.retro.url);
@@ -285,6 +339,20 @@ function GlbFleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
     const put = (p: { geometry: BufferGeometry; material: MeshStandardMaterial }, part: number) => sets.set(p.material, [...(sets.get(p.material) ?? []), { geometry: p.geometry, part }]);
     baked.bodies.forEach((p) => put(p, 0));
     baked.wheels.forEach((w, k) => w.parts.forEach((p) => put(p, k + 1)));
+    // The driver joins the body's batch (the one with most vertices that is not glass or lamps): no extra draw call.
+    const extra: BufferGeometry[] = [];
+    const seat = retroSeat(baked);
+    const host = [...sets].filter(([m]) => !/LAMPS|HEADLIGHTS|lamps|GLASS/.test(m.name))
+      .map(([, shapes]) => ({ shapes, sample: shapes.find((q) => q.part === 0)?.geometry }))
+      .filter((q): q is { shapes: typeof q.shapes; sample: BufferGeometry } => !!q.sample)
+      .sort((p, q) => q.sample.attributes.position.count - p.sample.attributes.position.count)[0];
+    if (seat && host) {
+      const g = driverGeometry(seat);
+      if (seat.forward < 0) g.rotateY(Math.PI);
+      g.translate(0, seat.ground, 0);
+      extra.push(matchLayout(g, host.sample));
+      host.shapes.push({ geometry: g, part: 0 });
+    }
     const batches = [...sets].map(([source, shapes]) => {
       const m = source.clone(), lamp = /LAMPS|HEADLIGHTS|lamps/.test(source.name), glass = /GLASS/.test(source.name);
       if (lamp) { m.emissive = new Color("#ffe6b0"); m.emissiveIntensity = 0; lampMats.push(m); }
@@ -292,7 +360,7 @@ function GlbFleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
       return { ...batchShapes(shapes.map((q) => q.geometry), m, shapes.map(() => ids.length), !isPhone() && !lamp && !glass), parts: shapes.map((q) => q.part) };
     });
     const all = batches.map((q) => q.mesh);
-    return { baked, ids, batches, all, lampMats, cone: createCone(), places: [0, 1, 2, 3, 4].map(() => new Matrix4()) };
+    return { baked, ids, batches, all, lampMats, extra, cone: createCone(), places: [0, 1, 2, 3, 4].map(() => new Matrix4()) };
   }, [scene, sim]);
   useEffect(() => {
     const g = root.current;
@@ -300,7 +368,7 @@ function GlbFleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
     rig.all.forEach((m) => g.add(m));
     return () => { rig.all.forEach((m) => g.remove(m)); };
   }, [rig]);
-  useDeferredDispose(() => { rig.all.forEach((m) => { m.dispose(); (m.material as MeshStandardMaterial).dispose(); }); rig.baked.bodies.forEach((b) => b.geometry.dispose()); rig.baked.wheels.forEach((w) => w.parts.forEach((p) => p.geometry.dispose())); });
+  useDeferredDispose(() => { rig.all.forEach((m) => { m.dispose(); (m.material as MeshStandardMaterial).dispose(); }); rig.extra.forEach((g) => g.dispose()); rig.baked.bodies.forEach((b) => b.geometry.dispose()); rig.baked.wheels.forEach((w) => w.parts.forEach((p) => p.geometry.dispose())); });
   const t = useMemo<Tmp>(() => ({ a: new Matrix4(), b: new Matrix4(), m: new Matrix4(), c: new Color() }), []);
   useFrame(({ camera }) => {
     const { on, night } = lighting();
