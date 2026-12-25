@@ -168,8 +168,7 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
     const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const glowTex = radialTexture();
     const shadowMat = new MeshBasicMaterial({ map: glowTex, color: "#000000", transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
-    const headPoolMat = new MeshBasicMaterial({ map: glowTex, color: "#ffe2a8", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0 });
-    const tailPoolMat = new MeshBasicMaterial({ map: glowTex, color: "#ffffff", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
+    const poolMat = new MeshBasicMaterial({ map: glowTex, color: "#ffffff", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
     const counts = TYPES.map(() => 0);
     const slots = sim.cars.map((c) => { const t = Math.floor(c.tag / 100); return t < TYPES.length ? { type: t, index: counts[t]++, paint: new Color(PAINTS[c.tag % 100]) } : null; });
     const mk = (g: BufferGeometry, m: MeshBasicMaterial | MeshStandardMaterial, n: number) => { const im = new InstancedMesh(g, m, Math.max(1, n)); im.frustumCulled = false; im.count = n; return im; };
@@ -181,13 +180,13 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
     slots.forEach((sl) => { if (sl) paint.mesh.setColorAt(paint.ids[sl.type][sl.index], sl.paint); });
     const batches = [paint.mesh, glass.mesh, chassis.mesh, lamps.mesh];
     const shadows = mk(plane, shadowMat as unknown as MeshStandardMaterial, sim.cars.length);
-    const headPools = mk(plane, headPoolMat as unknown as MeshStandardMaterial, sim.cars.length);
-    const tailPools = mk(plane, tailPoolMat as unknown as MeshStandardMaterial, sim.cars.length);
-    tailPools.setColorAt(0, new Color());
-    const flat = [shadows, headPools, tailPools], all = [...batches, ...flat];
+    // Light on the road: in front of every car first, then behind every car.
+    const pools = mk(plane, poolMat as unknown as MeshStandardMaterial, sim.cars.length * 2);
+    pools.setColorAt(0, new Color());
+    const flat = [shadows, pools], all = [...batches, ...flat];
     const springs: Spring[] = sim.cars.map(() => ({ pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0 }));
     shared.poses = sim.cars.map(() => ({ base: new Matrix4(), body: new Matrix4() }));
-    return { mats, geos, wheelGeo, plane, glowTex, shadowMat, headPoolMat, tailPoolMat, paint, glass, chassis, lamps, batches, shadows, headPools, tailPools, flat, all, slots, springs, cone: createCone() };
+    return { mats, geos, wheelGeo, plane, glowTex, shadowMat, poolMat, paint, glass, chassis, lamps, batches, shadows, pools, flat, all, slots, springs, cone: createCone() };
   }, [sim, shared]);
 
   useEffect(() => {
@@ -201,7 +200,7 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
     Object.values(rig.mats).forEach((m) => m.dispose());
     rig.geos.forEach((g) => Object.values(g).forEach((v) => (v as BufferGeometry).dispose?.()));
     rig.wheelGeo.dispose(); rig.plane.dispose(); rig.glowTex.dispose();
-    rig.shadowMat.dispose(); rig.headPoolMat.dispose(); rig.tailPoolMat.dispose();
+    rig.shadowMat.dispose(); rig.poolMat.dispose();
   });
 
   const t = useMemo<Tmp & { obs: { x: number; z: number; radius: number }[] }>(() => ({ a: new Matrix4(), b: new Matrix4(), m: new Matrix4(), c: new Color(), obs: [] }), []);
@@ -217,10 +216,10 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
     setAvenueSignal(sim.signal());
 
     const { on, headI, night } = lighting();
-    rig.headPoolMat.opacity = on ? clamp(0.18 + night * 0.25, 0, 0.45) : 0;
+    const beam = on ? clamp(0.18 + night * 0.25, 0, 0.45) : 0;
     const glow = worldQuality.tier !== "low";
-    rig.headPools.visible = on && glow;
-    rig.tailPools.visible = glow;
+    // By day the light on the road is there only while somebody brakes.
+    rig.pools.visible = glow && (on || sim.cars.some((c) => c.brake > .05));
     rig.shadows.visible = glow;
     const lag = sim.lag;
     // Only cars that can be on screen (or close enough to cast a shadow into view) are drawn.
@@ -256,12 +255,13 @@ function Fleet({ sim, shared }: { sim: TrafficSim; shared: FleetShared }) {
       t.m.multiplyMatrices(t.a, t.b); rig.shadows.setMatrixAt(i, t.m);
       t.a.makeTranslation(0, 0.016, spec.length / 2 + 4.2).premultiply(pose.base);
       t.b.makeScale(5.5, 1, 9);
-      t.m.multiplyMatrices(t.a, t.b); rig.headPools.setMatrixAt(i, t.m);
+      t.m.multiplyMatrices(t.a, t.b); rig.pools.setMatrixAt(i, t.m);
+      rig.pools.setColorAt(i, t.c.set("#ffe2a8").multiplyScalar(beam));
       t.a.makeTranslation(0, 0.016, -spec.length / 2 - 1.1).premultiply(pose.base);
       t.b.makeScale(spec.width * 1.6, 1, 3.2);
-      t.m.multiplyMatrices(t.a, t.b); rig.tailPools.setMatrixAt(i, t.m);
+      t.m.multiplyMatrices(t.a, t.b); rig.pools.setMatrixAt(sim.cars.length + i, t.m);
       t.c.setRGB(1, 0.08, 0.05).multiplyScalar(clamp((on ? 0.18 : 0) + c.brake * 0.55, 0, 1));
-      rig.tailPools.setColorAt(i, t.c);
+      rig.pools.setColorAt(sim.cars.length + i, t.c);
     });
     for (const m of rig.batches) m.visible = shown > 0;
     for (const m of rig.flat) {

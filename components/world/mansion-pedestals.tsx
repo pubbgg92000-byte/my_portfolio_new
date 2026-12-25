@@ -5,7 +5,9 @@ import { Suspense, useMemo, useRef } from "react";
 import { Box3, Group, type Object3D, Vector3 } from "three";
 import { PEDESTALS } from "./mansion-derive";
 import { museumObject, objectUrl, PEDESTAL_TOP, type ObjectKey } from "./mansion-objects";
+import { inView, roomsFor } from "./mansion-sight";
 import { openWorldPanel } from "./places";
+import { isPhone } from "./quality";
 
 /** A copy of the object, centred on its own axis, standing on y = 0 (or centred on it) and scaled so its longest side is `size` metres. */
 export function MuseumModel({ object, size, centred = false }: { object: ObjectKey; size?: number; centred?: boolean }) {
@@ -21,9 +23,13 @@ export function MuseumModel({ object, size, centred = false }: { object: ObjectK
 }
 
 function Showpiece({ spot }: { spot: (typeof PEDESTALS)[number] }) {
+  // On a phone they are a dot from the far end of the hall.
+  const far = useMemo(() => isPhone() ? 24 : 90, []);
   const root = useRef<Group>(null);
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera }) => {
     if (!root.current) return;
+    root.current.visible = roomsFor(camera).has(spot.room) && inView(camera.position, { x: spot.x, y: spot.y + PEDESTAL_TOP + .4, z: spot.z }, .8)
+      && Math.hypot(camera.position.x - spot.x, camera.position.z - spot.z) < far;
     // Turns slowly on the spot, like a turntable. It stands on the pedestal and never hovers.
     root.current.rotation.y = (clock.elapsedTime + spot.x) * .25;
   });

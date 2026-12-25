@@ -1,6 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import type { Group } from "three";
 import { Mansion } from "./mansion";
 import { Outdoors } from "./outdoors";
 import { Fountain } from "./fountain";
@@ -28,12 +30,15 @@ export function Museum({ onTicket }: { onTicket: () => void }) {
     ["↑   PORTFOLIO MANSION",38,"#fff9eb",700,2],
     ["Main entrance · Galleries 01–08",24,"#ffe2a6",500],
   ]), []);
+  // A signpost is only a few pixels tall from further away.
+  const signs = useRef<Group>(null);
+  useFrame(({ camera }) => { signs.current?.children.forEach((sign) => { sign.visible = Math.hypot(camera.position.x - sign.position.x, camera.position.z - sign.position.z) < 110; }); });
   return (
     <group>
-      {[230, 121].map(z => <group key={z} position={[11.5,0,z]} rotation-y={-.28}>
+      <group ref={signs}>{[230, 121].map(z => <group key={z} position={[11.5,0,z]} rotation-y={-.28}>
         <mesh position-y={1.35}><boxGeometry args={[.16,2.7,.16]} /><meshStandardMaterial color="#bb8945" /></mesh>
         <mesh position-y={2.7}><boxGeometry args={[4.8,1.5,.15]} /><meshBasicMaterial map={directions} /></mesh>
-      </group>)}
+      </group>)}</group>
       <Mansion />
       <Outdoors><Fountain /></Outdoors>
       <TicketBooth onOpen={onTicket} />

@@ -3,7 +3,7 @@
 import { useAnimations, useGLTF } from "@react-three/drei";
 import { type ThreeElements, useFrame } from "@react-three/fiber";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, type MeshStandardMaterial, type Object3D, Vector3 } from "three";
+import { Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, MeshStandardMaterial, type Object3D, SRGBColorSpace, type Texture, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 
@@ -52,17 +52,20 @@ export type ModelName = keyof typeof MODEL_URLS;
 /**
  * Per-model clean-up for downloads that ship extra scenery.
  * drop: material or node names to remove before measuring (e.g. a baked sky dome).
+ * far: a still model with many materials. Beyond this many metres it is drawn as one mesh with its colours kept per corner.
+ * That mesh also throws the shadow from close by, in place of all the parts.
  * small: tiny parts by material name, with their rough size in metres. They cast no shadow and are skipped when far off.
  * groundY: source-space height that should sit at the model's origin instead of its lowest point.
  * box: known source-space size/centre, for rigs whose measured bounds are unreliable.
  */
-const MODEL_FIXES: Partial<Record<ModelName, { drop?: RegExp; small?: { material: RegExp; size: number }; groundY?: number; box?: { size: [number, number, number]; centre: [number, number, number] } }>> = {
+const MODEL_FIXES: Partial<Record<ModelName, { drop?: RegExp; small?: { material: RegExp; size: number }; far?: number; groundY?: number; box?: { size: [number, number, number]; centre: [number, number, number] } }>> = {
   island: { drop: /skybox/i, groundY: 0.2, box: { size: [61, 11, 61], centre: [0, 0, 0] } },
   museum: { drop: /^material$/, groundY: 0 },
   "bird-monster": { small: { material: /eye/i, size: .3 } },
   "fountain-sim": { drop: /^hShape$/ },
+  helicopter: { far: 36 },
   // Stray cubes far from the aircraft made it measure three times too long, so it came out small and hung in the air.
-  plane: { drop: /^pCube12_/, groundY: -.01 }, // wheels, not the propeller blur that reaches lower
+  plane: { drop: /^pCube12_/, groundY: -.01, far: 36 }, // wheels, not the propeller blur that reaches lower
 };
 
 /** Bounds are measured once per source scene; skinned meshes make this expensive. */
@@ -170,6 +173,58 @@ function mergeStatic(key: string, copy: Object3D) {
   return out.clone();
 }
 
+/** Reads a texture's colour at (u, v), or null when the picture cannot be read (compressed on the graphics card, or not loaded). */
+function sampler(map: Texture) {
+  const image = map.image as (CanvasImageSource & { width: number; height: number }) | undefined, size = 128;
+  if (!image?.width || "isCompressedTexture" in map) return null;
+  const canvas = document.createElement("canvas"); canvas.width = canvas.height = size;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) return null;
+  context.drawImage(image, 0, 0, size, size);
+  const { data } = context.getImageData(0, 0, size, size), uv = new Vector2();
+  return (u: number, v: number, into: Color) => {
+    map.transformUv(uv.set(u, v));
+    const x = Math.min(size - 1, Math.floor(uv.x * size)), y = Math.min(size - 1, Math.floor(uv.y * size)), i = (y * size + x) * 4;
+    return into.setRGB(data[i] / 255, data[i + 1] / 255, data[i + 2] / 255, SRGBColorSpace);
+  };
+}
+const distant = new Map<string, Mesh | null>();
+/** Leaves the picture alone, but still throws a shadow. */
+const ghost = new MeshStandardMaterial({ colorWrite: false, depthWrite: false });
+/** The whole of a still model as one mesh, for when it is small in the picture: every corner keeps the colour it has close by. */
+function distantCopy(key: string, still: Object3D) {
+  const done = distant.get(key);
+  if (done !== undefined) return done?.clone() ?? null;
+  const parts: BufferGeometry[] = [], colour = new Color();
+  still.updateMatrixWorld(true);
+  const inverse = new Matrix4().copy(still.matrixWorld).invert();
+  let whole = true;
+  still.traverse((child) => {
+    const mesh = child as Mesh;
+    if (!mesh.isMesh) return;
+    const material = mesh.material as MeshStandardMaterial;
+    const read = material.map ? sampler(material.map) : null;
+    if (Array.isArray(mesh.material) || !material.color || (material.map && !read)) { whole = false; return; }
+    let part = baked(mesh.geometry, new Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
+    if (part.index) part = part.toNonIndexed();
+    if (!part.attributes.normal) part.computeVertexNormals();
+    const { uv, color, position } = part.attributes, out = new Float32Array(position.count * 3);
+    for (let i = 0; i < position.count; i++) {
+      if (read && uv) read(uv.getX(i), uv.getY(i), colour); else colour.set("#ffffff");
+      colour.multiply(material.color);
+      if (material.vertexColors && color) colour.setRGB(colour.r * color.getX(i), colour.g * color.getY(i), colour.b * color.getZ(i));
+      colour.toArray(out, i * 3);
+    }
+    for (const name of Object.keys(part.attributes)) if (name !== "position" && name !== "normal") part.deleteAttribute(name);
+    parts.push(part.setAttribute("color", new BufferAttribute(out, 3)));
+  });
+  const geometry = whole && parts.length > 1 ? mergeGeometries(parts) : null;
+  parts.forEach((part) => part.dispose());
+  const mesh = geometry && new Mesh(geometry, new MeshStandardMaterial({ vertexColors: true, roughness: .55, metalness: .15 }));
+  distant.set(key, mesh);
+  return mesh?.clone() ?? null;
+}
+
 type ModelProps = Omit<ThreeElements["group"], "scale"> & {
   name: ModelName;
   /** Target height in metres. */
@@ -186,7 +241,7 @@ type ModelProps = Omit<ThreeElements["group"], "scale"> & {
 export function Model({ name, height, length, animation, timeScale = 1, shadows = false, tint, ...group }: ModelProps) {
   const { scene, animations } = useGLTF(MODEL_URLS[name]);
   const root = useRef<Group>(null);
-  const { object, scale, offset } = useMemo(() => {
+  const { object, far, scale, offset } = useMemo(() => {
     let copy: Object3D = clone(scene);
     const fix = MODEL_FIXES[name];
     if (fix?.drop) {
@@ -217,7 +272,8 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       ? { size: new Vector3(...fix.box.size), centre: new Vector3(...fix.box.centre), minY: 0 }
       : measure(scene, copy);
     const factor = height ? height / size.y : length ? length / Math.max(size.x, size.z) : 1;
-    return { object: copy, scale: factor, offset: [-centre.x, -(fix?.groundY ?? minY), -centre.z] as const };
+    const still = animation === false || !animations.length;
+    return { object: copy, far: still && !tint && fix?.far ? { at: fix.far, mesh: null as Mesh | null, made: false } : null, scale: factor, offset: [-centre.x, -(fix?.groundY ?? minY), -centre.z] as const };
   }, [scene, animations, animation, name, height, length, shadows, tint]);
 
   const { actions, names } = useAnimations(animations, root);
@@ -227,6 +283,21 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
     action?.reset().play().setEffectiveTimeScale(timeScale);
     return () => { action?.stop(); };
   }, [actions, names, animation, timeScale]);
+
+  // Far away the one-mesh copy takes over.
+  useFrame(({ camera }) => {
+    if (!far || !root.current) return;
+    const e = root.current.matrixWorld.elements, distance = Math.hypot(camera.position.x - e[12], camera.position.y - e[13], camera.position.z - e[14]);
+    const away = distance > far.at * (object.visible ? 1.05 : .95);
+    if (!far.made) {
+      far.made = true; far.mesh = distantCopy(name, object);
+      if (far.mesh) {
+        far.mesh.castShadow = shadows; far.mesh.receiveShadow = true; far.mesh.userData.look = far.mesh.material; root.current.add(far.mesh);
+        object.traverse((o) => { o.castShadow = false; });
+      }
+    }
+    if (far.mesh) { far.mesh.material = away ? far.mesh.userData.look : ghost; far.mesh.visible = away || shadows; object.visible = !away; }
+  });
 
   return (
     <group {...group}>

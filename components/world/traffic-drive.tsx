@@ -464,6 +464,9 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     rig.lamps.forEach((m) => { m.emissiveIntensity = lightsOn ? 1.6 + night : 0.1; });
     rig.tails.forEach((m) => { m.emissiveIntensity = (lightsOn ? 1.0 : 0.15) + st.brake * 2.6; });
     rig.tail.opacity = clamp((lightsOn ? 0.18 : 0) + st.brake * 0.55, 0, 1);
+    // Lamps and glass are a pixel or two from this far away, and in the dark the glow on the road still shows.
+    const near = Math.hypot(camera.position.x - b.x, camera.position.z - b.z) < 70;
+    for (const { mesh, material } of rig.batches) if (/HEADLIGHTS|lamps|GLASS/.test(material.name)) mesh.visible = near;
     // Nothing to draw while the lights are off.
     rig.head.visible = rig.head.opacity > .01; rig.tail.visible = rig.tail.opacity > .01;
 

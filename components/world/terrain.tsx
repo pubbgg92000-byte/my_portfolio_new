@@ -11,7 +11,7 @@ import { Roads } from "./env-roads";
 import { seasonStore } from "./env-state";
 import { TreeField } from "./env-trees";
 import { useWaterMaterial } from "./env-water";
-import { Near, Model } from "./model";
+import { Model, Near } from "./model";
 import { BEACH_RADIUS, beachHeight, CIRCLE_OBSTACLES, ISLAND_RADIUS, PIER, PLAZA, POND, SEA_LEVEL } from "./layout";
 import { Ripples } from "./ripples";
 import { Surface } from "./surface";
@@ -117,7 +117,8 @@ export function Terrain({ season = "summer" }: { night?: boolean; season?: Seaso
       <Forest season={season} />
       <HillGround />
       <Hilltop />
-      <Pier />
+      {/* From the mansion it is a line on the horizon. */}
+      <Near x={PIER.x} z={(PIER.from + PIER.to) / 2} radius={185}><Pier /></Near>
       <BeachFurniture />
       <GrassField season={season} />
     </group>

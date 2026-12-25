@@ -88,7 +88,7 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
 | Hero and camera | [Player](components/world/player.tsx) with the tested physics in [people-player.ts](components/world/people-player.ts). It publishes [playerState](components/world/player-state.ts); read that, not the camera, for the visitor's position. |
 | Actions and photos | [hero-actions.ts](components/world/hero-actions.ts) holds the shared state, [photo.tsx](components/world/photo.tsx) the buttons, viewfinder and capture. |
 | People | [Human](components/world/people-human.tsx), [visitors](components/world/people.tsx), [ARIA](components/world/guide.tsx) and the [cats](components/world/people-cats.tsx). |
-| Mansion | `mansion-rooms.ts` (data), `mansion-derive.ts` (walls, doors, collisions), `mansion-*-geo.ts` (geometry) and [mansion.tsx](components/world/mansion.tsx). |
+| Mansion | `mansion-rooms.ts` (data), `mansion-derive.ts` (walls, doors, collisions), `mansion-sight.ts` (what a room lets you see), `mansion-*-geo.ts` (geometry) and [mansion.tsx](components/world/mansion.tsx). |
 | Vehicles | `traffic-sim.ts` (car following), `traffic-drive-physics.ts` (handling), `traffic-drive.tsx` (the visitor's car) and [driveState](components/world/drive-state.ts). |
 | Sound | [sound.tsx](components/world/sound.tsx) generates surf, wind, birds and footsteps. It is off until the visitor turns it on. |
 | Environment | `env-*.ts(x)` for sky, ground, roads, trees, water, lamps and city, and [lighting.tsx](components/world/lighting.tsx). |
@@ -253,6 +253,9 @@ tower outside `BUILDINGS` needs a line in `TALL`.
 - `model.tsx`: `small` parts, such as eyes, cast no shadow and disappear when they would be a pixel or two wide.
 - `traffic-drive.tsx`: the car's light pools while its lights are off.
 - `roomsFromOutside` and `Near` measure distance with height, so a camera high above the house loads no rooms.
+- `mansion-sight.ts`: rooms you can see from where the camera stands, through the doorways between. `mansion.tsx` draws only those rooms, and skips furniture, pictures, displays, labels and people behind a wall.
+- `model.tsx`: `MODEL_FIXES.far` swaps the helicopter and the plane for a one-mesh copy with baked colours at a distance.
+- `mansion-rooms.ts`: phones load `*-lite-v1.glb` furniture, with under half the triangles.
 - `flying.pace` in `fly-in.ts`: halfway through a flight, things are skipped at about twice the usual size.
 - `lighting.tsx`: the sky reflection is baked per half hour, weather and quality level. Keep `ENV_SKY` constant: a new element there bakes it again every second.
 

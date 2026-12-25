@@ -7,7 +7,7 @@ import type { Look, PersonId } from "./people-assets";
 import type { LookSpot, Pt, Site } from "./people-crowd";
 
 /** Width of a person (m) on either side of the opening, so nobody appears late in a doorway. */
-const PEEK = .7;
+const PEEK = .5;
 /** Whether someone at `to` can be seen from `from` on a storey (0, 1, 2): only through doors and windows, not walls. */
 export function inSight(from: { x: number; z: number }, to: { x: number; z: number }, storey: number) {
   for (const w of WALLS) {

@@ -8,6 +8,7 @@ import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { merge, painted } from "./env-geom";
 import { groundHeight, MARKET_HUTS } from "./layout";
 import { pets } from "./companions";
+import { canSee } from "./people-view";
 import { isPhone } from "./quality";
 import { toast } from "./secrets";
 import { useDispose } from "./use-dispose";
@@ -79,7 +80,7 @@ function Cat({ name, url, pet, offset, festive }: CatProps) {
     const g = root.current;
     if (!g || !rig) return;
     const dx = camera.position.x - pet.x, dz = camera.position.z - pet.z;
-    g.visible = dx * dx + dz * dz < (phone.current ? 18 : 36) ** 2 && (!phone.current || Math.abs(camera.position.y - y) < 5);
+    g.visible = dx * dx + dz * dz < (phone.current ? 18 : 36) ** 2 && (!phone.current || Math.abs(camera.position.y - y) < 5) && canSee(camera, pet.x, y, pet.z);
     if (!g.visible) return;
     const k = (clock.elapsedTime + offset) % (IDLE_TIME + WALK_TIME);
     const walking = k > IDLE_TIME;

@@ -152,10 +152,13 @@ export function Fountain() {
     streaks.repeat.set(10, 1);
     return { ripples, streaks };
   }, []);
-  const phone = useMemo(isPhone, []), round = phone ? 36 : 64, root = useRef<Group>(null);
+  const phone = useMemo(isPhone, []), round = phone ? 36 : 64, root = useRef<Group>(null), water = useRef<Group>(null);
   useFrame(({ camera }, delta) => {
     // From the hills the mansion hides it, and from the pier it is a few pixels wide.
-    if (root.current) root.current.visible = !phone || Math.hypot(camera.position.x - PLAZA.x, camera.position.z - PLAZA.z) < 180;
+    const far = Math.hypot(camera.position.x - PLAZA.x, camera.position.z - PLAZA.z);
+    if (root.current) root.current.visible = far < 180;
+    // Spray is thinner than a pixel from here on.
+    if (water.current) water.current.visible = far < 95;
     ripples.offset.x += delta * 0.05;
     ripples.offset.y += delta * 0.03;
     streaks.offset.y += delta * 1.4;
@@ -194,6 +197,7 @@ export function Fountain() {
         <mesh position-y={5.0} castShadow receiveShadow><sphereGeometry args={[0.28, 20, 14]} /><meshStandardMaterial color={STONE} roughness={0.75} side={DoubleSide} /></mesh>
       </Batch>
       <WaterDisc y={POOL_Y} radius={6.3} texture={ripples} />
+      <group ref={water}>
       <WaterDisc y={2.5} radius={2.9} texture={ripples} />
       <WaterDisc y={4.08} radius={1.55} texture={ripples} />
       <Curtains texture={streaks} />
@@ -201,6 +205,7 @@ export function Fountain() {
       <Droplets jets={jets.centre} perJet={26} life={1.35} size={0.16} opacity={0.75} />
       <Droplets jets={jets.rim} perJet={22} life={0.8} size={0.12} opacity={0.7} />
       <Droplets jets={jets.mist} perJet={10} life={0.5} size={0.22} opacity={0.25} additive />
+      </group>
     </group>
   );
 }

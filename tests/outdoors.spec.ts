@@ -20,3 +20,13 @@ test("the house hides what is behind it only from ground level", () => {
   expect(shade.half).toBeGreaterThan(0.5);
   expect(shadowOfHouse(0, 60, 40)).toBeNull();
 });
+
+test("in the front doorway the whole street is in sight, but not the garden behind the walls", () => {
+  const sees = (gaps: { angle: number; half: number }[], a: number) => gaps.some((g) => Math.abs(Math.atan2(Math.sin(a - g.angle), Math.cos(a - g.angle))) < g.half);
+  for (const z of [-6.6, -7.1, -7.6]) {
+    const gaps = openings(-1, EYE, z)!;
+    expect(gaps, `standing at ${z}`).not.toBeNull();
+    for (const a of z > -7 ? [-1.5, -.7, 0, .8, 1.5] : [-.7, 0, .8]) expect(sees(gaps, a), `towards ${a} from ${z}`).toBe(true);
+    expect(sees(gaps, Math.atan2(63 + 1, -87 - z)), "the pavilion").toBe(false);
+  }
+});

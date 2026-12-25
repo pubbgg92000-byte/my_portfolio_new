@@ -2,17 +2,18 @@
 
 import { useGLTF, useTexture } from "@react-three/drei";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BufferGeometry, type Group, type InstancedMesh, type MeshBasicMaterial, type MeshPhysicalMaterial, type Material, type Mesh, type PointLight, type Object3D,
-  Box3, BoxGeometry, Frustum, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color,
+  Box3, BoxGeometry, Frustum, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color, Uint32BufferAttribute,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { profile } from "@/content/profile";
 import { experiments, projects } from "@/content/projects/projects";
 import { ContactShadows } from "./contact-shadow";
+import { doorsFacing, inView, looksAway, roomsFor } from "./mansion-sight";
 import { ANCHORS, FRAMES, PLACED, SHADES, mountSet, roomsFromOutside, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
-import { buildExterior, faceInView, porchBehind, sortByFace } from "./mansion-exterior-geo";
+import { buildExterior, type Face, faceInView, porchBehind, sortByFace } from "./mansion-exterior-geo";
 import { insideHall } from "./layout";
 import { Builder } from "./mansion-build";
 import { buildGrounds } from "./gate";
@@ -51,20 +52,40 @@ function clearGeoCache() {
   roomGeoCache.clear();
 }
 
+/** Lets a mesh made of several rooms draw only some of them: the corners of those rooms are moved to the front of its list. */
+function sortByRoom(g: BufferGeometry, ids: string[], tris: number[]) {
+  const total = trisOf(g) * 3, all = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: total }, (_, i) => i);
+  const index = new Uint32BufferAttribute(all.slice(), 1);
+  g.setIndex(index);
+  let shown = ids.join();
+  return (rooms: Set<string>) => {
+    const key = ids.filter((id) => rooms.has(id)).join();
+    if (key === shown) return;
+    shown = key;
+    let from = 0, n = 0;
+    ids.forEach((id, i) => {
+      const part = all.subarray(from, from += tris[i] * 3);
+      if (rooms.has(id)) { (index.array as Uint32Array).set(part, n); n += part.length; }
+    });
+    index.needsUpdate = true;
+    g.setDrawRange(0, n);
+  };
+}
 /** Merge the geometry of every mounted room into one mesh per material, so any number of rooms costs the same draw calls. */
 function MergedShell({ ids }: { ids: string[] }) {
   const mats = getMansionMaterials();
   const merged = useMemo(() => {
     const keys = new Set<string>();
     for (const id of ids) for (const k of Object.keys(geoOf(id))) keys.add(k);
-    const out: [string, BufferGeometry][] = [];
+    const out: [string, BufferGeometry, (rooms: Set<string>) => void][] = [];
     for (const k of keys) {
-      const list = ids.map((id) => geoOf(id)[k]).filter(Boolean);
+      const from = ids.filter((id) => geoOf(id)[k]), list = from.map((id) => geoOf(id)[k]);
       const g = list.length === 1 ? list[0].clone() : mergeGeometries(list, false);
-      if (g) { g.computeBoundingSphere(); out.push([k, g]); }
+      if (g) { g.computeBoundingSphere(); out.push([k, g, sortByRoom(g, from, list.map(trisOf))]); }
     }
     return out;
   }, [ids]);
+  useFrame(({ camera }) => { const rooms = roomsFor(camera); for (const [, , show] of merged) show(rooms); });
   useDispose(() => merged.forEach(([, g]) => g.dispose()), [merged]);
   useStats("shell", merged.length, merged.reduce((n, [, g]) => n + trisOf(g), 0));
   return <>{merged.map(([k, g]) => (
@@ -94,8 +115,14 @@ function Exterior() {
     if (cards.current) cards.current.visible = !inside;
     // Standing in the front doorway and looking in, the front wall is all round the picture but never in it.
     const { x, z } = camera.position, look = camera.matrixWorld.elements;
+    // Sides of the house the camera has its back to.
+    const behind: Partial<Record<Face, boolean>> = {
+      front: z > -3.5 ? looksAway(camera, 0, 1) : z < -10 && looksAway(camera, 0, -1), back: z < -53.5 ? looksAway(camera, 0, -1) : z > -46 && looksAway(camera, 0, 1),
+      east: x > 51 ? looksAway(camera, 1, 0) : x < 44 && looksAway(camera, -1, 0), west: x < -51 ? looksAway(camera, -1, 0) : x > -44 && looksAway(camera, 1, 0),
+      terrace: z > -50 && looksAway(camera, 0, 1),
+    };
     const inward = porchBehind(z, look[10], look[9]), doorway = inward && Math.abs(x) < .9;
-    for (const { show } of parts) show?.((face) => !(doorway && face === "front") && !(inward && face === "porch") && faceInView(face, camera.position));
+    for (const { k, show } of parts) show?.((face) => (k === "fresco" && face === "roof") || !behind[face] && !(doorway && face === "front") && !(inward && face === "porch") && faceInView(face, camera.position));
   });
   return <>
     <group>{parts.map(({ k, geometry }) => (
@@ -141,6 +168,8 @@ function RoomLabels({ id }: { id: string }) {
   const sheet = useMemo(() => buildLabelSheet(labelItemsFor(id, notes)), [id, notes]);
   useDispose(() => { sheet?.geometry.dispose(); sheet?.texture.dispose(); }, [sheet]);
   useStats(`labels-${id}`, sheet ? 1 : 0, sheet ? trisOf(sheet.geometry) : 0);
+  const mesh = useRef<Mesh>(null);
+  useFrame(({ camera }) => { if (mesh.current) mesh.current.visible = roomsFor(camera).has(id); });
   if (!sheet) return null;
   const click = (event: ThreeEvent<MouseEvent>) => {
     const item = sheet.items[(event.faceIndex ?? 0) >> 1];
@@ -151,7 +180,7 @@ function RoomLabels({ id }: { id: string }) {
     const item = sheet.items[(event.faceIndex ?? 0) >> 1];
     document.body.style.cursor = item?.frame && panelFor(item.frame) ? "pointer" : "";
   };
-  return <mesh geometry={sheet.geometry} frustumCulled={false} onClick={click} onPointerMove={hover} onPointerOut={() => { document.body.style.cursor = ""; }}>
+  return <mesh ref={mesh} geometry={sheet.geometry} frustumCulled={false} onClick={click} onPointerMove={hover} onPointerOut={() => { document.body.style.cursor = ""; }}>
     <meshBasicMaterial map={sheet.texture} toneMapped={false} />
   </mesh>;
 }
@@ -205,33 +234,45 @@ function Slideshow({ frame }: { frame: Frame }) {
 }
 const REEL = [...projects, ...experiments].flatMap((p) => p.demo ? [p.demo.video] : []);
 const spotOf = (f: Frame) => ({ position: [f.x + Math.sin(f.rotY) * 0.08, f.y, f.z + Math.cos(f.rotY) * 0.08] as [number, number, number], rotY: f.rotY, room: f.room });
+/** Draws a picture only while no wall is in front of it. */
+function Unhidden({ frame, children }: { frame: Frame; children: ReactNode }) {
+  const root = useRef<Group>(null), wait = useRef(0);
+  const { at, r } = useMemo(() => ({ at: { x: frame.x + Math.sin(frame.rotY) * .2, y: frame.y, z: frame.z + Math.cos(frame.rotY) * .2 }, r: Math.hypot(frame.w, frame.h) / 2 }), [frame]);
+  useFrame(({ camera }) => {
+    if (!root.current || wait.current-- > 0) return;
+    wait.current = 2;
+    root.current.visible = roomsFor(camera).has(frame.room) && inView(camera.position, at, r);
+  });
+  return <group ref={root}>{children}</group>;
+}
 function RoomArt({ id }: { id: string }) {
   const frames = FRAMES.filter((f) => f.room === id);
-  return <>{frames.map((f) => {
-    const e = f.exhibit;
-    if (e.kind === "project" || e.kind === "experiment") {
-      const { kind, slug } = e;
-      const work = (kind === "project" ? projects : experiments).find((w) => w.slug === slug), onOpen = () => openWorldPanel({ kind, slug });
-      if (work && "live" in work && work.live) return <LiveScreen key={f.id} demo={work.live} spot={spotOf(f)} width={f.w} onOpen={onOpen} />;
-      const src = work?.demo?.poster ?? work?.image?.src;
-      if (!src) return null;
-      return <Suspense key={f.id} fallback={null}>
-        <WorkPicture frame={f} src={src} onOpen={onOpen} />
-        {work?.demo ? <VideoScreen sources={[work.demo.video]} spot={spotOf(f)} width={f.w} onOpen={onOpen} /> : null}
-      </Suspense>;
-    }
-    if (e.kind === "painting") return <Suspense key={f.id} fallback={null}><Painting frame={f} src={e.src} /></Suspense>;
-    if (e.kind === "screen") return <Suspense key={f.id} fallback={null}><Slideshow frame={f} /><VideoScreen sources={REEL} spot={spotOf(f)} width={Math.min(f.w - 0.8, (f.h - 0.8) * 16 / 9)} near={40} /></Suspense>;
-    if (e.kind === "image") return <Suspense key={f.id} fallback={null}><Portrait frame={f} src={e.src} /></Suspense>;
-    if (e.kind === "model") return <Suspense key={f.id} fallback={null}>
-      <Model name="art-poplars" height={f.h} animation={false} position={[f.x + Math.sin(f.rotY) * 0.4, f.y - f.h / 2, f.z + Math.cos(f.rotY) * 0.4]} rotation-y={f.rotY} />
+  return <>{frames.map((f) => <Unhidden key={f.id} frame={f}><Exhibit f={f} /></Unhidden>)}</>;
+}
+function Exhibit({ f }: { f: Frame }) {
+  const e = f.exhibit;
+  if (e.kind === "project" || e.kind === "experiment") {
+    const { kind, slug } = e;
+    const work = (kind === "project" ? projects : experiments).find((w) => w.slug === slug), onOpen = () => openWorldPanel({ kind, slug });
+    if (work && "live" in work && work.live) return <LiveScreen demo={work.live} spot={spotOf(f)} width={f.w} onOpen={onOpen} />;
+    const src = work?.demo?.poster ?? work?.image?.src;
+    if (!src) return null;
+    return <Suspense fallback={null}>
+      <WorkPicture frame={f} src={src} onOpen={onOpen} />
+      {work?.demo ? <VideoScreen sources={[work.demo.video]} spot={spotOf(f)} width={f.w} onOpen={onOpen} /> : null}
     </Suspense>;
-    return null;
-  })}</>;
+  }
+  if (e.kind === "painting") return <Suspense fallback={null}><Painting frame={f} src={e.src} /></Suspense>;
+  if (e.kind === "screen") return <Suspense fallback={null}><Slideshow frame={f} /><VideoScreen sources={REEL} spot={spotOf(f)} width={Math.min(f.w - 0.8, (f.h - 0.8) * 16 / 9)} near={40} /></Suspense>;
+  if (e.kind === "image") return <Suspense fallback={null}><Portrait frame={f} src={e.src} /></Suspense>;
+  if (e.kind === "model") return <Suspense fallback={null}>
+    <Model name="art-poplars" height={f.h} animation={false} position={[f.x + Math.sin(f.rotY) * 0.4, f.y - f.h / 2, f.z + Math.cos(f.rotY) * 0.4]} rotation-y={f.rotY} />
+  </Suspense>;
+  return null;
 }
 
 /* ------------------------------- props ------------------------------- */
-const frustum = new Frustum(), viewProjection = new Matrix4();
+const frustum = new Frustum(), viewProjection = new Matrix4(), doorway = new Sphere();
 type Part = { geometry: BufferGeometry; material: Material };
 /** One see-through (transmission) material makes three.js draw the whole view twice, so glass is plainly transparent. */
 function plainGlass(material: Material) {
@@ -242,7 +283,7 @@ function plainGlass(material: Material) {
 }
 const partCache = new Map<PropKey, Part[]>();
 function PropGroup({ m, items }: { m: PropKey; items: Placed[] }) {
-  const { scene } = useGLTF(propUrl(m));
+  const { scene } = useGLTF(propUrl(m, isPhone()));
   const parts = useMemo(() => {
     let cached = partCache.get(m);
     if (!cached) {
@@ -275,16 +316,16 @@ function PropGroup({ m, items }: { m: PropKey; items: Placed[] }) {
       const room = ROOMS.find((r) => r.id === it.room)!;
       const topY = floorY(room.floor) + 7 * (room.storeys ?? 1) - 0.05 - it.y;
       const matrix = new Matrix4().compose(p.set(it.x, hang ? topY : floorY(it.floor) + it.y, it.z), q.setFromEuler(e.set(0, it.rotY, 0)), s.setScalar(it.scale));
-      return { matrix, sphere: bounds.clone().applyMatrix4(matrix) };
+      return { room: it.room, matrix, sphere: bounds.clone().applyMatrix4(matrix) };
     });
   }, [items, parts, m]);
-  // Only pieces in view are drawn: the instance list is rewritten when that set changes.
+  // Only pieces in view, and not behind a wall, are drawn: the instance list is rewritten when that set changes.
   const shown = useRef("");
   useEffect(() => { shown.current = ""; }, [placed]);
   useFrame(({ camera }) => {
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
-    const seen = placed.filter((it) => frustum.intersectsSphere(it.sphere));
+    const rooms = roomsFor(camera), seen = placed.filter((it) => rooms.has(it.room) && frustum.intersectsSphere(it.sphere) && inView(camera.position, it.sphere.center, it.sphere.radius));
     const key = seen.map((it) => placed.indexOf(it)).join() || "none";
     if (key === shown.current) return;
     shown.current = key;
@@ -367,18 +408,30 @@ export function Mansion() {
   });
   useDispose(() => { clearGeoCache(); disposeMansionMaterials(); }, []);
   const stable = useMemo(() => ids, [ids]);
+  // Seen from outside, the rooms show only at an open doorway that faces the camera.
+  const interior = useRef<Group>(null);
+  useFrame(({ camera }) => {
+    if (!interior.current) return;
+    const { x, y, z } = camera.position;
+    if (insideHall(x, z, y) || roomAt(x, z, y - 1.7)) { interior.current.visible = true; return; }
+    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(viewProjection);
+    interior.current.visible = doorsFacing(x, z).some((d) => { doorway.center.set(d.x, d.y, d.z); doorway.radius = d.r; return frustum.intersectsSphere(doorway); });
+  });
   const shades = useMemo(() => SHADES.filter((s) => ids.includes(s.room)), [ids]);
   return (
     <group>
       <Exterior />
       <SpiralStair />
       <EntranceDoors />
-      {stable.length > 0 && <MergedShell ids={stable} />}
-      {stable.map((id) => <RoomLabels key={id} id={id} />)}
-      {stable.map((id) => <RoomArt key={id} id={id} />)}
-      <Props ids={stable} />
-      <ContactShadows items={shades} />
-      <Pedestals ids={stable} />
+      <group ref={interior}>
+        {stable.length > 0 && <MergedShell ids={stable} />}
+        {stable.map((id) => <RoomLabels key={id} id={id} />)}
+        {stable.map((id) => <RoomArt key={id} id={id} />)}
+        <Props ids={stable} />
+        <ContactShadows items={shades} />
+        <Pedestals ids={stable} />
+      </group>
       <RoomLights ids={stable} />
     </group>
   );

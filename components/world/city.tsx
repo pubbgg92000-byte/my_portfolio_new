@@ -136,7 +136,7 @@ export function City() {
       <Near x={CONTACT_BOOTH.x} z={CONTACT_BOOTH.z} radius={120}><ContactPier /></Near>
       <Near x={LIGHTHOUSE.x} z={LIGHTHOUSE.z} radius={170}><Lighthouse /></Near>
       {/* West landmarks. */}
-      <Near x={-162} z={10} radius={150}>
+      <Near x={-162} z={10} radius={isPhone() ? 105 : 150}>
         <MarketHall />
         <Model name="office" length={LANDMARKS.office.length} position={[LANDMARKS.office.x, 0, LANDMARKS.office.z]} rotation-y={LANDMARKS.office.rotation} />
       </Near>

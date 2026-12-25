@@ -45,7 +45,10 @@ export function MissionBeacon({ paused }: { paused: boolean }) {
     group.position.set(waypoint.x, waypoint.y, waypoint.z);
     const outdoors = !insideHall(playerState.x, playerState.z, playerState.y);
     if (shaft.current) shaft.current.visible = outdoors && Math.hypot(waypoint.x - playerState.x, waypoint.z - playerState.z) > 9;
-    if (pointer.current) { pointer.current.position.y = 2.75 + Math.sin(t * 2.4) * 0.14; pointer.current.rotation.y = t * 1.6; }
+    // From indoors, a marker far off outside would only be a dot in the doorway.
+    const close = outdoors || Math.hypot(waypoint.x - playerState.x, waypoint.z - playerState.z) < 60;
+    if (ring.current) ring.current.visible = close;
+    if (pointer.current) { pointer.current.visible = close; pointer.current.position.y = 2.75 + Math.sin(t * 2.4) * 0.14; pointer.current.rotation.y = t * 1.6; }
     if (ring.current) ring.current.scale.setScalar(1 + Math.sin(t * 2.4) * 0.08);
   });
   return (

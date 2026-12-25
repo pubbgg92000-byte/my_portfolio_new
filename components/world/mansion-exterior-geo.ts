@@ -323,7 +323,7 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
   return B.build();
 }
 
-export type Face = "front" | "back" | "west" | "east" | "terrace" | "porch";
+export type Face = "front" | "back" | "west" | "east" | "terrace" | "porch" | "roof";
 const EDGE = { front: -7, back: -49.6, west: -47.6, east: 47.6 };
 /** How far a point stands out beyond each side of the house, in metres (negative is inside). */
 const beyond = (face: Wall, x: number, z: number) => face === "front" ? z - EDGE.front : face === "back" ? EDGE.back - z : face === "west" ? EDGE.west - x : x - EDGE.east;
@@ -340,18 +340,20 @@ export const faceInView = (face: Face, at: { x: number; y: number; z: number }) 
   // The rail behind the house stands clear of it, so it is hidden only from squarely in front.
   if (face === "terrace") return at.y > 12 || at.z < 0 || Math.abs(at.x) > 40;
   const inside = FACES.every((f) => beyond(f, at.x, at.z) < 0);
+  // Under a ceiling there is no roof or dome to see.
+  if (face === "roof") return !inside || at.y > TOP - 1;
   return at.y > 19 || beyond(face, at.x, at.z) > (inside ? -24 : -.6);
 };
 
 /**
  * Sorts the first `count` corners of a merged facade by side, so the sides that face away can be left out without extra
- * draw calls. Whatever stands clear of the walls (the portico, steps and balconies), sits well inside the roof or comes
+ * draw calls. Whatever stands clear of the walls (the portico, steps and balconies), or comes
  * after `count` has no side and is always drawn. The function it returns draws only the sides that pass the test.
  */
 export function sortByFace(geometry: BufferGeometry, count = Infinity) {
   const at = geometry.attributes.position, source = geometry.index, total = source ? source.count : at.count;
   const corner = (i: number) => (source ? source.getX(i) : i);
-  const lists = new Map<Face | null, number[]>([[null, []], ["terrace", []], ["porch", []], ...FACES.map((f) => [f, []] as [Face, number[]])]);
+  const lists = new Map<Face | null, number[]>([[null, []], ["terrace", []], ["porch", []], ["roof", []], ...FACES.map((f) => [f, []] as [Face, number[]])]);
   for (let i = 0; i < total; i += 3) {
     const tri = [corner(i), corner(i + 1), corner(i + 2)];
     let best: Face | null = null, close = .9;
@@ -367,6 +369,7 @@ export function sortByFace(geometry: BufferGeometry, count = Infinity) {
       if (small && Math.max(...z) < -53.5 && Math.max(...y) < FLOOR_BASE + 1.3) best = "terrace";
     }
     if (!best && tri.every((k) => at.getZ(k) > PORCH_LINE)) best = "porch";
+    if (!best && i < count && tri.every((k) => at.getY(k) > TOP - .1)) best = "roof";
     lists.get(best)!.push(...tri);
   }
   const sides = [...lists].map(([face, list]) => ({ face, corners: new Uint32Array(list) }));

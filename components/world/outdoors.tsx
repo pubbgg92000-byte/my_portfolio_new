@@ -5,10 +5,11 @@
  * with the angle the doorway covers. Specks and characters behind the camera are always skipped. Hidden meshes lose their layer, so components keep control of `visible`.
  */
 import { useFrame } from "@react-three/fiber";
-import { useRef, type ReactNode } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { Sphere, type Group, type InstancedMesh, type Mesh, type Object3D, type SkinnedMesh } from "three";
 import { flying } from "./fly-in";
 import { DOORS, WALLS, roomAt } from "./mansion-derive";
+import { isPhone } from "./quality";
 import { createCone } from "./view-cone";
 
 type Gap = { angle: number; half: number };
@@ -40,7 +41,9 @@ function overlap(a: Gap, b: Gap): Gap | null {
   const d = turn(b.angle - a.angle), lo = Math.max(-a.half, d - b.half), hi = Math.min(a.half, d + b.half);
   return lo < hi ? { angle: a.angle + (lo + hi) / 2, half: (hi - lo) / 2 } : null;
 }
-/** From outside: what lies behind the house shows only in at one ground-floor doorway and out at another on a different side. */
+/** Points across a doorway that are tried for a clear line. */
+const LOOKS = [0, .12, -.12, .24, -.24, .36, -.36, .48, -.48];
+/** From outside: what lies behind the house shows only in at one ground-floor doorway and out at another on a different side, with no wall between. */
 export function through(x: number, z: number): Gap[] {
   const near: (Gap & { hole: Hole })[] = [], far: typeof near = [];
   for (const d of OUT) {
@@ -49,7 +52,8 @@ export function through(x: number, z: number): Gap[] {
     // Which way the doorway faces, and whether we stand on that side of it (or in it).
     const out = d.axis === "x" ? Math.sign(d.line - (HOUSE.minZ + HOUSE.maxZ) / 2) * (z - d.line) : Math.sign(d.line) * (x - d.line);
     const gap = { angle: Math.atan2(cx - x, cz - z), half: distance < 1.2 ? Math.PI : Math.atan2(d.w / 2 + 0.6, distance), hole: d };
-    if (out < -1.5) far.push(gap); else if (distance < 60) near.push(gap);
+    if (out < -1.5) { if (LOOKS.some((f) => (d.axis === "x" ? clear(x, z, cx + f * d.w, cz, 0) : clear(x, z, cx, cz + f * d.w, 0)))) far.push(gap); }
+    else if (distance < 60) near.push(gap);
   }
   return near.flatMap((a) => far.flatMap((b) => overlap(a, b) ?? []));
 }
@@ -67,10 +71,18 @@ export function openings(x: number, y: number, z: number, windows = false): Gap[
     if (!mine && ![-0.45, -0.25, 0, 0.25, 0.45].some((f) => { const [tx, tz] = at(f); return clear(x, z, tx, tz, d.floor); })) continue;
     const [ax, az] = at(-0.5), [bx, bz] = at(0.5), [cx, cz] = at(0);
     const near = Math.hypot(cx - x, cz - z);
-    if (near < 1.2) return null;
+    // A doorway shows at most the half of the world on its outer side.
+    const side = [1, -1].filter((k) => { const r = d.axis === "x" ? roomAt(d.c, d.line + k, y - 1.7) : roomAt(d.line + k, d.c, y - 1.7); return !r || (r.open && !r.parent); });
+    const beyond = side.length === 1 ? { angle: d.axis === "x" ? (side[0] > 0 ? 0 : Math.PI) : side[0] * Math.PI / 2, half: Math.PI / 2 + PAD } : null;
+    if (near < 1.2) {
+      if (!beyond) return null;
+      gaps.push(beyond);
+      continue;
+    }
     const angle = Math.atan2(cx - x, cz - z);
     const half = Math.max(Math.abs(turn(Math.atan2(ax - x, az - z) - angle)), Math.abs(turn(Math.atan2(bx - x, bz - z) - angle)));
-    gaps.push({ angle, half: half + PAD + 0.6 / near });
+    const gap = { angle, half: half + PAD + 0.6 / near }, cut = beyond && gap.half > 0.8 ? overlap(beyond, gap) : gap;
+    if (cut) gaps.push(cut);
   }
   return gaps;
 }
@@ -117,15 +129,15 @@ function seen(mesh: Mesh, gaps: Gap[], house: Gap | null, x: number, y: number, 
 
 const isMany = (mesh: Mesh) => "isInstancedMesh" in mesh || "isBatchedMesh" in mesh;
 /** Objects whose radius covers less than this fraction of their distance are only a few pixels tall. In flight the limit rises to about twice that. */
-const SPECK = 0.008;
+const SPECK = 0.008, PHONE_SPECK = 0.012;
 /** False for things that cannot matter to the picture: specks, and characters behind the camera (three.js cannot cull those itself). */
-function counts(mesh: Mesh, cone: ReturnType<typeof createCone>, y: number) {
+function counts(mesh: Mesh, cone: ReturnType<typeof createCone>, y: number, speck: number) {
   if (isMany(mesh)) return true;
-  const drawn = mesh.layers.isEnabled(0), least = SPECK * (drawn ? 1 : 1.2) * (1 + flying.pace * 1.2);
+  const drawn = mesh.layers.isEnabled(0), least = speck * (drawn ? 1 : 1.2) * (1 + flying.pace * 1.2);
   const bone = (mesh as SkinnedMesh).skeleton?.bones[0];
   if (bone) {
     const e = bone.matrixWorld.elements;
-    return cone.sees(e[12], e[14], 4) && (mesh.userData.size ?? 0.9) > least * cone.distance(e[12], e[14]);
+    return cone.sees(e[12], e[14], 4) && (mesh.userData.size ?? 0.75) > least * cone.distance(e[12], e[14]);
   }
   // Points, sky and other things that manage their own bounds.
   if (!mesh.isMesh || !mesh.frustumCulled) return true;
@@ -139,6 +151,7 @@ function counts(mesh: Mesh, cone: ReturnType<typeof createCone>, y: number) {
 export function Outdoors({ children, windows = false }: { children: ReactNode; windows?: boolean }) {
   const root = useRef<Group>(null);
   const state = useRef({ wait: 0, cone: createCone() });
+  const speck = useMemo(() => isPhone() ? PHONE_SPECK : SPECK, []);
   useFrame(({ camera }, dt) => {
     const s = state.current, group = root.current;
     if (!group || (s.wait -= dt) > 0) return;
@@ -152,7 +165,7 @@ export function Outdoors({ children, windows = false }: { children: ReactNode; w
     const visit = (o: Object3D) => {
       if ("isBone" in o) return;
       const m = o as Mesh;
-      if (m.geometry) { if (counts(m, s.cone, y) && (!cull || seen(m, gaps, house, x, y, z))) m.layers.enable(0); else m.layers.disable(0); }
+      if (m.geometry) { if (counts(m, s.cone, y, speck) && (!cull || seen(m, gaps, house, x, y, z))) m.layers.enable(0); else m.layers.disable(0); }
       for (const child of o.children) visit(child);
     };
     visit(group);

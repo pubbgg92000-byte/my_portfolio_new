@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { type BufferAttribute, type BufferGeometry, Color, Float32BufferAttribute, type InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry } from "three";
+import { type BufferAttribute, type BufferGeometry, Color, Float32BufferAttribute, type Group, type InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry } from "three";
 import { boxAt, cylAt, merge, ribbon, ringPoints } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { signal } from "./env-state";
@@ -100,6 +100,7 @@ export function Roads({ season }: { season: Season }) {
     manholes.forEach(([x, z], i) => { d.position.set(x, ROAD_Y + .012, z); d.updateMatrix(); holes.current!.setMatrixAt(i, d.matrix); });
     holes.current!.instanceMatrix.needsUpdate = true;
   }, [manholes]);
+  useFrame(({ camera }) => { if (holes.current) holes.current.visible = camera.position.y < 25 && manholes.some(([x, z]) => Math.hypot(camera.position.x - x, camera.position.z - z) < 60); });
 
   const planting = useMemo(() => {
     const spots: TreeSpot[] = [];
@@ -156,8 +157,9 @@ function AvenueSignals() {
     lights.setAttribute("color", new Float32BufferAttribute(new Float32Array(at * 3), 3));
     return { poles: merge(poles), lights, ranges };
   }, []);
-  const shown = useRef("");
-  useFrame(() => {
+  const shown = useRef(""), root = useRef<Group>(null);
+  useFrame(({ camera }) => {
+    if (root.current) root.current.visible = Math.hypot(camera.position.x, camera.position.z - (ZEBRA.stopNorth + ZEBRA.stopSouth) / 2) < 105;
     const now = `${signal.cars}${signal.walk}`;
     if (now === shown.current) return;
     shown.current = now;
@@ -167,7 +169,7 @@ function AvenueSignals() {
     colour.needsUpdate = true;
   });
   useDispose(() => { poles.dispose(); lights.dispose(); }, [poles, lights]);
-  return <group>
+  return <group ref={root}>
     <mesh geometry={poles} castShadow><meshStandardMaterial color="#2b3236" roughness={.5} metalness={.5} /></mesh>
     <mesh geometry={lights}><meshBasicMaterial vertexColors toneMapped={false} /></mesh>
   </group>;

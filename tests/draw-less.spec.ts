@@ -85,3 +85,8 @@ test("flying high over the house loads no rooms, and standing at the front door 
   expect(roomsFromOutside(0, 1.7, 4).size).toBeGreaterThan(0);
   for (const [x, z] of [[0, 0], [-18, -50], [0, -25], [46, -30]]) expect(roomsFromOutside(x, 60, z).size, `${x},${z}`).toBe(0);
 });
+
+test("the roof and dome are drawn from outside, and never under a ceiling", () => {
+  for (const at of [{ x: 0, y: 1.7, z: 20 }, { x: 0, y: 2, z: -60 }, { x: 0, y: 60, z: -25 }, { x: 5, y: 27, z: -20 }, { x: 0, y: 12, z: -3 }]) expect(faceInView("roof", at), JSON.stringify(at)).toBe(true);
+  for (const at of [{ x: 0, y: 2.6, z: -24 }, { x: -30, y: 19, z: -30 }]) expect(faceInView("roof", at), JSON.stringify(at)).toBe(false);
+});

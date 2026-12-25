@@ -89,7 +89,10 @@ export const PROPS = {
   bookcase: { file: "", h: 5.6, proc: true }, cabinet: { file: "vintage_cabinet_01", h: 1.6 }, lamp: { file: "modern_ceiling_lamp_01", h: 0.7, hang: true },
 } as const;
 export type PropKey = keyof typeof PROPS;
-export const propUrl = (key: PropKey) => `/models/mansion/${PROPS[key].file}-v4.glb`;
+/** Furniture light enough in the first place, so phones get the same model as everybody else. */
+const ONE_SIZE: PropKey[] = ["shelf", "brass", "bed", "nightstand", "table"];
+/** `lite`: the copy with under half the triangles, for phones. */
+export const propUrl = (key: PropKey, lite = false) => `/models/mansion/${PROPS[key].file}-${lite && !ONE_SIZE.includes(key) ? "lite-v1" : "v4"}.glb`;
 
 /** Visual themes: surfaces and light colour for each room type. */
 export const THEMES: Record<Theme, { floor: "marble" | "parquet" | "wood" | "carpet"; wall: string; trim: string; accent: string; light: string; rug?: string }> = {

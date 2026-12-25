@@ -1,6 +1,6 @@
 # Mansion model credits
 
-All models are CC0 1.0 (public domain) from Poly Haven, colour textures up to 1K and detail maps at 512 px, optimised with gltf-transform (simplified, Meshopt, WebP). Credit is given as a courtesy.
+All models are CC0 1.0 (public domain) from Poly Haven, colour textures up to 1K and detail maps at 512 px, optimised with gltf-transform (simplified, Meshopt, WebP). Credit is given as a courtesy. Files named `-lite-v1.glb` are the same models with under half the triangles, for phones, made with `scripts/simplify-model.mjs`.
 
 | File | Title | Author(s) | Licence | Source |
 |---|---|---|---|---|
