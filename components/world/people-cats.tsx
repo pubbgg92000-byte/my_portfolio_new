@@ -125,7 +125,7 @@ function Cat({ name, url, pet, offset, festive, text = "Purrs. One of Arvind’s
     rig.mixer.update(delta);
   });
   return (
-    <group ref={root} position={[pet.x, y, pet.z]} scale={SCALE}
+    <group ref={root} name={`cat ${name}`} position={[pet.x, y, pet.z]} scale={SCALE}
       onClick={(event) => { event.stopPropagation(); react.current = clock.elapsedTime + 2.2; toast({ title: name, text, sound: "purr" }); }}
       onPointerOver={() => { document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { document.body.style.cursor = ""; }}>

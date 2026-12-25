@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { BOULDERS, HILL_BOXES, HILL_POSTS, HILLTOPS, hillSlope, LANTERNS, PINES, SUMMIT } from "../components/world/hills";
 import { HILL_BAYS, HILL_PARKING, HILL_ROAD, HILL_ROAD_LENGTH, HILL_ROAD_POSTS, HILL_ROAD_WIDTH, HILL_TURN, hillRoadAt } from "../components/world/hill-road";
-import { DECK, DECK_LAMPS, domeWantsOpen, easeToward, OBSERVATORY, OBSERVATORY_BOXES, OBSERVATORY_DOOR, OBSERVATORY_NOTES, OBSERVATORY_PIER, OBSERVATORY_SEATS, OBSERVATORY_WALL, ROAD_LAMPS, scopePitch, SIGNS, slitTarget, turnToward } from "../components/world/observatory";
+import { DECK, DECK_LAMPS, DECK_RAILS, DECK_RETURNS, domeWantsOpen, easeToward, OBSERVATORY, OBSERVATORY_BOXES, OBSERVATORY_DOOR, OBSERVATORY_NOTES, OBSERVATORY_PIER, OBSERVATORY_SEATS, OBSERVATORY_WALL, ROAD_LAMPS, scopePitch, SIGNS, slitTarget, turnToward } from "../components/world/observatory";
 import { groundHeight, resolvePosition, ringDistance, RING } from "../components/world/layout";
 import { newBody, stepBody } from "../components/world/people-player";
 
@@ -135,6 +135,35 @@ test("the observatory: a drum with a door, a deck with a gap in its rail, benche
   expect(hillRoadAt(SIGNS.road.x, SIGNS.road.z).d).toBeLessThan(14);
   expect(hillRoadAt(SIGNS.park.x, SIGNS.park.z).s).toBeGreaterThan(HILL_ROAD_LENGTH - 25);
   expect(dist(SIGNS.door, OBSERVATORY_DOOR)).toBeLessThan(3);
+});
+
+test("the strip behind the drum is closed at both ends, and nowhere on the deck is a body wedged", () => {
+  const { x: ox, z: oz, radius } = OBSERVATORY, [north, east] = DECK_RETURNS;
+  // Each return runs from the outer rail to the wall of the drum, and is a rail like the others.
+  expect(north.a.z).toBe(DECK.minZ); expect(east.a.x).toBe(DECK.maxX);
+  for (const r of DECK_RETURNS) expect(Math.abs(Math.hypot(r.b.x - ox, r.b.z - oz) - radius)).toBeLessThan(.01);
+  expect(DECK_RAILS.length).toBe(7);
+  expect(OBSERVATORY_BOXES.slice(0, DECK_RAILS.length)).toEqual(DECK_RAILS);
+  for (const body of [.32, .45]) {
+    // Pushed east along the north rail and north along the east rail, a body stops at the return: the strip cannot be entered.
+    const push = (x: number, z: number, dx: number, dz: number) => { for (let i = 0; i < 400; i++) [x, z] = resolvePosition(x + dx * .05, z + dz * .05, body, SUMMIT.y); return [x, z]; };
+    expect(push(ox - 4.6, DECK.minZ + .7, 1, 0)[0]).toBeLessThan(north.a.x - body + .02);
+    expect(push(DECK.maxX - .7, oz + 5, 0, -1)[1]).toBeGreaterThan(east.a.z + body - .02);
+    // From any place a body can stand, a short step in any direction ends somewhere it can stay: no two colliders pass it back and forth.
+    const sealed = (x: number, z: number) => Math.hypot(x - ox, z - oz) > radius && ((x > north.a.x && z < oz) || (x > ox && z < east.a.z));
+    let stood = 0;
+    for (let x = DECK.minX + .2; x < DECK.maxX; x += .4) for (let z = DECK.minZ + .2; z < DECK.maxZ; z += .4) {
+      const [fx, fz] = resolvePosition(x, z, body, SUMMIT.y);
+      if (Math.hypot(fx - x, fz - z) > .005 || sealed(x, z)) continue;
+      stood++;
+      for (let k = 0; k < 8; k++) {
+        const a = k * Math.PI / 4, [qx, qz] = resolvePosition(x + Math.sin(a) * .15, z + Math.cos(a) * .15, body, SUMMIT.y), [rx, rz] = resolvePosition(qx, qz, body, SUMMIT.y);
+        expect(Math.hypot(rx - qx, rz - qz), `a body of ${body} m settles near ${x.toFixed(1)}, ${z.toFixed(1)}`).toBeLessThan(.03);
+        expect(sealed(qx, qz), `nobody ends up behind the drum from ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(false);
+      }
+    }
+    expect(stood).toBeGreaterThan(120);
+  }
 });
 
 test("ARIA has five to eight true remarks on the way up, in order along the road", () => {

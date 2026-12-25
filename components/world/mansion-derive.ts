@@ -247,10 +247,11 @@ const ROOF = { y: floorY(3) + 0.4, stair: { x: 9.6, z: -14, radius: 1.3 }, door:
 // The fourth storey is the open roof: its balustrade, the stair pavilion and the drum of the dome.
 sets[3].push(box(-49.7, -51.7, 49.7, -50.4), box(-49.7, -5.6, 49.7, -4.3), box(-49.7, -51.7, -48.4, -4.3), box(48.4, -51.7, 49.7, -4.3), box(ROOF.stair.x - 1.6, ROOF.stair.z - 1.6, ROOF.stair.x + 1.6, ROOF.stair.z + 1.6));
 for (const b of ROOF_BENCHES) sets[3].push(box(b.x - 1.1, b.z - .3, b.x + 1.1, b.z + .3));
-// The drum of the dome is drawn round (radius 9.3 at the foot). Slices as wide as the circle is at their nearer end, so no corner of the circle is open.
-for (let i = 0; i < 24; i++) {
-  const z0 = -9.3 + (18.6 * i) / 24, z1 = z0 + 18.6 / 24, half = Math.sqrt(Math.max(0, 9.3 ** 2 - Math.min(Math.abs(z0), Math.abs(z1)) ** 2));
-  sets[3].push(box(-half, -41 + z0, half, -41 + z1));
+// The drum of the dome is drawn round (radius 9.3 at the foot). Thirty-six slices, equal steps round the circle and each as wide as
+// the circle is at the middle of it: a corner then stands at most 0.2 m outside the drum and leaves at most 0.2 m of it open.
+for (let i = 0; i < 36; i++) {
+  const a0 = Math.PI * i / 36, a1 = Math.PI * (i + 1) / 36, half = 9.3 * Math.sin((a0 + a1) / 2);
+  sets[3].push(box(-half, -41 - 9.3 * Math.cos(a0), half, -41 - 9.3 * Math.cos(a1)));
 }
 sets[2].push(box(8.5, -15.1, 10.7, -12.9));
 

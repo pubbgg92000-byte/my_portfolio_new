@@ -11,7 +11,7 @@ import { glowing } from "./glow";
 import { HILL_BAYS, HILL_ROAD, HILL_ROAD_POSTS, HILL_ROAD_WIDTH, HILL_TURN, SUMMIT } from "./hill-road";
 import { hillHeight } from "./hills";
 import { Builder } from "./mansion-build";
-import { DECK, DECK_LAMPS, DOME, domeWantsOpen, easeToward, OBSERVATORY, OBSERVATORY_SEATS, ROAD_LAMPS, SCOPE, scopePitch, SIGNS, slitTarget, turnToward } from "./observatory";
+import { DECK, DECK_LAMPS, DECK_RETURNS, DOME, domeWantsOpen, easeToward, OBSERVATORY, OBSERVATORY_SEATS, ROAD_LAMPS, SCOPE, scopePitch, SIGNS, slitTarget, turnToward } from "./observatory";
 import { playerState } from "./player-state";
 import { isPhone } from "./quality";
 import { canvasTexture } from "./textures";
@@ -180,6 +180,8 @@ function buildStatic(festive: boolean) {
   };
   const gz0 = DECK.gap.z - DECK.gap.width / 2, gz1 = DECK.gap.z + DECK.gap.width / 2;
   rail(minX, minZ, maxX, minZ); rail(minX, maxZ, maxX, maxZ); rail(maxX, minZ, maxX, maxZ); rail(minX, minZ, minX, gz0); rail(minX, gz1, minX, maxZ);
+  // The strip behind the drum is closed at both ends.
+  for (const { a, b } of DECK_RETURNS) rail(a.x, a.z, b.x, b.z);
   // Benches facing the view.
   for (const s of OBSERVATORY_SEATS) {
     B.box("solid", s.x, s.y - .09, s.z, 1.5, .07, .5, WOOD); B.box("solid", s.x, s.y + .22, s.z - .24, 1.5, .4, .06, WOOD);

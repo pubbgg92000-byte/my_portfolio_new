@@ -9,7 +9,7 @@ import { CITY } from "./city-forms";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS, STEM } from "./entrance-avenue";
 import { SEATS, standSpot } from "./hero-actions";
 import { HILL_ROAD } from "./hill-road";
-import { DECK, OBSERVATORY, OBSERVATORY_BOXES, OBSERVATORY_DOOR } from "./observatory";
+import { DECK, DECK_RAILS, OBSERVATORY, OBSERVATORY_BOXES, OBSERVATORY_DOOR } from "./observatory";
 import { VISITOR_SIGN } from "./visitor-count";
 import {
   AVENUE, AVENUE_WALL, BENCH_SPOTS, CAFE_KIOSK, CAFE_TABLES, CONTACT_BOOTH, FESTIVE_TREE, GATE, insideHall, JOURNEY, LIGHTHOUSE, LOGGIA, MAKER_STREET, MAKER_LAMPS,
@@ -197,12 +197,13 @@ export const SOLID_SOURCES: Record<string, () => Solid[]> = {
   planters: () => PLANTERS.map((p, i) => one(`festive-planter-${i}`, "planter", disc(p.x, p.z, p.radius))),
   trees,
   lamps,
-  // observatory-view.tsx: the deck's rails are .12 thick with a gap on the west side and its four benches are 1.6 x .6. The drum is a
+  // observatory-view.tsx: the deck's rails are .12 thick with a gap on the west side, two short ones close the strip behind the drum, and
+  // its four benches are 1.6 x .6. The drum is a
   // ring wall from 4.5 to 5.2 m, open for 1.9 m at the door on its south side: 36 pieces of it, each turned to face outwards.
   observatory: () => {
     const { x, z, radius, inner, door } = OBSERVATORY, mid = (radius + inner) / 2, jamb = Math.asin(door.width / 2 / radius), step = (Math.PI * 2 - jamb * 2) / 36;
     return [
-      ...OBSERVATORY_BOXES.map((b, i) => one(`deck-${i}`, i < 5 ? "fence" : "bench", box((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, b.maxX - b.minX, b.maxZ - b.minZ))),
+      ...OBSERVATORY_BOXES.map((b, i) => one(`deck-${i}`, i < DECK_RAILS.length ? "fence" : "bench", box((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, b.maxX - b.minX, b.maxZ - b.minZ))),
       ...Array.from({ length: 36 }, (_, k) => { const a = door.a + jamb + (k + .5) * step; return one(`drum-${k}`, "building", box(x + Math.sin(a) * mid, z + Math.cos(a) * mid, step * mid, radius - inner, a)); }),
     ];
   },

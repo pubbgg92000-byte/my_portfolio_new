@@ -79,6 +79,23 @@ function polygonCentres() {
   }
   return out;
 }
+test("the drum of the dome stops a body all the way round, within a quarter of a metre of the circle it is drawn as", () => {
+  const drum = SOLIDS.find((s) => s.cat === "roof-drum")!.drawn as { x: number; z: number; r: number }, r = radiusOf(3), y = floorOf(3);
+  let reached = 0;
+  for (let k = 0; k < 144; k++) {
+    const a = k / 144 * Math.PI * 2, sx = Math.sin(a), cz = Math.cos(a);
+    let x = drum.x + sx * (drum.r + 2), z = drum.z + cz * (drum.r + 2);
+    // Only from where the roof is: north and south of the drum the balustrade or the stair pavilion is in the way.
+    if (!free(x, z, 3, r) || Math.abs(groundHeight(x, z, y) - y) > .1) continue;
+    reached++;
+    for (let i = 0; i < 120; i++) [x, z] = resolvePosition(x - sx * .04, z - cz * .04, r, y);
+    const gap = Math.hypot(x - drum.x, z - drum.z) - drum.r - r;
+    expect(gap, `into the drum at ${Math.round(a * 180 / Math.PI)} degrees`).toBeGreaterThan(-.25);
+    expect(gap, `held off the drum at ${Math.round(a * 180 / Math.PI)} degrees`).toBeLessThan(.25);
+  }
+  expect(reached).toBeGreaterThan(90);
+});
+
 test("no walkable polygon of the navigation mesh has its centre inside a solid", () => {
   const centres = polygonCentres().filter(([x, , z]) => x > -52 && x < 52 && z > -56 && z < 0), bad: string[] = [];
   for (const s of SOLIDS) {

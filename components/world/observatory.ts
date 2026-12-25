@@ -25,18 +25,29 @@ const rect = (cx: number, cz: number, w: number, d: number): Rect => ({ minX: cx
 /** Benches on the deck, looking over the island to the south. Sitting height is `y`. */
 export const OBSERVATORY_SEATS = [-5.2, -3, 3.2, 5].map((dx) => ({ x: OBSERVATORY.x + dx, y: SUMMIT.y + .45, z: DECK.maxZ - 1.05, facing: 0 }));
 /**
- * Boxes that stop a walker: the four rails of the deck (the west one has the gap) and the benches. For the lead to add to
- * OBSTACLES in layout.ts.
+ * Behind the drum the deck is a strip 0.6 m wide between the wall and the rail, over ground that falls away: nobody fits
+ * there. Two short rails run from the outer rail to the wall and close it off: one north of the drum, one east of it.
+ * Each is a line from `a` (on the outer rail) to `b` (on the drum's wall).
  */
-export const OBSERVATORY_BOXES: Rect[] = (() => {
+export const DECK_RETURNS: { a: Pt; b: Pt }[] = (() => {
+  const off = OBSERVATORY.radius / 2, reach = Math.sqrt(OBSERVATORY.radius ** 2 - off ** 2);
+  return [
+    { a: { x: OBSERVATORY.x - off, z: DECK.minZ }, b: { x: OBSERVATORY.x - off, z: OBSERVATORY.z - reach } },
+    { a: { x: DECK.maxX, z: OBSERVATORY.z + off }, b: { x: OBSERVATORY.x + reach, z: OBSERVATORY.z + off } },
+  ];
+})();
+/** The rails of the deck as boxes: the four sides (the west one has the gap) and the two that close the strip behind the drum. */
+export const DECK_RAILS: Rect[] = (() => {
   const { minX, maxX, minZ, maxZ, gap } = DECK, w = maxX - minX, d = maxZ - minZ, mid = (minZ + maxZ) / 2;
   const above = (gap.z - gap.width / 2 - minZ), below = maxZ - (gap.z + gap.width / 2);
   return [
     rect((minX + maxX) / 2, minZ, w, RAIL), rect((minX + maxX) / 2, maxZ, w, RAIL), rect(maxX, mid, RAIL, d),
     rect(minX, minZ + above / 2, RAIL, above), rect(minX, maxZ - below / 2, RAIL, below),
-    ...OBSERVATORY_SEATS.map((s) => rect(s.x, s.z + .05, 1.6, .6)),
+    ...DECK_RETURNS.map(({ a, b }) => rect((a.x + b.x) / 2, (a.z + b.z) / 2, Math.abs(a.x - b.x) + RAIL, Math.abs(a.z - b.z) + RAIL)),
   ];
 })();
+/** Boxes that stop a walker: the rails of the deck and the benches. For the lead to add to OBSTACLES in layout.ts. */
+export const OBSERVATORY_BOXES: Rect[] = [...DECK_RAILS, ...OBSERVATORY_SEATS.map((s) => rect(s.x, s.z + .05, 1.6, .6))];
 /** Round things: the wall of the drum (with its door left open) and the telescope's pier, and the four lamps on the deck. */
 export const OBSERVATORY_WALL: { x: number; z: number; radius: number }[] = (() => {
   const { x, z, radius, door } = OBSERVATORY, ring = radius - .35, out: { x: number; z: number; radius: number }[] = [];

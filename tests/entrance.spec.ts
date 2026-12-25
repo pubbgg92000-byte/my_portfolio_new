@@ -140,6 +140,16 @@ test("the drawing stays within three draw calls and the triangle budget", () => 
     const total = triangles(g.stem) * n + triangles(g.crown) * n + triangles(g.fixed);
     expect(total, phone ? "phone" : "desktop").toBeLessThan(budget);
     expect(g.fixed.attributes.color).toBeTruthy();
+    // The foliage carries the leaf drawing at one scale on every face; the stems and their grates are plain.
+    for (const leafy of [g.crown, g.fixed]) {
+      const uv = leafy.attributes.uv, p = leafy.attributes.position;
+      expect(uv.count).toBe(p.count);
+      for (let i = 0; i < p.count; i += 3) {
+        const side = Math.hypot(p.getX(i + 1) - p.getX(i), p.getY(i + 1) - p.getY(i), p.getZ(i + 1) - p.getZ(i)), drawn = Math.hypot(uv.getX(i + 1) - uv.getX(i), uv.getY(i + 1) - uv.getY(i)) * 1.7;
+        expect(Math.abs(drawn - side)).toBeLessThan(side * .35 + .02);
+      }
+    }
+    expect(g.stem.attributes.uv).toBeUndefined();
     console.log(phone ? "phone" : "desktop", "triangles", total, "trees", n);
   }
 });

@@ -115,8 +115,8 @@ export const SOLID_SOURCES: Record<SolidCat, () => Solid[]> = {
   ].map((b, i): Solid => ({ id: `roof-balustrade#${i}`, cat: "roof-balustrade", storey: 3, drawn: rect(b), stops: [] })),
   /** The pavilion over the spiral stair: 3.1 m square, with its cap 3.6 m. */
   "roof-pavilion": () => [{ id: "roof-pavilion", cat: "roof-pavilion" as const, storey: 3, drawn: rect(box(ROOF.stair.x - 1.55, ROOF.stair.z - 1.55, ROOF.stair.x + 1.55, ROOF.stair.z + 1.55)), stops: [] }],
-  /** The drum of the rotunda dome (radius 9.3 at the foot, 9.4 at the gilded ring). The collider is twelve slices, so its corners stand out. */
-  "roof-drum": () => [{ id: "roof-drum", cat: "roof-drum" as const, storey: 3, drawn: { x: 0, z: -41, r: 9.3 }, stops: [], slack: { extra: .35, why: "twelve slices stand in for a circle" } }],
+  /** The drum of the rotunda dome (radius 9.3 at the foot, 9.4 at the gilded ring). The collider is thirty-six slices, whose corners stand up to 0.2 m out. */
+  "roof-drum": () => [{ id: "roof-drum", cat: "roof-drum" as const, storey: 3, drawn: { x: 0, z: -41, r: 9.3 }, stops: [], slack: { extra: .25, why: "thirty-six slices stand in for a circle" } }],
   "roof-tower": () => TOWERS.at.map(([x, z], i): Solid => ({ id: `roof-tower#${i}`, cat: "roof-tower", storey: 3, drawn: rect(box(x - TOWERS.half, z - TOWERS.half, x + TOWERS.half, z + TOWERS.half)), stops: [] })),
   /** Three stone benches on the roof, looking out over the front: a 2.2 m seat on two 0.5 m feet. */
   "roof-bench": () => ROOF_BENCHES.map((b, i): Solid => ({ id: `roof-bench#${i}`, cat: "roof-bench", storey: 3, drawn: rect(box(b.x - 1.1, b.z - .3, b.x + 1.1, b.z + .3)), stops: [] })),
