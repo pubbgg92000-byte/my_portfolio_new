@@ -1,31 +1,15 @@
 // The hills north of the mansion: height, trail and summit. Pure maths, shared by the ground mesh, the
 // walker, the trees and the map, so feet always meet the grass.
+import { clamp01, ease, HILL_ROAD_POSTS, nearLevel, padCut, PEAKS, roadCut, SUMMIT, wild } from "./hill-road";
+import { DECK_LAMPS, OBSERVATORY, OBSERVATORY_BOXES, OBSERVATORY_PIER, OBSERVATORY_WALL } from "./observatory";
 
 /** Everything on the hills lies inside this box (metres). */
 export const HILLS = { minX: -175, maxX: 160, minZ: -250, maxZ: -125, cell: 2.5 } as const;
-/** Middle of the levelled hilltop where the observatory stands. */
-export const SUMMIT = { x: -38, z: -188, flat: 12, y: 27 } as const;
-const PEAKS = [
-  { x: SUMMIT.x, z: SUMMIT.z, h: 30, r: 62 },
-  { x: 40, z: -192, h: 21, r: 52 }, { x: 104, z: -180, h: 15, r: 46 }, { x: -112, z: -182, h: 19, r: 50 }, { x: 4, z: -214, h: 9, r: 34 },
-];
+
+export { SUMMIT };
 /** The tops of the other hills, for the windmills. */
 export const HILLTOPS = PEAKS.slice(1, 4).map(({ x, z }) => ({ x, z }));
-
-const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
-const ease = (a: number, b: number, v: number) => { const t = clamp01((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 const inBox = (x: number, z: number) => x > HILLS.minX && x < HILLS.maxX && z > HILLS.minZ && z < HILLS.maxZ;
-
-/** The land before anybody levelled the top or cut a trail into it. */
-function wild(x: number, z: number) {
-  let h = 0;
-  for (const p of PEAKS) { const t = ((x - p.x) ** 2 + (z - p.z) ** 2) / (p.r * p.r); if (t < 1) h += p.h * (1 - t) ** 2; }
-  // Spurs and gullies, stronger higher up.
-  const folds = Math.sin(x * .13 + Math.sin(z * .07) * 1.7) * .55 + Math.sin(z * .19 + x * .05) * .35 + Math.sin(x * .31 - z * .27) * .18;
-  h += folds * Math.min(1, h / 9) * 2.1;
-  // Down to the road in the south and to the beach in the north.
-  return Math.max(0, h) * ease(HILLS.maxZ, HILLS.maxZ - 16, z) * ease(256, 226, Math.hypot(x, z));
-}
 
 /** The trail winds round the hill at an even climb. It starts beside the ring road. */
 export const TRAIL: { x: number; y: number; z: number }[] = (() => {
@@ -34,7 +18,7 @@ export const TRAIL: { x: number; y: number; z: number }[] = (() => {
   for (let i = 0; i <= steps; i++) {
     const t = i / steps, a = from + turn * t, y = t * SUMMIT.y;
     // Walk outwards from the top to where the hillside is as high as the trail should be here.
-    let r = SUMMIT.flat - 1;
+    let r = 11;
     while (r < last && wild(SUMMIT.x + Math.cos(a) * r, SUMMIT.z + Math.sin(a) * r) > y) r += .25;
     last = r;
     out.push({ x: SUMMIT.x + Math.cos(a) * r, y, z: SUMMIT.z + Math.sin(a) * r });
@@ -61,7 +45,13 @@ function shape(x: number, z: number) {
   const trail = trailAt(x, z);
   if (trail.d < 7) h += (trail.y - h) * (1 - ease(TRAIL_WIDTH + .4, 7, trail.d));
   const top = Math.hypot(x - SUMMIT.x, z - SUMMIT.z);
-  if (top < 20) h += (SUMMIT.y - h) * (1 - ease(SUMMIT.flat, 20, top));
+  if (top < SUMMIT.flat + 9) h += (SUMMIT.y - h) * (1 - ease(SUMMIT.flat, SUMMIT.flat + 9, top));
+  // The car park and the road are level, and the hillside blends into them over a few metres: further where the cut is deep.
+  // The road goes last, so that its lane stays level wherever another part of the hill crowds it.
+  const pad = padCut(x, z);
+  if (pad.d < 12) { const bank = (3 + Math.min(5, Math.abs(pad.y - h) * .6)) * (.2 + .8 * ease(SUMMIT.flat - 4, SUMMIT.flat + 4, top)); if (pad.d < bank) h += (pad.y - h) * (1 - ease(0, bank, pad.d)); }
+  const cut = roadCut(x, z);
+  if (cut.d < 28) { const bank = (4 + Math.min(22, Math.abs(cut.y - h) * 3)) * (.2 + .8 * ease(SUMMIT.flat - 4, SUMMIT.flat + 4, top)); if (cut.d < bank) h += (cut.y - h) * (1 - ease(0, bank, cut.d)); }
   return h;
 }
 
@@ -84,22 +74,23 @@ export function hillHeight(x: number, z: number) {
 /** Steepness: metres up per metre along. */
 export const hillSlope = (x: number, z: number) => Math.hypot(hillHeight(x + 1, z) - hillHeight(x - 1, z), hillHeight(x, z + 1) - hillHeight(x, z - 1)) / 2;
 
-/** What stands on the summit, in metres from its middle. The trail comes in from the north-west. */
+/** What stands on the summit, in metres from its middle. The trail comes in from the north-west, the road from the south-west. */
 export const HILLTOP = {
-  observatory: { x: SUMMIT.x + 3.6, z: SUMMIT.z - 5.2, radius: 3.5 },
+  observatory: { x: OBSERVATORY.x, z: OBSERVATORY.z, radius: OBSERVATORY.radius },
   telescope: { x: SUMMIT.x - 2, z: SUMMIT.z + 10.2 },
   fire: { x: SUMMIT.x + 5, z: SUMMIT.z + 5.6 },
-  table: { x: SUMMIT.x + 8.6, z: SUMMIT.z + 2.4, turn: .5 },
+  table: { x: SUMMIT.x + 11.2, z: SUMMIT.z + 6.4, turn: .5 },
 } as const;
 /** Lantern posts beside the trail, on alternate sides. */
-export const LANTERNS = [2, 14, 27, 40, 53, 66, 78].map((i, k) => {
+export const LANTERNS = [2, 14, 27, 40, 53, 66, 78].flatMap((i, k) => {
   const a = TRAIL[i - 1], b = TRAIL[i + 1], length = Math.hypot(b.x - a.x, b.z - a.z), side = (k % 2 ? 1 : -1) * (TRAIL_WIDTH + .5);
   const x = TRAIL[i].x + (b.z - a.z) / length * side, z = TRAIL[i].z - (b.x - a.x) / length * side;
-  return { x, z, y: hillHeight(x, z) };
+  // None stands in the road where the path crosses it.
+  return nearLevel(x, z).d > 1.5 ? [{ x, z, y: hillHeight(x, z) }] : [];
 });
 const scatter = (seed: number) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-/** Free ground for a tree or a rock: off the trail and outside the camp. */
-export const hillFree = (x: number, z: number, room: number) => trailAt(x, z).d > TRAIL_WIDTH + room && Math.hypot(x - SUMMIT.x, z - SUMMIT.z) > SUMMIT.flat + room;
+/** Free ground for a tree or a rock: off the trail, outside the camp, and clear of the road and the car park. */
+export const hillFree = (x: number, z: number, room: number) => trailAt(x, z).d > TRAIL_WIDTH + room && Math.hypot(x - SUMMIT.x, z - SUMMIT.z) > SUMMIT.flat + room && nearLevel(x, z).d > room;
 /** Rocks lie where the slope is steep, half sunk into the ground. */
 export const BOULDERS = (() => {
   const next = scatter(91), out: { x: number; y: number; z: number; size: number; turn: number }[] = [];
@@ -121,8 +112,13 @@ export const PINES = (() => {
   }
   return out;
 })();
-/** Round things on the hills that stop a visitor. */
+/** Round things on the hills that stop a visitor: the camp, the observatory's wall and pier, lamps, rocks and windmills. */
 export const HILL_POSTS = [
-  HILLTOP.observatory, { ...HILLTOP.telescope, radius: .35 }, { ...HILLTOP.fire, radius: .95 }, { x: HILLTOP.table.x, z: HILLTOP.table.z, radius: 1.35 },
+  { ...HILLTOP.telescope, radius: .35 }, { ...HILLTOP.fire, radius: .95 }, { x: HILLTOP.table.x, z: HILLTOP.table.z, radius: 1.35 },
+  ...OBSERVATORY_WALL, OBSERVATORY_PIER, ...DECK_LAMPS.map(({ x, z }) => ({ x, z, radius: .16 })),
   ...LANTERNS.map(({ x, z }) => ({ x, z, radius: .16 })), ...BOULDERS.map(({ x, z, size }) => ({ x, z, radius: size * .42 })), ...HILLTOPS.map(({ x, z }) => ({ x, z, radius: 1.4 })),
 ];
+/** Boxes that stop a visitor on the observatory's deck (rails and benches). Add these to OBSTACLES in layout.ts. */
+export const HILL_BOXES = OBSERVATORY_BOXES;
+/** What stops a car at the road's edge and round the car park. Add these to the car's collisions. */
+export const HILL_CAR_POSTS = HILL_ROAD_POSTS;
