@@ -1,0 +1,72 @@
+{
+ "id": "ev-coupe-suv",
+ "name": "Electric coup\u00e9 SUV",
+ "electric": true,
+ "length": 4.812,
+ "width": 1.929,
+ "widthWithMirrors": 1.929,
+ "height": 1.687,
+ "wheelbase": 2.9,
+ "track": 1.64,
+ "wheelRadius": 0.375,
+ "seatDriver": [
+  -0.37,
+  0.62,
+  -0.12
+ ],
+ "seatPassenger": [
+  0.37,
+  0.62,
+  -0.12
+ ],
+ "eyeDriver": [
+  -0.37,
+  1.34,
+  -0.2
+ ],
+ "steering": {
+  "at": [
+   -0.37,
+   1.0,
+   0.46
+  ],
+  "tilt": 0.44
+ },
+ "doorFl": {
+  "hinge": [
+   0.811,
+   1.032,
+   0.88
+  ]
+ },
+ "doorFr": {
+  "hinge": [
+   -0.811,
+   1.032,
+   0.88
+  ]
+ },
+ "roofDriver": 1.588,
+ "roofPassenger": 1.588,
+ "triangles": 13012,
+ "bounds": {
+  "min": [
+   -0.964,
+   0.0,
+   -2.406
+  ],
+  "max": [
+   0.964,
+   1.687,
+   2.406
+  ]
+ },
+ "lod": {
+  "url": "/models/vehicles/ev-coupe-suv-lod-v1.glb",
+  "triangles": 2036
+ },
+ "far": {
+  "url": "/models/vehicles/ev-coupe-suv-far-v1.glb",
+  "triangles": 674
+ }
+}

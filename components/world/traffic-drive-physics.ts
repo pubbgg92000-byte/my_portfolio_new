@@ -2,6 +2,7 @@
 // Easy, forgiving and stable: speed-sensitive steering, strong grip that scrubs side slip back into
 // forward speed, and a handbrake that lowers rear grip for a slide you can hold with the steering.
 import { hillHeight } from "./hills";
+import { HILL_ROAD_WIDTH, hillRoadAt, padCut } from "./hill-road";
 import { insideHall, resolveCar } from "./layout";
 
 /** Fired on window by the HUD (tap) or the E key: toggles driving when allowed. */
@@ -35,12 +36,28 @@ export const newBody = (x: number, z: number, heading: number): DriveBody => ({ 
 
 export type DriveInputLike = { throttle: number; steer: number; handbrake: boolean };
 export type Resolver = (x: number, z: number, radius: number) => [number, number];
-export type World = { resolve: Resolver; blocked: (x: number, z: number) => boolean };
+/** `grade` is how steeply the ground rises ahead (metres up per metre along, the way the car faces); a world without hills leaves it out. */
+export type World = { resolve: Resolver; blocked: (x: number, z: number) => boolean; grade?: (x: number, z: number, sin: number, cos: number) => number };
+
+/** Whether (x, z) is on the road up the hill, which is empty until the hill is built. */
+const onHillRoad = (x: number, z: number, slack = .8) => hillRoadAt(x, z).d < HILL_ROAD_WIDTH / 2 + slack;
+/** Whether (x, z) is on the level ground of the car park at the top (its bays and turning circle, which the road runs into). */
+const onCarPark = (x: number, z: number) => padCut(x, z).d < 0;
+/** The ground under a car's wheels: the road surface on the hill road, otherwise the hills (which are flat, 0, in town). */
+export function terrainY(x: number, z: number) {
+  const r = hillRoadAt(x, z);
+  if (r.d < HILL_ROAD_WIDTH / 2 + .6) return r.y;
+  const pad = padCut(x, z);
+  return pad.d < 0 ? pad.y : hillHeight(x, z);
+}
+/** The steepest slope a car can climb (rise over run). */
+export const MAX_GRADE = .35;
 
 export const worldFromLayout: World = {
   resolve: resolveCar,
-  // A road car gives up where the hills begin to climb.
-  blocked: (x, z) => insideHall(x, z) || hillHeight(x, z) > 1.5,
+  // A road car gives up where the hills begin to climb, apart from the road up them.
+  blocked: (x, z) => insideHall(x, z) || (hillHeight(x, z) > 1.5 && !onHillRoad(x, z) && !onCarPark(x, z)),
+  grade: (x, z, sin, cos) => (terrainY(x + sin * 1.3, z + cos * 1.3) - terrainY(x - sin * 1.3, z - cos * 1.3)) / 2.6,
 };
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
@@ -57,10 +74,13 @@ export function stepDrive(b: DriveBody, input: DriveInputLike, dt: number, world
   const throttle = clamp(input.throttle, -1, 1);
 
   // Longitudinal: engine, brakes, drag.
+  const grade = world.grade ? world.grade(b.x, b.z, sinH, cosH) : 0;
+  // Up to a fifth the engine does not notice the hill; at MAX_GRADE it has nothing left and the car stalls.
+  const power = grade > .2 ? clamp(1 - (grade - .2) / (MAX_GRADE - .2), 0, 1) : 1;
   let a = 0;
   if (throttle > 0.02) {
     if (vf < -0.5) a = 17 * throttle;
-    else a = 9.5 * throttle * Math.max(0, 1 - Math.pow(vf / CAR.maxSpeed, 2));
+    else a = 9.5 * throttle * power * Math.max(0, 1 - Math.pow(vf / CAR.maxSpeed, 2));
   } else if (throttle < -0.02) {
     if (vf > 0.5) a = -17 * -throttle;
     else a = -5.5 * -throttle * Math.max(0, 1 - Math.pow(-vf / CAR.reverseSpeed, 2));
@@ -68,6 +88,8 @@ export function stepDrive(b: DriveBody, input: DriveInputLike, dt: number, world
     a = -Math.sign(vf) * Math.min(Math.abs(vf) / dt, 1.1 + 0.0018 * vf * vf);
   }
   if (hand) a -= Math.sign(vf) * Math.min(Math.abs(vf) / dt, 7);
+  // Gravity along the slope, softened for the game: a hill slows the car and a descent runs it on.
+  if (grade) a -= 9.81 * .55 * grade / Math.sqrt(1 + grade * grade);
   vf += a * dt;
   b.accel += (a - b.accel) * Math.min(1, dt * 10);
 
@@ -182,4 +204,21 @@ export function exitSpot(b: Pick<DriveBody, "x" | "z" | "heading">, world: World
   // Fall back to the nearest valid point around the car.
   const [rx, rz] = world.resolve(b.x + c * 2.7, b.z - s * 2.7, 0.6);
   return { x: rx, z: rz, yaw: b.heading + Math.PI };
+}
+
+/**
+ * Where a visitor steps out of the car on one side: first 1.75 m from the middle of the car (a door's width and a step), then
+ * further, then the other side. `side` is -1 for the driver's door (right-hand drive) and 1 for the passenger's.
+ */
+export function exitBeside(b: Pick<DriveBody, "x" | "z" | "heading">, side: 1 | -1, world: World = worldFromLayout, taken: (x: number, z: number) => boolean = () => false) {
+  const s = Math.sin(b.heading), c = Math.cos(b.heading);
+  // The car's own +X, the left, is (cos, -sin).
+  const options: [number, number][] = [[side, 1.75], [side, 2.6], [side, 3.4], [-side, 1.75], [-side, 2.6]];
+  for (const [k, dist] of options) {
+    const x = b.x + c * k * dist, z = b.z - s * k * dist;
+    const [rx, rz] = world.resolve(x, z, 0.5);
+    if (Math.hypot(rx - x, rz - z) < 0.01 && !world.blocked(x, z) && !taken(x, z)) return { x, z, yaw: Math.atan2(-c * k, s * k) };
+  }
+  const [rx, rz] = world.resolve(b.x + c * side * 2.6, b.z - s * side * 2.6, 0.5);
+  return { x: rx, z: rz, yaw: Math.atan2(-c * side, s * side) };
 }

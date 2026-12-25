@@ -629,3 +629,7 @@
 }
 @media (max-width: 760px) { .flyPad { right: 124px; } }
 .world[data-touring] .flyBox, .world[data-touring] .flyPad, .world[data-driving] .flyBox, .world[data-driving] .flyPad, .world[data-photo] .flyBox, .world[data-photo] .flyPad { display: none; }
+
+/* The visitor counter sits under the name plate, clear of the compass and the mission card. */
+.visitorSlot { position: absolute; top: 78px; left: 16px; z-index: 6; }
+@media (max-width: 720px) { .visitorSlot { top: 62px; left: 10px; } }

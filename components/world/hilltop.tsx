@@ -4,12 +4,15 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Group, type InstancedMesh, type Mesh, MeshBasicMaterial, type MeshStandardMaterial, Object3D, PlaneGeometry, SphereGeometry, SRGBColorSpace } from "three";
+import { AdditiveBlending, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Group, type InstancedMesh, type Mesh, MeshBasicMaterial, type MeshStandardMaterial, Object3D, PlaneGeometry, SRGBColorSpace } from "three";
 import { merge } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { envState } from "./env-state";
 import { glowing } from "./glow";
+import { isFestive } from "./festive";
+import { nearLevel } from "./hill-road";
 import { BOULDERS, GRID, HILLS, HILLTOP, hillSlope, LANTERNS, SUMMIT, TRAIL, TRAIL_WIDTH, trailAt } from "./hills";
+import { HillRoadAndObservatory } from "./observatory-view";
 import { Builder } from "./mansion-build";
 import { getMansionMaterials } from "./mansion-materials";
 import { Model, MODEL_URLS, Near } from "./model";
@@ -30,7 +33,7 @@ function groundGeometry() {
       id[k] = position.length / 3;
       const x = HILLS.minX + i * HILLS.cell, z = HILLS.minZ + j * HILLS.cell, path = trailAt(x, z).d, top = Math.hypot(x - SUMMIT.x, z - SUMMIT.z);
       position.push(x, y[k], z);
-      hill.push(clamp01((hillSlope(x, z) - .4) / .4), Math.max(clamp01(1.6 - path / (TRAIL_WIDTH + .3)), clamp01((SUMMIT.flat - 1 - top) / 3) * .55));
+      hill.push(clamp01((hillSlope(x, z) - .4) / .4), Math.max(clamp01(1.6 - path / (TRAIL_WIDTH + .3)), clamp01((SUMMIT.flat - 1 - top) / 3) * .55, clamp01((1.5 - nearLevel(x, z).d) / 2.5)));
     }
     return id[k];
   };
@@ -59,38 +62,10 @@ export function HillGround() {
   return <mesh ref={mesh} geometry={geometry} material={material} receiveShadow matrixAutoUpdate={false} />;
 }
 
-const STONE = "#e9dcc1", TRIM = "#d6c7a4", COPPER = "#2f7f70", IRON = "#1d2a27", BRASS = "#d9a64a";
-/** The observatory, the telescope and the trail lanterns: one mesh per material. */
+const TRIM = "#d6c7a4", IRON = "#1d2a27", BRASS = "#d9a64a";
+/** The visitor's telescope and the trail lanterns: one mesh per material. The observatory itself is in observatory-view.tsx. */
 function buildStone() {
-  const B = new Builder(), { observatory: o, telescope: t } = HILLTOP, y = SUMMIT.y, r = o.radius;
-  B.column("stone", o.x, y - .4, o.z, r + .5, .6, TRIM, 28);
-  B.column("stone", o.x, y + .2, o.z, r, 3.5, STONE, 28);
-  for (const [at, h, out] of [[.2, .35, .1], [3.3, .28, .16], [3.58, .16, .28]] as const) B.column("stone", o.x, y + at, o.z, r + out, h, TRIM, 28);
-  // A round window between pilasters on every side but the door's.
-  const turn = (a: number, d: number): [number, number] => [o.x + Math.sin(a) * d, o.z + Math.cos(a) * d];
-  const door = -.62;
-  for (let k = 0; k < 8; k++) {
-    const a = door + Math.PI / 4 * (k + .5), [px, pz] = turn(a, r + .02);
-    B.geometry("stone", new BoxGeometry(.42, 3.1, .22).rotateY(a).translate(px, y + 1.75, pz), TRIM);
-    if (!k) continue;
-    const b = door + Math.PI / 4 * k, [wx, wz] = turn(b, r + .01);
-    B.geometry("green", new CylinderGeometry(.58, .58, .12, 20).rotateX(Math.PI / 2).rotateY(b).translate(wx, y + 2, wz), COPPER);
-    B.geometry("lamp", new CylinderGeometry(.44, .44, .15, 20).rotateX(Math.PI / 2).rotateY(b).translate(wx, y + 2, wz), "#ffd995");
-  }
-  const [dx, dz] = turn(door, r + .03);
-  B.geometry("stone", new BoxGeometry(1.75, 2.7, .3).rotateY(door).translate(dx, y + 1.5, dz), TRIM);
-  B.geometry("green", new BoxGeometry(1.3, 2.35, .36).rotateY(door).translate(dx, y + 1.33, dz), COPPER);
-  const [kx, kz] = turn(door + .1, r + .26); B.geometry("gold", new SphereGeometry(.07, 8, 6).translate(kx, y + 1.3, kz), BRASS);
-  // Copper dome, open towards the south, with the big telescope looking out.
-  const dome = new SphereGeometry(r + .1, 30, 10, Math.PI / 2 + .17, Math.PI * 2 - .34, 0, Math.PI / 2);
-  B.geometry("green", dome.translate(o.x, y + 3.72, o.z), COPPER);
-  for (const s of [-1, 1]) for (let k = 0; k < 9; k++) {
-    const a = .06 + k / 8 * 1.42, w = .3;
-    B.geometry("stone", new BoxGeometry(.16, w * 2.1, .16).rotateX(-a).translate(o.x + s * .62, y + 3.72 + Math.sin(a) * (r + .14), o.z + Math.cos(a) * (r + .14)), TRIM);
-  }
-  B.geometry("gold", new CylinderGeometry(.3, .38, 4.6, 16).rotateX(.95).translate(o.x, y + 5.7, o.z + 2.5), BRASS);
-  B.geometry("green", new CylinderGeometry(.41, .41, .22, 16).rotateX(.95).translate(o.x, y + 7.03, o.z + 4.36), IRON);
-  B.dome("gold", o.x, o.z, y + 3.72 + r, .16, .3, BRASS, 8, 3);
+  const B = new Builder(), { telescope: t } = HILLTOP, y = SUMMIT.y;
   // Brass telescope on a pillar for the visitor, aimed at the mansion.
   B.column("stone", t.x, y, t.z, .3, .12, TRIM, 14); B.column("green", t.x, y + .1, t.z, .08, 1.1, IRON, 10);
   B.geometry("gold", new CylinderGeometry(.075, .115, 1.15, 14).rotateX(1.67).translate(t.x, y + 1.38, t.z + .12), BRASS);
@@ -175,11 +150,12 @@ function TrailSign() {
   </group>;
 }
 
-export function Hilltop() {
-  const { table, telescope } = HILLTOP;
+/** `festive` hangs the wreath and the lights on the observatory; left out, it follows the calendar. */
+export function Hilltop({ festive }: { festive?: boolean }) {
+  const { table, telescope } = HILLTOP, season = useMemo(() => festive ?? isFestive(new Date()), [festive]);
   return <>
     <Stonework />
-    <Near x={SUMMIT.x} z={SUMMIT.z} radius={150}><Boulders /></Near>
+    <Near x={SUMMIT.x} z={SUMMIT.z} radius={150}><Boulders /><HillRoadAndObservatory festive={season} /></Near>
     <Near x={SUMMIT.x} z={SUMMIT.z} radius={75}>
       <Campfire />
       <Model name="picnic-table" length={2.2} animation={false} position={[table.x, SUMMIT.y, table.z]} rotation-y={table.turn} />

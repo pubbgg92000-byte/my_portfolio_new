@@ -296,6 +296,8 @@ function addFlight(B: Builder, st: Stair, trim: string) {
       B.box("gold", x - out * 0.1, ramp(t) + 1.28, zAt(t), 0.2, 0.1, 0.2, "#d9b46a");
     }
   }
+  // The high end of a ground-floor flight is open underneath: a plaster wall closes it, and stops a walker there.
+  if (st.floor === 0) B.quadAuto("wall", [[x0, sy, zAt(1)], [x1, sy, zAt(1)], [x1, ramp(1), zAt(1)], [x0, ramp(1), zAt(1)]], [0, 0, sgn], "#f6efe0", [[0, 0], [1, 0], [1, 2], [0, 2]]);
   if (st.floor > 0) B.quadAuto("wall", [[x0, ramp(0) - 0.5, zAt(0)], [x1, ramp(0) - 0.5, zAt(0)], [x1, ramp(1) - 0.5, zAt(1)], [x0, ramp(1) - 0.5, zAt(1)]], [0, -1, 0], "#efe6d2");
 }
 

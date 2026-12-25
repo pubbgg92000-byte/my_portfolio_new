@@ -550,6 +550,68 @@ keyboard is in use and the mouse has been still for 0.9 s (`cursor-state.ts`). N
 looking is a drag. `Esc` releases a pointer lock should anything else have taken one, and clears a hand cursor left behind
 by a hover. The car's panel says how to find the pointer and how to get out.
 
+## Flying and walking
+
+The world opens in free flight: the visitor hovers 6 m above the avenue, a little ahead of the entrance spot, looking at
+the mansion. The choice between flying and walking is kept in `localStorage` (`world-move`); a link to a room starts on
+foot. `F` or the Fly button switches (`fly-hud.tsx`); the footer line shows the keys of the current mode.
+
+| In flight | |
+| --- | --- |
+| `W A S D`, arrows | along the view and sideways |
+| `Space`, `Shift` | up, down (two round buttons on phones) |
+| drag | look; the pointer is never locked |
+| wheel | a push along the view |
+
+- `fly.ts` holds the motion, without React. Speed follows the keys with an exact first-order lag, so it never overshoots
+  and feels the same at 30 and 144 frames a second. Top speed is 18 m/s and falls to 6 m/s near the ground.
+- Every sub-step (at most 1/45 s) ends with `pushOut(position, 0.6)` from `solid-bvh.ts`: a `three-mesh-bvh` tree of the
+  buildings, trees and posts keeps the camera out of them. It also stays 1.2 m above the sea, under a soft ceiling at
+  120 m and inside a soft wall off shore.
+- Flight cannot enter the mansion, so rooms never load from the air. To go in, land and walk.
+- Landing glides to the ground below, or to the nearest ground that can be stood on when that is a roof, water or an
+  obstacle (`landingSpot`). Taking off rises 3 m from where the visitor stands, outside only. Both keep the heading.
+- `playerState.fly` is true in flight; `playerState.y` is then the camera's height and `playerState.ground` the land
+  below. ARIA, the residents, the sounds and the cars read these.
+- Picking a place in flight ends in a hover above and behind it. The tour and a car put the visitor on foot. Other code
+  asks for that with `requestMove({ fly: false, persist: false })`.
+
+## Sounds
+
+Every sound is made in the browser with the Web Audio API; there are no audio files (`AUDIO-CREDITS.md`).
+
+| File | What it does |
+| --- | --- |
+| `sound.tsx` | the master: starts on the first gesture, pauses when the tab is hidden, keeps the old ambience |
+| `sound-store.ts` | `{ on, volume }` in `localStorage` (`world-sound`); `N` mutes |
+| `sound-surface.ts` | `surfaceAt(x, y, z)`: marble, stone, carpet, wood, concrete, asphalt, grass, sand or gravel |
+| `sound-synth.ts`, `sound-mix.ts` | the synthesised steps, engine, whine, tyres, squeal, door, horn and bump; 16 voices at most |
+| `sound-world.ts` | what plays when: steps from `onStep` (`steps.ts`), the car from `driveState` and the events in `car-events.ts` |
+| `sound-listener.tsx` | inside the canvas: the listener follows the camera |
+| `sound-controls.tsx` | the mute button and volume slider in the menu |
+
+Steps come from the heel strikes of the animation; in first person a stride timer stands in (0.72 m walking, 1.1 m
+running). Nothing plays while standing, flying or driving. Other people's steps are heard within 12 m, four at most. The
+nearest three ambient cars hum. Levels were set without listening and need a pass by ear.
+
+## Visitor counter
+
+The site has no store on a server (the guestbook is an email that is approved by hand), so no number counts everybody.
+`visit.ts` counts visits from this browser, once for each tab session. `visitor-count.ts` keeps the census of who is in
+the world now: the visitor, ARIA and the people being simulated, by museum, city and beach, refreshed twice a second at
+most. The chip under the name plate (`visitor-counter.tsx`) and the board inside the gate (`visitor-sign.tsx`) show both
+with the same wording: “Your visits · counted in this browser” and “People in the city now · you, ARIA and the
+residents”. Neither suggests that other visitors are online.
+
+## Ambient traffic
+
+`AmbientTraffic` in `traffic-sim.ts` gives each car somewhere to go: it arrives at the far end of the avenue, drives to a
+free marked bay, parks for a while, then takes another bay or leaves, and a new car arrives later. Cars keep to the ring
+road and the avenue south of it: none drives on the road to the gate, the plaza or the forecourt. They stop at the stop
+line on red, yield to anybody on or stepping on to a crossing, brake for people on the road, pass a junction one at a
+time, and sound a horn (`CAR_HORN_EVENT`) after waiting more than 6 s, at most once in 20 s over the island. Every car
+has a seated driver on the right-hand side, merged into the car's own batch.
+
 ## Queue of 25 December 2026
 
 Notes on the seven briefs in `3D-QUEUE.md`, kept here as each one lands.

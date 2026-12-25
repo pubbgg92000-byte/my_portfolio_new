@@ -182,7 +182,7 @@ test("drive: walls, median, steps, posts and rails stop the car from every angle
   const solids: [string, number, number, number, number][] = [
     ["wall", 7.2, 7.5, 60.2, 96.8], ["wall", -7.5, -7.2, 60.2, 96.8], ["wall north of Maker Street", 7.2, 7.5, 120.2, 186.4], ["wall south of Maker Street", 7.2, 7.5, 197.6, 237.8], ["wall north of Lantern Street", -7.5, -7.2, 120.2, 167.2], ["wall south of Lantern Street", -7.5, -7.2, 176.8, 237.8],
     ["front steps", -14.8, 14.8, 2, 5.1], ["median east", 119.5, 120.5, -80, 80], ["median north", -90, 90, -112.5, -111.5], ["median south", 9, 90, 111.5, 112.5],
-    ["rail", 2.85, 2.95, 232, 290], ["signal", 6.05, 6.15, 98.05, 98.15],
+    ["rail", 2.85, 2.95, 240, 290], ["signal", 6.05, 6.15, 98.05, 98.15],
   ];
   for (const [name, x0, x1, z0, z1] of solids) for (let i = 0; i < 16; i++) {
     const angle = (i / 16) * Math.PI * 2, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2;
@@ -221,4 +221,151 @@ test("drive: avenue, ring junction, both ring carriageways and pier stay open", 
     const [rx, rz] = worldFromLayout.resolve(x, z, 1);
     expect(Math.hypot(rx - x, rz - z), `${name} at ${x.toFixed(1)},${z.toFixed(1)}`).toBeLessThan(0.01);
   }
+});
+
+// ---- Ambient traffic with destinations (AmbientTraffic) ----
+import { AmbientTraffic, type AmbientSpec, type Crossing, inJunction, ZEBRA_CROSSINGS } from "../components/world/traffic-sim";
+import { bayAt, BAYS, HOME, ROADS } from "../components/world/car-route";
+
+const SPECS: AmbientSpec[] = Array.from({ length: 12 }, (_, k) => ({
+  tag: (k % 5) * 100 + k, length: 3.95 + (k % 4) * 0.35, width: 1.8, wheelbase: 2.6, wheelRadius: 0.33, accel: 1.6 + (k % 4) * 0.25, headway: 0.9 + (k % 3) * 0.2, v0: 9 + ((k * 5) % 4) * 1.2,
+}));
+const crossingOn = (road: number, at: number): Crossing => {
+  const r = ROADS[road], i = Math.floor(r.n * at), h = r.heading[i];
+  return { x: r.x[i], z: r.z[i], dx: Math.sin(h), dz: Math.cos(h), half: 6, depth: 4 };
+};
+const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const insidePlaza = (x: number, z: number) => Math.hypot(x, z - 30) < 30 || (Math.abs(x) < 18 && z > -8 && z < 10) || (Math.abs(x) < 6 && z > 10 && z < 100.5);
+
+for (const seed of [3, 8, 21]) test(`ambient traffic keeps to the roads, obeys lights and people, parks in bays and comes and goes (20 minutes, seed ${seed})`, () => {
+  const horns: number[] = [];
+  let now = 0;
+  (globalThis as unknown as { window: unknown }).window = { dispatchEvent: () => { horns.push(now); return true; } };
+  // Two extra marked crossings with a light on the ring road, where cars really drive.
+  const crossings = [...ZEBRA_CROSSINGS, crossingOn(0, 0.3), crossingOn(1, 0.5)];
+  const sim = new AmbientTraffic({ cars: SPECS, crossings, seed });
+  const N = SPECS.length;
+  const walkAt = [crossings[2], crossings[3]];
+  const people: { x: number; z: number }[] = [];
+  const bad: string[] = [];
+  let maxStill = 0, present = [N, N], minPerson = Infinity, parks = 0, arrivals = 0, departures = 0, passedRed = 0, stoppedAtLine = 0, crossedGreen = 0, yielded = 0;
+  const was = new Map(sim.cars.map((c) => [c.id, { phase: sim.state(c), still: 0, along: [0, 0, 0, 0], x: c.x, z: c.z }]));
+  let redSince = -1;
+  const total = 20 * 60;
+  for (now = 0; now < total; now += STEP) {
+    // Somebody steps onto each ring crossing for half a minute, every two minutes.
+    const cycle = now % 120;
+    people.length = 0;
+    if (cycle > 50 && cycle < 80) {
+      // Walks in from the pavement at walking pace, then stands on the crossing.
+      const c = walkAt[Math.floor(now / 120) % 2], off = Math.max(0, c.half + 6 - (cycle - 50) * 1.4);
+      people.push({ x: c.x + c.dx * 2 - c.dz * off, z: c.z + c.dz * 2 + c.dx * off });
+    }
+    sim.setPeople(people);
+    sim.update(STEP);
+    const light = sim.signal();
+    if (light === "red") { if (redSince < 0) redSince = sim.time; } else redSince = -1;
+    let here = 0;
+    for (const car of sim.cars) {
+      const st = sim.state(car), mem = was.get(car.id)!;
+      if (st !== "away") here++;
+      if (mem.phase === "away" && st === "drive") arrivals++;
+      if (mem.phase === "drive" && st === "away") departures++;
+      if (mem.phase === "drive" && st === "parked") {
+        parks++;
+        const stop = sim.bayOf(car)!;
+        if (!bayAt(car.x, car.z)) bad.push(`parked outside a bay at ${car.x.toFixed(1)},${car.z.toFixed(1)}`);
+        if (Math.abs(wrapPi(car.heading - stop.heading)) > 0.06) bad.push("parked crooked");
+        if (Math.hypot(car.x - HOME.x, car.z - HOME.z) < 6) bad.push("parked on the visitor's bay");
+        if (sim.cars.some((o) => o !== car && sim.state(o) === "parked" && Math.hypot(o.x - car.x, o.z - car.z) < 6)) bad.push("parked overlapping another car");
+      }
+      mem.phase = st;
+      if (st === "away") continue;
+      if (insidePlaza(car.x, car.z)) bad.push(`car at the plaza ${car.x.toFixed(1)},${car.z.toFixed(1)}`);
+      // Standing still on the carriageway for more than 8 s needs a reason.
+      mem.still = st === "drive" && car.v < 0.1 ? mem.still + STEP : 0;
+      maxStill = Math.max(maxStill, mem.still);
+      if (mem.still > 8 && Math.abs(mem.still - 8 - STEP) < STEP / 2 + 1e-9) {
+        const sx = Math.sin(car.heading), cz = Math.cos(car.heading);
+        const ahead = (x: number, z: number, reach: number) => { const dx = x - car.x, dz = z - car.z; return dx * sx + dz * cz > 0 && dx * sx + dz * cz < reach && Math.abs(dx * cz - dz * sx) < 6; };
+        const reason = sim.cars.some((o) => o !== car && sim.state(o) !== "away" && ahead(o.x, o.z, 20)) || people.some((p) => ahead(p.x, p.z, 20))
+          || (light !== "green" && crossings.some((c) => ahead(c.x, c.z, 25))) || (sim.cars.some((o) => o !== car && sim.state(o) !== "away" && (inJunction(o.x, o.z) || (Math.abs(o.x) < 30 && o.z > 95 && o.z < 150))) && Math.hypot(car.x, car.z - 118) < 60);
+        if (!reason) bad.push(`stood still with nothing in the way at ${car.x.toFixed(0)},${car.z.toFixed(0)} t=${now.toFixed(0)}`);
+      }
+      // Stop lines.
+      crossings.forEach((c, k) => {
+        const fx = car.x + Math.sin(car.heading) * car.length / 2, fz = car.z + Math.cos(car.heading) * car.length / 2;
+        const along = (fx - c.x) * c.dx + (fz - c.z) * c.dz, side = Math.abs((fx - c.x) * c.dz - (fz - c.z) * c.dx);
+        const before = mem.along[k];
+        mem.along[k] = along;
+        if (before < 0 && along >= 0 && side < c.half && Math.sin(car.heading) * c.dx + Math.cos(car.heading) * c.dz > 0.5) {
+          if (light === "red" && redSince >= 0 && sim.time - redSince > 0.5) passedRed++;
+          if (light === "green") crossedGreen++;
+          if (people.length && k >= 2 && walkAt.includes(c)) yielded--; // a car entered an occupied crossing
+        }
+        if (k >= 2 && light === "red" && along < -0.3 && along > -8 && car.v < 0.05 && side < c.half) stoppedAtLine++;
+        if (k >= 2 && walkAt.includes(c) && people.length && along < -0.3 && along > -8 && car.v < 0.05 && side < c.half) yielded++;
+      });
+      // Nobody gets within a metre of a person.
+      for (const p of st === "drive" ? people : []) {
+        for (const o of [-1.25, 0, 1.25]) minPerson = Math.min(minPerson, Math.hypot(car.x + Math.sin(car.heading) * o - p.x, car.z + Math.cos(car.heading) * o - p.z) - 0.95);
+      }
+    }
+    if (now > 180) present = [Math.min(present[0], here), Math.max(present[1], here)];
+  }
+  delete (globalThis as unknown as { window?: unknown }).window;
+  expect(bad.slice(0, 5)).toEqual([]);
+  expect(passedRed).toBe(0);
+  expect(minPerson).toBeGreaterThanOrEqual(1);
+  expect(stoppedAtLine).toBeGreaterThan(0);
+  expect(crossedGreen).toBeGreaterThan(0);
+  expect(yielded).toBeGreaterThan(0);
+  expect(parks).toBeGreaterThan(10);
+  expect(arrivals).toBeGreaterThan(N);
+  expect(departures).toBeGreaterThan(5);
+  expect(maxStill).toBeLessThan(60); // nobody needed the jam breaker
+  expect(present[0]).toBeGreaterThanOrEqual(Math.floor(N * 0.4));
+  expect(present[1]).toBeLessThanOrEqual(N);
+  // One horn every 20 s at most over the whole island.
+  horns.slice(1).forEach((t, i) => expect(t - horns[i]).toBeGreaterThanOrEqual(20));
+  console.log(JSON.stringify({ seed, maxStill: +maxStill.toFixed(0), parks, arrivals, departures, passedRed, stoppedAtLine, crossedGreen, yielded, minPerson: +minPerson.toFixed(2), present, horns: horns.length }));
+});
+
+test("a car waits behind something on the road and sounds its horn no more than once in 20 seconds", () => {
+  const horns: number[] = [];
+  let now = 0;
+  (globalThis as unknown as { window: unknown }).window = { dispatchEvent: () => { horns.push(now); return true; } };
+  const sim = new AmbientTraffic({ cars: SPECS, seed: 5 });
+  // Wait for a car on a straight stretch of the ring and park "the visitor's car" in its lane ahead.
+  let spot: { x: number; z: number } | null = null, victim = -1;
+  for (; now < 600 && !spot; now += STEP) {
+    sim.update(STEP);
+    for (const c of sim.cars) {
+      if (sim.state(c) === "drive" && c.v > 8 && Math.abs(c.curvature) < 5e-4 && Math.abs(c.x) > 100 && Math.abs(c.z) < 90 && !!sim.bayOf(c) && Math.hypot(c.x - sim.bayOf(c)!.x, c.z - sim.bayOf(c)!.z) > 60) {
+        spot = { x: c.x + Math.sin(c.heading) * 24, z: c.z + Math.cos(c.heading) * 24 }; victim = c.id;
+        break;
+      }
+    }
+  }
+  expect(spot).not.toBeNull();
+  const car = sim.cars.find((c) => c.id === victim)!;
+  const stopAt = now;
+  for (; now < stopAt + 70; now += STEP) { sim.setObstacles([{ x: spot!.x, z: spot!.z, radius: 1.3 }]); sim.update(STEP); }
+  expect(car.v).toBeLessThan(0.1);
+  expect(Math.hypot(car.x - spot!.x, car.z - spot!.z)).toBeGreaterThan(1.3 + 0.95 + 1);
+  delete (globalThis as unknown as { window?: unknown }).window;
+  expect(horns.length).toBeGreaterThanOrEqual(1);
+  expect(horns.length).toBeLessThanOrEqual(4);
+  horns.slice(1).forEach((t, i) => expect(t - horns[i]).toBeGreaterThanOrEqual(20));
+  // The way clears and the car drives on.
+  sim.setObstacles([]);
+  for (let t = 0; t < 8; t += STEP) sim.update(STEP);
+  expect(car.v).toBeGreaterThan(2);
+});
+
+test("ambient routes and parking spots never touch the plaza, the forecourt or the visitor's bay", () => {
+  const sim = new AmbientTraffic({ cars: SPECS, seed: 1 });
+  for (const c of sim.cars) expect(insidePlaza(c.x, c.z) && sim.state(c) !== "away").toBe(false);
+  expect(BAYS.filter((b) => b.road < 3 && b !== HOME).every((b) => !insidePlaza(b.x, b.z))).toBe(true);
+  expect(sim.cars.length).toBe(SPECS.length);
 });

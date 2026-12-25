@@ -22,6 +22,8 @@ import { Shades } from "./people";
 import { IndoorPeople } from "./people-indoor-view";
 import { Townsfolk } from "./townsfolk-view";
 import { AriaCard } from "./aria-card";
+import { setHillNotes } from "./aria-ride";
+import { OBSERVATORY_NOTES } from "./observatory";
 import { driveState } from "./drive-state";
 import { FlyButtons, FlyToggle, requestMove, useMoveMode } from "./fly-hud";
 import { DriveHud, Joystick, leaveCar, MiniMap, RoomLabel, useDriving, viewer, ViewerProbe } from "./hud";
@@ -48,10 +50,14 @@ import { STARS, stars, useStars } from "./secrets";
 import { WorkRings } from "./highlight";
 import { HiddenStars } from "./secrets-stars";
 import { SecretToast } from "./secrets-toast";
-import { Ambience, setSound, useSound } from "./sound";
+import { Ambience } from "./sound";
+import { SoundControls } from "./sound-controls";
+import { SoundListener } from "./sound-listener";
 import { Terrain } from "./terrain";
 import { SkyLife, Traffic } from "./traffic";
 import { WorldCursor } from "./cursor";
+import { VisitorCounter } from "./visitor-counter";
+import { VisitorSign } from "./visitor-sign";
 import { DRIVE_TOGGLE_EVENT } from "./traffic-drive-physics";
 import styles from "./world.module.css";
 
@@ -109,6 +115,8 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       <Museum onTicket={onTicket} />
       <Guide entered={entered} />
       <GlbCats festive={festive} />
+      <SoundListener />
+      {entered && <VisitorSign />}
       <Player bridge={bridge} mode={cameraMode} />
       <NearbyPrompt />
       {bloom && tier === "high" && <Bloom />}
@@ -267,6 +275,8 @@ export function PortfolioWorld() {
   });
   const tier = qualityChoice === "auto" ? autoTier : qualityChoice;
   useEffect(() => { setQuality(tier); }, [tier]);
+  // What ARIA says on the drive up the hill, by the metres driven along its road.
+  useEffect(() => { setHillNotes(OBSERVATORY_NOTES); }, []);
   const bridge = useRef<PlayerBridge>({ move: { forward: 0, strafe: 0, turn: 0 }, travel: null, enabled: false });
   const [entered, setEntered] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
@@ -290,9 +300,8 @@ export function PortfolioWorld() {
   }, []);
   const missionState = useMission();
   useEffect(() => { if (panel === "detail" && detail) mission.opened(detail.kind); }, [panel, detail]);
-  const sound = useSound();
   const found = useStars();
-  const { near: nearCar, driving } = useDriving();
+  const { near: nearCar, driving, label: carLabel } = useDriving();
   // Beside the car or inside it, E belongs to the car.
   const [shooting, setShooting] = useState(false);
   const move = useMoveMode();
@@ -456,7 +465,7 @@ export function PortfolioWorld() {
               <button type="button" onClick={() => { setMenuOpen(false); if (missionState.step >= MISSION.length) mission.restart(); else mission.hide(!missionState.hidden); }}>{missionState.step >= MISSION.length ? "Restart mission" : missionState.hidden ? "Show mission" : "Hide mission"}</button>
               {found.length ? <button type="button" onClick={() => { setMenuOpen(false); stars.hint(); }}>Stars: {found.length} of {STARS.length}</button> : null}
               <Link href="/">Classic portfolio ↗</Link>
-              <button type="button" aria-pressed={sound} onClick={() => setSound(!sound)}>{sound ? "Sound: on" : "Sound: off"}</button>
+              <SoundControls />
               <label>Camera<select value={cameraMode} onChange={e => { setCameraMode(e.target.value as CameraMode); setEntered(true); bridge.current.inputRevision = (bridge.current.inputRevision ?? 0) + 1; }}><option value="first">First person</option><option value="third">Third person</option><option value="aerial">Free aerial · orbit / zoom</option></select></label>
               <label>Quality<select value={qualityChoice} onChange={e => { const choice = e.target.value as QualityChoice; saveQuality(choice); setQualityChoice(choice); }}><option value="auto">Auto ({autoTier})</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
               <details className={styles.climate}><summary>Season & weather</summary>
@@ -520,9 +529,10 @@ export function PortfolioWorld() {
       {entered && cameraMode !== "aerial" && panel === null && !driving && !shooting ? <FlyToggle fly={move.fly} note={move.note} /> : null}
       {entered && flyingNow && panel === null && !shooting ? <FlyButtons bridge={bridge} /> : null}
       {entered && nearCar && !driving && !flyingNow && panel === null ? (
-        <button type="button" className={styles.prompt} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>Drive the car</button>
+        <button type="button" className={styles.prompt} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>{carLabel}</button>
       ) : null}
       {entered && driving && panel === null ? <DriveHud /> : null}
+      {entered && tourStep === null && !driving ? <div className={styles.visitorSlot}><VisitorCounter hidden={shooting || panel !== null} /></div> : null}
       {entered ? <WorldCursor /> : null}
 
       {entered && nearExhibit && panel === null && !(tourStep !== null && TOUR[tourStep].panel) ? (

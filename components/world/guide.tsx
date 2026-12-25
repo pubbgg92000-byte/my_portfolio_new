@@ -3,12 +3,13 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { type Camera, MathUtils, type Group } from "three";
+import { type Camera, MathUtils, type Group, type Mesh } from "three";
 import { Aria, type Company, greeting, placeFor } from "./aria-mind";
 import { ariaVoice } from "./aria-voice";
 import { contactShade } from "./contact-shadow";
 import { count, openDraws, PERSON, take } from "./draw-budget";
 import { driveState } from "./drive-state";
+import { ride } from "./ride";
 import { crowdNow } from "./hero-actions";
 import { loadNav, navNow } from "./nav";
 import { useSharedCrowd } from "./people";
@@ -60,6 +61,13 @@ export function Guide({ entered }: { entered: boolean }) {
   const heading = useRef(Math.PI);
   const control = useRef<HumanControl>(newControl());
   const phone = useRef(isPhone());
+  const shadeMesh = useRef<Mesh>(null);
+  const calm = useRef(false);
+  useEffect(() => {
+    const q = matchMedia("(prefers-reduced-motion: reduce)"), set = () => { calm.current = q.matches; };
+    set(); q.addEventListener("change", set);
+    return () => q.removeEventListener("change", set);
+  }, []);
   const company = useRef<Company>({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, away: false, cx: 0, cz: 0 });
   const [nearby, setNearby] = useState(true);
   const [touring, setTouring] = useState(false);
@@ -154,10 +162,45 @@ export function Guide({ entered }: { entered: boolean }) {
     if (!c.hidden) count(phone.current ? 2 : 1, cost);
     c.shadow = !c.hidden && !phone.current && take(1, cost);
   }
+  /** What she says is remembered between visits, except the passing remarks of a drive or a flight. */
+  function remember(id: string) { if (id !== "hello" && id !== "again" && !/^(in|ride:|hill:|fly:)/.test(id)) visits.saw(id); }
+  /** On foot towards the car: drawn like any walker. */
+  function walkToCar(group: Group, c: HumanControl, camera: Camera, m: Aria) {
+    const p = m.position;
+    group.position.set(p.x, p.y, p.z); group.rotation.set(0, heading.current = m.heading, 0);
+    aria.x = self[0].x = p.x; aria.y = self[0].floor = p.y; aria.z = self[0].z = p.z;
+    c.hidden = false; group.visible = true; c.speed = m.stride; c.gesture = "none"; c.look = m.look; c.sit = false;
+    c.lod = camera.position.distanceToSquared(group.position) > (phone.current ? 1.7 ** 2 : 15 * 15);
+    drawn(c);
+    if (m.say) { ariaVoice.say(m.say); remember(m.say.id); } else ariaVoice.say(null);
+  }
   function alone(group: Group, c: HumanControl, camera: Camera, dt: number) {
     const m = mind.current, nav = navNow(), v = company.current, p = m.position;
     v.x = playerState.x; v.y = playerState.y; v.z = playerState.z; v.yaw = playerState.yaw; v.speed = playerState.speed;
     v.cx = camera.position.x; v.cz = camera.position.z; v.away = driveState.active;
+    // Flying: she works from the land below, and keeps off the camera (aria-mind.ts).
+    v.fly = playerState.fly; v.lift = v.fly ? playerState.y - playerState.ground : undefined; v.ey = v.fly ? playerState.y : undefined;
+    if (v.fly) v.y = playerState.ground;
+    if (ride.on || m.passenger.active) {
+      const pas = m.passenger, held = pas.update(dt, { ride, nav, reduced: calm.current, speed: Math.abs(driveState.speed), visitor: v });
+      if (shadeMesh.current) shadeMesh.current.visible = !pas.held;
+      if (pas.hidden) { aria.x = self[0].x = p.x; aria.y = self[0].floor = p.y; aria.z = self[0].z = p.z; c.hidden = true; group.visible = false; return; }
+      if (held && pas.pose) {
+        const o = pas.pose;
+        group.position.set(o.x, o.y, o.z); group.quaternion.set(...o.q);
+        heading.current = m.heading; aria.x = self[0].x = p.x; aria.y = self[0].floor = p.y; aria.z = self[0].z = p.z;
+        c.hidden = false; group.visible = true; c.sit = o.sit; c.speed = 0; c.gesture = pas.gesture; c.look = pas.look; c.shadow = false;
+        c.lod = camera.position.distanceToSquared(group.position) > (phone.current ? 3 * 3 : 15 * 15);
+        count(phone.current ? 2 : 1, c.lod ? PERSON.plain : PERSON.sharp);
+        if (m.say) { ariaVoice.say(m.say); remember(m.say.id); } else ariaVoice.say(null);
+        return;
+      }
+      // Walking to the car, or just out of it: on her own feet.
+      m.gesture = "none"; m.look = pas.look; m.rounds = []; m.others = crowdNow.people; m.own = self[0];
+      if (pas.active) { m.before(); m.update(dt); m.after(dt, nav); walkToCar(group, c, camera, m); return; }
+    }
+    c.sit = false;
+    if (shadeMesh.current) shadeMesh.current.visible = true;
     if (entered && !met.current && nav && following) {
       // She comes to meet the visitor, from the front.
       met.current = true;
@@ -175,8 +218,8 @@ export function Guide({ entered }: { entered: boolean }) {
       if (!hailed.current) { m.hush(); m.told.clear(); }
     } else { m.gesture = "none"; m.look = null; if (Math.hypot(p.x - v.x, p.z - v.z) < 9) { m.faceTo = Math.atan2(v.x - p.x, v.z - p.z); m.gesture = "wave"; m.look = { x: v.x, y: v.y + 1.6, z: v.z }; } }
     m.before(); m.update(dt); m.after(dt, nav);
-    if (m.say) { ariaVoice.say(m.say); if (m.say.id !== "hello" && m.say.id !== "again") visits.saw(m.say.id); } else ariaVoice.say(null);
-    group.position.set(p.x, p.y, p.z); group.rotation.y = heading.current = m.heading;
+    if (m.say) { ariaVoice.say(m.say); remember(m.say.id); } else ariaVoice.say(null);
+    group.position.set(p.x, p.y, p.z); group.rotation.set(0, heading.current = m.heading, 0);
     aria.x = self[0].x = p.x; aria.y = self[0].floor = p.y; aria.z = self[0].z = p.z;
     const d2 = camera.position.distanceToSquared(group.position), close = d2 < 17 * 17;
     // She is in every picture now, so on a phone she is drawn in full only right in front of the camera.
@@ -194,7 +237,7 @@ export function Guide({ entered }: { entered: boolean }) {
       onPointerOver={() => { document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { document.body.style.cursor = ""; }}>
       <Suspense fallback={null}><Human person="aria" control={control} shadows /></Suspense>
-      {phone.current ? <mesh geometry={shade.geometry} material={shade.material} position-y={.035} scale={[.8, 1, .8]} dispose={null} /> : null}
+      {phone.current ? <mesh ref={shadeMesh} geometry={shade.geometry} material={shade.material} position-y={.035} scale={[.8, 1, .8]} dispose={null} /> : null}
       {nearby && (touring || !following) && <Html position={[0, 2.0, 0]} occlude center zIndexRange={[5, 0]}>
         <span className={styles.guideTag}>{touring ? "ARIA" : "ARIA · TAP FOR A TOUR"}</span>
       </Html>}

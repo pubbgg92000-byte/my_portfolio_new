@@ -5,22 +5,39 @@ import { BoxGeometry, DoubleSide, Ray, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MeshBVH } from "three-mesh-bvh";
 import { TALL } from "./fly-in";
-import { ALL_GROUND_OBSTACLES, FIXED_CIRCLES, groundHeight } from "./layout";
+import { SUMMIT } from "./hill-road";
+import { ALL_GROUND_OBSTACLES, FIXED_CIRCLES, groundHeight, POND_DEEP } from "./layout";
+import { DOME, OBSERVATORY } from "./observatory";
 import { treeColliders } from "./tree-spots";
 
 /** A box of the solid world: its footprint, and from where to where it stands (m). */
 export type Solid = { minX: number; maxX: number; minZ: number; maxZ: number; y0: number; y1: number };
 /** Low things count as this tall, as they do for the flights to a place (fly-in.ts). */
 const LOW = 7, TRUNK = 5, DEEP = -2;
+/** A round thing as a square box. A wide one (the fountain) gets a square between the one inside its circle and the one round it, so that its corners do not stand far out in the air. */
 const post = (c: { x: number; z: number; radius: number }, height: number): Solid => {
-  const y = groundHeight(c.x, c.z, 0);
-  return { minX: c.x - c.radius, maxX: c.x + c.radius, minZ: c.z - c.radius, maxZ: c.z + c.radius, y0: y + DEEP, y1: y + height };
+  const y = groundHeight(c.x, c.z, 0), half = c.radius > 2 ? c.radius * .8 : c.radius;
+  return { minX: c.x - half, maxX: c.x + half, minZ: c.z - half, maxZ: c.z + half, y0: y + DEEP, y1: y + height };
+};
+/** A low box stands on its own ground: the deck's rails on the hilltop are 27 m up. */
+const low = (b: { minX: number; maxX: number; minZ: number; maxZ: number }): Solid => {
+  const y = Math.max(0, groundHeight((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, 0));
+  return { minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, y0: DEEP, y1: y + LOW };
+};
+/**
+ * The observatory's dome: a lid over the drum, so that nobody flies in through the roof. The wall is the ring of posts, which
+ * reach as high as the lid begins, and the door stays open. Under the lid there is room to take off inside.
+ */
+const dome = (): Solid => {
+  const rise = 3.2, half = Math.sqrt(DOME.radius ** 2 - rise ** 2) * .9, y = SUMMIT.y + OBSERVATORY.wallHeight;
+  return { minX: OBSERVATORY.x - half, maxX: OBSERVATORY.x + half, minZ: OBSERVATORY.z - half, maxZ: OBSERVATORY.z + half, y0: y + rise, y1: y + DOME.radius };
 };
 export const SOLIDS: Solid[] = [
   ...TALL.map((b) => ({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, y0: DEEP, y1: b.top })),
-  ...ALL_GROUND_OBSTACLES.map((b) => ({ minX: b.minX, maxX: b.maxX, minZ: b.minZ, maxZ: b.maxZ, y0: DEEP, y1: LOW })),
-  // The pond is round and wide, and water: nothing stops a camera above it.
-  ...FIXED_CIRCLES.filter((c) => c.radius < 6).map((c) => post(c, LOW)),
+  ...ALL_GROUND_OBSTACLES.map(low),
+  // The pond's deep middle is water: nothing stops a camera above it.
+  ...FIXED_CIRCLES.filter((c) => c !== POND_DEEP).map((c) => post(c, LOW)),
+  dome(),
   ...treeColliders(false).map((c) => post(c, TRUNK)),
 ];
 

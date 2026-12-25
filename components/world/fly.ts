@@ -35,6 +35,8 @@ export const FLY = {
   ceiling: 120, ceilingHard: 128, wall: BEACH_RADIUS + 40, wallHard: BEACH_RADIUS + 70,
   /** The first hover, above the avenue (m). */
   hover: 6,
+  /** How far ahead of the starting spot the first hover stands (m): past the string of bulbs that hangs across the avenue there. */
+  ahead: 5.5,
   /** Largest step the physics takes on its own (s). */
   step: 1 / 45,
 };

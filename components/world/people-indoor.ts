@@ -44,8 +44,10 @@ function frameSpots(rooms: string[], inZone: Site["inZone"]): LookSpot[] {
     });
   });
 }
-const pedestalSpots = (rooms: string[]): LookSpot[] => PEDESTALS.filter((p) => rooms.includes(p.room)).flatMap((p) =>
-  [[1.5, .3], [-1.5, -.3]].map(([dx, dz]) => ({ x: p.x + dx, z: p.z + dz, look: { x: p.x, y: p.y + 1.25, z: p.z } })));
+/** Two places by each pedestal, on either side. Those inside furniture, another pedestal or beyond the wing's walls are left out. */
+const pedestalSpots = (rooms: string[], inZone: Site["inZone"]): LookSpot[] => PEDESTALS.filter((p) => rooms.includes(p.room)).flatMap((p) =>
+  [[1.5, .3], [-1.5, -.3], [.3, 1.5], [-.3, -1.5]].map(([dx, dz]) => ({ x: p.x + dx, z: p.z + dz, look: { x: p.x, y: p.y + 1.25, z: p.z } }))
+    .filter((s) => { const [rx, rz] = resolvePosition(s.x, s.z, .4, floorY(p.floor)); return inZone(s.x, s.z) && Math.hypot(rx - s.x, rz - s.z) < .001; }).slice(0, 2));
 
 export type IndoorSite = Site & { id: string; rooms: string[]; indoor: { floor: number }; bounds: [number, number, number, number]; people: number; phone: number; seed: number };
 
@@ -55,15 +57,25 @@ function wing(id: string, rooms: string[], people: number, phone: number, seed: 
   const inside = (x: number, z: number) => boxes.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
   const bounds = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i]))) as IndoorSite["bounds"];
   // A margin around the wing keeps people out of the doorways that lead out of it.
-  const inZone = (x: number, z: number) => inside(x - EDGE, z) && inside(x + EDGE, z) && inside(x, z - EDGE) && inside(x, z + EDGE);
+  const level = floorY(room(rooms[0]).floor);
+  // Also clear of sofas and tables: a straight route that grazed one made people slide along it.
+  const inZone = (x: number, z: number) => {
+    if (!(inside(x - EDGE, z) && inside(x + EDGE, z) && inside(x, z - EDGE) && inside(x, z + EDGE))) return false;
+    const [rx, rz] = resolvePosition(x, z, .4, level);
+    return Math.hypot(rx - x, rz - z) < .001;
+  };
   const nodes: Pt[] = [];
   for (const [x0, z0, x1, z1] of boxes) {
-    const nx = Math.max(2, Math.round((x1 - x0) / 3.4)), nz = Math.max(2, Math.round((z1 - z0) / 3.4));
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) nodes.push([x0 + (i + .5) * (x1 - x0) / nx, z0 + (j + .5) * (z1 - z0) / nz]);
+    const nx = Math.max(2, Math.round((x1 - x0) / 3.0)), nz = Math.max(2, Math.round((z1 - z0) / 3.0));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      // A meeting point inside a sofa or a table would send people to push against it for ever.
+      const x = x0 + (i + .5) * (x1 - x0) / nx, z = z0 + (j + .5) * (z1 - z0) / nz, [rx, rz] = resolvePosition(x, z, .5, floorY(room(rooms[0]).floor));
+      if (Math.hypot(rx - x, rz - z) < .001) nodes.push([x, z]);
+    }
   }
   return {
     id, rooms, bounds, people, phone, seed, inZone, nodes, benches: false, indoor: { floor: floorY(room(rooms[0]).floor) },
-    looks: [...frameSpots(rooms, inZone), ...pedestalSpots(rooms)],
+    looks: [...frameSpots(rooms, inZone), ...pedestalSpots(rooms, inZone)],
     chats: chats.map(([x, z]) => ({ a: [x - .5, z] as Pt, b: [x + .5, z] as Pt })),
     spawn: [[1, (r) => { const [x0, z0, x1, z1] = boxes[Math.floor(r() * boxes.length)]; return [x0 + r() * (x1 - x0), z0 + r() * (z1 - z0)]; }]],
     cast: cast.map(([person, outfit]): Look => ({ person, outfit })),

@@ -5,11 +5,13 @@ import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { Group } from "three";
 import { DOG, openDraws, PERSON, take } from "./draw-budget";
+import { CAR_HORN_EVENT, type CarEventDetail } from "./car-events";
 import { driveState } from "./drive-state";
 import { crowdNow } from "./hero-actions";
 import { insideHall } from "./layout";
 import { loadNav, navNow } from "./nav";
 import { CrowdShades, useSharedCrowd } from "./people";
+import { carWatch } from "./people-cars";
 import { Dog } from "./people-dog";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { canSee, inPicture } from "./people-view";
@@ -17,6 +19,7 @@ import { playerState } from "./player-state";
 import { isPhone } from "./quality";
 import { toast } from "./secrets";
 import { type Person, RESIDENTS, Town } from "./townsfolk";
+import { census } from "./visitor-count";
 import { driveObstacles } from "./traffic-drive-physics";
 import styles from "./world.module.css";
 
@@ -65,7 +68,7 @@ export function Townsfolk({ hour }: { hour: number }) {
   clock.current = hour;
   const phone = useMemo(isPhone, []);
   const [live, setLive] = useState<Town | null>(null), [near, setNear] = useState("");
-  const wait = useRef(0), cars = useRef<{ x: number; z: number; radius: number; speed: number }[]>([]);
+  const wait = useRef(0);
   useEffect(() => {
     let on = true;
     void loadNav().then(() => {
@@ -82,13 +85,29 @@ export function Townsfolk({ hour }: { hour: number }) {
   const shown = useMemo(() => live ? near.split(",").flatMap((id) => live.people.find((p) => p.who.id === id) ?? []) : [], [live, near]);
   const bodies = useMemo(() => shown.map((p) => p.body), [shown]);
   useSharedCrowd(bodies);
-  useFrame(({ gl, camera }, delta) => {
+  // The counter in the HUD: the residents who are not drawn just now live on in the city all the same (the ones drawn are counted with the crowd).
+  const drawn = useRef(shown);
+  useEffect(() => { drawn.current = shown; }, [shown]);
+  useEffect(() => {
+    if (!live) return;
+    census.watch("residents:auto", () => live.people.filter((p) => !drawn.current.includes(p)).map((p) => p.position));
+    return () => census.clear("residents:auto");
+  }, [live]);
+  // A horn: people turn their heads, and those in front of the car hurry off the road.
+  useEffect(() => {
+    if (!live) return;
+    const onHorn = (e: Event) => { const d = (e as CustomEvent<CarEventDetail>).detail; live.horn(d.x, d.z, d.own && driveState.active ? driveState.heading : null); };
+    window.addEventListener(CAR_HORN_EVENT, onHorn);
+    return () => window.removeEventListener(CAR_HORN_EVENT, onHorn);
+  }, [live]);
+  useFrame(({ gl, camera, clock: time }, delta) => {
     openDraws(gl.info.render, delta, phone);
     if (!live) return;
-    cars.current.length = 0;
-    if (driveState.moving) for (const o of driveObstacles) cars.current.push({ x: o.x, z: o.z, radius: o.radius, speed: Math.abs(driveState.speed) });
+    const cars = carWatch.update(driveObstacles, time.elapsedTime, driveState);
     live.others = crowdNow.people.filter((p) => !((p as { id?: number }).id! >= OWN));
-    live.step(Math.min(delta, .1), clock.current, { x: playerState.x, y: playerState.y, z: playerState.z, away: driveState.active }, cars.current);
+    live.step(Math.min(delta, .1), clock.current, {
+      x: playerState.x, y: playerState.y, z: playerState.z, away: driveState.active || playerState.fly, height: playerState.fly && !driveState.active ? Math.max(0, playerState.y - playerState.ground) : undefined,
+    }, cars);
     // Everyone's body before anyone's shadow, and the dog last: whoever no longer fits in the frame is left out of it.
     const sharp = phone ? 5 : 11;
     for (const p of shown) {

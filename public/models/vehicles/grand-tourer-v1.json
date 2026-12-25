@@ -1,0 +1,72 @@
+{
+ "id": "grand-tourer",
+ "name": "Grand tourer",
+ "electric": false,
+ "length": 4.758,
+ "width": 1.918,
+ "widthWithMirrors": 2.118,
+ "height": 1.387,
+ "wheelbase": 2.8,
+ "track": 1.62,
+ "wheelRadius": 0.35,
+ "seatDriver": [
+  -0.36,
+  0.34,
+  -0.56
+ ],
+ "seatPassenger": [
+  0.36,
+  0.34,
+  -0.56
+ ],
+ "eyeDriver": [
+  -0.36,
+  1.06,
+  -0.64
+ ],
+ "steering": {
+  "at": [
+   -0.36,
+   0.72,
+   0.02
+  ],
+  "tilt": 0.44
+ },
+ "doorFl": {
+  "hinge": [
+   0.813,
+   0.845,
+   0.42
+  ]
+ },
+ "doorFr": {
+  "hinge": [
+   -0.813,
+   0.845,
+   0.42
+  ]
+ },
+ "roofDriver": 1.298,
+ "roofPassenger": 1.298,
+ "triangles": 13308,
+ "bounds": {
+  "min": [
+   -1.059,
+   0.0,
+   -2.379
+  ],
+  "max": [
+   1.059,
+   1.387,
+   2.379
+  ]
+ },
+ "lod": {
+  "url": "/models/vehicles/grand-tourer-lod-v1.glb",
+  "triangles": 2000
+ },
+ "far": {
+  "url": "/models/vehicles/grand-tourer-far-v1.glb",
+  "triangles": 647
+ }
+}

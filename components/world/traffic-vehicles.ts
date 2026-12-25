@@ -3,11 +3,12 @@
 import { useEffect, useRef } from "react";
 import {
   BatchedMesh, Box3, BoxGeometry, BufferGeometry, Color, type Material, type Mesh, type Object3D, Vector3, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute,
-  MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Shape, SphereGeometry, Vector2,
+  Matrix4, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2,
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { painted } from "./env-geom";
 import { glowing } from "./glow";
+import { DOOR_THICK, doorZone, type CarSpec, type CarShape, SHAPES, SILL } from "./garage";
 
 export type BodyType = "sedan" | "hatch" | "suv" | "van" | "coupe";
 export type BodySpec = {
@@ -77,19 +78,23 @@ function solid(poly: P[], width: number, bevel: number, taper?: { from: number; 
 
 export type CarGeometry = { spec: BodySpec; body: BufferGeometry; glass: BufferGeometry; trim: BufferGeometry; head: BufferGeometry; tail: BufferGeometry };
 
-export function buildCar(type: BodyType): CarGeometry {
-  const s = BODIES[type];
-  const h = s.length / 2;
-  const wb = s.wheelbase / 2;
-  const floor = 0.26;
-  const ra = s.wheelRadius + 0.09;
-  const lower: P[] = [
+/** The side of the lower body, nose to tail, as the polygon `solid` extrudes across the width. */
+export function lowerOutline(s: BodySpec): P[] {
+  const h = s.length / 2, wb = s.wheelbase / 2, floor = 0.26, ra = s.wheelRadius + 0.09;
+  return [
     [-h, floor + 0.04], [-h - 0.01, s.trunk - 0.28], [-h + 0.06, s.trunk], [s.gRearBase - 0.05, s.belt],
     [s.gFrontBase + 0.08, s.belt - 0.02], [h - 0.55, s.hood], [h - 0.12, s.hood - 0.06], [h, s.nose],
     [h - 0.01, floor + 0.12], [h - 0.06, floor],
     ...arch(wb, s.wheelRadius, ra, floor), ...arch(-wb, s.wheelRadius, ra, floor),
     [-h + 0.06, floor],
   ];
+}
+
+export function buildCar(type: BodyType): CarGeometry {
+  const s = BODIES[type];
+  const h = s.length / 2;
+  const floor = 0.26;
+  const lower = lowerOutline(s);
   const cab: P[] = [[s.gRearBase, s.belt - 0.02], [s.gRearTop, s.roof - 0.02], [s.gFrontTop, s.roof - 0.02], [s.gFrontBase, s.belt - 0.02]];
   const roof: P[] = [[s.gRearTop - 0.04, s.roof - 0.07], [s.gRearTop + 0.02, s.roof + 0.01], [s.gFrontTop - 0.02, s.roof + 0.01], [s.gFrontTop + 0.06, s.roof - 0.07]];
   const bodyShell = solid(chaikin(lower, 2), s.width, 0.07);
@@ -240,6 +245,10 @@ export type BakedVehicle = {
   bodies: BakedPart[];
   /** Order: front-left, front-right, rear-left, rear-right. Parts are centred on the hub. */
   wheels: { parts: BakedPart[]; hub: [number, number, number] }[];
+  /** The driver's door (-X) and the passenger's (+X): each turns about `hinge`, its parts are centred on it. */
+  doors?: { parts: BakedPart[]; hinge: [number, number, number] }[];
+  /** The steering wheel, centred on its middle. */
+  steering?: { parts: BakedPart[]; at: [number, number, number]; /** How the node is turned at rest (parts are in the node's own frame); its local Z is the column. */ basis?: Matrix4 };
 };
 
 const WHEEL = /wheel_(f|r)(l|r)/;
@@ -257,18 +266,20 @@ function floatGeometry(src: BufferGeometry): BufferGeometry {
   return g;
 }
 
-/** Bake node transforms into geometry (meshopt/quantisation add some) and centre each wheel on its hub. */
+/** Bake node transforms into geometry (meshopt/quantisation add some) and centre each wheel on its hub. Doors and the steering wheel are found by node name too. */
 export function bakeVehicle(scene: Object3D): BakedVehicle {
   scene.updateMatrixWorld(true);
   const bodies: BakedPart[] = [];
   const found: Record<string, BakedPart[]> = {};
+  const origin: Record<string, Vector3> = {};
+  scene.traverse((o) => { if (/^(door_f[lr]|steering)$/.test(o.name)) origin[o.name] = o.getWorldPosition(new Vector3()); });
   scene.traverse((o) => {
     const mesh = o as Mesh;
     if (!mesh.isMesh) return;
     const geometry = floatGeometry(mesh.geometry).applyMatrix4(mesh.matrixWorld);
     const part = { geometry, material: mesh.material as MeshStandardMaterial };
     let key: string | null = null;
-    for (let n: Object3D | null = o; n && !key; n = n.parent) key = n.name.match(WHEEL)?.[0] ?? null;
+    for (let n: Object3D | null = o; n && !key; n = n.parent) key = n.name.match(WHEEL)?.[0] ?? n.name.match(/^(door_f[lr]|steering)$/)?.[0] ?? null;
     if (key) (found[key] ??= []).push(part); else bodies.push(part);
   });
   const wheels = ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"].filter((k) => found[k]).map((k) => {
@@ -278,7 +289,20 @@ export function bakeVehicle(scene: Object3D): BakedVehicle {
     found[k].forEach((p) => p.geometry.translate(-c.x, -c.y, -c.z));
     return { parts: found[k], hub: [c.x, c.y, c.z] as [number, number, number] };
   });
-  return { bodies, wheels };
+  const about = (key: string) => { const at = origin[key]; found[key].forEach((p) => p.geometry.translate(-at.x, -at.y, -at.z)); return at.toArray() as [number, number, number]; };
+  // The steering node has a rest rotation of its own: its parts go into its frame, and the car turns them about that frame's Z.
+  let basis: Matrix4 | undefined;
+  if (found.steering) {
+    const node = scene.getObjectByName("steering")!, rotation = new Matrix4().extractRotation(node.matrixWorld);
+    basis = rotation.clone(); const inverse = rotation.clone().invert();
+    found.steering.forEach((p) => p.geometry.translate(-origin.steering.x, -origin.steering.y, -origin.steering.z).applyMatrix4(inverse));
+    origin.steering.set(0, 0, 0);
+  }
+  const baked: BakedVehicle = { bodies, wheels };
+  if (found.door_fr && found.door_fl) baked.doors = [{ parts: found.door_fr, hinge: about("door_fr") }, { parts: found.door_fl, hinge: about("door_fl") }];
+  else for (const k of ["door_fl", "door_fr"]) if (found[k]) bodies.push(...found[k]);
+  if (found.steering) baked.steering = { parts: found.steering, at: scene.getObjectByName("steering")!.getWorldPosition(new Vector3()).toArray() as [number, number, number], basis };
+  return baked;
 }
 
 /** Run `dispose` only if the owner really unmounted (React StrictMode and Fast Refresh remount straight away). */
@@ -290,4 +314,157 @@ export function useDeferredDispose(dispose: () => void) {
     alive.current = true;
     return () => { alive.current = false; setTimeout(() => { if (!alive.current) fn.current(); }, 50); };
   }, []);
+}
+
+// ---- Luxury cars built in code: a cabin with real doors ------------------------------------------------------------------------
+// The shell of `buildCar` is one solid piece, so nothing could get in. These cars cut the middle out of it: the nose, the tail and a
+// sill stay, the doors are parts of their own that swing on a hinge, and the interior stands in the opening. Materials are named as
+// the Blender contract names them, so the same rig draws both.
+
+const rotateYQuarter = (g: BufferGeometry) => g.rotateY(-Math.PI / 2);
+/** Triangles without indices, with nothing but positions and normals: any two such geometries can share a batch. */
+export const plain = (g: BufferGeometry) => {
+  const n = g.index ? g.toNonIndexed() : g.clone();
+  for (const key of Object.keys(n.attributes)) if (key !== "position" && key !== "normal") n.deleteAttribute(key);
+  if (!n.attributes.normal) n.computeVertexNormals();
+  return n;
+};
+export const dark = (g: BufferGeometry, hex: string) => painted(plain(g), hex);
+const box = (w: number, h: number, d: number, x: number, y: number, z: number, rx = 0) => new BoxGeometry(w, h, d).rotateX(rx).translate(x, y, z);
+/** A bar of square section between two points of the car's middle plane (or off it, by `x`). */
+function strut(a: Vector3, b: Vector3, thick: number, deep = thick) {
+  const way = b.clone().sub(a), length = way.length();
+  const m = new Matrix4().compose(a.clone().add(b).multiplyScalar(.5), new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), way.normalize()), new Vector3(1, 1, 1));
+  return new BoxGeometry(thick, deep, length).applyMatrix4(m);
+}
+/** A thin plate in the (z, y) plane, `t` thick, with its middle at x. `poly` is [z, y] pairs. */
+function plate(poly: P[], x: number, t: number) {
+  const g = new ExtrudeGeometry(new Shape(poly.map(([a, b]) => new Vector2(a, b))), { depth: t, bevelEnabled: false });
+  return rotateYQuarter(g.translate(0, 0, -t / 2)).translate(x, 0, 0);
+}
+/** The part of a polygon on one side of a line (Sutherland-Hodgman). `inside` says which side. */
+function cut(poly: P[], axis: 0 | 1, at: number, keepAbove: boolean): P[] {
+  const inside = (p: P) => keepAbove ? p[axis] >= at : p[axis] <= at;
+  const out: P[] = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], ia = inside(a), ib = inside(b);
+    if (ia) out.push(a);
+    if (ia !== ib) { const t = (at - a[axis]) / (b[axis] - a[axis]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  }
+  return out;
+}
+
+/** The contract's materials, tinted. `paint` is what the owner can change. */
+export function luxuryMaterials(paint: string) {
+  const named = <T extends MeshStandardMaterial>(m: T, name: string) => { m.name = name; return m; };
+  return {
+    PAINT: named(new MeshPhysicalMaterial({ color: paint, metalness: .45, roughness: .3, clearcoat: 1, clearcoatRoughness: .05, envMapIntensity: 1.3 }), "PAINT"),
+    GLASS: named(new MeshPhysicalMaterial({ color: "#10161c", metalness: .3, roughness: .05, clearcoat: 1, envMapIntensity: 2, transparent: true, opacity: .42, depthWrite: false }), "GLASS"),
+    TRIM: named(new MeshStandardMaterial({ vertexColors: true, roughness: .72, metalness: .25 }), "TRIM"),
+    LAMP_HEAD: named(new MeshStandardMaterial({ color: "#f4f1e8", roughness: .2 }), "LAMP_HEAD"),
+    LAMP_TAIL: named(new MeshStandardMaterial({ color: "#7a1510", roughness: .3 }), "LAMP_TAIL"),
+  };
+}
+
+export type LuxuryCar = { baked: BakedVehicle; spec: CarSpec; triangles: number };
+/** The built shape of a CarSpec as a baked vehicle (`url` models bake the same through `bakeVehicle`). */
+export function buildLuxury(spec: CarSpec): LuxuryCar {
+  const s = SHAPES[spec.id], m = luxuryMaterials(spec.paint);
+  const { back, front } = doorZone(s), w = s.width, belt = s.belt;
+  const part = (geometry: BufferGeometry, material: MeshStandardMaterial): BakedPart => ({ geometry, material });
+  const body: BakedPart[] = [], glass = (g: BufferGeometry) => part(plain(g), m.GLASS), paint = (g: BufferGeometry) => part(plain(g), m.PAINT), trim = (g: BufferGeometry, hex: string) => part(dark(g, hex), m.TRIM);
+
+  // The shell: nose and tail whole, a sill between them.
+  const outline = chaikin(lowerOutline(s), 2);
+  const shell = (poly: P[]) => paint(solid(poly, w, .07));
+  body.push(shell(cut(outline, 0, front, true)), shell(cut(outline, 0, back, false)), shell(cut(cut(cut(outline, 0, back, true), 0, front, false), 1, SILL, false)));
+  // Roof, pillars and glass.
+  const aTop = new Vector3(0, s.roof - .02, s.gFrontTop), aBase = new Vector3(0, belt, s.gFrontBase);
+  const lean = (p: Vector3, x: number) => p.clone().setX(x);
+  for (const k of [-1, 1]) body.push(paint(strut(lean(aBase, k * (w / 2 - .12)), lean(aTop, k * (w / 2 - .14)), .07, .09)));
+  body.push(glass(strut(lean(aBase, 0), lean(aTop, 0), w - .3, .016)));
+  if (!s.open) {
+    const roof: P[] = [[s.gRearTop - .04, s.roof - .07], [s.gRearTop + .02, s.roof + .01], [s.gFrontTop - .02, s.roof + .01], [s.gFrontTop + .06, s.roof - .07]];
+    body.push(paint(solid(chaikin(roof, 1), w - .16, .025, { from: s.roof - .1, to: s.roof + .02, amount: .02 })));
+    const rTop = new Vector3(0, s.roof - .04, s.gRearTop), rBase = new Vector3(0, belt, s.gRearBase);
+    body.push(glass(strut(lean(rBase, 0), lean(rTop, 0), w - .3, .016)));
+    for (const k of [-1, 1]) {
+      body.push(paint(strut(lean(rBase, k * (w / 2 - .13)), lean(rTop, k * (w / 2 - .15)), .08, .09)));
+      // The fixed side behind the door: a solid quarter below the belt of the glass and a pane above it.
+      body.push(paint(plate([[s.gRearBase, belt], [back, belt], [back, s.roof - .1], [s.gRearTop, s.roof - .1]], k * (w / 2 - .06), .05)));
+    }
+  }
+  const interior = buildInterior(spec, s);
+  body.push(...interior.fixed.map((g) => trim(g.geometry, g.color)));
+  // Lamps and the plain bumpers of the nose and tail, laid out as on the plain cars.
+  const h = s.length / 2;
+  const lamp = (x: number, y: number, z: number, wd: number, material: MeshStandardMaterial) => part(plain(box(wd, .1, .06, x, y, z)), material);
+  for (const k of [-1, 1]) {
+    body.push(lamp(k * (w / 2 - .3), s.nose + .08, h - .03, .34, m.LAMP_HEAD), lamp(k * (w / 2 - .28), s.trunk - .2, -h + .04, .4, m.LAMP_TAIL));
+  }
+  const bar = (wd: number, y: number, z: number, d: number) => trim(box(wd, .12, d, 0, y, z), "#111214");
+  body.push(bar(w - .18, .38, h - .06, .2), bar(w - .18, .38, -h + .06, .2), trim(box(w * .55, .1, .05, 0, s.nose - .04, h + .01), "#111214"));
+
+  // Wheels: centred on their hubs, front-left first (the left side is +X).
+  const hubs = [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([sx, sz]) => [sx * spec.track / 2, s.wheelRadius, sz * s.wheelbase / 2] as [number, number, number]);
+  const wheels = hubs.map((hub) => ({ parts: [{ geometry: buildWheel(s.wheelRadius, .22), material: m.TRIM }], hub }));
+
+  // Doors: panel, glass, inner card and mirror, all measured from the hinge.
+  const doors = ([-1, 1] as const).map((k) => {
+    const hinge = (k < 0 ? spec.doorFr : spec.doorFl).hinge, cx = k * (w / 2 - DOOR_THICK / 2 - .005), top = s.roof - .1;
+    const parts: BakedPart[] = [paint(box(DOOR_THICK, belt - SILL, front - back, cx, (SILL + belt) / 2, (front + back) / 2))];
+    if (!s.open) {
+      const zTop = s.gFrontBase + (s.gFrontTop - s.gFrontBase) * (top - belt) / (s.roof - belt);
+      parts.push(glass(plate([[back + .03, belt], [front - .02, belt], [Math.max(back + .1, zTop), top], [back + .03, top]], k * (w / 2 - .05), .014)));
+    }
+    parts.push(trim(box(.03, belt - SILL - .1, front - back - .1, k * (w / 2 - DOOR_THICK - .018), (SILL + belt) / 2, (front + back) / 2), "#2a2b2f"));
+    parts.push(trim(box(.06, .06, .5, k * (w / 2 - DOOR_THICK - .06), belt - .12, (front + back) / 2 - .05), "#1b1c1f"));
+    parts.push(trim(box(.14, .1, .2, k * (w / 2 + .09), belt + .12, front - .3), "#17181a"));
+    parts.forEach((p) => p.geometry.translate(-hinge[0], -hinge[1], -hinge[2]));
+    return { parts, hinge };
+  });
+  const wheel = interior.wheel;
+  wheel.translate(-spec.steering.at[0], -spec.steering.at[1], -spec.steering.at[2]);
+  const baked: BakedVehicle = { bodies: body, wheels, doors, steering: { parts: [part(wheel, m.TRIM)], at: spec.steering.at } };
+  const count = (parts: BakedPart[]) => parts.reduce((n, p) => n + (p.geometry.index ? p.geometry.index.count : p.geometry.attributes.position.count) / 3, 0);
+  const triangles = Math.round(count(body) + wheels.reduce((n, q) => n + count(q.parts), 0) + doors.reduce((n, q) => n + count(q.parts), 0) + count(baked.steering!.parts));
+  return { baked, spec: { ...spec, triangles }, triangles };
+}
+
+/**
+ * Dashboard, seats, console, pedals and the steering wheel for a built shape. Right-hand drive: the driver's things are at -X.
+ * Every piece has one colour (vertex colours), so the lot is one material. `wheel` is centred where the car puts it.
+ */
+export function buildInterior(spec: CarSpec, s: CarShape): { fixed: { geometry: BufferGeometry; color: string }[]; wheel: BufferGeometry } {
+  const { back, front } = doorZone(s), pieces: { geometry: BufferGeometry; color: string }[] = [];
+  const add = (geometry: BufferGeometry, color: string) => pieces.push({ geometry, color });
+  const leather = spec.id === "roadster" ? "#7a4a2b" : spec.id === "saloon" ? "#c9b79a" : "#2a2522", carpet = "#1b1c1f", plastic = "#202226";
+  const [hx, hy, hz] = spec.seatDriver;
+  const floorY = SILL + .06;
+  add(box(s.width - .34, .05, front - back + .1, 0, floorY, (front + back) / 2), carpet);
+  for (const x of [spec.seatDriver[0], spec.seatPassenger?.[0] ?? -hx]) {
+    add(box(.5, .14, .52, x, hy - .07, hz + .04), leather);                       // cushion
+    add(box(.4, Math.max(.05, hy - .07 - floorY - .05), .4, x, (hy - .14 + floorY + .03) / 2, hz), plastic);  // base
+    add(box(.5, .62, .11, x, hy + .27, hz - .28, -.2), leather);                  // back
+    add(box(.22, .17, .09, x, hy + .68, hz - .35, -.2), leather);                 // head rest
+  }
+  // Dashboard under the windscreen, with the binnacle over the wheel, and the centre console between the seats.
+  const dashZ = front - .22;
+  add(box(s.width - .36, s.belt - floorY - .2, .42, 0, (s.belt + floorY - .2) / 2, dashZ), plastic);
+  add(box(.62, .15, .3, hx, s.belt - .03, dashZ - .2), "#141518");
+  add(box(.2, .22, 1.0, 0, floorY + .15, hz + .45), plastic);
+  add(box(.2, .06, .5, 0, floorY + .29, hz + .3), "#2e3034");
+  // Pedals and the column the wheel sits on.
+  for (const dx of [-.11, 0, .11]) add(box(.07, .03, .12, hx + dx, floorY + .18, hz + .72, .5), "#9a9ea4");
+  const [wx, wy, wz] = spec.steering.at;
+  add(strut(new Vector3(wx, wy - .04, wz + .12), new Vector3(wx, wy - .18, wz + .52), .07), plastic);
+  // Rear-view mirror on the windscreen, and a bench behind the seats for the closed cars.
+  add(box(.26, .06, .05, 0, s.roof - .16, s.gFrontTop + .12), "#17181a");
+  if (!s.open) { add(box(1.3, .14, .5, 0, hy - .07, back - .32), leather); add(box(1.3, .5, .1, 0, hy + .2, back - .62, -.2), leather); }
+  // The steering wheel: a rim, three spokes and a hub, in its own plane, tilted back towards the driver.
+  const rim = new TorusGeometry(.19, .017, 8, 28), hub = new CylinderGeometry(.05, .05, .04, 12).rotateX(Math.PI / 2);
+  const spokes = [0, 2.094, 4.189].map((a) => box(.014, .17, .016, 0, .09, 0).rotateZ(a));
+  const wheel = mergeGeometries([dark(rim, "#16171a"), dark(hub, "#2a2c30"), ...spokes.map((g) => dark(g, "#16171a"))], false)!;
+  wheel.translate(wx, wy, wz);
+  return { fixed: pieces, wheel };
 }
