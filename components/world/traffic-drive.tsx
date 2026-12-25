@@ -672,7 +672,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       st.world.multiplyMatrices(st.base, st.pose);
     }
     const night = envState.night;
-    const lightsOn = night > 0.12 || envState.overcast > 0.65;
+    // A parked, empty car keeps its lights off: no pools on the road, and two draws fewer in the dark.
+    const lightsOn = awake && (night > 0.12 || envState.overcast > 0.65);
     fx.head.opacity = lightsOn ? clamp(0.2 + night * 0.25, 0, 0.5) : 0;
     const braking = awake && ((input.throttle < -0.1 && b.vf > 0.5) || input.handbrake || b.accel < -4);
     st.brake += ((braking ? 1 : 0) - st.brake) * Math.min(1, dt * 12);
@@ -680,9 +681,9 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     if (rig) {
       rig.lamps.forEach((m) => { m.emissiveIntensity = lightsOn ? 1.6 + night : 0.1; });
       rig.tails.forEach((m) => { m.emissiveIntensity = (lightsOn ? 1.0 : 0.15) + st.brake * 2.6; });
-      // Lamps and glass are a pixel or two from this far away, and in the dark the glow on the road still shows.
+      // Lamps, glass and what is behind the glass are a pixel or two from this far away, and in the dark the glow on the road still shows.
       const near = Math.hypot(camera.position.x - b.x, camera.position.z - b.z) < 70;
-      for (const { mesh, material } of rig.batches) if (/HEADLIGHTS|LAMP|lamps|GLASS/.test(material.name)) mesh.visible = near;
+      for (const { mesh, material } of rig.batches) if (/HEADLIGHTS|LAMP|lamps|GLASS|INTERIOR/.test(material.name)) mesh.visible = near;
     }
     fx.tail.opacity = clamp((lightsOn ? 0.18 : 0) + st.brake * 0.55, 0, 1);
     // Nothing to draw while the lights are off.

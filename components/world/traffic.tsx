@@ -2,6 +2,8 @@
 
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
+import { openDraws, take } from "./draw-budget";
+import { inPicture } from "./people-view";
 import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, type Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
@@ -435,12 +437,18 @@ function Boats() {
 // ---- Sky ------------------------------------------------------------------------------------
 
 /** Something that circles in the sky, banking into the turn. */
-function Flyer({ name, radius, height, speed, centre = [0, 0], length, phase = 0, bank = 0, animation }: { name: ModelName; radius: number; height: number; speed: number; centre?: [number, number]; length: number; phase?: number; bank?: number; animation?: string | false }) {
+function Flyer({ name, radius, height, speed, centre = [0, 0], length, phase = 0, bank = 0, animation, optional }: { /** Triangles of a bird that is only drawn while the frame has room (draw-budget.ts). */ optional?: number; name: ModelName; radius: number; height: number; speed: number; centre?: [number, number]; length: number; phase?: number; bank?: number; animation?: string | false }) {
   const ref = useRef<Group>(null);
-  useFrame(({ clock }) => {
+  useFrame(({ clock, camera, gl }, delta) => {
     if (!ref.current) return;
     const angle = phase + clock.elapsedTime * speed;
     ref.current.position.set(centre[0] + Math.cos(angle) * radius, height + Math.sin(angle * 2) * 1.5, centre[1] + Math.sin(angle) * radius);
+    // A bird in the picture asks for its place; the people asked before it, since they are mounted first.
+    if (optional) {
+      const p = ref.current.position;
+      openDraws(gl.info.render, delta, isPhone());
+      ref.current.visible = !inPicture(camera, p.x, p.y - .95, p.z) || take(1, optional);
+    }
     ref.current.rotation.order = "YXZ";
     ref.current.rotation.set(0, -angle + (speed < 0 ? Math.PI : 0), 0);
     // Bank into the turn (positive speed circles with the centre on its right).
@@ -500,8 +508,8 @@ export function SkyLife() {
       {!isPhone() && <Suspense fallback={null}><Flyer name="plane" animation={false} length={9} radius={150} height={55} speed={0.11} bank={0.32} /></Suspense>}
       <Helicopter />
       <Suspense fallback={null}>
-        {(isPhone() ? [0, 0.8] : [0, 0.4, 0.8, 1.2]).map((phase) => <Flyer key={phase} name="flying-bird" length={1.1} radius={40 + phase * 6} height={22 + phase * 3} speed={0.25} phase={phase} centre={[-30, 20]} bank={0.25} />)}
-        {[0, 2.1].map((phase) => <Flyer key={phase} name="flying-bird" length={1} radius={30} height={14} speed={0.3} phase={phase} centre={[POND.x, POND.z]} bank={0.25} />)}
+        {(isPhone() ? [0, 0.8] : [0, 0.4, 0.8, 1.2]).map((phase) => <Flyer key={phase} optional={1300} name="flying-bird" length={1.1} radius={40 + phase * 6} height={22 + phase * 3} speed={0.25} phase={phase} centre={[-30, 20]} bank={0.25} />)}
+        {[0, 2.1].map((phase) => <Flyer key={phase} optional={1300} name="flying-bird" length={1} radius={30} height={14} speed={0.3} phase={phase} centre={[POND.x, POND.z]} bank={0.25} />)}
         <Flyer name="hummingbird" length={0.5} radius={6} height={2.2} speed={0.8} centre={[POND.x + 10, POND.z + 22]} />
       </Suspense>
       <Boats />

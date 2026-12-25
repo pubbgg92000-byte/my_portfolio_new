@@ -1,11 +1,11 @@
 /**
- * Room left in the picture for people who are optional. The world keeps to 150 draw calls on a desktop and 200,000 triangles on a
- * phone. ARIA's shadow, the residents and the dog ask here before they are drawn, nearest first, and go without when the place
- * itself already fills the frame.
+ * Room left in the picture for what is optional. The world keeps to 150 draw calls on a desktop and 200,000 triangles on a
+ * phone. ARIA's shadow, the residents and the dog ask here before they are drawn, nearest first, then the strollers beyond 30 m
+ * and the birds, and go without when the place itself already fills the frame.
  */
 type Count = { calls: number; triangles: number };
 /** A little under the gates: the place can grow by a few draws from one frame to the next as the camera turns. */
-export const LIMIT: Count = { calls: 144, triangles: 192_000 };
+export const LIMIT: Count = { calls: 142, triangles: 192_000 };
 /** Triangles of a person, the largest of the models: in full and in low detail. Each is one draw, and one more for a shadow. */
 export const PERSON = { sharp: 9_000, plain: 3_100 };
 /** The dog, its shadow, the lead and the shade under it. */

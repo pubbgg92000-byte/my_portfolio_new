@@ -53,7 +53,7 @@ export function MissionBeacon({ paused }: { paused: boolean }) {
   });
   return (
     <group ref={root} visible={false}>
-      <mesh ref={shaft} position-y={22} renderOrder={3}><cylinderGeometry args={[0.55, 0.55, 44, 16, 1, true]} /><meshBasicMaterial map={fade} color={GOLD} transparent opacity={0.7} depthWrite={false} side={DoubleSide} toneMapped={false} fog={false} /></mesh>
+      <mesh ref={shaft} position-y={22} renderOrder={3}><cylinderGeometry args={[0.55, 0.55, 44, 16, 1, true]} /><meshBasicMaterial map={fade} color={GOLD} transparent opacity={0.7} depthWrite={false} side={DoubleSide} forceSinglePass toneMapped={false} fog={false} /></mesh>
       <mesh ref={pointer} rotation-x={Math.PI}><coneGeometry args={[0.2, 0.42, 4]} /><meshBasicMaterial color={GOLD} toneMapped={false} /></mesh>
       <mesh ref={ring} rotation-x={-Math.PI / 2} position-y={0.07}><ringGeometry args={[0.62, 0.78, 40]} /><meshBasicMaterial color={GOLD} transparent opacity={0.85} depthWrite={false} toneMapped={false} /></mesh>
     </group>

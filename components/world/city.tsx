@@ -31,7 +31,7 @@ function Pavilion() {
   return (
     <group position={[62, 0, -22]}>
       <mesh position-y={0.3} receiveShadow><cylinderGeometry args={[13, 13.5, 0.6, 48]} /><meshStandardMaterial color="#e2ddd2" /></mesh>
-      <mesh position-y={5.6} castShadow><cylinderGeometry args={[10, 10, 10, 48, 1, true]} /><meshStandardMaterial color="#9cc6d6" metalness={0.5} roughness={0.1} transparent opacity={0.55} /></mesh>
+      <mesh position-y={5.6}><cylinderGeometry args={[10, 10, 10, 48, 1, true]} /><meshStandardMaterial color="#9cc6d6" metalness={0.5} roughness={0.1} transparent opacity={0.55} /></mesh>
       <mesh position-y={11.1} castShadow><cylinderGeometry args={[12, 11, 1, 48]} /><meshStandardMaterial color="#26323a" metalness={0.4} roughness={0.4} /></mesh>
       <mesh position={[0, 12.6, 0]} rotation-y={Math.PI / 4}><planeGeometry args={[14, 2.2]} /><meshBasicMaterial map={sign} toneMapped={false} side={2} /></mesh>
       {/* The stands and their six pictures (a draw each) are behind glass: nothing to read from the plaza, 80 m away. */}

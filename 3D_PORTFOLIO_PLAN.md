@@ -524,7 +524,7 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 - `draw-budget.ts` keeps the optional people inside the budget. Each frame it takes the renderer's count of the frame before,
   subtracts what those people cost in it, and holds the rest (the place itself) at its recent worst, easing down by two draw
   calls a second. ARIA's body is counted; her cast shadow, each resident (body first, shadows after) and the dog ask `take()`
-  and go without when the frame is full: 144 draw calls on a desktop, 192,000 triangles on a phone. A resident who does
+  and go without when the frame is full: 142 draw calls on a desktop, 192,000 triangles on a phone. A resident who does
   not fit in full detail on a phone is drawn in low detail before being left out.
 - `Shades` in `people.tsx` draws the soft patch under every group of people in one instanced mesh for the whole world;
   `CrowdShades` only hands in a group. This took nine draw calls off the busiest views.
