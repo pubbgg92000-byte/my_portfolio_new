@@ -11,6 +11,7 @@ import { HILLTOPS, SUMMIT, TRAIL } from "./hills";
 import { draws } from "./draw-budget";
 import { aria, waypoint } from "./mission";
 import { playerState } from "./player-state";
+import { ride } from "./ride";
 import { HOUSES, LANES } from "./quarter";
 import type { PlayerBridge } from "./player";
 import { DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveInput } from "./traffic-drive-physics";
@@ -24,8 +25,8 @@ export const viewer = { x: 0, z: 88, yaw: 0 };
 export function ViewerProbe() {
   const get = useThree((state) => state.get);
   useEffect(() => {
-    // Development only: lets the profiling script read the scene.
-    if (process.env.NODE_ENV !== "production") (window as unknown as { __world?: unknown }).__world = Object.assign(() => get(), { player: playerState, drive: driveState, aria, town, draws });
+    // Lets the profiling and checking scripts read the scene: always in development, and in a production build when the address says ?probe.
+    if (process.env.NODE_ENV !== "production" || new URLSearchParams(window.location.search).has("probe")) (window as unknown as { __world?: unknown }).__world = Object.assign(() => get(), { player: playerState, drive: driveState, ride, aria, town, draws });
   }, [get]);
   useFrame(({ camera }) => {
     const m = camera.matrixWorld.elements;

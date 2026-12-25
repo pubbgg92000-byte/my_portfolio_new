@@ -68,7 +68,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     : newBody(start.position[0], groundHeight(...start.position, start.floor), start.position[1], start.yaw + Math.PI));
   // Free flight is the way in; the last choice is kept. A link to a room starts on foot.
   const moveMode = useRef<MoveMode>(typeof window === "undefined" || start.floor !== undefined || insideHall(start.position[0], start.position[1], start.floor) ? "walk" : loadMove());
-  const fly = useRef(newFly(start.position[0], groundHeight(start.position[0], start.position[1], 0) + FLY.hover, start.position[1]));
+  const fly = useRef(newFly(start.position[0] - Math.sin(start.yaw) * FLY.ahead, groundHeight(start.position[0], start.position[1], 0) + FLY.hover, start.position[1] - Math.cos(start.yaw) * FLY.ahead));
   const glide = useRef<Glide | null>(null);
   const ask = useRef<MoveRequest | null>(null);
   const kick = useRef(0);
