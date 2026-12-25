@@ -55,6 +55,9 @@ Check the working tree before editing and preserve unrelated changes.
 - People walk on a baked navigation mesh. After changing `layout.ts`, a collider, a stair or a room, run
   `npm run navmesh` and commit `public/models/world/navmesh-v1.json`; `tests/nav.spec.ts` fails when it is stale.
   New walkers extend `Walker` in `components/world/walker.ts`.
+- Whatever is drawn as solid must stop a body where it is drawn, and doors, gates, paths and seats must stay free. A new
+  solid thing needs its collider, a line in `components/world/solid-audit.ts` (outdoors) or `solid-audit-indoor.ts`, and
+  a fresh navmesh; `tests/solid-free.spec.ts` and `tests/solid-free-indoor.spec.ts` fail otherwise.
 - Optional people ask `take()` in `components/world/draw-budget.ts` before they are drawn. Count anything new that is
   always drawn near them with `count()`, or the budget takes it for part of the place.
 - Read `playerState` for the visitor's position. The camera is several metres

@@ -76,7 +76,7 @@ itself were already in place and were not installed again.
 | --- | --- | --- | --- | --- |
 | `yuka` | 0.7.8 | MIT | Game AI: steering, goal-driven brains, vision, memory and a cell partition for neighbours. | `components/world/walker.ts` (every walker is a `Vehicle` with two steering behaviours), `aria-mind.ts` (ARIA follows the visitor), `townsfolk.ts` (twelve residents with `Think`, `Vision`, `MemorySystem`, `EntityManager` and `CellSpacePartitioning`), `people-cats.tsx` (the cats roam). Types in `yuka.d.ts`. |
 | `navcat` | 0.5.0 | MIT | A navigation mesh in plain JavaScript, by Isaac Mason. It brings in `math` 0.2.0 (pmndrs, MIT). | `scripts/build-navmesh.mjs` bakes `public/models/world/navmesh-v1.json` (`npm run navmesh`); `components/world/nav.ts` rebuilds it in the browser and answers routes, clear lines and random points. |
-| `three-mesh-bvh` | 0.10.1 | MIT | Fast ray and shape tests against meshes. | `tests/camera.spec.ts` checks the camera against the real room geometry. It used to resolve through the copy inside drei and is now declared. Use at run time (camera in the car, flying) comes with those briefs and is noted here when it lands. |
+| `three-mesh-bvh` | 0.10.1 | MIT | Fast ray and shape tests against meshes. | `tests/camera.spec.ts` checks the camera against the real room geometry. It used to resolve through the copy inside drei and is now declared. At run time `components/world/solid-bvh.ts` builds one tree of the buildings, trees and posts: `fly.ts` pushes the flying camera out of it (`pushOut`), and `traffic-drive.tsx` keeps the car's cameras from looking through a wall (`sightBlock`); `tests/solid-bvh.spec.ts` and `tests/fly.spec.ts` run it. |
 
 - **Why navcat and not recast-navigation-js.** navcat is plain JavaScript, so there is no WebAssembly file to load and
   host, only the functions in use are bundled, and its mesh is ordinary data. The mesh is therefore baked once on the
@@ -86,3 +86,19 @@ itself were already in place and were not installed again.
 - **Check that they are used, not only installed.** `tests/nav.spec.ts`, `tests/townsfolk.spec.ts` and `tests/aria.spec.ts`
   run the real code: routes from the plaza to every place and room, fifteen minutes of town life, ARIA following a walk
   through the house.
+
+## 25 December 2026 · Final list after the queue
+
+Nothing else was installed for the seven briefs, the observatory, the audits, the entrance or the cats.
+
+| What | Version | Licence | Used by |
+| --- | --- | --- | --- |
+| 18 three.js skills and the `blender-web-3d` skill | as listed on 24 December | see that entry | the work itself: geometry, batching, animation, audio, loaders, performance |
+| Blender | the copy at `/opt/homebrew/bin/blender`, headless with `--factory-startup --disable-autoexec` | GPL (a tool, nothing of it ships) | `scripts/blender/cars/` (four cars in three levels of detail), `scripts/blender/cats/` (Midnight and the kitten) |
+| `yuka` | 0.7.8 | MIT | `walker.ts`, `townsfolk.ts`: every walker is a steering `Vehicle` |
+| `navcat` (with `math` 0.2.0) | 0.5.0 | MIT | `npm run navmesh` bakes `public/models/world/navmesh-v1.json`; `nav.ts` finds the routes of residents, ARIA and the cats |
+| `three-mesh-bvh` | 0.10.1 | MIT | `solid-bvh.ts` for flight and the car's cameras, `tests/camera.spec.ts` |
+
+Sounds are synthesised in the browser (`AUDIO-CREDITS.md`); the cars and the two new cats are original work
+(`public/models/vehicles/CARS-CREDITS.md`, `public/models/animals/CREDITS.md`). No paid asset, no key and no
+non-commercial licence was added.

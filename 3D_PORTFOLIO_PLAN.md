@@ -273,6 +273,11 @@ An old town west of Project Avenue: one street, narrow alleys, two courtyards, a
 - `model.tsx`: `MODEL_FIXES.far` swaps the helicopter and the plane for a one-mesh copy with baked colours at a distance.
 - `mansion-rooms.ts`: phones load `*-lite-v1.glb` furniture, with under half the triangles.
 - `flying.pace` in `fly-in.ts`: halfway through a flight, things are skipped at about twice the usual size.
+- `porch-cars.tsx`: the row of cars is a batch, which `Outdoors` can only hide all together, so each car asks
+  `behindHouse` (`outdoors.tsx`) for itself and is not drawn from behind the house, or from more than 45 m inside it.
+- `Near` keeps what it has shown until 1.2 radii. Give a costly thing (the landmark towers are six draws each) a radius
+  whose 1.2 stops short of the plaza, the gate and the avenue, and put details nobody can read from afar, such as the
+  pavilion's pictures, in a smaller `Near` of their own.
 - `lighting.tsx`: the sky reflection is baked per half hour, weather and quality level. Keep `ENV_SKY` constant: a new element there bakes it again every second.
 
 ## Verification and remaining work
@@ -519,7 +524,7 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 - `draw-budget.ts` keeps the optional people inside the budget. Each frame it takes the renderer's count of the frame before,
   subtracts what those people cost in it, and holds the rest (the place itself) at its recent worst, easing down by two draw
   calls a second. ARIA's body is counted; her cast shadow, each resident (body first, shadows after) and the dog ask `take()`
-  and go without when the frame is full: 146 draw calls on a desktop, 194,000 triangles on a phone. A resident who does
+  and go without when the frame is full: 144 draw calls on a desktop, 192,000 triangles on a phone. A resident who does
   not fit in full detail on a phone is drawn in low detail before being left out.
 - `Shades` in `people.tsx` draws the soft patch under every group of people in one instanced mesh for the whole world;
   `CrowdShades` only hands in a group. This took nine draw calls off the busiest views.
@@ -612,6 +617,103 @@ line on red, yield to anybody on or stepping on to a crossing, brake for people 
 time, and sound a horn (`CAR_HORN_EVENT`) after waiting more than 6 s, at most once in 20 s over the island. Every car
 has a seated driver on the right-hand side, merged into the car's own batch.
 
+## Cars to drive
+
+| File | What it holds |
+| --- | --- |
+| `garage.ts` | the cars (`CAR_SPECS`), where each one is (`whereabouts`, `fleet`), the row on the east forecourt (`PORCH_CARS`: concept car, grand tourer, saloon, roadster) and the driveway from it to the avenue |
+| `porch-cars.tsx` | the row as three batches (paint, trim, glass) and the `Forecourt` (apron, bay lines, driveway): five draw calls |
+| `traffic-drive.tsx` | getting in and out (`E`, the prompt names the car), driving, the horn (`H`), the seat view, “Bring my car here” |
+| `traffic-drive-physics.ts` | what stops a car: `driveObstacles`, which the residents read as well |
+| `drive-state.ts`, `car-events.ts`, `ride.ts` | what the rest of the world may read: speed and steering, door, horn and bump events, the passenger seat |
+
+The electric coupé SUV is the visitor's own and waits in its bay beside the avenue; the other four stand nose out in
+front of the pavilion, clear of the steps, the doors and the plaza. Every car is original work without a maker's name,
+badge or logo; `public/models/vehicles/CARS-CREDITS.md` says how each was made.
+
+- **Models.** `scripts/blender/cars/build.py` builds each car in headless Blender (`.blend` sources stay in ignored
+  `assets-src/`), `check.py` measures it and `pack.sh` writes three files per car to `public/models/vehicles/`: the full
+  model, `-lod` and `-far`. The JSON beside them carries the measurements the code needs in metres: seats, the driver's
+  eye, the steering wheel, doors, roof heights and the triangle count.
+- **Seat view.** The camera sits at the driver's head bone (`DriverRig.eye`), so the roof, the mirror, the wheel and the
+  dashboard are where a driver sees them. The hands hold the wheel through two-bone arm IK and turn with it.
+- **Tests.** `tests/cars.spec.ts` (seat, camera, collisions, parking), `tests/car-route.spec.ts`, `tests/traffic.spec.ts`.
+
+## The hill road and the observatory
+
+`hill-road.ts` lays a switchback road from the ring road to the summit: the centre line (`HILL_ROAD`), its edge posts
+(`HILL_ROAD_POSTS`), and the bays at the top (`HILL_BAYS`). `observatory.ts` describes the building: a drum with a door,
+a deck with rails and benches, a telescope, and a dome that opens after dark. `hilltop.tsx` draws both
+(`HillRoadAndObservatory`); `layout.ts` takes their colliders, and the place “Hilltop observatory” is in the menu.
+
+- **Three ways up.** Drive, walk the trail, or ask for a ride: `rideTo("observatory")` in `car-trip.ts` (the event
+  `world:car-ride`) makes the car drive itself. `routeFor` in `car-route.ts` plans the trip with reverse legs
+  (`Route.back`): up the road and one arc into a free bay; on the way down the car backs out first. It keeps to 10 m/s
+  on the hill.
+- After changing the road, the bays or the building, run `npm run navmesh`, then `tests/hills.spec.ts`,
+  `tests/cars.spec.ts` and `tests/car-route.spec.ts`.
+
+## ARIA in the car and under a flying visitor
+
+`aria-ride.ts` makes ARIA a passenger. When the visitor gets into a car she walks to the other door (`ride.out`), gets in
+(`ride.door`) and sits where `ride.seat` says, inside the cabin. She leans in corners, looks about, says something at
+most once in 12 s, and on the hill road reads the notes of `OBSERVATORY_NOTES` once each (`world.tsx` hands them over
+with `setHillNotes`). At the end she gets out after the visitor and guides again. In flight she stays on the ground,
+waits while the visitor is high or fast, and turns up out of view near where they come down. `tests/aria-ride.spec.ts`
+runs all of it without a browser; a test that swaps in a road of its own must put the real `HILL_ROAD` back.
+
+## Residents and cars
+
+`people-cars.ts` gives every walker a `CarWatch` built from `driveObstacles`: people wait at a kerb for a car that is
+coming, cross on the zebra, step out of the way, shout at a near miss (once in 45 s at most), turn to a horn, and look
+up and wave at a visitor who flies past. Cars and people use the same circles as the player's collision, so nobody is
+driven through. `tests/people-cars.spec.ts` and `tests/people.spec.ts` cover it. One thing is left: a resident on an
+outing whose path is blocked by a parked car waits for it.
+
+## Solid and free
+
+Whatever is drawn as a wall, a table, a tree, a car or a post must stop a body exactly where it is drawn, and a door, a
+gate, a path, a seat or the water's edge must let one through. Two registries say which is which, and tests hold the
+world to them.
+
+| | Outdoors | Indoors |
+| --- | --- | --- |
+| Registry | `solid-audit.ts` | `solid-audit-indoor.ts` |
+| Test | `tests/solid-free.spec.ts` | `tests/solid-free-indoor.spec.ts` |
+
+- `SOLID_SOURCES` lists every kind of solid thing with its drawn outline; `FREE_SOURCES` lists what must stay passable.
+  The tests walk a body at every solid from four sides, look for colliders that belong to nothing drawn, compare the
+  player's collision with the navigation mesh on a 1.5 m grid, and print the counts by category.
+- Furniture colliders are taken from the size of the model (`propFootprint`, `footprintBox` and `SOLID_PROPS` in
+  `mansion-derive.ts`), not typed in.
+- A new solid thing needs three steps: its collider in `layout.ts` (or a module that `layout.ts` imports), a line in
+  the registry, and `npm run navmesh`.
+- Leave no gap narrower than a body between two colliders. A body pushed out of one lands in the other and stays: the
+  hedge behind the estate fence grows right up to the railings for that reason.
+- Exceptions are written in the tests with their reasons: ten models whose size is in the file, six L-shaped city
+  blocks, the closed glass leaves of the front door (they open as a visitor comes near), the portico columns (0.2 m
+  smaller than drawn), the Christmas huts' places (kept out of the mesh all year), and the roof, which has no
+  navigation mesh.
+
+## The royal entrance
+
+The piers of the estate gate carry a golden **A** (west) and **R** (east) on dark green panels, 1.3 m tall and 4 m up;
+the inner faces are swapped so that both sides read A then R. A gold cartouche sits on the arch over the gate where
+the name used to be (`gate.tsx`). `entrance-avenue.ts` holds the planting as data: pleached limes in two rows outside
+the gate and two inside, clipped screens between neighbouring stems, and a hedge behind the fence on each side.
+`entrance-avenue-view.tsx` draws all of it in three draw calls. The stems go to `FIXED_CIRCLES` and the hedges to
+`OBSTACLES`; the last 12 m inside the gate, the footpaths through the piers and the walk to the steps stay clear, which
+`tests/entrance.spec.ts` checks against the real layout.
+
+## Cats
+
+`PLACED` in `companions.ts` is the list: Pip and Saffron in the entrance hall, the courtyard cat in the Lantern Quarter,
+Midnight in the museum grounds and the kitten at the Maker Street café. Midnight and the kitten come from Arvind's own
+SnowDesk app (MIT, no third-party parts): `scripts/blender/cats/build_cat.py` turns a copy of the source into one mesh
+of about 5,000 triangles with a `Walk` clip of morph targets. Sources, licence and every change are in
+`public/models/animals/CREDITS.md`. A cat asks nothing of the draw budget beyond its own one or two draws; add a new one
+to `PLACED` and give it a home that the navigation mesh covers.
+
 ## Queue of 25 December 2026
 
 Notes on the seven briefs in `3D-QUEUE.md`, kept here as each one lands.
@@ -619,3 +721,12 @@ Notes on the seven briefs in `3D-QUEUE.md`, kept here as each one lands.
 - **City.** The Lantern Quarter and the glass front of the museum were already built. Sixteen shop signs in the quarter now
   carry Telugu above English; the Telugu wording still needs a check by a native reader.
 - **Alive characters.** See “Residents, ARIA and the navigation mesh” above.
+- **Cars and the porch.** See “Cars to drive” and “Ambient traffic”. No car drives on the plaza or the forecourt by
+  itself; the two box-shaped cars on the road to the gate are gone, and ambient cars are the four Blender models with
+  drivers.
+- **Free flight and the visitor counter.** See “Flying and walking” and “Visitor counter”.
+- **Seat view and Blender.** See “Cars to drive”.
+- **Sounds.** See “Sounds”. Levels still need a pass by ear.
+- **Skills and libraries.** `INSTALL-LOG.md` lists what is installed and where each library runs.
+- **Added to the queue.** The mouse ring, the hill road and observatory with ARIA as a passenger, the solid and free
+  audit, the royal entrance and two more cats each have a section above.

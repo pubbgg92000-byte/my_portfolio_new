@@ -26,7 +26,7 @@ need network access for the Google fonts configured in [app/layout.tsx](app/layo
 | `/projects/[slug]` | Open [Staffly](http://localhost:3001/projects/staffly) for a case study and follow the previous or next project links. |
 | `/journey`, `/focus`, `/certifications` | Explore career milestones, current learning and credentials. |
 | `/resume`, `/contact` | Preview or download the résumé and send a message. Email delivery needs configuration. |
-| `/3d` | Tour the mansion, walk or drive around, jump to a place or inspect individual models. ARIA walks along and says what is near: `G` sends her away or calls her back, and her card has a speaker. Residents of the town greet you; tap one for a name. On a screen with a mouse a ring marks the pointer, which browsers hide while keys are held. |
+| `/3d` | Tour the mansion, walk or drive around, jump to a place or inspect individual models. ARIA walks along and says what is near: `G` sends her away or calls her back, and her card has a speaker. Residents of the town greet you; tap one for a name. On a screen with a mouse a ring marks the pointer, which browsers hide while keys are held. The world opens in free flight: `F` lands or takes off, `Space` and `Shift` go up and down. `E` gets into a car and out again, `H` sounds the horn, and with “By car” chosen in the places menu the car drives you to a far place, ARIA beside you, as far as the hilltop observatory. `N` mutes the sound; the volume is in the menu. |
 | `/3d?fallback=1` | Open the [HTML directory](http://localhost:3001/3d?fallback=1) without entering the 3D scene. Reduced motion and unavailable WebGL also select this view. |
 | `/3d/preview` | Inspect the model collection in development. Add `?m=tree` for a single model. Production returns 404. |
 
