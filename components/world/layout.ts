@@ -229,10 +229,6 @@ export const BENCH_SPOTS = [
   { x: -17, z: 47, facing: Math.atan2(17, -17) }, { x: 17, z: 47, facing: Math.atan2(-17, -17) },
   { x: -10.2, z: 84, facing: Math.PI / 2 },
 ];
-const benchBox = (b: { x: number; z: number; facing: number }) => {
-  const s = Math.abs(Math.sin(b.facing)), c = Math.abs(Math.cos(b.facing));
-  return box(b.x, b.z, c * 1.8 + s * .8, s * 1.8 + c * .8);
-};
 /** Street benches and stone planters along Project Avenue (drawn in city.tsx StreetFurniture at x = +-12). */
 const STREET_FURNITURE_Z = [72, 88, 138, 160, 182, 204, 244];
 const STREET_FURNITURE: Box[] = [-1, 1].flatMap((side) => STREET_FURNITURE_Z.flatMap((z) => [box(side * 12.25, z, 1.2, 2.8), box(side * 12, z - 4 * side, 2.1, 3.4)]));
@@ -251,6 +247,23 @@ export const PLANTERS = [{ x: -13.4, z: 11.2, radius: 1.05 }, { x: 13.4, z: 11.2
 /** The estate gate across the avenue (drawn in gate.tsx): two piers a side with a path between them, then a fence. */
 export const GATE = { z: 65, piers: [-13, -6.6, 6.6, 13], fenceTo: 36 } as const;
 
+/** Water: a body wades the pond's shallows and is stopped where its deep middle begins, as the sea stops waders at WADE_RADIUS. */
+export const POND_DEEP = { x: POND.x, z: POND.z, radius: POND.radius - 6 } as const;
+/** Pole of a street lamp: the housing is wider but out of reach. */
+const POLE = .13;
+/** Crossing signals at the zebra (env-roads AvenueSignals): z of the poles, at x = +-6.1. */
+const SIGNAL_POLES = [98.1, 105.6].flatMap((z) => [-6.1, 6.1].map((x) => ({ x, z })));
+/** Circles that fill a rotated rectangle's outline, for things a box would fatten at the corners (a bench, a kiosk, a display base). */
+function outline(x: number, z: number, width: number, depth: number, rotation: number, radius: number) {
+  const c = Math.cos(rotation), s = Math.sin(rotation), out: { x: number; z: number; radius: number }[] = [];
+  const hw = Math.max(0, width / 2 - radius), hd = Math.max(0, depth / 2 - radius);
+  const at = (lx: number, lz: number) => out.push({ x: x + lx * c + lz * s, z: z - lx * s + lz * c, radius });
+  const nx = Math.max(1, Math.ceil(hw * 2 / (radius * 1.5))), nz = Math.max(1, Math.ceil(hd * 2 / (radius * 1.5)));
+  for (let i = 0; i <= nx; i++) { const lx = -hw + hw * 2 * i / nx; at(lx, -hd); if (hd > 0) at(lx, hd); }
+  for (let j = 1; j < nz; j++) { const lz = -hd + hd * 2 * j / nz; at(-hw, lz); at(hw, lz); }
+  return out;
+}
+
 export const OBSTACLES: Box[] = [
   ...QUARTER_BOXES,
   ...[230,121].map(z=>box(11.5,z,.25,.25)), // signposts (museum.tsx)
@@ -258,36 +271,33 @@ export const OBSTACLES: Box[] = [
   ...SHOPS.map((s) => box(s.x, s.z + (s.rotation ? 1 : -1) * SHOP.depth / 2, SHOP.width + .4, SHOP.depth + .4)),
   box(CAFE_KIOSK.x, CAFE_KIOSK.z, CAFE_KIOSK.depth, CAFE_KIOSK.width),
   ...[-1, 1].map((side) => box(MAKER_STREET.gate, MAKER_STREET.z + side * (MAKER_STREET.halfWidth - .4), .7, .7)), // street gate
-  // Plinth edges: front, rear and sides, with gaps for the steps.
-  box(-32.5, 2.4, 35, 0.8), box(32.5, 2.4, 35, 0.8),
-  box(-29, -54.4, 42, 0.8), box(29, -54.4, 42, 0.8),
-  box(50.4, -26, 0.8, 56), box(-50.4, -44, 0.8, 20), box(-50.4, -12, 0.8, 28),
+  // Plinth edges: the stone rail along the edge (.5 thick, a post .7 square at each end), with gaps for the steps.
+  box(-33.2, 2, 34.3, .5), box(33.2, 2, 34.3, .5),
+  box(-29, -54, 42.7, .5), box(29, -54, 42.7, .5),
+  box(50, -26, .5, 56.7), box(-50, -44, .5, 20.7), box(-50, -12, .5, 28.7),
   // Walls beside the front steps, the portico columns, and the piers and fence of the estate gate.
   ...[-1, 1].map((side) => box(side * (STEPS.front.half + .7), PLINTH.maxZ + STEPS.front.run / 2, 1.4, STEPS.front.run)),
   ...PORTICO.map((x) => box(x, -1.8, 1.9, 1.9)),
   ...LOGGIA.x.flatMap((x) => [-x, x].map((at) => box(at, LOGGIA.z, 1.6, 1.6))),
   ...GATE.piers.map((x) => box(x, GATE.z, 1.9, 1.9)),
+  ...[-1, 1].map((side) => box(side * GATE.fenceTo, GATE.z, .8, .8)), // end post of each fence
+  ...[-1, 1].map((side) => box(side * (AVENUE.width / 2 + .3), GATE.z - 3.1, .1, 4.4)), // the open leaves, folded back along the drive
   ...[-1, 1].map((side) => box(side * (GATE.piers[3] + GATE.fenceTo) / 2, GATE.z, GATE.fenceTo - GATE.piers[3], .3)),
-  ...BUILDINGS.map((b) => box(b.x, b.z, b.width + 1, b.depth + 1)),
+  ...BUILDINGS.map((b) => box(b.x, b.z, b.width + .6, b.depth + .6)), // the ledge under the roof sticks out .25 to .45 well above head height
   box(LANDMARKS.store.x - .9, LANDMARKS.store.z, 27.2, 45.6), // market hall and its stalls
   box(LANDMARKS.tower.x, LANDMARKS.tower.z, 30, 30),
   box(LANDMARKS.simple.x, LANDMARKS.simple.z, 18, 18),
   box(LANDMARKS.office.x, LANDMARKS.office.z, 22, 26),
-  box(PLAZA.x, PLAZA.z, 15.5, 15.5), // fountain
-  box(-20, 13, 5, 4.4), // ticket pavilion
   box(62, -22, 24, 22), // pavilion
   box(73, 49, 17, 12), // helicopter display
   box(92, 52, 14, 12), // vintage plane
   box(-76, 57, 9, 8), // sculpture display
   box(62, -86, 20, 17), // gallery house
   box(87, -85, 16, 15), // loft display
-  ...PROJECT_SLOTS.map((s) => box(s.x, s.z, 4.4, 7.4)),
   ...SKILLS.pillars.map((p) => box(p.x, p.z, 2, 2)),
   box(SKILLS.x, SKILLS.z + 10, 6.4, 1), // skills sign
   ...JOURNEY.stops.map((x) => box(x, JOURNEY.z, 6.8, 0.8)),
-  box(CONTACT_BOOTH.x, CONTACT_BOOTH.z, 5.6, 3),
-  box(LIGHTHOUSE.x, LIGHTHOUSE.z, 7, 7),
-  ...BENCH_SPOTS.map(benchBox),
+  box(CONTACT_BOOTH.x, CONTACT_BOOTH.z - .05, 5, 2.7),
   ...STREET_FURNITURE,
 ];
 /** Ground-floor walls and furniture of the mansion join the outdoor obstacles for tools that want one list. */
@@ -296,11 +306,27 @@ export const ALL_GROUND_OBSTACLES: Box[] = [...OBSTACLES, ...COLLIDERS[0]];
 /** Round things that never move. The navigation mesh is baked from these (nav-source.ts). */
 export const FIXED_CIRCLES: readonly { x: number; z: number; radius: number }[] = [
   { x: BANYAN.x, z: BANYAN.z, radius: BANYAN.seat }, FESTIVE_TREE, ...PLANTERS, ...HILL_POSTS,
-  ...[-1, 1].flatMap(side => [0, 1, 2].flatMap(i => [{ x: side * (18 + i * 12), z: 240 - i * 4, radius: .8 }, { x: side * (18 + i * 12) + 2, z: 240 - i * 4, radius: .12 }])),
-  ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].map(([x, z]) => ({ x, z, radius: 1 })),
-  { x: POND.x, z: POND.z, radius: POND.radius + 0.5 },
+  // Beach loungers (terrain.tsx BeachFurniture): a seat 1.2 x 2.4 turned a quarter of a radian, its backrest reaching .4 behind it, and a parasol pole 2 m off.
+  ...[-1, 1].flatMap((side) => [0, 1, 2].flatMap((i) => {
+    const x = side * (18 + i * 12), z = 240 - i * 4, turn = .25 * side;
+    return [...outline(x - Math.sin(turn) * .2, z - Math.cos(turn) * .2, 1.2, 2.8, turn, .6), { x: x + 2, z, radius: .12 }];
+  })),
+  ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [19, 232]].map(([x, z]) => ({ x, z, radius: .4 })), // trunks (the trees add their own at their size; the one at -16, 215 stands in the quarter's clearing and is never drawn)
+  POND_DEEP,
+  // The fountain basin (fountain.tsx: base radius 7.6), the lighthouse's base (places.tsx: radius 5.4 and .8 high) and the ticket pavilion.
+  { x: PLAZA.x, z: PLAZA.z, radius: 7.8 }, { x: LIGHTHOUSE.x, z: LIGHTHOUSE.z, radius: 5.5 },
+  ...outline(-20, 13, 4.4, 3.6, .35, .9),
+  // The project displays: a base 8.4 x 2, turned a quarter and .6 (places.tsx kioskProps).
+  ...PROJECT_SLOTS.flatMap((s) => outline(s.x, s.z, 8.4, 2, s.x < 0 ? Math.PI / 2 + .6 : -Math.PI / 2 - .6, 1)),
+  // Park benches: 1.8 x .8, the long side across the way a sitter faces.
+  ...BENCH_SPOTS.flatMap((b) => outline(b.x, b.z, 1.8, .8, b.facing, .42)),
+  // Lamp posts: along the avenue (env-lamps StreetLamps), round the plaza, in the ring-road median, and the crossing signals.
+  ...Array.from({ length: 8 }, (_, i) => [-7.5, 7.5].map((x) => ({ x, z: 66 + i * 20, radius: POLE }))).flat(),
+  ...Array.from({ length: 10 }, (_, i) => ({ x: PLAZA.x + Math.cos(i / 10 * Math.PI * 2) * 29, z: PLAZA.z + Math.sin(i / 10 * Math.PI * 2) * 29, radius: POLE })),
+  ...ringCurve(0).getSpacedPoints(360).slice(0, 360).flatMap((p, i) => i % 12 !== 0 || (Math.abs(p.x) < AVENUE.width / 2 + 6 && p.z > 0) ? [] : [{ x: p.x, z: p.z, radius: POLE }]),
+  ...SIGNAL_POLES.map((p) => ({ ...p, radius: .1 })),
   ...CAFE_TABLES.map(({ x, z }) => ({ x, z, radius: 1.15 })),
-  ...[...MAKER_LAMPS, ...QUARTER_LAMPS].map(({ x, z }) => ({ x, z, radius: .16 })),
+  ...[...MAKER_LAMPS, ...QUARTER_LAMPS].map(({ x, z }) => ({ x, z, radius: POLE })),
 ];
 /** Everything round that stops a visitor just now: the trees and the Christmas huts add themselves while they are drawn. */
 export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [...FIXED_CIRCLES];
@@ -322,6 +348,7 @@ export function resolvePosition(x: number, z: number, radius = 0.45, previous: n
     }
   };
   for (const o of OBSTACLES) push(o);
+  for (const o of WALKER_BARRIERS) push(o);
   if (near) { const set = COLLIDERS[storeyOf(previous)]; for (let pass = 0; pass < 2; pass++) for (const o of set) push(o); }
   for (const c of CIRCLE_OBSTACLES) {
     const dx = x - c.x;
@@ -342,6 +369,12 @@ export const AVENUE_WALL = {
   /** [side, from, to]: side -1 is west. */
   stretches: [[-1, AVENUE.from, 97], [-1, 120, QUARTER.street.z - 4.6], [-1, QUARTER.street.z + 4.6, AVENUE.to], [1, AVENUE.from, 97], [1, 120, MAKER_STREET.z - 5.4], [1, MAKER_STREET.z + 5.4, AVENUE.to]],
 } as const;
+/** The avenue's hedge wall and the pier rails stop a visitor too: both are drawn in full, and nobody can step through them. */
+export const WALKER_BARRIERS: Box[] = [
+  ...AVENUE_WALL.stretches.map(([side, from, to]) => box(side * AVENUE_WALL.x, (from + to) / 2, AVENUE_WALL.width, to - from)),
+  // The pier's rails run the whole deck (terrain.tsx Pier: z 230 to 300, rails at 2.9 each side).
+  ...[-1, 1].map((side) => box(side * (PIER.width / 2 - .1), 265, .2, 70)),
+];
 /** Ten lamps around the plaza (drawn in env-lamps). */
 export const PLAZA_LAMPS = Array.from({ length: 10 }, (_, i) => {
   const angle = (i / 10) * Math.PI * 2;
@@ -362,7 +395,7 @@ const CAR_BOXES: Box[] = [
 ];
 const CAR_POSTS: { x: number; z: number; radius: number }[] = [
   ...PLAZA_LAMPS.map(({ x, z }) => ({ x, z, radius: 0.15 })),
-  ...[98.1, 105.6].flatMap((z) => [-6.1, 6.1].map((x) => ({ x, z, radius: 0.15 }))), // crossing signals
+  ...SIGNAL_POLES.map((p) => ({ ...p, radius: 0.15 })), // crossing signals
   ...[-1, 1].map((side) => ({ x: side * (MEDIAN.gap + MEDIAN.half), z: RING.halfDepth, radius: MEDIAN.half })), // rounded median ends
 ];
 
