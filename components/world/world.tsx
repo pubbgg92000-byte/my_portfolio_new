@@ -22,6 +22,8 @@ import { Shades } from "./people";
 import { IndoorPeople } from "./people-indoor-view";
 import { Townsfolk } from "./townsfolk-view";
 import { AriaCard } from "./aria-card";
+import { setHillNotes } from "./aria-ride";
+import { OBSERVATORY_NOTES } from "./observatory";
 import { driveState } from "./drive-state";
 import { FlyButtons, FlyToggle, requestMove, useMoveMode } from "./fly-hud";
 import { DriveHud, Joystick, leaveCar, MiniMap, RoomLabel, useDriving, viewer, ViewerProbe } from "./hud";
@@ -273,6 +275,8 @@ export function PortfolioWorld() {
   });
   const tier = qualityChoice === "auto" ? autoTier : qualityChoice;
   useEffect(() => { setQuality(tier); }, [tier]);
+  // What ARIA says on the drive up the hill, by the metres driven along its road.
+  useEffect(() => { setHillNotes(OBSERVATORY_NOTES); }, []);
   const bridge = useRef<PlayerBridge>({ move: { forward: 0, strafe: 0, turn: 0 }, travel: null, enabled: false });
   const [entered, setEntered] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
