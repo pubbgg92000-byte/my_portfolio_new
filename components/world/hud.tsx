@@ -201,15 +201,16 @@ export const leaveCar = () => {
 
 /** Whether the visitor is beside the car or driving it. */
 export function useDriving() {
-  const [state, setState] = useState({ near: false, driving: false });
+  const [state, setState] = useState({ near: false, driving: false, label: "Drive the car" });
   useEffect(() => {
     const prompt = (event: Event) => {
-      const { near, driving } = (event as CustomEvent<{ near: boolean; driving: boolean }>).detail;
-      setState({ near, driving });
+      const { near, driving, label } = (event as CustomEvent<{ near: boolean; driving: boolean; label?: string }>).detail;
+      // The car says which one it is ("Drive the Saloon"); the last name stays while the prompt fades.
+      setState((current) => ({ near, driving, label: label || current.label }));
     };
     const drive = (event: Event) => {
       const { active } = (event as CustomEvent<{ active: boolean }>).detail;
-      setState((current) => ({ near: active ? false : current.near, driving: active }));
+      setState((current) => ({ ...current, near: active ? false : current.near, driving: active }));
     };
     window.addEventListener(DRIVE_PROMPT_EVENT, prompt);
     window.addEventListener(DRIVE_EVENT, drive);

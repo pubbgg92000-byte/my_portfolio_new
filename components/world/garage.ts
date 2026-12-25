@@ -130,8 +130,8 @@ export function setWhereabouts(id: string, at: Spot & { y?: number }) {
 }
 
 // ---- Getting in -------------------------------------------------------------------------------------------------------------
-/** From a seated person's hips down to the sole of the feet when the figure stands on its origin: the "Sit" pose of the people (people-human.tsx). */
-export const SIT_HIP = .48;
+/** How far the pelvis of the "Sit" pose (people-human.tsx) is above the figure's origin (m), measured on the seated body in the running world. */
+export const SIT_HIP = .59;
 /**
  * Where the visitor's body goes in car space to get in by the driver's door (and, backwards, out): standing beside the door, then
  * seated at the doorway with the hips just over the sill, then on the seat. `y` is where the soles of the feet would be.

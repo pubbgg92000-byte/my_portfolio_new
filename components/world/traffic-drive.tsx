@@ -35,7 +35,7 @@ import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
 import { blocksEntrance, boardingPoints, type CarSpec, fleet, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
 import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, carEvent } from "./car-events";
 import { ride } from "./ride";
-import { newDriverRig, SeatedDriver } from "./car-cabin";
+import { EYES, newDriverRig, SeatedDriver } from "./car-cabin";
 import { clearParked, Guard, PorchCars, ROW_IDS } from "./porch-cars";
 import { toast } from "./secrets";
 import { sightBlock } from "./solid-bvh";
@@ -751,8 +751,9 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const speed = Math.hypot(b.vx, b.vz);
     if (seatView) {
       // From the driver's eyes: where the head is, turned as the car is, and the drag looks about from there.
+      // The model's eye point is only where the eyes of the body are expected: once the body has been drawn, its own head says where they are.
       const eye = spec.eyeDriver;
-      worldPoint(eye[0], eye[1], eye[2], st.w);
+      if (driver.eye) st.w.copy(driver.eye).add(EYES).applyMatrix4(driver.matrix); else worldPoint(eye[0], eye[1], eye[2], st.w);
       cam.position.copy(st.w);
       st.e.set(-st.look.pitch, Math.PI + st.look.yaw, 0, "YXZ");
       cam.quaternion.setFromRotationMatrix(st.a.extractRotation(st.world)).multiply(st.q.setFromEuler(st.e));

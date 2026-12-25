@@ -297,7 +297,7 @@ export function PortfolioWorld() {
   const missionState = useMission();
   useEffect(() => { if (panel === "detail" && detail) mission.opened(detail.kind); }, [panel, detail]);
   const found = useStars();
-  const { near: nearCar, driving } = useDriving();
+  const { near: nearCar, driving, label: carLabel } = useDriving();
   // Beside the car or inside it, E belongs to the car.
   const [shooting, setShooting] = useState(false);
   const move = useMoveMode();
@@ -525,7 +525,7 @@ export function PortfolioWorld() {
       {entered && cameraMode !== "aerial" && panel === null && !driving && !shooting ? <FlyToggle fly={move.fly} note={move.note} /> : null}
       {entered && flyingNow && panel === null && !shooting ? <FlyButtons bridge={bridge} /> : null}
       {entered && nearCar && !driving && !flyingNow && panel === null ? (
-        <button type="button" className={styles.prompt} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>Drive the car</button>
+        <button type="button" className={styles.prompt} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>{carLabel}</button>
       ) : null}
       {entered && driving && panel === null ? <DriveHud /> : null}
       {entered && tourStep === null && !driving ? <div className={styles.visitorSlot}><VisitorCounter hidden={shooting || panel !== null} /></div> : null}
