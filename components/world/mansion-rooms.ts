@@ -173,7 +173,7 @@ export const ROOMS: Room[] = [
   { id: "conservatory", name: "Conservatory", floor: 0, bounds: [-48, -50, -24, -36], theme: "conservatory", blurb: "Way out to the Skills Garden",
     doors: [{ to: "out", edge: "n", at: -2, w: 4, kind: "garden" }, { to: "out", edge: "w", at: 0, w: 2.6, kind: "garden" }],
     props: [{ m: "plant", at: [-9, -5] }, { m: "plant", at: [-5, -5.6] }, { m: "plant", at: [5, -5.6] }, { m: "plant", at: [9, -5] }, { m: "plant2", at: [-10.5, 2] }, { m: "plant2", at: [10.5, 5] },
-      { m: "plant2", at: [-6, 5.4] }, { m: "plant2", at: [6, 5.4] }, { m: "coffee", at: [0, 0], s: 1.5 }, { m: "armchair", at: [-3, 0], r: 90 }, { m: "armchair", at: [3, 0], r: -90 }, { m: "lamp", at: [0, 0] }] },
+      { m: "plant2", at: [-8.6, 5.4] }, { m: "plant2", at: [6, 5.4] }, { m: "coffee", at: [0, 0], s: 1.5 }, { m: "armchair", at: [-3, 0], r: 90 }, { m: "armchair", at: [3, 0], r: -90 }, { m: "lamp", at: [0, 0] }] },
   { id: "reception", name: "Reception", floor: 0, bounds: [12, -16, 24, -6], theme: "lounge",
     doors: [{ to: "theatre", w: 2.6 }, { to: "gallery-e1", w: 2.4 }],
     exhibits: [art("wheat", "n", 3.6)],
@@ -198,7 +198,7 @@ export const ROOMS: Room[] = [
   { id: "study", name: "Study", floor: 0, bounds: [24, -50, 48, -36], theme: "study",
     exhibits: [{ kind: "resume", wall: "s", at: 5, w: 3.2, h: 4.2, y: 2.9 }],
     props: [{ m: "table", at: [0, -3], s: 0.9 }, { m: "chair", at: [0, -1.4], r: 0 }, { m: "bookcase", at: [-9, -6.4] }, { m: "bookcase", at: [-6, -6.4] }, { m: "bookcase", at: [6, -6.4] }, { m: "bookcase", at: [9, -6.4] },
-      { m: "armchair", at: [-6, 2.6], r: 140 }, { m: "armchair", at: [-2, 2.6], r: 220 }, { m: "coffee", at: [-4, 2.4], s: 0.9 }, { m: "clock", at: [11, 3] }, { m: "lamp", at: [0, 0] }] },
+      { m: "armchair", at: [-3, 2.6], r: 140 }, { m: "armchair", at: [1, 2.6], r: 220 }, { m: "coffee", at: [-1, 2.4], s: 0.9 }, { m: "clock", at: [11, 3] }, { m: "lamp", at: [0, 0] }] },
 
   /* ------------------------------- first floor ------------------------------ */
   { id: "art-salon", name: "Art Salon", floor: 1, bounds: [-12, -16, 12, -6], theme: "salon",
@@ -208,7 +208,7 @@ export const ROOMS: Room[] = [
       { kind: "image", src: profile.portraitUrl, title: profile.name.toUpperCase(), caption: `${profile.role} · ${profile.location}`, wall: "n", at: -8.2, w: 2.6, h: 3.4, y: 3.0 },
       { kind: "board", wall: "n", at: 8.2, w: 3.6, h: 3.4, y: 3.0, lines: [["CERTIFICATIONS", 36], ...profile.certifications.slice(0, 6).map((c): [string, number] => [c, 22])] },
     ],
-    props: [{ m: "sofa", at: [0, 2.2], r: 180 }, { m: "coffee", at: [0, 0.4] }, { m: "armchair", at: [-4, 0.5], r: 70 }, { m: "armchair", at: [4, 0.5], r: -70 }, { m: "chandelier", at: [0, 0] }] },
+    props: [{ m: "sofa", at: [0, 2.2], r: 180 }, { m: "coffee", at: [0, 0.5], s: 0.6 }, { m: "armchair", at: [-4, 0.5], r: 70 }, { m: "armchair", at: [4, 0.5], r: -70 }, { m: "chandelier", at: [0, 0] }] },
   { id: "terrace", name: "Portico Terrace", floor: 1, bounds: [-15, -6, 15, -1.5], theme: "terrace", blurb: "Balcony over the plaza", open: true, rails: ["s", "e", "w"],
     props: [{ m: "plant", at: [-12.5, 0] }, { m: "plant", at: [12.5, 0] }] },
   { id: "landing-1", name: "Rotunda Landing", floor: 1, bounds: [-12, -50, 12, -46.5], theme: "landing", parent: "rotunda", open: true, rails: ["s"], blurb: "Stairs up and down",
@@ -304,6 +304,6 @@ for (const r of ROOMS) if (WALL_ART[r.id]) r.exhibits = [...(r.exhibits ?? []), 
  * landing, and a second flight (next to it) from that landing up to the second floor. `dir` is the climbing direction.
  */
 export const STAIRS: Stair[] = [-1, 1].flatMap((side) => [
-  { id: `stair-${side}-a`, floor: 0, dir: "n" as Edge, room: "rotunda", rect: (side < 0 ? [-11.4, -46.5, -8.6, -34] : [8.6, -46.5, 11.4, -34]) as Stair["rect"] },
-  { id: `stair-${side}-b`, floor: 1, dir: "s" as Edge, room: "rotunda", rect: (side < 0 ? [-7.9, -46.5, -5.1, -34] : [5.1, -46.5, 7.9, -34]) as Stair["rect"] },
+  { id: `stair-${side}-a`, floor: 0, dir: "n" as Edge, room: "rotunda", rect: (side < 0 ? [-10.5, -46.5, -7.7, -34] : [7.7, -46.5, 10.5, -34]) as Stair["rect"] },
+  { id: `stair-${side}-b`, floor: 1, dir: "s" as Edge, room: "rotunda", rect: (side < 0 ? [-7, -46.5, -4.2, -34] : [4.2, -46.5, 7, -34]) as Stair["rect"] },
 ]);
