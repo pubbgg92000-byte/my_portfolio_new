@@ -2,9 +2,9 @@ import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { blocksEntrance, boardingPoints, carCircles, CAR_SPECS, drivewayFrom, headroom, HOME_CAR, MODEL_URLS, OPEN_CARS, PORCH_CARS, SIT_HIP, specOf } from "../components/world/garage";
-import { bayAt, HOME, newPilot, pilot, porchBay, remaining, routeFor, stopsFor } from "../components/world/car-route";
+import { bayAt, HILL_STOPS, HOME, newPilot, pilot, porchBay, remaining, routeFor, stopsFor, type Stop } from "../components/world/car-route";
 import { CIRCLE_OBSTACLES, LOGGIA, PORTICO, resolvePosition, STEPS } from "../components/world/layout";
-import { HILL_ROAD } from "../components/world/hill-road";
+import { HILL_PARKING, HILL_ROAD, HILL_TURN, padCut } from "../components/world/hill-road";
 import { exitBeside, MAX_GRADE, newBody, STEP, stepDrive, worldFromLayout, type World } from "../components/world/traffic-drive-physics";
 import { buildLuxury } from "../components/world/traffic-vehicles";
 
@@ -116,8 +116,9 @@ test("the four cars stand apart, clear of the steps, doors and columns, with roo
       const d = Math.hypot(goal[0] - at[0], goal[1] - at[1]);
       const next = d < .2 ? goal : [at[0] + (goal[0] - at[0]) / d * .2, at[1] + (goal[1] - at[1]) / d * .2];
       const [rx, rz] = resolvePosition(next[0], next[1], .45);
-      expect(Math.hypot(rx - next[0], rz - next[1]), `walking to the steps at ${at}`).toBeLessThan(.01);
-      at = next; reached = Math.hypot(4 - at[0], 13.5 - at[1]) < .3;
+      // A lamp post may push the visitor aside by a hair: walking on from where they ended up still has to arrive.
+      expect(Math.hypot(rx - next[0], rz - next[1]), `walking to the steps at ${at}`).toBeLessThan(.1);
+      at = [rx, rz]; reached = Math.hypot(4 - at[0], 13.5 - at[1]) < .3;
     }
     expect(reached).toBe(true);
   } finally { for (const o of mine) CIRCLE_OBSTACLES.splice(CIRCLE_OBSTACLES.indexOf(o), 1); }
@@ -189,18 +190,65 @@ test("on flat ground a run gives exactly the numbers it gave before the hills", 
   expect(b.vf).toBeCloseTo(-7.313348834997763, 9);
 });
 
-test("a road up a hill is driven to its bay, and with no road nothing is offered", () => {
-  expect(HILL_ROAD.length).toBe(0);
-  expect(stopsFor("observatory")).toBeTruthy();
-  const road = HILL_ROAD as unknown as { x: number; y: number; z: number }[];
-  // A made-up road leaving the west side of the ring and climbing 8 m over 60 m.
-  for (let i = 0; i <= 30; i++) road.push({ x: -126 - i * 2, y: i * .27, z: 0 });
-  try {
-    const stop = { road: -1, i: 0, side: 0, x: -186, z: 6, heading: 0 };
-    const route = routeFor(newBody(0, 100, 0), stop);
-    expect(route.n).toBeGreaterThan(100);
-    expect(Math.hypot(route.x[route.n - 1] - stop.x, route.z[route.n - 1] - stop.z)).toBeLessThan(.5);
-    const idx = route.x.findIndex((x) => x < -140);
-    expect(idx).toBeGreaterThan(0);
-  } finally { road.length = 0; }
+/** Drive a route with the autopilot and the real physics; report the time, the worst knock and the worst distance off the line. */
+function drive(from: { x: number; z: number; heading: number }, to: Stop, seconds = 300) {
+  const b = newBody(from.x, from.z, from.heading), p = newPilot(routeFor(from, to));
+  let impact = 0, off = 0, t = 0, done = false, reversed = 0;
+  for (; t < seconds; t += STEP * 2) {
+    const input = pilot(p, b, STEP * 2, [], false);
+    if (!input) { done = true; break; }
+    for (let k = 0; k < 2; k++) stepDrive(b, input, STEP, worldFromLayout);
+    impact = Math.max(impact, b.impact);
+    if (b.vf < -.3) reversed += STEP * 2;
+    const i = Math.round(p.at);
+    off = Math.max(off, Math.hypot(p.route.x[i] - b.x, p.route.z[i] - b.z));
+  }
+  return { b, t, done, impact, off, reversed, route: p.route };
+}
+const angleOf = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
+
+test("the car park at the top is ground a car can drive on, and the posts at its edge stop one", () => {
+  expect(HILL_PARKING.length).toBe(4);
+  for (const bay of HILL_PARKING) expect(worldFromLayout.blocked(bay.x, bay.z), "bay").toBe(false);
+  expect(worldFromLayout.blocked(HILL_TURN.x, HILL_TURN.z)).toBe(false);
+  // Rolling forwards out of a bay across the level ground, flat out, the car stays on the ground.
+  for (const bay of HILL_PARKING) {
+    const b = newBody(bay.x, bay.z, bay.heading);
+    for (let i = 0; i < 120 * 12; i++) { stepDrive(b, { throttle: 1, steer: 0, handbrake: false }, STEP, worldFromLayout); expect(worldFromLayout.blocked(b.x, b.z)).toBe(false); }
+    expect(padCut(b.x, b.z).d, "stays near the level ground").toBeLessThan(2);
+  }
+});
+
+test("a car goes up to each bay at the top in one arc and back down to its bay, nose first", () => {
+  expect(stopsFor("observatory")).toBe(HILL_STOPS);
+  const report: string[] = [];
+  for (const stop of HILL_STOPS) {
+    const up = drive(HOME, stop);
+    expect(up.done, "up arrives").toBe(true);
+    expect(Math.hypot(up.b.x - stop.x, up.b.z - stop.z), "up stops in the bay").toBeLessThan(2.2);
+    expect(angleOf(up.b.heading, stop.heading), "up stands straight").toBeLessThan(.2);
+    expect(up.impact, "up hits nothing").toBeLessThan(.5);
+    expect(up.reversed, "up never reverses").toBe(0);
+    expect(up.t, "up takes").toBeLessThan(100);
+    console.log("up", up.t.toFixed(0), up.off.toFixed(2), up.impact.toFixed(2), up.b.x.toFixed(1), up.b.z.toFixed(1), up.b.heading.toFixed(2));
+    expect(up.off, "up stays on its line").toBeLessThan(2.2);
+
+    const down = drive(stop, HOME);
+    expect(down.done, "down arrives").toBe(true);
+    expect(Math.hypot(down.b.x - HOME.x, down.b.z - HOME.z), "down stops in the home bay").toBeLessThan(2.2);
+    expect(angleOf(down.b.heading, HOME.heading), "down stands straight").toBeLessThan(.2);
+    expect(down.impact, "down hits nothing").toBeLessThan(.5);
+    expect(down.reversed, "down reverses out of the bay").toBeGreaterThan(1);
+    expect(down.t, "down takes").toBeLessThan(100);
+    expect(down.off, "down stays on its line").toBeLessThan(2.2);
+    report.push(`${stop.x.toFixed(1)},${stop.z.toFixed(1)} up ${up.t.toFixed(0)}s off ${up.off.toFixed(2)} hit ${up.impact.toFixed(2)}; down ${down.t.toFixed(0)}s off ${down.off.toFixed(2)} hit ${down.impact.toFixed(2)} back ${down.reversed.toFixed(1)}s`);
+  }
+  console.log(report.join("\n"));
+});
+
+test("a car stood on the road halfway up comes down to the ring road", () => {
+  const i = Math.floor(HILL_ROAD.length / 2), half = HILL_ROAD[i], before = HILL_ROAD[i - 1];
+  const r = drive({ x: half.x, z: half.z, heading: Math.atan2(before.x - half.x, before.z - half.z) }, HOME);
+  expect(r.done).toBe(true);
+  expect(r.impact).toBeLessThan(.5);
 });

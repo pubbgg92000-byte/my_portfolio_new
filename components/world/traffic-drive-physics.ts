@@ -2,7 +2,7 @@
 // Easy, forgiving and stable: speed-sensitive steering, strong grip that scrubs side slip back into
 // forward speed, and a handbrake that lowers rear grip for a slide you can hold with the steering.
 import { hillHeight } from "./hills";
-import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
+import { HILL_ROAD_WIDTH, hillRoadAt, padCut } from "./hill-road";
 import { insideHall, resolveCar } from "./layout";
 
 /** Fired on window by the HUD (tap) or the E key: toggles driving when allowed. */
@@ -41,10 +41,14 @@ export type World = { resolve: Resolver; blocked: (x: number, z: number) => bool
 
 /** Whether (x, z) is on the road up the hill, which is empty until the hill is built. */
 const onHillRoad = (x: number, z: number, slack = .8) => hillRoadAt(x, z).d < HILL_ROAD_WIDTH / 2 + slack;
+/** Whether (x, z) is on the level ground of the car park at the top (its bays and turning circle, which the road runs into). */
+const onCarPark = (x: number, z: number) => padCut(x, z).d < 0;
 /** The ground under a car's wheels: the road surface on the hill road, otherwise the hills (which are flat, 0, in town). */
 export function terrainY(x: number, z: number) {
   const r = hillRoadAt(x, z);
-  return r.d < HILL_ROAD_WIDTH / 2 + .6 ? r.y : hillHeight(x, z);
+  if (r.d < HILL_ROAD_WIDTH / 2 + .6) return r.y;
+  const pad = padCut(x, z);
+  return pad.d < 0 ? pad.y : hillHeight(x, z);
 }
 /** The steepest slope a car can climb (rise over run). */
 export const MAX_GRADE = .35;
@@ -52,7 +56,7 @@ export const MAX_GRADE = .35;
 export const worldFromLayout: World = {
   resolve: resolveCar,
   // A road car gives up where the hills begin to climb, apart from the road up them.
-  blocked: (x, z) => insideHall(x, z) || (hillHeight(x, z) > 1.5 && !onHillRoad(x, z)),
+  blocked: (x, z) => insideHall(x, z) || (hillHeight(x, z) > 1.5 && !onHillRoad(x, z) && !onCarPark(x, z)),
   grade: (x, z, sin, cos) => (terrainY(x + sin * 1.3, z + cos * 1.3) - terrainY(x - sin * 1.3, z - cos * 1.3)) / 2.6,
 };
 
