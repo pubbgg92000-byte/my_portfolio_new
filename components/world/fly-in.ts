@@ -20,10 +20,10 @@ export function jumpWatch(metres: number) {
   };
 }
 
-type Block = { minX: number; maxX: number; minZ: number; maxZ: number; top: number };
+export type Block = { minX: number; maxX: number; minZ: number; maxZ: number; top: number };
 const around = (x: number, z: number, half: number, top: number): Block => ({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, top });
 /** The tall things on the island, a little larger than they are. */
-const TALL: Block[] = [
+export const TALL: Block[] = [
   { minX: -50, maxX: 50, minZ: -50.4, maxZ: 1, top: 28 }, around(0, -41, 12, 48), // the mansion and its dome
   ...TOWERS.at.map(([x, z]) => around(x, z, TOWERS.half + 1, ROOF.y + TOWERS.top)),
   ...BUILDINGS.map((b) => ({ minX: b.x - b.width / 2 - 1.5, maxX: b.x + b.width / 2 + 1.5, minZ: b.z - b.depth / 2 - 1.5, maxZ: b.z + b.depth / 2 + 1.5, top: b.height + 8 })),

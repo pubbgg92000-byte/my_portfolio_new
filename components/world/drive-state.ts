@@ -11,7 +11,15 @@ export const driveState: {
   /** Look out from the driver's seat instead of from behind the car. */
   seat: boolean;
   exit: { x: number; z: number; yaw: number } | null;
-} = { active: false, x: 0, z: 0, heading: 0, speed: 0, moving: false, seat: false, exit: null };
+  /** The pedal, -1 (reverse or brake) to 1, whoever drives. For the sounds. */
+  throttle: number;
+  /** How hard the brakes are on, 0 to 1. */
+  braking: number;
+  /** How much the tyres slide, 0 to 1: squeal starts near .5. */
+  slip: number;
+  /** The car the visitor is in has an electric motor, which whines where an engine growls. */
+  electric: boolean;
+} = { active: false, x: 0, z: 0, heading: 0, speed: 0, moving: false, seat: false, exit: null, throttle: 0, braking: 0, slip: 0, electric: false };
 
 /** Fired with `detail: { active }` when the visitor gets in or out, so the HUD can switch controls. */
 export const DRIVE_EVENT = "world:drive";

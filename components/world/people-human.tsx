@@ -8,6 +8,7 @@ import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ANIMATION_URL, CLIPS, type ClipName, CYCLE, GESTURE_CLIP, HERO_ANIMATION_URL, type HumanGesture, PEOPLE, type PersonId, gait } from "./people-assets";
 import { createFace } from "./people-face";
 import { dressed } from "./people-outfit";
+import { stepLanded, stepsHeard } from "./steps";
 
 /** Written by the owner of a character each frame (guide, visitor, avatar); read by `Human`. */
 export type HumanControl = {
@@ -59,7 +60,7 @@ function turnBone(bone: Bone, yaw: number, pitch: number, amount: number) {
   bone.quaternion.copy(q1);
 }
 
-export function createHuman(scene: Object3D, clips: import("three").AnimationClip[], gender: "f" | "m", shadows: boolean, unique = false, lodScene?: Object3D, dress: (m: Material) => Material = (m) => m) {
+export function createHuman(scene: Object3D, clips: import("three").AnimationClip[], gender: "f" | "m", shadows: boolean, unique = false, lodScene?: Object3D, dress: (m: Material) => Material = (m) => m, /** The visitor's own body. */ own = false) {
   const root = clone(scene) as Group;
   const owned: Material[] = [];
   root.traverse((o) => {
@@ -155,7 +156,13 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
       a.setEffectiveWeight(weights[name]);
     }
     // The gaits share one phase that starts at the left heel strike, so blending never mixes a left step with a right one.
+    const before = phase;
     phase = (phase + (c.air ? .4 : gt.rate) * step) % 1;
+    // Heel strikes, for the sounds: the left foot lands as the phase comes round, the right one halfway.
+    if (stepsHeard() && !c.air && !c.sit && c.speed > .35 && (own || !c.lod) && (phase < before || (before < .5 && phase >= .5))) {
+      root.getWorldPosition(v1);
+      stepLanded({ x: v1.x, y: v1.y, z: v1.z, left: phase < .5, speed: c.speed, own });
+    }
     const cycle = CYCLE[gender];
     if (actions.Walk) { actions.Walk.timeScale = 0; actions.Walk.time = phase * cycle.walk; }
     if (actions.Run) { actions.Run.timeScale = 0; actions.Run.time = phase * cycle.run; }
@@ -226,10 +233,10 @@ export function Human({ person, control, shadows = false, unique = false, hero =
   // Built in an effect (not useMemo) so React's development double-mount cannot dispose a mixer that is still in use.
   const [human, setHuman] = useState<ReturnType<typeof createHuman> | null>(null);
   useEffect(() => {
-    const h = createHuman(model.scene, anims.flatMap((a) => a.animations), spec.gender, shadows, unique, lodModel.scene, (m) => dressed(m, person, outfit));
+    const h = createHuman(model.scene, anims.flatMap((a) => a.animations), spec.gender, shadows, unique, lodModel.scene, (m) => dressed(m, person, outfit), hero);
     setHuman(h);
     return () => { h.dispose(); setHuman(null); };
-  }, [model, lodModel, anims, spec.gender, shadows, unique, person, outfit]);
+  }, [model, lodModel, anims, spec.gender, shadows, unique, person, outfit, hero]);
   useFrame((_, delta) => human?.update(Math.min(delta, .1), control.current ?? newControl()));
   return human ? <primitive object={human.root} /> : null;
 }
