@@ -23,6 +23,7 @@ import { IndoorPeople } from "./people-indoor-view";
 import { Townsfolk } from "./townsfolk-view";
 import { AriaCard } from "./aria-card";
 import { driveState } from "./drive-state";
+import { FlyButtons, FlyToggle, requestMove, useMoveMode } from "./fly-hud";
 import { DriveHud, Joystick, leaveCar, MiniMap, RoomLabel, useDriving, viewer, ViewerProbe } from "./hud";
 import { Lighting } from "./lighting";
 import { HALL, insideHall, PLACES, type Place } from "./layout";
@@ -131,11 +132,12 @@ const PLACE_GROUPS = [
 
 function Loading({ onEnter, onSkip, onContact, onTour, ready }: { onEnter: () => void; onSkip: () => void; onContact: () => void; onTour: () => void; ready: boolean }) {
   const { progress, active, total } = useProgress();
+  const { fly } = useMoveMode();
   return (
     <div className={styles.welcome} role="dialog" aria-labelledby="welcome-title">
       <p>{profile.role}</p>
       <h2 id="welcome-title">Arvind’s Portfolio World</h2>
-      <span>I build product interfaces, internal tools and business websites. My work is on this island: walk through the mansion, follow ARIA’s tour, or take the car. {profile.availability}.</span>
+      <span>I build product interfaces, internal tools and business websites. My work is on this island: fly over the island, walk through the mansion, follow ARIA’s tour, or take the car. {profile.availability}.</span>
       <span className={styles.progressLabel} aria-live="polite">{ready ? "Ready to explore · scenery loads as you go" : `Preparing arrival ${Math.round(active && total ? progress : 0)}%`}</span>
       <div className={styles.progress} aria-label="Loading world"><i style={{ width: `${ready ? 100 : Math.max(6, active ? progress : 0)}%` }} /></div>
       <div className={styles.welcomeActions}>
@@ -150,8 +152,10 @@ function Loading({ onEnter, onSkip, onContact, onTour, ready }: { onEnter: () =>
         <a href="/3d?fallback=1">2D version</a>
         <a href="/3d/walk">Lightweight walk</a>
       </p>
-      <small className={styles.keysHint}><kbd>W A S D</kbd> move · <kbd>Shift</kbd> run · <kbd>drag</kbd> look · <kbd>E</kbd> open or drive · <kbd>P</kbd> photo · <kbd>M</kbd> map · the ring is your pointer</small>
-      <small className={styles.touchHint}>Left thumb walks · drag the view to look · tap an exhibit or the car</small>
+      {fly
+        ? <small className={styles.keysHint}><kbd>W A S D</kbd> fly · <kbd>Space</kbd> up · <kbd>Shift</kbd> down · <kbd>drag</kbd> look · <kbd>F</kbd> land and walk · <kbd>P</kbd> photo · <kbd>M</kbd> map · the ring is your pointer</small>
+        : <small className={styles.keysHint}><kbd>W A S D</kbd> move · <kbd>Shift</kbd> run · <kbd>drag</kbd> look · <kbd>F</kbd> fly · <kbd>E</kbd> open or drive · <kbd>P</kbd> photo · <kbd>M</kbd> map · the ring is your pointer</small>}
+      <small className={styles.touchHint}>{fly ? "Left thumb flies · the round buttons go up and down · drag the view to look" : "Left thumb walks · drag the view to look · tap an exhibit or the car"}</small>
     </div>
   );
 }
@@ -212,8 +216,10 @@ function NearbyPrompt() {
     // Between two shops, offer the one the visitor is looking at.
     const m = camera.matrixWorld.elements, facing = Math.hypot(m[8], m[10]) || 1;
     const here = roomAt(playerState.x, playerState.z, playerState.y)?.id;
+    // In flight the height that counts is the ground below, and nothing can be opened from the air: the hint says to land.
+    const air = playerState.fly, level = air ? playerState.ground : playerState.y;
     for (const item of INTERACTABLES) {
-      if (Math.abs((item.floor ?? 0) - playerState.y) > 2.5) continue;
+      if (Math.abs((item.floor ?? 0) - level) > 2.5) continue;
       if (item.room && here && here !== item.room) continue;
       const distance = Math.hypot(playerState.x - item.x, playerState.z - item.z);
       if (distance > (item.reach ?? 9)) continue;
@@ -222,12 +228,13 @@ function NearbyPrompt() {
       if (score < bestScore) { best = item; bestScore = score; }
     }
     // A free seat within arm's reach, when no exhibit is closer.
-    if (!hero.seat && playerState.speed < 2) {
+    if (!air && !hero.seat && playerState.speed < 2) {
       const found = nearestSeat(playerState.x, playerState.z, playerState.y);
       const d = found ? Math.hypot(found.seat.x - playerState.x, found.seat.z - playerState.z) : Infinity;
       if (d < 1.7 && d < bestScore) best = SEAT_PROMPT;
     }
-    if (Math.hypot(playerState.x - ROOF.door.x, playerState.z - ROOF.door.z) < 2.4) best = ROOF_STAIR.find((s) => Math.abs(s.y - playerState.y) < 1)?.prompt ?? best;
+    if (air && playerState.y - playerState.ground > 4) best = null;
+    else if (!air && Math.hypot(playerState.x - ROOF.door.x, playerState.z - ROOF.door.z) < 2.4) best = ROOF_STAIR.find((s) => Math.abs(s.y - playerState.y) < 1)?.prompt ?? best;
     const key = best?.label ?? null;
     if (key === current.current) return;
     current.current = key;
@@ -288,7 +295,9 @@ export function PortfolioWorld() {
   const { near: nearCar, driving } = useDriving();
   // Beside the car or inside it, E belongs to the car.
   const [shooting, setShooting] = useState(false);
-  const nearExhibit = nearCar || driving || shooting ? null : nearby;
+  const move = useMoveMode();
+  const flyingNow = move.fly && cameraMode !== "aerial" && !driving;
+  const nearExhibit = nearCar || driving || shooting || flyingNow ? null : nearby;
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.code !== "KeyE" || !nearExhibit || !bridge.current.enabled) return;
@@ -367,8 +376,15 @@ export function PortfolioWorld() {
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [shooting, tourStep, driving]);
+  // The tour goes on foot: F does not lift off in the middle of it. Capturing here puts this before the player's own key handler.
+  useEffect(() => {
+    if (tourStep === null) return;
+    const block = (event: KeyboardEvent) => { if (event.code === "KeyF" && !event.metaKey && !event.ctrlKey && !event.altKey) event.stopImmediatePropagation(); };
+    window.addEventListener("keydown", block, true);
+    return () => window.removeEventListener("keydown", block, true);
+  }, [tourStep]);
   const goToStep = (step: number | null) => {
-    if (step !== null) leaveCar();
+    if (step !== null) { leaveCar(); requestMove({ fly: false, persist: false, note: "Walking: the tour goes on foot" }); }
     setCameraMode(step === null ? "third" : "first");
     setStep(step);
     setTourStep(step);
@@ -500,7 +516,10 @@ export function PortfolioWorld() {
         </section>
       ) : null}
 
-      {entered && nearCar && !driving && panel === null ? (
+      {entered && flyingNow && nearby && !nearCar && panel === null && !shooting && tourStep === null ? <div className={styles.landHint} role="status"><kbd>F</kbd>to land</div> : null}
+      {entered && cameraMode !== "aerial" && panel === null && !driving && !shooting ? <FlyToggle fly={move.fly} note={move.note} /> : null}
+      {entered && flyingNow && panel === null && !shooting ? <FlyButtons bridge={bridge} /> : null}
+      {entered && nearCar && !driving && !flyingNow && panel === null ? (
         <button type="button" className={styles.prompt} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>Drive the car</button>
       ) : null}
       {entered && driving && panel === null ? <DriveHud /> : null}
@@ -524,7 +543,7 @@ export function PortfolioWorld() {
       {entered && panel === null ? <MiniMap onTravel={go} /> : null}
 
       <footer className={styles.footer}>
-        <span>{tripMode === "riding" ? "The car is driving · drag: look around · V: view · W/A/S/D: take the wheel" : driving ? "W/S: gas and brake · A/D: steer · Space: drift · drag: look around · V: view · E: get out" : "WASD: walk · Shift: run · drag: look · E: open or drive · P: photo · 1 to 6: actions · V: view · C: car · M: map"}</span>
+        <span>{tripMode === "riding" ? "The car is driving · drag: look around · V: view · W/A/S/D: take the wheel" : driving ? "W/S: gas and brake · A/D: steer · Space: drift · drag: look around · V: view · E: get out" : flyingNow ? "WASD: fly · Space: up · Shift: down · drag: look · wheel: push · F: land · P: photo · V: view · C: car · M: map" : "WASD: walk · Shift: run · drag: look · F: fly · E: open or drive · P: photo · 1 to 6: actions · V: view · C: car · M: map"}</span>
         <div>
           <a href={profile.resumeUrl} download>Résumé</a>
           <button type="button" className={styles.cta} onClick={openContact}>Contact me</button>
