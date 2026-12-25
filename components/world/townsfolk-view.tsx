@@ -19,6 +19,7 @@ import { playerState } from "./player-state";
 import { isPhone } from "./quality";
 import { toast } from "./secrets";
 import { type Person, RESIDENTS, Town } from "./townsfolk";
+import { census } from "./visitor-count";
 import { driveObstacles } from "./traffic-drive-physics";
 import styles from "./world.module.css";
 
@@ -84,6 +85,14 @@ export function Townsfolk({ hour }: { hour: number }) {
   const shown = useMemo(() => live ? near.split(",").flatMap((id) => live.people.find((p) => p.who.id === id) ?? []) : [], [live, near]);
   const bodies = useMemo(() => shown.map((p) => p.body), [shown]);
   useSharedCrowd(bodies);
+  // The counter in the HUD: the residents who are not drawn just now live on in the city all the same (the ones drawn are counted with the crowd).
+  const drawn = useRef(shown);
+  useEffect(() => { drawn.current = shown; }, [shown]);
+  useEffect(() => {
+    if (!live) return;
+    census.watch("residents:auto", () => live.people.filter((p) => !drawn.current.includes(p)).map((p) => p.position));
+    return () => census.clear("residents:auto");
+  }, [live]);
   // A horn: people turn their heads, and those in front of the car hurry off the road.
   useEffect(() => {
     if (!live) return;
