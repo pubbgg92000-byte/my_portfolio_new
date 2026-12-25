@@ -108,7 +108,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       material.envMapIntensity = 1.2; material.forceSinglePass = true;
       if (/HEADLIGHTS/.test(source.name)) { material.emissive = new Color("#ffe6b0"); material.emissiveIntensity = 0; lamps.push(glowing(material, 0.8)); }
       else if (/lamps/.test(source.name)) { material.emissive = new Color("#ff2a18"); material.emissiveIntensity = 0; tails.push(glowing(material, 0.6)); }
-      const batch = batchShapes(shapes.map((q) => q.geometry), material, shapes.map(() => 1), !isPhone() && !/GLASS|HEADLIGHTS|lamps|MIRRORS/.test(source.name));
+      const batch = batchShapes(shapes.map((q) => q.geometry), material, shapes.map(() => 1), !isPhone() && !/GLASS|HEADLIGHTS|lamps|MIRRORS|TRIM/.test(source.name));
       // The parts stay within a fixed distance of the car, so the car can be culled as a whole.
       batch.mesh.frustumCulled = true; batch.mesh.perObjectFrustumCulled = false; batch.mesh.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 2.8);
       return { ...batch, material, parts: shapes.map((q) => q.part) };

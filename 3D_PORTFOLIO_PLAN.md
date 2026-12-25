@@ -249,7 +249,10 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 
 - Trees and traffic are tested one by one against the view (`view-cone.ts`) on every device, because three.js can only
   cull a whole instanced group. Set `count` back to the full number before computing the bounds of such a group.
-- The facade is split by side (`splitByFace`) and sides that face away are skipped.
+- The facade is sorted by side (`sortByFace`) on every device. Sides that face away drop out of the index, with no
+  extra draw calls. Anything outside the house must come after the `count` it is given, or it can vanish with a side.
+- Grass is a square of cells that wraps round the camera (`createPatch`). Only the cells in view are drawn.
+- Festive bulbs are flat discs that face the camera, two triangles each.
 - Shadows cover a smaller area, and cars, lamps, far buildings and kerbs do not cast any.
 - Avoid materials with `transmission`: a single one in view makes three.js draw the whole scene twice.
 

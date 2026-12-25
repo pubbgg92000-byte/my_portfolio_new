@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   type Mesh,
   BoxGeometry, type BufferGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, type InstancedMesh, LatheGeometry, Matrix4,
-  MeshBasicMaterial, MeshStandardMaterial, Points, ShaderMaterial, Shape, SphereGeometry, TetrahedronGeometry, TorusGeometry, Vector2, BufferAttribute, BufferGeometry as Buffer,
+  MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, PlaneGeometry, Points, ShaderMaterial, Shape, SphereGeometry, TorusGeometry, Vector2, BufferAttribute, BufferGeometry as Buffer,
 } from "three";
 import { merge, painted } from "./env-geom";
 import { envUniforms } from "./env-state";
@@ -36,7 +36,7 @@ function fir(light: boolean) {
     const t = k / tiers, r = treeRadius(t), n = Math.max(6, Math.round((light ? 12 : 26) * (1 - t * .7)));
     for (let i = 0; i < n; i++) {
       const id = k * 40 + i, a = (i + (k % 2) * .5 + rnd(id) * .35) / n * Math.PI * 2, len = r * (.86 + rnd(id, 2) * .24), droop = .34 + rnd(id, 3) * .16;
-      const bough = new ConeGeometry(.34 * (1 - t * .55), len, 4).toNonIndexed().scale(1, 1, .42).rotateX(Math.PI / 2 + droop).translate(0, 0, 0);
+      const bough = new ConeGeometry(.34 * (1 - t * .55), len, 4, 1, true).toNonIndexed().scale(1, 1, .42).rotateX(Math.PI / 2 + droop).translate(0, 0, 0);
       bough.translate(0, -Math.sin(droop) * len / 2, Math.cos(droop) * len / 2);
       m.makeRotationY(a).setPosition(0, TREE_Y + .7 + t * (TREE_H - .9), 0);
       out.push(painted(bough.applyMatrix4(m), rnd(id, 5) > .84 ? "#dfe9ec" : greens[id % 4]));
@@ -45,6 +45,8 @@ function fir(light: boolean) {
   out.push(at(new ConeGeometry(.28, 1.1, 7), 0, TREE_Y + TREE_H - .35, 0, greens[1]));
   return out;
 }
+/** Small round things: 32 smooth faces, or 20 flat ones on phones. */
+const bauble = (r: number, light: boolean) => (light ? new IcosahedronGeometry(r) : new OctahedronGeometry(r, 1));
 const BALLS = ["#c9202f", "#e0b04a", "#c9202f", "#f0ece2", "#1f7a5c"];
 function star(r: number) {
   const s = new Shape();
@@ -53,11 +55,11 @@ function star(r: number) {
 }
 function gift(x: number, z: number, s: number, h: number, ry: number, paper: string, ribbon: string, light: boolean) {
   const parts = [painted(new BoxGeometry(s, h, s).toNonIndexed(), paper), painted(new BoxGeometry(s * 1.02, h * 1.02, s * .16).toNonIndexed(), ribbon), painted(new BoxGeometry(s * .16, h * 1.02, s * 1.02).toNonIndexed(), ribbon)];
-  for (const k of [-1, 1]) parts.push(painted(flat(new TorusGeometry(s * .14, s * .045, light ? 3 : 5, light ? 6 : 10).rotateY(k * .6).translate(k * s * .13, h / 2 + s * .12, 0)), ribbon));
+  for (const k of [-1, 1]) parts.push(painted(flat(new TorusGeometry(s * .14, s * .045, 3, light ? 6 : 8).rotateY(k * .6).translate(k * s * .13, h / 2 + s * .12, 0)), ribbon));
   return parts.map((g) => g.rotateY(ry).translate(x, h / 2, z));
 }
 function snowman(x: number, z: number, y: number, face: number, light: boolean) {
-  const round = (n: number) => Math.max(4, Math.round(light ? n * .55 : n));
+  const round = (n: number) => Math.max(4, Math.round(n * (light ? .55 : .75)));
   const list = [
     at(new SphereGeometry(.62, round(20), round(14)), 0, .55, 0, "#f7fafc"), at(new SphereGeometry(.45, round(18), round(12)), 0, 1.4, 0, "#fbfdff"), at(new SphereGeometry(.32, round(16), round(12)), 0, 2.03, 0, "#ffffff"),
     painted(flat(new ConeGeometry(.055, .36, 8).rotateX(Math.PI / 2).translate(0, 2.02, .45)), "#e8772e"),
@@ -65,17 +67,17 @@ function snowman(x: number, z: number, y: number, face: number, light: boolean) 
     at(new CylinderGeometry(.42, .42, .05, round(18)), 0, 2.29, 0, "#20262c"), at(new CylinderGeometry(.27, .29, .42, round(18)), 0, 2.52, 0, "#20262c"), at(new CylinderGeometry(.295, .295, .09, round(18)), 0, 2.37, 0, "#b91f2e"),
   ];
   for (const k of [-1, 1]) {
-    list.push(at(new SphereGeometry(.04, 8, 6), k * .11, 2.11, .29, "#15191d"));
+    list.push(at(bauble(.04, light), k * .11, 2.11, .29, "#15191d"));
     list.push(painted(flat(new CylinderGeometry(.018, .03, .85, 5).rotateZ(k * -1.05).translate(k * .72, 1.62, 0)), "#5a4030"));
   }
-  for (const y0 of [1.2, 1.42, 1.62]) list.push(at(new SphereGeometry(.035, 8, 6), 0, y0, .43 - Math.abs(y0 - 1.42) * .15, "#15191d"));
+  for (const y0 of [1.2, 1.42, 1.62]) list.push(at(bauble(.035, light), 0, y0, .43 - Math.abs(y0 - 1.42) * .15, "#15191d"));
   return list.map((g) => g.rotateY(face).translate(x, y, z));
 }
 /** Evergreen wreath with a red bow, facing +z. */
 function wreath(x: number, y: number, z: number, r: number, light: boolean) {
   const list: BufferGeometry[] = [];
   for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; list.push(painted(new ConeGeometry(r * .2, r * .5, 4).toNonIndexed().rotateZ(a + (i % 2 ? .5 : -.4)).translate(Math.cos(a) * r, Math.sin(a) * r, 0), ["#1d4a33", "#2d6743"][i % 2])); }
-  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + .3; list.push(painted(flat((light ? new IcosahedronGeometry(r * .09) : new SphereGeometry(r * .09, 8, 6)).translate(Math.cos(a) * r, Math.sin(a) * r, r * .16)), i % 2 ? "#e0b04a" : "#c9202f")); }
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + .3; list.push(painted(flat(bauble(r * .09, light).translate(Math.cos(a) * r, Math.sin(a) * r, r * .16)), i % 2 ? "#e0b04a" : "#c9202f")); }
   for (const k of [-1, 1]) list.push(painted(new ConeGeometry(r * .24, r * .5, 4).toNonIndexed().rotateZ(k * Math.PI / 2).translate(k * -r * .24, -r, r * .16), "#b91f2e"), painted(new BoxGeometry(r * .14, r * .6, r * .05).toNonIndexed().rotateZ(k * .35).translate(k * r * .15, -r * 1.35, r * .14), "#b91f2e"));
   return list.map((g) => g.translate(x, y, z));
 }
@@ -117,8 +119,7 @@ export function bulbs(light: boolean): Bulb[] {
   return out;
 }
 
-/** A bulb is a few pixels wide: four faces on phones and twenty elsewhere are enough. */
-const sphere = () => (isPhone() ? new TetrahedronGeometry(1.35) : new IcosahedronGeometry(1));
+/** A bulb is a round disc that always faces the camera: two triangles, and never an edge to see. */
 function Lights() {
   const list = useMemo(() => bulbs(isPhone()), []);
   const mesh = useRef<InstancedMesh>(null);
@@ -126,13 +127,17 @@ function Lights() {
     const m = new MeshBasicMaterial({ toneMapped: false });
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = envUniforms.uTime; shader.uniforms.uNight = envUniforms.uNight;
-      shader.vertexShader = "varying float vTwinkle; uniform float uTime;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vTwinkle = .62 + .38 * sin(uTime * 2.2 + float(gl_InstanceID % 7) * .9);");
-      shader.fragmentShader = "varying float vTwinkle; uniform float uNight;\n" + shader.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n  diffuseColor.rgb *= vTwinkle * (.8 + uNight * .75);");
+      shader.vertexShader = "varying float vTwinkle; varying vec2 vDisc; uniform float uTime;\n" + shader.vertexShader.replace("#include <project_vertex>", `
+        vDisc = position.xy;
+        vec4 mvPosition = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.);
+        mvPosition.xy += position.xy * vec2(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz));
+        gl_Position = projectionMatrix * mvPosition;`).replace("#include <begin_vertex>", "#include <begin_vertex>\n  vTwinkle = .62 + .38 * sin(uTime * 2.2 + float(gl_InstanceID % 7) * .9);");
+      shader.fragmentShader = "varying float vTwinkle; varying vec2 vDisc; uniform float uNight;\n" + shader.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n  if (dot(vDisc, vDisc) > 1.) discard;\n  diffuseColor.rgb *= vTwinkle * (.8 + uNight * .75);");
     };
-    m.customProgramCacheKey = () => "festive-bulbs";
+    m.customProgramCacheKey = () => "festive-bulb-discs";
     return glowing(m, .8);
   }, []);
-  const geometry = useMemo(sphere, []);
+  const geometry = useMemo(() => new PlaneGeometry(2, 2), []);
   useLayoutEffect(() => {
     const m = mesh.current; if (!m) return;
     const matrix = new Matrix4(), color = new Color();
@@ -153,7 +158,7 @@ export function Festive({ on }: { on: boolean }) {
       return { solid: merge(solid), star: null };
     }
     const n = light ? 46 : 130;
-    for (let i = 0; i < n; i++) { const t = ((i + .5) / n) ** 1.3, a = i * 2.399, r = treeRadius(t) * (.94 + rnd(i) * .08); solid.push(painted(new IcosahedronGeometry(.11 + rnd(i, 2) * .07, light ? 0 : 1).translate(x + Math.cos(a) * r, TREE_Y + .5 + t * (TREE_H - 1.5) - r * .3, z + Math.sin(a) * r), BALLS[i % BALLS.length])); }
+    for (let i = 0; i < n; i++) { const t = ((i + .5) / n) ** 1.3, a = i * 2.399, r = treeRadius(t) * (.94 + rnd(i) * .08); solid.push(painted(bauble(.11 + rnd(i, 2) * .07, light).translate(x + Math.cos(a) * r, TREE_Y + .5 + t * (TREE_H - 1.5) - r * .3, z + Math.sin(a) * r), BALLS[i % BALLS.length])); }
     // Gifts stand round the tree on the rim of its planter.
     const papers = [["#b91f2e", "#e8c46a"], ["#1f5a4d", "#f3ead8"], ["#f3ead8", "#b91f2e"], ["#274b7d", "#e8c46a"]];
     for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + rnd(i) * .2, r = FESTIVE_TREE.radius * .7, [p, q] = papers[i % 4]; solid.push(...gift(x + Math.cos(a) * r, z + Math.sin(a) * r, .42 + rnd(i, 2) * .3, .36 + rnd(i, 3) * .36, a * 1.7, p, q, light).map((g) => g.translate(0, .8, 0))); }

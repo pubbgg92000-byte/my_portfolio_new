@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
-import { type InstancedMesh, CanvasTexture, Color, DoubleSide, PlaneGeometry, ShaderLib, ShaderMaterial, SRGBColorSpace, UniformsUtils, type BufferGeometry } from "three";
+import { isPhone, worldQuality } from "./quality";
+import { type InstancedMesh, CanvasTexture, Color, DoubleSide, DynamicDrawUsage, InstancedBufferAttribute, PlaneGeometry, ShaderLib, ShaderMaterial, SRGBColorSpace, UniformsUtils, type BufferGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Season } from "./climate";
 import { NOISE } from "./env-glsl";
@@ -11,6 +11,7 @@ import { ISLAND_RADIUS, LANDMARKS, PLAZA, POND, RING } from "./layout";
 import { useDispose } from "./use-dispose";
 import { useFrame } from "@react-three/fiber";
 import { openings } from "./outdoors";
+import { createCone } from "./view-cone";
 
 const BLADE: Record<Season, string> = { spring: "#8fc24c", summer: "#74a63e", autumn: "#9aa84a", winter: "#86a85a" };
 
@@ -66,19 +67,52 @@ float growMask(vec2 p){
 }`;
 
 type Kind = "grass" | "flower";
+const CELLS = 10;
+const PER_CELL: Record<Kind, number> = { grass: 50, flower: 24 };
+const RADIUS: Record<Kind, number> = { grass: 20, flower: 18 };
+
+/** Picks the cells that can be on screen and lists the ids of their tufts, so nothing behind the camera is drawn. */
+export function createPatch(kind: Kind) {
+  const per = PER_CELL[kind], radius = RADIUS[kind], size = 2 * radius / CELLS, reach = size * Math.SQRT1_2;
+  const ids = new InstancedBufferAttribute(new Float32Array(CELLS * CELLS * per), 1);
+  ids.setUsage(DynamicDrawUsage);
+  const seen = new Uint8Array(CELLS * CELLS), wrap = (v: number, c: number) => c + ((v - c + radius) % (2 * radius) + 2 * radius) % (2 * radius) - radius;
+  let last = -1, count = 0;
+  return {
+    ids,
+    /** `density` from 0 to 1 thins every cell evenly. Returns how many tufts to draw. */
+    update(cone: ReturnType<typeof createCone>, cx: number, cz: number, density: number) {
+      const keep = Math.round(per * density);
+      let changed = keep !== last;
+      for (let i = 0; i < seen.length; i++) {
+        const x = wrap((i % CELLS + .5) * size, cx), z = wrap((Math.floor(i / CELLS) + .5) * size, cz);
+        const show = cone.distance(x, z) < radius + reach && cone.sees(x, z, reach, 2) ? 1 : 0;
+        if (show !== seen[i]) { seen[i] = show; changed = true; }
+      }
+      if (!changed) return count;
+      last = keep; count = 0;
+      for (let i = 0; i < seen.length; i++) if (seen[i]) for (let k = 0; k < keep; k++) ids.array[count++] = i * per + k;
+      ids.needsUpdate = true;
+      return count;
+    },
+  };
+}
 function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
   const uniforms = UniformsUtils.merge([ShaderLib.basic.uniforms]);
   Object.assign(uniforms, { uMap: { value: map }, uBlade: { value: new Color() }, uRadius: { value: radius }, uSeasonGrow: { value: 1 }, uTime: envUniforms.uTime, uWind: envUniforms.uWind, uCam: envUniforms.uCam, uAmbient: envUniforms.uAmbient, uSunColor: envUniforms.uSunColor, uSunI: envUniforms.uSunI, uNight: envUniforms.uNight, uSnow: envUniforms.uSnow, uWet: envUniforms.uWet });
   return new ShaderMaterial({
     uniforms, side: DoubleSide, fog: true, transparent: false,
+    defines: { CELLS: CELLS.toFixed(1), PER_CELL: PER_CELL[kind].toFixed(1) },
     vertexShader: /* glsl */ `
-      uniform float uTime, uWind, uRadius, uSeasonGrow, uSnow; uniform vec3 uCam; varying vec2 vUv; varying float vShade; varying vec3 vW;
+      uniform float uTime, uWind, uRadius, uSeasonGrow, uSnow; uniform vec3 uCam; attribute float aId; varying vec2 vUv; varying float vShade; varying vec3 vW;
       ${NOISE}${MASK}
       #include <fog_pars_vertex>
       float h1(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
       void main(){
-        float id = float(gl_InstanceID);
-        vec2 base = vec2(h1(id + 1.1), h1(id * 1.7 + 4.2)) * 2. * uRadius;
+        float id = aId;
+        // The field is a square of cells that wraps round the camera; ids count through the cells (see createPatch).
+        float cellId = floor(id / PER_CELL);
+        vec2 base = (vec2(mod(cellId, CELLS), floor(cellId / CELLS)) + vec2(h1(id + 1.1), h1(id * 1.7 + 4.2))) * 2. * uRadius / CELLS;
         vec2 w = uCam.xz + mod(base - uCam.xz + uRadius, 2. * uRadius) - uRadius;
         float cell = floor(w.x * 3.) * 31. + floor(w.y * 3.) * 17.;
         float dist = length(w - uCam.xz);
@@ -120,13 +154,15 @@ function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
   });
 }
 
-/** Wind-moving grass tufts and wild flowers around the camera. Placement is fully on the GPU (no per-frame JS work). */
+/** Wind-moving grass tufts and wild flowers around the camera. The graphics card places them; the page only picks which cells are in view. */
 export function GrassField({ season }: { season: Season }) {
   const assets = useMemo(() => {
     const blade = bladeTexture(), flower = flowerTexture();
-    const grassMat = makeMaterial("grass", blade, 20);
-    const flowerMats = [makeMaterial("flower", flower, 18)];
-    return { blade, flower, grassMat, flowerMats, tuft: tuftGeometry(.46, .27), bloom: tuftGeometry(.55, .55) };
+    const grassMat = makeMaterial("grass", blade, RADIUS.grass);
+    const flowerMats = [makeMaterial("flower", flower, RADIUS.flower)];
+    const patches = [createPatch("grass"), createPatch("flower")], tuft = tuftGeometry(.46, .27), bloom = tuftGeometry(.55, .55);
+    tuft.setAttribute("aId", patches[0].ids); bloom.setAttribute("aId", patches[1].ids);
+    return { blade, flower, grassMat, flowerMats, patches, tuft, bloom, cone: createCone() };
   }, []);
   useDispose(() => { const a = assets; a.blade.dispose(); a.flower.dispose(); a.grassMat.dispose(); a.flowerMats.forEach(m => m.dispose()); a.tuft.dispose(); a.bloom.dispose(); }, [assets]);
   useEffect(() => {
@@ -134,18 +170,20 @@ export function GrassField({ season }: { season: Season }) {
     const grow = season === "spring" || season === "summer" ? 1 : .7;
     assets.flowerMats.forEach(m => { m.uniforms.uSeasonGrow.value = grow; });
   }, [season, assets]);
-  // Density follows the quality tier: low keeps about a third of the tufts.
   const meshes = useRef<(InstancedMesh | null)[]>([]);
-  useEffect(() => {
-    const apply = () => { const f = isPhone() ? .15 : worldQuality.tier === "low" ? .33 : worldQuality.tier === "medium" ? .66 : 1; meshes.current.forEach((m, i) => { if (m) m.count = Math.floor((i === 0 ? 5000 : 2400) * f); }); };
-    apply(); window.addEventListener(QUALITY_EVENT, apply); return () => window.removeEventListener(QUALITY_EVENT, apply);
-  }, []);
-  // Seen through a door, grass is a few pixels: phones skip it indoors.
   const phone = useMemo(isPhone, []);
   useFrame(({ camera }) => {
-    if (!phone) return;
-    const { x, y, z } = camera.position, show = !openings(x, y, z);
-    meshes.current.forEach(m => { if (m) m.visible = show; });
+    const { x, y, z } = camera.position;
+    // Seen through a door, grass is a few pixels: phones skip it indoors.
+    const show = !phone || !openings(x, y, z);
+    // Density follows the quality tier: low keeps about a third of the tufts.
+    const density = phone ? .15 : worldQuality.tier === "low" ? .33 : worldQuality.tier === "medium" ? .66 : 1;
+    if (show) assets.cone.aim(camera);
+    meshes.current.forEach((m, i) => {
+      if (!m) return;
+      if (show) m.count = assets.patches[i].update(assets.cone, x, z, density);
+      m.visible = show && m.count > 0;
+    });
   });
   return <>
     <instancedMesh ref={el => { meshes.current[0] = el; }} args={[assets.tuft, assets.grassMat, 5000]} frustumCulled={false} />

@@ -12,7 +12,7 @@ import { profile } from "@/content/profile";
 import { experiments, projects } from "@/content/projects/projects";
 import { ContactShadows } from "./contact-shadow";
 import { ANCHORS, DOORS, FRAMES, PLACED, SHADES, mountSet, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
-import { buildExterior, faceInView, splitByFace } from "./mansion-exterior-geo";
+import { buildExterior, faceInView, sortByFace } from "./mansion-exterior-geo";
 import { insideHall } from "./layout";
 import { Builder } from "./mansion-build";
 import { buildGrounds } from "./gate";
@@ -77,32 +77,26 @@ function Exterior() {
   const phone = useMemo(isPhone, []);
   const parts = useMemo(() => {
     const grounds = buildGrounds(phone);
-    return Object.entries(buildExterior(phone)).flatMap(([k, g]) => {
-      const list = (phone && k !== "card" ? splitByFace(g) : [{ face: null, geometry: g }]).map((p) => ({ k, ...p }));
-      // The gate and pavilion join the piece of this material that is always drawn.
-      const extra = grounds[k];
-      if (extra) {
-        let host = list.find((p) => !p.face);
-        const all = extra.map((x) => (phone && k !== "card" ? x.toNonIndexed() : x));
-        if (host) all.unshift(host.geometry); else list.push(host = { k, face: null, geometry: all[0] });
-        host.geometry = mergeGeometries(all)!;
-        all.forEach((x) => x.dispose());
-      }
-      return list;
+    return Object.entries(buildExterior(phone)).map(([k, shell]) => {
+      // The gate and pavilion follow the house in the same mesh and are always drawn.
+      const own = shell.index ? shell.index.count : shell.attributes.position.count, extra = grounds[k];
+      const geometry = extra ? mergeGeometries([shell, ...extra])! : shell;
+      if (extra) [shell, ...extra].forEach((x) => x.dispose());
+      geometry.computeBoundingSphere();
+      return { k, geometry, show: k === "card" ? null : sortByFace(geometry, own) };
     });
   }, [phone]);
-  const faces = useRef<Group>(null);
   const cards = useRef<Mesh>(null);
   useDispose(() => { parts.forEach((p) => p.geometry.dispose()); }, [parts]);
   useStats("exterior", parts.length + 1, parts.reduce((n, p) => n + trisOf(p.geometry), 2));
   useFrame(({ camera }) => {
     const inside = camera.position.x > -48 && camera.position.x < 48 && camera.position.z < -6 && camera.position.z > -50.4 && camera.position.y < ROOF.y;
     if (cards.current) cards.current.visible = !inside;
-    if (phone) faces.current?.children.forEach((m, i) => { const face = parts[i].face; m.visible = !face || faceInView(face, camera.position); });
+    for (const { show } of parts) show?.((face) => faceInView(face, camera.position));
   });
   return <>
-    <group ref={faces}>{parts.map(({ k, face, geometry }) => (
-      <mesh key={k + face} ref={k === "card" ? cards : undefined} geometry={geometry} material={mats[k] ?? mats.stone} matrixAutoUpdate={false} renderOrder={k === "glass" ? 2 : 0} />
+    <group>{parts.map(({ k, geometry }) => (
+      <mesh key={k} ref={k === "card" ? cards : undefined} geometry={geometry} material={mats[k] ?? mats.stone} matrixAutoUpdate={false} renderOrder={k === "glass" ? 2 : 0} />
     ))}</group>
   </>;
 }

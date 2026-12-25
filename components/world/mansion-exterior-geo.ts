@@ -1,5 +1,5 @@
 /** The mansion shell seen from outside: plinth, facade with arched windows, portico, pediment, cornice, balustrades and dome. */
-import { BufferGeometry, CylinderGeometry, Float32BufferAttribute, LatheGeometry, Path, Shape, Vector2 } from "three";
+import { type BufferGeometry, CylinderGeometry, LatheGeometry, Path, Shape, Uint32BufferAttribute, Vector2 } from "three";
 import { Builder } from "./mansion-build";
 import { addRail, ROTUNDA_DOME } from "./mansion-room-geo";
 import { RAILS, WALLS, wallSpans } from "./mansion-derive";
@@ -323,44 +323,57 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
   return B.build();
 }
 
-export type Face = "front" | "back" | "west" | "east";
+export type Face = "front" | "back" | "west" | "east" | "terrace";
 const EDGE = { front: -7, back: -49.6, west: -47.6, east: 47.6 };
 /** How far a point stands out beyond each side of the house, in metres (negative is inside). */
-const beyond = (face: Face, x: number, z: number) => face === "front" ? z - EDGE.front : face === "back" ? EDGE.back - z : face === "west" ? EDGE.west - x : x - EDGE.east;
-const FACES: Face[] = ["front", "back", "west", "east"];
+const beyond = (face: Wall, x: number, z: number) => face === "front" ? z - EDGE.front : face === "back" ? EDGE.back - z : face === "west" ? EDGE.west - x : x - EDGE.east;
+const FACES = ["front", "back", "west", "east"] as const;
+type Wall = (typeof FACES)[number];
 
 /** True when that side of the house can be seen. High viewpoints see every side; indoors, window frames show from within. */
 export const faceInView = (face: Face, at: { x: number; y: number; z: number }) => {
+  // The rail behind the house stands clear of it, so it is hidden only from squarely in front.
+  if (face === "terrace") return at.y > 12 || at.z < 0 || Math.abs(at.x) > 40;
   const inside = FACES.every((f) => beyond(f, at.x, at.z) < 0);
   return at.y > 19 || beyond(face, at.x, at.z) > (inside ? -24 : -.6);
 };
 
 /**
- * Splits a merged facade by side, so a phone can skip the sides that face away. Whatever stands clear of the walls
- * (the portico, steps and balconies) or well inside the roof stays in one piece with no face, and is always drawn.
+ * Sorts the first `count` corners of a merged facade by side, so the sides that face away can be left out without extra
+ * draw calls. Whatever stands clear of the walls (the portico, steps and balconies), sits well inside the roof or comes
+ * after `count` has no side and is always drawn. The function it returns draws only the sides that pass the test.
  */
-export function splitByFace(source: BufferGeometry): { face: Face | null; geometry: BufferGeometry }[] {
-  const flat = source.index ? source.toNonIndexed() : source, at = flat.attributes.position;
-  const buckets = new Map<Face | null, number[]>();
-  for (let i = 0; i < at.count; i += 3) {
+export function sortByFace(geometry: BufferGeometry, count = Infinity) {
+  const at = geometry.attributes.position, source = geometry.index, total = source ? source.count : at.count;
+  const corner = (i: number) => (source ? source.getX(i) : i);
+  const lists = new Map<Face | null, number[]>([[null, []], ["terrace", []], ...FACES.map((f) => [f, []] as [Face, number[]])]);
+  for (let i = 0; i < total; i += 3) {
+    const tri = [corner(i), corner(i + 1), corner(i + 2)];
     let best: Face | null = null, close = .9;
-    for (const face of FACES) {
-      const d = [0, 1, 2].map((k) => beyond(face, at.getX(i + k), at.getZ(i + k)));
-      const far = Math.max(...d.map(Math.abs));
-      if (far < close) { close = far; best = face; }
+    if (i < count) {
+      const x = tri.map((k) => at.getX(k)), y = tri.map((k) => at.getY(k)), z = tri.map((k) => at.getZ(k));
+      // Balusters and dentils along the roof stand further out than the walls. Long mouldings turn the corner, so they stay.
+      const small = [x, y, z].every((v) => Math.max(...v) - Math.min(...v) < 1);
+      if (small && Math.min(...y) > TOP - .4) close = 2.6;
+      for (const face of FACES) {
+        const far = Math.max(...x.map((v, k) => Math.abs(beyond(face, v, z[k]))));
+        if (far < close) { close = far; best = face; }
+      }
+      if (small && Math.max(...z) < -53.5 && Math.max(...y) < FLOOR_BASE + 1.3) best = "terrace";
     }
-    const list = buckets.get(best); if (list) list.push(i); else buckets.set(best, [i]);
+    lists.get(best)!.push(...tri);
   }
-  const parts = [...buckets].map(([face, starts]) => {
-    const geometry = new BufferGeometry();
-    for (const [name, a] of Object.entries(flat.attributes)) {
-      const n = a.itemSize * 3, out = new Float32Array(starts.length * n);
-      starts.forEach((s, k) => { for (let j = 0; j < 3; j++) for (let c = 0; c < a.itemSize; c++) out[k * n + j * a.itemSize + c] = a.getComponent(s + j, c); });
-      geometry.setAttribute(name, new Float32BufferAttribute(out, a.itemSize));
-    }
-    return { face, geometry };
-  });
-  if (flat !== source) flat.dispose();
-  source.dispose();
-  return parts;
+  const sides = [...lists].map(([face, list]) => ({ face, corners: new Uint32Array(list) }));
+  const index = new Uint32BufferAttribute(new Uint32Array(total), 1);
+  geometry.setIndex(index);
+  let shown: string | null = null;
+  return (visible: (face: Face) => boolean) => {
+    const now = sides.filter((s) => s.corners.length && (!s.face || visible(s.face))), key = now.map((s) => s.face).join();
+    if (key === shown) return;
+    shown = key;
+    let n = 0;
+    for (const s of now) { (index.array as Uint32Array).set(s.corners, n); n += s.corners.length; }
+    index.needsUpdate = true;
+    geometry.setDrawRange(0, n);
+  };
 }
