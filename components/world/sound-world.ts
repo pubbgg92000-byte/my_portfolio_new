@@ -1,5 +1,6 @@
 // Puts the sounds of the world together: feet, the visitor's car, passing traffic and the listener's ears.
 // Everything here runs only while `running()` says the world is being looked at, and `stop()` takes it all down again.
+import { boat } from "./afloat";
 import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, CAR_TICK_EVENT, type CarEventDetail, HOUSE_DOOR_EVENT } from "./car-events";
 import { driveState } from "./drive-state";
 import { insideHall, PLAZA } from "./layout";
@@ -132,19 +133,20 @@ export function startWorldSound(context: AudioContext, bus: AudioNode, running: 
     listener.positionX.value = listenerPose.x; listener.positionY.value = listenerPose.y; listener.positionZ.value = listenerPose.z;
     listener.forwardX.value = listenerPose.fx; listener.forwardY.value = 0; listener.forwardZ.value = listenerPose.fz;
     // Feet by distance, only when the body's own steps are not arriving (first person has no body).
-    const walking = !driveState.active && !playerState.fly;
+    const walking = !driveState.active && !playerState.fly && !boat.aboard;
     if (t - ownStepAt > 1.2 && stride(own, dt, playerState.speed, walking)) synth.step(surfaceAt(playerState.x, playerState.y, playerState.z), own.left, playerState.speed, 1, null);
     else if (t - ownStepAt <= 1.2) own.distance = 0;
     if ((slow += dt) < 1 / 30) return;
     const step = slow; slow = 0;
     if (driveState.active && !wasActive) powered = true;
     wasActive = driveState.active;
-    const s = bedSettings, speed = driveState.speed;
-    s.power = driveState.active && powered ? 1 : 0; s.electric = driveState.electric; s.speed = speed; s.throttle = driveState.throttle;
-    s.pitch = enginePitch(speed, driveState.throttle); s.level = engineLevel(speed, driveState.throttle);
-    s.whinePitch = whinePitch(speed, driveState.throttle); s.whineLevel = whineLevel(speed, driveState.throttle);
-    s.rumble = rumbleLevel(speed); s.tyre = tyreLevel(speed); s.wind = windLevel(speed);
-    s.squeal = squealLevel(speed, driveState.braking, driveState.slip);
+    // One motor for whatever the visitor drives. The boat's has no tyres under it.
+    const s = bedSettings, sea = boat.aboard, speed = sea ? boat.speed : driveState.speed, throttle = sea ? boat.throttle : driveState.throttle;
+    s.power = sea || driveState.active && powered ? 1 : 0; s.electric = !sea && driveState.electric; s.speed = speed; s.throttle = throttle;
+    s.pitch = enginePitch(speed, throttle); s.level = engineLevel(speed, throttle);
+    s.whinePitch = whinePitch(speed, throttle); s.whineLevel = whineLevel(speed, throttle);
+    s.rumble = rumbleLevel(speed); s.tyre = sea ? 0 : tyreLevel(speed); s.wind = windLevel(speed);
+    s.squeal = sea ? 0 : squealLevel(speed, driveState.braking, driveState.slip);
     bed.update(s);
     traffic(step);
     // Behind the walls and shut doors the water is a murmur; from 60 m away there is nothing.

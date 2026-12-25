@@ -1,5 +1,6 @@
 "use client";
 
+import { BOAT_EVENT } from "./afloat";
 import { CAR_SIGNAL_EVENT } from "./car-events";
 import { useFrame, useThree } from "@react-three/fiber";
 import { type MouseEvent, type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
@@ -227,6 +228,17 @@ export function useDriving() {
       window.removeEventListener(DRIVE_PROMPT_EVENT, prompt);
       window.removeEventListener(DRIVE_EVENT, drive);
     };
+  }, []);
+  return state;
+}
+
+/** The motorboat: beside it, in it, and where one would get out just now. */
+export function useBoat() {
+  const [state, setState] = useState<{ near: boolean; aboard: boolean; slow: boolean; to: "" | "pier" | "beach" | "water" }>({ near: false, aboard: false, slow: true, to: "" });
+  useEffect(() => {
+    const change = (event: Event) => setState((event as CustomEvent<typeof state>).detail);
+    window.addEventListener(BOAT_EVENT, change);
+    return () => window.removeEventListener(BOAT_EVENT, change);
   }, []);
   return state;
 }

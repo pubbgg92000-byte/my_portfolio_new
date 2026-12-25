@@ -4,13 +4,16 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { MathUtils, type PerspectiveCamera, Plane, Raycaster, Vector2, Vector3, type Group, type Mesh } from "three";
 import { OrbitControls } from "@react-three/drei";
+import { BOAT, boat, BOAT_EVENT, BOAT_TOGGLE, getOut, mustSwim, stepBoat, stepSwim, swim, SWIM, SWIM_Y } from "./afloat";
+import { ride as waves } from "./boat-view";
+import { Swimmer } from "./swimmer";
 import { cameraBlocked } from "./camera-walls";
 import { contactShade } from "./contact-shadow";
 import { driveState } from "./drive-state";
 import { FLY, type Glide, glideAt, glideSeconds, landingSpot, loadMove, MOVE_EVENT, MOVE_REQUEST, type MoveMode, type MoveRequest, newFly, saveMove, smooth, stepFly, takeOffSpot, vantageSpot } from "./fly";
 import { blockedAt, type Flight, flightAt, flying, planFlight, restingCamera, type View, viewTrack } from "./fly-in";
 import { giveWay, hero, photo, relax, standSpot, zoomPhoto } from "./hero-actions";
-import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition, SEA_LEVEL } from "./layout";
+import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition, SEA_LEVEL, SEA_REACH } from "./layout";
 import { ROOF } from "./mansion-derive";
 import { movementDelta } from "./motion";
 import { HERO_ID } from "./people-assets";
@@ -31,7 +34,7 @@ const KEYS: Record<string, keyof MoveInput | "run" | "jump"> = {
   ShiftLeft: "run", ShiftRight: "run", Space: "jump",
 };
 const SIGN: Record<string, number> = { KeyW: 1, ArrowUp: 1, KeyS: -1, ArrowDown: -1, KeyA: -1, KeyD: 1, ArrowLeft: 1, ArrowRight: -1 };
-const env: Env = { ground: groundHeight, resolve: resolvePosition, indoor: insideHall, blocked: cameraBlocked };
+const env: Env = { ground: groundHeight, resolve: (x, z, radius, previous) => resolvePosition(x, z, radius, previous, SEA_REACH), indoor: insideHall, blocked: cameraBlocked };
 /** Someone sitting is inside the bench's collision box, so the camera must look past it. */
 const seatedEnv: Env = { ...env, blocked: (x, y, z, radius, floor) => !(hero.seat && Math.hypot(x - hero.seat.x, z - hero.seat.z) < 2.4) && cameraBlocked(x, y, z, radius, floor) };
 
@@ -85,6 +88,9 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
   const lastMode = useRef<string>(mode);
   const blob = useRef<Mesh>(null);
   const seated = useRef<typeof hero.seat>(null);
+  const boatAsked = useRef(false);
+  const lookedAt = useRef(-10);
+  const told = useRef("");
 
   useEffect(() => {
     const isField = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.("input,textarea,select,[contenteditable]");
@@ -92,6 +98,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       if (mode === "aerial" || driveState.active || !bridge.current.enabled || isField(event.target)) return;
       // F lifts off or lands. It belongs to the world only without a modifier, so browser shortcuts keep working.
       if (event.code === "KeyF" && !event.metaKey && !event.ctrlKey && !event.altKey) { if (!event.repeat) ask.current = {}; return; }
+      if (event.code === "KeyE" && (boat.near || boat.aboard) && !event.metaKey && !event.ctrlKey && !event.altKey) { if (!event.repeat) boatAsked.current = true; return; }
       if (!(event.code in KEYS)) return;
       // Space presses the control the keyboard is on. After a mouse click it still means jump.
       if (event.code === "Space" && (event.target as HTMLElement | null)?.closest?.("button,a,summary")?.matches(":focus-visible")) return;
@@ -127,6 +134,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       } else {
         // Drag right looks right, drag down looks down.
         // A long lens turns more slowly.
+        lookedAt.current = performance.now() / 1000;
         const pace = photo.on && !photo.me ? photo.fov / 60 : 1;
         yaw.current -= dx * 0.0042 * pace;
         const air = moveMode.current === "fly";
@@ -208,6 +216,22 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     return () => window.removeEventListener(MOVE_REQUEST, request);
   }, []);
 
+  // The page offers the boat from the visitor's place: near it, or in it.
+  const tell = (near: boolean) => {
+    boat.near = near;
+    const slow = boat.speed < 2.6, to = boat.aboard ? getOut(boat).to : "", key = `${near}${boat.aboard}${slow}${to}`;
+    if (told.current === key) return;
+    told.current = key;
+    window.dispatchEvent(new CustomEvent(BOAT_EVENT, { detail: { near, aboard: boat.aboard, slow, to } }));
+  };
+  /** Dry again, wherever the visitor goes next: a flight, a car, another place. */
+  const leaveWater = () => { boat.aboard = false; swim.on = false; swim.climb = -1; swim.lie = 0; boatAsked.current = false; tell(false); };
+  useEffect(() => {
+    const toggle = () => { boatAsked.current = true; };
+    window.addEventListener(BOAT_TOGGLE, toggle);
+    return () => { window.removeEventListener(BOAT_TOGGLE, toggle); boat.aboard = boat.near = false; swim.on = false; swim.climb = -1; };
+  }, []);
+
   useFrame((_, rawDelta) => {
     const b = body.current;
     const r = rig.current;
@@ -218,6 +242,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       return;
     }
     if (driveState.active) {
+      if (boat.aboard || swim.on || boat.near) leaveWater();
       // Getting into a car ends the flight; after getting out the visitor walks.
       if (moveMode.current === "fly" || glide.current) { glide.current = null; setMove("walk", false); }
       ask.current = null; kick.current = 0; playerState.fly = false;
@@ -283,7 +308,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         // Up from where the visitor stands, a few metres, same heading. Not from inside the mansion.
         if (insideHall(b.x, b.z, b.y)) setMove("walk", false, "Fly from outside the mansion");
         else {
-          relax(); seated.current = null; walkTo.current = null; pressed.current.clear();
+          leaveWater(); relax(); seated.current = null; walkTo.current = null; pressed.current.clear();
           const from = camera.position.clone(), to = takeOffSpot(b.x, b.y, b.z);
           const seconds = state.reducedMotion ? 0 : glideSeconds(from.distanceTo(to));
           glide.current = { from, to, t: seconds ? 0 : 1, seconds: seconds || 1, fromPitch: pitch.current, toPitch: MathUtils.clamp(pitch.current, -.5, .35), land: false };
@@ -341,6 +366,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       }
     }
     if (state.travel && !hover) {
+      leaveWater();
       const [x, z] = state.travel.position;
       const turn = MathUtils.euclideanModulo(state.travel.yaw - yaw.current + Math.PI, Math.PI * 2) - Math.PI;
       const floorY = groundHeight(x, z, state.travel.floor);
@@ -417,6 +443,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     }
     // ---- flying ----
     if (moveMode.current === "fly") {
+      if (boat.near) tell(false);
       const f = fly.current, keys = pressed.current;
       let forward = state.move.forward, strafe = 0, turn = state.move.turn, lift = state.lift ?? 0;
       for (const code of keys) {
@@ -457,7 +484,22 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       if (kind === "strafe") { strafe += SIGN[code]; keyed = true; }
       if (kind === "turn") turn += SIGN[code];
     }
-    yaw.current += turn * delta * (third ? 2.2 : 1.8);
+    // Into the boat, or out of it: onto the pier, into the shallows or into the sea.
+    if (boatAsked.current) {
+      boatAsked.current = false;
+      if (boat.aboard) {
+        if (boat.speed < 2.6) {
+          const to = getOut(boat);
+          boat.aboard = false; boat.vx = boat.vz = boat.speed = boat.throttle = 0;
+          Object.assign(b, newBody(to.x, to.to === "water" ? SWIM_Y : groundHeight(to.x, to.z, .4), to.z, b.heading));
+          swim.on = to.to === "water"; swim.lie = 0; swim.climb = -1; r.snap = true;
+        }
+      } else if (boat.near && swim.climb < 0) {
+        relax(); hero.seat = null; walkTo.current = null; pressed.current.clear(); keyed = false; forward = strafe = turn = 0;
+        boat.aboard = true; swim.on = false; swim.lie = 0; yaw.current = boat.heading + Math.PI; pitch.current = -.16; r.snap = true;
+      }
+    }
+    if (!boat.aboard) yaw.current += turn * delta * (third ? 2.2 : 1.8);
     sprint = keys.has("ShiftLeft") || keys.has("ShiftRight");
     let dir = movementDelta(yaw.current, forward, strafe, 1);
     let top: number | undefined;
@@ -470,9 +512,10 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     }
     // Water slows the visitor down, more with every step in.
     const depth = Math.hypot(b.x, b.z) > 250 ? Math.max(0, SEA_LEVEL - b.y) : 0;
-    if (depth > .05) { top = Math.min(top ?? Infinity, MathUtils.lerp(2.6, 1, Math.min(1, depth / .8))); sprint = false; }
+    if (depth > .05 && !swim.on) { top = Math.min(top ?? Infinity, MathUtils.lerp(2.6, 1, Math.min(1, depth / .8))); sprint = false; }
     if (top !== undefined && stick > 0) { const l = Math.hypot(dir.x, dir.z) || 1; dir = { x: dir.x / l, z: dir.z / l }; }
     // Click-to-walk target (third person), cancelled by any key.
+    if (boat.aboard || swim.on) { walkTo.current = null; mouseMove.current = { forward: 0, strafe: 0 }; jumpQueued.current = false; hero.jump = false; hero.seat = null; }
     const target = walkTo.current;
     if (target) {
       if (keyed || stick > .05) walkTo.current = null;
@@ -511,24 +554,40 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     seated.current = hero.seat;
     if (hero.seat) { b.x = damp(b.x, hero.seat.x, 9, delta); b.z = damp(b.z, hero.seat.z, 9, delta); b.heading = dampAngle(b.heading, hero.seat.facing, 9, delta); b.vx = b.vz = b.speed = 0; }
     else if (shooting && third) b.heading = dampAngle(b.heading, r.yaw, 7, delta); // face the camera
-    if (!hero.seat) stepBody(b, { dx: dir.x, dz: dir.z, top, run: sprint, jump }, delta, env, !third);
-    if (!hero.seat) {
+    const afloat = boat.aboard || swim.on;
+    if (boat.aboard) {
+      const wheel = MathUtils.clamp(strafe - turn, -1, 1), before = boat.heading;
+      stepBoat(boat, shooting ? 0 : MathUtils.clamp(forward, -1, 1), shooting ? 0 : wheel, delta);
+      // The view turns with the boat, and comes back behind it once the visitor stops looking round.
+      yaw.current += boat.heading - before;
+      if (boat.speed > 1 && performance.now() / 1000 - lookedAt.current > 1.5) yaw.current = dampAngle(yaw.current, boat.heading + Math.PI, 1.6, delta);
+      const s = Math.sin(boat.heading), c = Math.cos(boat.heading);
+      b.x = boat.x + s * BOAT.seat.z; b.z = boat.z + c * BOAT.seat.z; b.y = b.floor = waves.y + BOAT.seat.y; b.heading = boat.heading;
+      b.vx = b.vz = b.vy = 0; b.speed = boat.speed; b.grounded = true;
+    } else if (swim.on) {
+      const push = Math.min(1, Math.hypot(dir.x, dir.z)), len = Math.hypot(dir.x, dir.z) || 1;
+      if (stepSwim(b, dir.x / len * push, dir.z / len * push, sprint, delta, state.reducedMotion) === "out") { swim.on = false; swim.lie = 0; b.vx = b.vz = 0; }
+    } else swim.lie = 0;
+    tell(!boat.aboard && !shooting && swim.climb < 0 && Math.abs(b.y) < 2.5 && Math.hypot(b.x - boat.x, b.z - boat.z) < BOAT.reach);
+    if (!hero.seat && !afloat) stepBody(b, { dx: dir.x, dz: dir.z, top, run: sprint, jump }, delta, env, !third);
+    if (!afloat && !boat.aboard && mustSwim(b)) { swim.on = true; swim.lie = 0; swim.climb = -1; }
+    if (!hero.seat && !afloat) {
       const [x, z] = giveWay(b.x, b.z, b.y);
       // Outdoors the rooms' own collision does not apply, so it is always checked there.
-      if (b.y < .5) [b.x, b.z] = resolvePosition(x, z, MOVE.outdoor.radius, b.floor);
+      if (b.y < .5) [b.x, b.z] = resolvePosition(x, z, MOVE.outdoor.radius, b.floor, SEA_REACH);
       else if (x !== b.x || z !== b.z) [b.x, b.z] = resolvePosition(x, z, MOVE.indoor.radius, b.floor);
     }
     moving = b.speed > .15 || pending > .01;
     // Footstep-synced bob in first person (stride about 0.75 m); none for reduced motion.
     bob.current += b.speed * delta * (Math.PI * 2 / 0.75) * .5;
-    const bobY = state.reducedMotion || third || !b.grounded ? 0 : Math.sin(bob.current * 2) * .035 * Math.min(1, b.speed / 3);
-    const head = b.y + EYE_HEIGHT + bobY;
+    const bobY = afloat || state.reducedMotion || third || !b.grounded ? 0 : Math.sin(bob.current * 2) * .035 * Math.min(1, b.speed / 3);
+    const head = b.y + EYE_HEIGHT + bobY + (boat.aboard ? -.28 : swim.on ? .1 : 0);
 
     if (third) {
       r.yaw = r.snap ? yaw.current : dampAngle(r.yaw, yaw.current, 14, delta);
       r.pitch = r.snap ? pitch.current : damp(r.pitch, pitch.current, 14, delta);
-      const ty = b.y + (shooting ? PHOTO.pivot - (hero.seat ? .3 : 0) : ARM.pivot);
-      const [px, pz] = hero.seat ? [b.x, b.z] : clearPivot(env, b.x, ty, b.z, ARM.radius, b.floor);
+      const ty = b.y + (shooting ? PHOTO.pivot - (hero.seat ? .3 : 0) : ARM.pivot) + (swim.on ? .75 : 0);
+      const [px, pz] = hero.seat || afloat ? [b.x, b.z] : clearPivot(env, b.x, ty, b.z, ARM.radius, b.floor);
       if (r.snap) r.pivot.set(px, ty, pz);
       else r.pivot.set(damp(r.pivot.x, px, 10, delta), damp(r.pivot.y, ty, 10, delta), damp(r.pivot.z, pz, 10, delta));
       const cp = Math.cos(r.pitch);
@@ -537,13 +596,14 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       const shoulder = r.shoulder = r.snap || room < r.shoulder ? room : damp(r.shoulder, room, 5, delta);
       const p0: [number, number, number] = [r.pivot.x + Math.cos(r.yaw) * shoulder, r.pivot.y, r.pivot.z - Math.sin(r.yaw) * shoulder];
       const inside = insideHall(b.x, b.z, b.y);
-      const want = shooting ? photo.arm : inside ? Math.min(r.zoom, ARM.indoor) : r.zoom;
+      const want = shooting ? photo.arm : inside ? Math.min(r.zoom, ARM.indoor) : r.zoom + (boat.aboard ? 2.4 : 0);
       const safe = castArm(hero.seat ? seatedEnv : env, p0, [-fx, -fy, -fz], want, ARM.radius, ARM.margin, b.floor, Infinity);
       // Pull in at once, return slowly.
       r.arm = safe < r.arm ? (r.arm - safe > .4 ? safe : damp(r.arm, safe, 40, delta)) : damp(r.arm, safe, shooting ? 9 : 2.5, delta);
       r.arm = Math.min(r.arm, safe + .02);
       r.snap = false;
       camera.position.set(p0[0] - fx * r.arm, p0[1] - fy * r.arm, p0[2] - fz * r.arm);
+      if (afloat) camera.position.y = Math.max(camera.position.y, SEA_LEVEL + .45);
       camera.rotation.set(r.pitch, r.yaw, 0, "YXZ");
       const wantFov = shooting ? PHOTO.fov : !state.reducedMotion && sprint && b.speed > 3 ? ARM.sprintFov : ARM.fov;
       r.fov = damp(r.fov || ARM.fov, wantFov, 6, delta);
@@ -551,12 +611,16 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       if (Math.abs(cam.fov - r.fov) > .02) { cam.fov = r.fov; cam.updateProjectionMatrix(); }
       if (avatar.current) {
         avatar.current.visible = true;
+        // In the water the body lies forward about its shoulders, which stay at the surface.
+        const tilt = swim.on ? .16 + swim.lie * 1.14 : 0, arm = SWIM.shoulders;
         avatar.current.position.set(b.x, b.y, b.z);
-        avatar.current.rotation.y = b.heading;
+        avatar.current.rotation.set(tilt, b.heading, 0, "YXZ");
+        if (swim.on) { const s = Math.sin(tilt) * arm; avatar.current.position.set(b.x - Math.sin(b.heading) * s, b.y + arm * (1 - Math.cos(tilt)) + swim.lie * .03, b.z - Math.cos(b.heading) * s); }
+        else if (boat.aboard) avatar.current.rotation.set(waves.pitch, b.heading, waves.roll, "YXZ");
         const dist = Math.hypot(camera.position.x - b.x, camera.position.y - (b.y + 1.5), camera.position.z - b.z);
         const c = control.current;
-        c.speed = b.speed; c.air = !b.grounded; c.opacity = MathUtils.clamp((dist - .9) / .35, 0, 1);
-        c.sit = !!hero.seat; c.gesture = hero.gesture;
+        c.speed = afloat ? 0 : b.speed; c.air = !b.grounded; c.opacity = MathUtils.clamp((dist - .9) / .35, 0, 1);
+        c.sit = !!hero.seat || boat.aboard; c.gesture = hero.gesture;
         c.look = shooting && hero.gesture !== "phone" ? camera.position : null;
         // The sun does not reach indoors, so a soft patch keeps the feet on the floor there. It stays down during a jump.
         if (blob.current) { blob.current.visible = inside; blob.current.position.y = b.floor - b.y + .035; }
@@ -578,7 +642,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
   return <>
     {mode === "aerial" && <OrbitControls makeDefault enabled={bridge.current.enabled} target={[0, 0, 0]} minDistance={30} maxDistance={650} maxPolarAngle={Math.PI / 2 - .05} />}
     <group ref={avatar} visible={false}>
-      {mode === "third" && <Suspense fallback={null}><Human person={HERO_ID} control={control} unique shadows hero /></Suspense>}
+      {mode === "third" && <Suspense fallback={null}><Human person={HERO_ID} control={control} unique shadows hero /><Swimmer body={avatar} /></Suspense>}
       <mesh ref={blob} geometry={shade.geometry} material={shade.material} visible={false} scale={[.85, 1, .85]} dispose={null} />
     </group>
   </>;

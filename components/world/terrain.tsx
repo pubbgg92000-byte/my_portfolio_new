@@ -12,6 +12,8 @@ import { seasonStore } from "./env-state";
 import { TreeField } from "./env-trees";
 import { useWaterMaterial } from "./env-water";
 import { Model, Near } from "./model";
+import { LADDER } from "./afloat";
+import { BoatView } from "./boat-view";
 import { AVENUE, BEACH_RADIUS, beachHeight, CIRCLE_OBSTACLES, ISLAND_RADIUS, PIER, PLAZA, POND, SEA_LEVEL } from "./layout";
 import { Ripples } from "./ripples";
 import { Surface } from "./surface";
@@ -65,6 +67,11 @@ function Pier() {
         <mesh position={[side * (PIER.width / 2 - .1), .95, railZ]}><boxGeometry args={[.08, .08, railLength]} /><meshStandardMaterial color="#8a6a4a" roughness={.9} /></mesh>
         {rails.map((z, i) => <mesh key={i} position={[side * (PIER.width / 2 - .1), .62, z]}><boxGeometry args={[.1, .75, .1]} /><meshStandardMaterial color="#8a6a4a" roughness={.9} /></mesh>)}
       </group>)}
+      {/* The ladder on the west side, for whoever comes out of the water: up and over the rail (LADDER in afloat.ts). */}
+      <group position={[LADDER.x - .06, 0, LADDER.z - (PIER.from + PIER.to) / 2 + 3]}>
+        {[-.32, .32].map((z) => <mesh key={z} position={[0, -.22, z]}><boxGeometry args={[.07, 2.8, .07]} /><meshStandardMaterial color="#8a6a4a" roughness={.9} /></mesh>)}
+        {[-1.2, -.85, -.5, -.15, .2, .55].map((y) => <mesh key={y} position={[0, y, 0]}><boxGeometry args={[.06, .05, .6]} /><meshStandardMaterial color="#8a6a4a" roughness={.9} /></mesh>)}
+      </group>
       </Batch>
     </group>
   );
@@ -122,6 +129,7 @@ export function Terrain({ season = "summer" }: { night?: boolean; season?: Seaso
       {/* From the mansion it is a line on the horizon. */}
       <Near x={PIER.x} z={(PIER.from + PIER.to) / 2} radius={185}><Pier /></Near>
       <BeachFurniture />
+      <BoatView />
       <GrassField season={season} />
     </group>
   );

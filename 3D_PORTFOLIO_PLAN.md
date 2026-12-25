@@ -64,6 +64,8 @@ art ticket, credits, camera, quality, season and weather.
 | **P** | Photo mode | Photo mode |
 | Drag, scroll | Look, zoom | Look around |
 | **E** | Open the nearby exhibit or enter the car | Get out when slow |
+| In the sea | **W A S D** swim, **Shift** faster; swim at the pier's ladder to climb it | – |
+| In the motorboat | **W** / **S** throttle and reverse, **A** / **D** steer, **E** out when slow | – |
 | Touch | Joystick, drag to look, round buttons for actions and photos | Steering pad, Gas, Brake, Drift |
 
 ## Mansion and tour
@@ -586,6 +588,29 @@ images are cached for a year. `/3d` also lists the projects as structured data.
   cars behind: a true reflection would draw the world twice.
 - In `townsfolk.ts` a third person may come over to two who are talking (`Chat.invite`, `Joining`). The three-way lines
   are `TRIOS`; the one who joins speaks first.
+
+## Head room in the cars
+
+`roofDriver` and `roofPassenger` in `garage.ts` are the heights of the lining inside, and `tests/cars.spec.ts` keeps every
+seated head under them. The red concept car is only 1.05 m high inside, so its driver sits on the floor pan. Its windows are
+painted, not glass, so its seat view looks from the top of the canopy (`view`) and has no mirror.
+
+## Swimming and the motorboat
+
+- `afloat.ts` holds the rules without React or three.js; `tests/afloat.spec.ts` runs them against the real layout.
+  `<Player>` steps the swimmer and the boat, `swimmer.tsx` moves the arms and legs, `boat-view.tsx` draws the boat.
+- The visitor wades until the water is 1.25 m deep and swims from there: a breaststroke while moving, treading water
+  while still. Feet find the ground again at 1.1 m. The sea ends 420 m from the middle of the island (`SEA_REACH`),
+  and the camera looks over all of it.
+- The way out of deep water is the beach or the ladder on the west side of the pier (`LADDER`), up and over the rail.
+  It stands before the contact booth: the booth fills the pier from rail to rail, so the deck behind it leads nowhere.
+- The motorboat lies on the east side of the pier (`MOORING`). **E**, or the button, gets in from the deck or the
+  water. Getting out leads onto the pier, into the shallows or into the sea, whichever is there, and only when slow.
+  The boat stops at the pier, the shallows, the small island and passing boats. Left out at sea it returns to its
+  mooring once the visitor is more than 170 m away from it.
+- Flying, calling the car and quick travel all work from the water and from the boat.
+- The boat is one draw call, its wake a second one while it moves. Walkers and ARIA stay ashore: the navigation mesh
+  ends where wading ends.
 
 ## The mouse ring
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { passingBoats } from "./afloat";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { openDraws, take } from "./draw-budget";
@@ -412,6 +413,8 @@ function Boats() {
       if (!g || !q) return;
       const a = b.phase + (b.dir * b.speed * time) / b.radius;
       g.position.set(Math.cos(a) * b.radius, 0, Math.sin(a) * b.radius);
+      const here = (passingBoats[i] ??= { x: 0, z: 0, radius: rig.geos[b.kind].length / 2 + .3 });
+      here.x = g.position.x; here.z = g.position.z;
       g.rotation.y = Math.atan2(-Math.sin(a) * b.dir, Math.cos(a) * b.dir);
       q.position.y = 0.12 + Math.sin(time * 0.9 + i * 2) * 0.14 + Math.sin(time * 1.7 + i) * 0.05;
       q.rotation.z = Math.sin(time * 0.7 + i) * 0.04 + (b.kind === "sail" ? b.dir * 0.1 : 0);

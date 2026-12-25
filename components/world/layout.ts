@@ -77,6 +77,8 @@ const storeyOf = (previous: number) => Math.max(0, Math.min(3, Math.round((previ
 /** Walkable surface height: floors, landings and continuous stair ramps of the mansion, plinth and steps, pier deck, hills. */
 /** Height of the sea, and of the sand: level where people walk, then sloping under the water. */
 export const SEA_LEVEL = -.35;
+/** How far out the sea goes for a swimmer, the boat and the camera (m from the middle of the island). */
+export const SEA_REACH = 420;
 export const WADE_RADIUS = 280;
 export const beachHeight = (r: number) => 0 - Math.max(0, r - 257) * .032 - Math.max(0, r - 267) * .045;
 
@@ -91,7 +93,7 @@ function pavement(x: number, z: number) {
 }
 
 export function groundHeight(x: number, z: number, previous: number = FLOOR_BASE) {
-  const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 2;
+  const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 2 && z < PIER.to;
   if (onPier) return 0.4;
   if (x < PLINTH.minX - STEPS.west.run || x > PLINTH.maxX + 1 || z < PLINTH.minZ - STEPS.back.run || z > PLINTH.maxZ + STEPS.front.run) return hillHeight(x, z) || pavement(x, z) || beachHeight(Math.hypot(x, z));
   let ramp: number | null = null;
@@ -356,12 +358,12 @@ export const FIXED_CIRCLES: readonly { x: number; z: number; radius: number }[] 
 /** Everything round that stops a visitor just now: the trees and the Christmas huts add themselves while they are drawn. */
 export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [...FIXED_CIRCLES];
 
-/** Keep the visitor on the island, at most waist-deep in the sea (or on the pier) and outside every obstacle, using the colliders of their storey. */
-export function resolvePosition(x: number, z: number, radius = 0.45, previous: number = FLOOR_BASE): [number, number] {
+/** Keep the visitor on the island, at most waist-deep in the sea (or on the pier; `reach` lets a swimmer go further) and outside every obstacle, using the colliders of their storey. */
+export function resolvePosition(x: number, z: number, radius = 0.45, previous: number = FLOOR_BASE, reach: number = WADE_RADIUS): [number, number] {
   const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 4 && z < PIER.to;
   if (!onPier) {
     const distance = Math.hypot(x, z);
-    const limit = WADE_RADIUS;
+    const limit = reach;
     if (distance > limit) { x = (x / distance) * limit; z = (z / distance) * limit; }
   }
   const near = x > -53 && x < 53 && z > -58 && z < 6;

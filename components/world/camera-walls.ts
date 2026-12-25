@@ -1,5 +1,5 @@
 // What stops the camera: real heights, unlike the flat outlines that stop people. No three.js, so tests/camera.spec.ts can check it.
-import { groundHeight, insideHall, LOGGIA, PORTICO, resolvePosition } from "./layout";
+import { groundHeight, insideHall, LOGGIA, PORTICO, resolvePosition, SEA_REACH } from "./layout";
 import { ceilingY, FURNITURE, RAILS, rampHeight, ROOF, roomAt, STAIRS, TOWERS, WALLS } from "./mansion-derive";
 import { FLOOR_BASE, floorY, STOREY } from "./mansion-rooms";
 import { inQuarter, QUARTER_OVERHEAD } from "./quarter";
@@ -11,7 +11,7 @@ const TRIM = .16, CURTAIN = .4;
 export function cameraBlocked(x: number, y: number, z: number, radius: number, floor: number): boolean {
   const near = x > -49.5 && x < 49.5 && z > -51.5 && z < 0;
   if (inQuarter(x, z) && QUARTER_OVERHEAD.some((s) => y > s.y0 - radius && y < s.y1 + radius && x > s.minX - radius && x < s.maxX + radius && z > s.minZ - radius && z < s.maxZ + radius)) return true;
-  if (!near) { const [rx, rz] = resolvePosition(x, z, radius, floor); return Math.hypot(rx - x, rz - z) > .01; }
+  if (!near) { const [rx, rz] = resolvePosition(x, z, radius, floor, SEA_REACH); return Math.hypot(rx - x, rz - z) > .01; }
   const inside = insideHall(x, z, y);
   // On the roof: the deck, the balustrade, the stair pavilion and the dome.
   if (floor > ROOF.y - 1 && y > ROOF.y - 1.5) {

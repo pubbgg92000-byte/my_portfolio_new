@@ -28,7 +28,7 @@ import { setHillNotes } from "./aria-ride";
 import { OBSERVATORY_NOTES } from "./observatory";
 import { driveState } from "./drive-state";
 import { FlyButtons, FlyToggle, requestMove, useMoveMode } from "./fly-hud";
-import { DriveHud, Joystick, leaveCar, MiniMap, RoomLabel, useDriving, viewer, ViewerProbe } from "./hud";
+import { DriveHud, Joystick, leaveCar, MiniMap, RoomLabel, useBoat, useDriving, viewer, ViewerProbe } from "./hud";
 import { Lighting } from "./lighting";
 import { HALL, insideHall, PLACES, type Place } from "./layout";
 import { TripCard } from "./car-hud";
@@ -58,6 +58,7 @@ import { SoundListener } from "./sound-listener";
 import { Terrain } from "./terrain";
 import { SkyLife, Traffic } from "./traffic";
 import { WorldCursor } from "./cursor";
+import { BOAT_TOGGLE } from "./afloat";
 import { FrameStats, setFrameStats, useFrameStats } from "./frame-stats";
 import { VisitorCounter } from "./visitor-counter";
 import { VisitorSign } from "./visitor-sign";
@@ -313,7 +314,8 @@ export function PortfolioWorld() {
   const move = useMoveMode();
   const byCar = carChoice ?? !move.fly;
   const flyingNow = move.fly && cameraMode !== "aerial" && !driving;
-  const nearExhibit = nearCar || driving || shooting || flyingNow ? null : nearby;
+  const boat = useBoat();
+  const nearExhibit = nearCar || driving || boat.near || boat.aboard || shooting || flyingNow ? null : nearby;
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if (event.code !== "KeyE" || !nearExhibit || !bridge.current.enabled) return;
@@ -384,6 +386,7 @@ export function PortfolioWorld() {
     if (shooting || tourStep !== null) return;
     const key = (event: KeyboardEvent) => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey || !bridge.current.enabled || (event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
+      if (boat.aboard && event.code !== "KeyP") return;
       if (event.code === "KeyC" && !driving) { callCar(); return; }
       if (event.code === "KeyP") { shortcuts.current.openPhoto(); return; }
       const action = ACTIONS.find((a) => a.code === event.code);
@@ -391,7 +394,7 @@ export function PortfolioWorld() {
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [shooting, tourStep, driving]);
+  }, [shooting, tourStep, driving, boat.aboard]);
   // The tour goes on foot: F does not lift off in the middle of it. Capturing here puts this before the player's own key handler.
   useEffect(() => {
     if (tourStep === null) return;
@@ -539,6 +542,11 @@ export function PortfolioWorld() {
       {entered && nearCar && !driving && !flyingNow && panel === null ? (
         <button type="button" className={styles.prompt} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>{carLabel}</button>
       ) : null}
+      {entered && (boat.near || boat.aboard) && !driving && !flyingNow && !shooting && panel === null && tourStep === null ? (
+        <button type="button" className={styles.prompt} disabled={boat.aboard && !boat.slow} onClick={() => window.dispatchEvent(new CustomEvent(BOAT_TOGGLE))}>
+          <kbd>E</kbd>{!boat.aboard ? "Take the motorboat" : !boat.slow ? "Slow down to get out" : boat.to === "pier" ? "Step onto the pier" : boat.to === "beach" ? "Wade ashore" : "Jump into the sea"}
+        </button>
+      ) : null}
       {entered && driving && panel === null ? <DriveHud /> : null}
       {entered && stats && !shooting ? <FrameStats /> : null}
       {entered && tourStep === null && !driving ? <div className={styles.visitorSlot}><VisitorCounter hidden={shooting || panel !== null} /></div> : null}
@@ -553,7 +561,7 @@ export function PortfolioWorld() {
       {entered && panel === null && tourStep === null && tripMode !== "off" ? <TripCard /> : null}
       {entered && panel === null && tourStep === null && tripMode === "off" ? <MissionHud onTravel={travel} onProjects={() => openPanel("directory")} /> : null}
 
-      {entered && panel === null && tourStep === null && !driving && !shooting && !menuOpen ? <ActionBar onPhoto={openPhoto} onAct={showSelf} refocus={refocusCamera} /> : null}
+      {entered && panel === null && tourStep === null && !driving && !boat.aboard && !shooting && !menuOpen ? <ActionBar onPhoto={openPhoto} onAct={showSelf} refocus={refocusCamera} /> : null}
       {entered && shooting && panel === null ? <PhotoMode driving={driving} onClose={closePhoto} /> : null}
 
       {entered ? <SecretToast active={panel === null && tourStep === null} /> : null}
@@ -562,7 +570,7 @@ export function PortfolioWorld() {
       {entered && panel === null ? <MiniMap onTravel={go} /> : null}
 
       <footer className={styles.footer}>
-        <span>{tripMode === "riding" ? "The car is driving · drag: look around · V: view · N: sound · W/A/S/D: take the wheel" : driving ? "W/S: gas and brake · A/D: steer · Space: drift · Z/X: indicators · drag: look around · V: view · N: sound · E: get out" : flyingNow ? "WASD: fly · Space: up · Shift: down · drag: look · wheel: push · F: land · P: photo · V: view · C: car · M: map · N: sound" : "WASD: walk · Shift: run · drag: look · F: fly · E: open or drive · P: photo · 1 to 6: actions · V: view · C: car · M: map · N: sound"}</span>
+        <span>{tripMode === "riding" ? "The car is driving · drag: look around · V: view · N: sound · W/A/S/D: take the wheel" : driving ? "W/S: gas and brake · A/D: steer · Space: drift · Z/X: indicators · drag: look around · V: view · N: sound · E: get out" : boat.aboard ? "W/S: throttle and reverse · A/D: steer · drag: look around · wheel: zoom · N: sound · E: get out" : flyingNow ? "WASD: fly · Space: up · Shift: down · drag: look · wheel: push · F: land · P: photo · V: view · C: car · M: map · N: sound" : "WASD: walk · Shift: run · drag: look · F: fly · E: open or drive · P: photo · 1 to 6: actions · V: view · C: car · M: map · N: sound"}</span>
         <div>
           <a href={profile.resumeUrl} download>Résumé</a>
           <button type="button" className={styles.cta} onClick={openContact}>Contact me</button>

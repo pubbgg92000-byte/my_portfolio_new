@@ -30,7 +30,7 @@ const at = new Vector3(), inverse = new Matrix4();
 const s = new Vector3(), t = new Vector3(), e = new Vector3(), dir = new Vector3(), hint = new Vector3(), side = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion();
 
 /** Turn a bone so that its child lies in the world direction `direction` from it. */
-function aim(bone: Object3D, child: Object3D, direction: Vector3) {
+export function aim(bone: Object3D, child: Object3D, direction: Vector3) {
   bone.getWorldPosition(s); child.getWorldPosition(t).sub(s).normalize();
   q2.setFromUnitVectors(t, direction.normalize());
   bone.getWorldQuaternion(q1).premultiply(q2);
