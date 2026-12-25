@@ -80,7 +80,7 @@ itself were already in place and were not installed again.
 
 - **Why navcat and not recast-navigation-js.** navcat is plain JavaScript, so there is no WebAssembly file to load and
   host, only the functions in use are bundled, and its mesh is ordinary data. The mesh is therefore baked once on the
-  developer's machine and shipped as 312 kB of packed integers (about 100 kB compressed), which the browser turns back into
+  developer's machine and shipped as 336 kB of packed integers (about 105 kB compressed), which the browser turns back into
   a mesh in about 23 ms. Only one navigation library is installed.
 - **Not installed.** `emalorenzo/three-agent-skills` still has no licence and stays skipped.
 - **Check that they are used, not only installed.** `tests/nav.spec.ts`, `tests/townsfolk.spec.ts` and `tests/aria.spec.ts`

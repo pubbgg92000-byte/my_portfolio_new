@@ -490,7 +490,7 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 
 - **The mesh.** `nav-source.ts` turns the ground, the floors, the stairs and every collider into triangles. `npm run navmesh`
   (`scripts/build-navmesh.mjs`, navcat) bakes them into `public/models/world/navmesh-v1.json`: 403 tiles, 8,188 polygons,
-  312 kB, about 100 kB compressed. [The test](tests/nav.spec.ts) fails when the file is older than the layout, so run the
+  336 kB, about 105 kB compressed. [The test](tests/nav.spec.ts) fails when the file is older than the layout, so run the
   command after moving a wall, a stair or anything that blocks the way. The rooftop is left out: only the lift goes there.
 - **What is solid in it.** The boxes of `layout.ts` and the mansion, the round things in `FIXED_CIRCLES` as polygons that hold
   the whole circle, every tree trunk (`treeColliders`) and the Christmas huts in or out of season. It never reads
@@ -525,25 +525,36 @@ images are cached for a year. `/3d` also lists the projects as structured data.
   subtracts what those people cost in it, and holds the rest (the place itself) at its recent worst, easing down by two draw
   calls a second. ARIA's body is counted; her cast shadow, each resident (body first, shadows after) and the dog ask `take()`
   and go without when the frame is full: 142 draw calls on a desktop, 192,000 triangles on a phone. A resident who does
-  not fit in full detail on a phone is drawn in low detail before being left out.
+  not fit in full detail on a phone is drawn in low detail before being left out. The strollers and the people standing
+  about outside (`Visitor` in `people.tsx`) are counted within 30 m and ask beyond it; the birds ask last (`Flyer` in
+  `traffic.tsx`). Whoever is mounted first asks first.
+- The worst frame of a place depends on where the visitor has been: `Near` holds what it has shown until 1.2 radii, and
+  rooms stay loaded. Measure a place on arrival and again after the terrace and the pavilion.
 - `Shades` in `people.tsx` draws the soft patch under every group of people in one instanced mesh for the whole world;
   `CrowdShades` only hands in a group. This took nine draw calls off the busiest views.
 - The three windmills are two instanced meshes (`Windmills` in `climate.tsx`).
-- Worst frame over a full turn, production build, 25 December 2026 (triangles / draw calls):
+- Worst frame over a full turn, production build, 25 December 2026 (triangles / draw calls). Each place is measured
+  flying and on foot and the table shows the worse of the two. The gates are 150 draw calls on a desktop and 200,000
+  triangles on a phone; the worst of the sweep is 148 and 195k.
 
   | Place | Desktop, 20:00 | Desktop, 13:00 | Phone, 20:00 | Phone, 13:00 |
   | --- | --- | --- | --- | --- |
-  | Entrance | 453k / 138 | 415k / 127 | 171k / 99 | 171k / 94 |
-  | Museum front | 400k / 140 | 406k / 136 | 181k / 100 | 178k / 97 |
-  | Entrance hall | 413k / 142 | 408k / 136 | 168k / 99 | 168k / 98 |
-  | Skills garden | 425k / 140 | 437k / 130 | 186k / 98 | 185k / 93 |
-  | Terrace | 379k / 134 | 390k / 130 | 173k / 94 | 177k / 90 |
-  | Plaza | 440k / 147 | 419k / 139 | 196k / 85 | 190k / 79 |
-  | Lantern Quarter | 400k / 122 | 404k / 118 | 186k / 96 | 188k / 95 |
-  | Beach | 409k / 139 | 401k / 130 | 178k / 94 | 179k / 93 |
-  | City | 409k / 125 | 408k / 117 | 182k / 83 | 183k / 80 |
-  | Maker Street | 423k / 141 | 426k / 135 | 182k / 102 | 180k / 97 |
-  | Park | 456k / 130 | 401k / 123 | 167k / 84 | 168k / 81 |
+  | Entrance | 411k / 146 | 400k / 143 | 170k / 98 | 168k / 96 |
+  | Estate gate | 414k / 144 | 374k / 139 | 174k / 94 | 173k / 91 |
+  | Entrance hall | 381k / 144 | 385k / 144 | 195k / 100 | 193k / 94 |
+  | Grand Hall of Mirrors | 381k / 143 | 383k / 142 | 170k / 99 | 172k / 99 |
+  | Skills garden | 469k / 144 | 380k / 139 | 187k / 101 | 187k / 98 |
+  | Terrace | 390k / 143 | 392k / 142 | 181k / 98 | 186k / 96 |
+  | Plaza | 418k / 136 | 417k / 130 | 186k / 89 | 190k / 88 |
+  | Forecourt and the row of cars | 417k / 143 | 393k / 140 | 191k / 96 | 191k / 93 |
+  | Experiments pavilion | 430k / 148 | 431k / 145 | 177k / 84 | 179k / 82 |
+  | Lantern Quarter | 397k / 132 | 402k / 131 | 172k / 92 | 171k / 91 |
+  | Beach | 375k / 132 | 373k / 130 | 176k / 96 | 176k / 93 |
+  | City | 403k / 134 | 405k / 129 | 180k / 85 | 181k / 83 |
+  | Maker Street | 397k / 145 | 401k / 142 | 179k / 100 | 180k / 97 |
+  | Park | 462k / 142 | 400k / 131 | 169k / 82 | 166k / 79 |
+  | Observatory | 341k / 128 | 344k / 125 | 175k / 89 | 179k / 86 |
+  | Hilltop car park | 343k / 119 | 342k / 116 | 171k / 88 | 173k / 87 |
 
 - In development `window.__world.draws` shows the place, the room left and what was handed out.
 
@@ -580,6 +591,10 @@ foot. `F` or the Fly button switches (`fly-hud.tsx`); the footer line shows the 
   below. ARIA, the residents, the sounds and the cars read these.
 - Picking a place in flight ends in a hover above and behind it. The tour and a car put the visitor on foot. Other code
   asks for that with `requestMove({ fly: false, persist: false })`.
+- The places list goes “Straight there” for a flier and “By car” for a walker until the visitor picks one of the two
+  (`byCar` in `world.tsx`): somebody in the air is not pushed into a car.
+- `F` during a flight to a place ends that flight where it is and then lands or takes off (`endFlight` in
+  `player.tsx`), so the key is never swallowed and the tour's request to walk is never dropped.
 
 ## Sounds
 
@@ -587,8 +602,8 @@ Every sound is made in the browser with the Web Audio API; there are no audio fi
 
 | File | What it does |
 | --- | --- |
-| `sound.tsx` | the master: starts on the first gesture, pauses when the tab is hidden, keeps the old ambience |
-| `sound-store.ts` | `{ on, volume }` in `localStorage` (`world-sound`); `N` mutes |
+| `sound.tsx` | the master: silent until the visitor turns sound on, pauses when the tab is hidden, keeps the old ambience |
+| `sound-store.ts` | `{ on, volume }` in `localStorage` (`world-sound`); `N` turns it on and off |
 | `sound-surface.ts` | `surfaceAt(x, y, z)`: marble, stone, carpet, wood, concrete, asphalt, grass, sand or gravel |
 | `sound-synth.ts`, `sound-mix.ts` | the synthesised steps, engine, whine, tyres, squeal, door, horn and bump; 16 voices at most |
 | `sound-world.ts` | what plays when: steps from `onStep` (`steps.ts`), the car from `driveState` and the events in `car-events.ts` |
@@ -598,6 +613,12 @@ Every sound is made in the browser with the Web Audio API; there are no audio fi
 Steps come from the heel strikes of the animation; in first person a stride timer stands in (0.72 m walking, 1.1 m
 running). Nothing plays while standing, flying or driving. Other people's steps are heard within 12 m, four at most. The
 nearest three ambient cars hum. Levels were set without listening and need a pass by ear.
+
+Sound is off on a first visit. `N`, the button in the menu or the one in the car's panel turns it on, and only then is
+an `AudioContext` made; turning it off closes it. A hidden tab suspends the context and showing the tab again wakes it
+without waiting for a key or a click. The footer line and the welcome card name the key. There is one
+context for the whole world: the car's sounds come from `sound-world.ts`, and the hum that `traffic-drive.tsx` used to
+make in a context of its own is gone.
 
 ## Visitor counter
 
@@ -621,8 +642,8 @@ has a seated driver on the right-hand side, merged into the car's own batch.
 
 | File | What it holds |
 | --- | --- |
-| `garage.ts` | the cars (`CAR_SPECS`), where each one is (`whereabouts`, `fleet`), the row on the east forecourt (`PORCH_CARS`: concept car, grand tourer, saloon, roadster) and the driveway from it to the avenue |
-| `porch-cars.tsx` | the row as three batches (paint, trim, glass) and the `Forecourt` (apron, bay lines, driveway): five draw calls |
+| `garage.ts` | the cars (`CAR_SPECS`), where each one is (`whereabouts`, `fleet`), the row on the east forecourt (`PORCH_CARS`: concept car, grand tourer, saloon, roadster), the driveway from it to the avenue and the paving under both (`forecourtMesh`) |
+| `porch-cars.tsx` | the row as four batches (paint, trim and metal, glass, lamps) and the `Forecourt` (apron, bay lines, driveway): five draw calls |
 | `traffic-drive.tsx` | getting in and out (`E`, the prompt names the car), driving, the horn (`H`), the seat view, “Bring my car here” |
 | `traffic-drive-physics.ts` | what stops a car: `driveObstacles`, which the residents read as well |
 | `drive-state.ts`, `car-events.ts`, `ride.ts` | what the rest of the world may read: speed and steering, door, horn and bump events, the passenger seat |
@@ -637,6 +658,17 @@ badge or logo; `public/models/vehicles/CARS-CREDITS.md` says how each was made.
   eye, the steering wheel, doors, roof heights and the triangle count.
 - **Seat view.** The camera sits at the driver's head bone (`DriverRig.eye`), so the roof, the mirror, the wheel and the
   dashboard are where a driver sees them. The hands hold the wheel through two-bone arm IK and turn with it.
+- **One row for every parked car.** `PARKED_IDS` in `porch-cars.tsx` is the visitor's own car and the four of the row.
+  The same four batches draw whichever of them is not being driven, so the visitor's car is still drawn, and still
+  solid, in its bay after they take another one. A car without a place is hidden, never drawn at the origin.
+- **Getting out is never dropped.** A forced `leave()` (quick travel, the tour, the end of a ride) that arrives while
+  the body is still getting in waits in `leaveNext` and runs as soon as the visitor is seated. The car does not set off
+  by itself during that time either. A ride whose stop is the kerb the car already stands at sends a visitor on foot
+  straight to the place instead of seating them for nothing. A ride asked for while the visitor is half-way out waits in
+  `rideNext` until they stand on the ground, so the car never leaves empty.
+- **The paving faces up.** `forecourtMesh` winds every triangle anticlockwise seen from above. A face seen from behind is
+  lit from below: the driveway used to come out nearly black, with notches on its bends. It is one strip now, and
+  `tests/cars.spec.ts` checks both.
 - **Tests.** `tests/cars.spec.ts` (seat, camera, collisions, parking), `tests/car-route.spec.ts`, `tests/traffic.spec.ts`.
 
 ## The hill road and the observatory
@@ -650,8 +682,11 @@ a deck with rails and benches, a telescope, and a dome that opens after dark. `h
   `world:car-ride`) makes the car drive itself. `routeFor` in `car-route.ts` plans the trip with reverse legs
   (`Route.back`): up the road and one arc into a free bay; on the way down the car backs out first. It keeps to 10 m/s
   on the hill.
+- **The deck behind the drum.** The outer rail passes 0.64 m from the drum at the north and east, too narrow for a
+  body. Two short rails (`DECK_RETURNS`) run from the outer rail to the wall and close that strip at both ends; the
+  ground under that corner is 4.3 m below the deck, so the deck was not made wider. `DECK_RAILS` is all seven rails.
 - After changing the road, the bays or the building, run `npm run navmesh`, then `tests/hills.spec.ts`,
-  `tests/cars.spec.ts` and `tests/car-route.spec.ts`.
+  `tests/observatory.spec.ts`, `tests/cars.spec.ts` and `tests/car-route.spec.ts`.
 
 ## ARIA in the car and under a flying visitor
 
@@ -661,6 +696,13 @@ most once in 12 s, and on the hill road reads the notes of `OBSERVATORY_NOTES` o
 with `setHillNotes`). At the end she gets out after the visitor and guides again. In flight she stays on the ground,
 waits while the visitor is high or fast, and turns up out of view near where they come down. `tests/aria-ride.spec.ts`
 runs all of it without a browser; a test that swaps in a road of its own must put the real `HILL_ROAD` back.
+
+- **No lag behind the seat.** The car writes `ride.seat` after ARIA's frame has run, so it calls `ride.moved()` and
+  `guide.tsx` places her again with a time step of zero. Without it she trailed the seat by a frame, 13 cm at 28 km/h.
+- **Sent away.** With `G` she does not get in, and on her way to the car she stops where she is (`drop()` in
+  `aria-ride.ts`). Already in her seat she keeps it, says nothing (`RideIo.quiet`) and gets out when the visitor does.
+- **On the tour.** The tour starts by standing her up (`standUp()` in `guide.tsx`): from the seat she gets out beside
+  her door (`drop()` again), loses the sitting pose and the lean, and walks.
 
 ## Residents and cars
 
@@ -690,6 +732,11 @@ world to them.
   the registry, and `npm run navmesh`.
 - Leave no gap narrower than a body between two colliders. A body pushed out of one lands in the other and stays: the
   hedge behind the estate fence grows right up to the railings for that reason.
+- The round drum on the roof is 36 slices of equal angle, each as wide as the circle at the middle of the slice, so
+  the collider is within 0.2 m of the drawn wall all the way round (it was up to 0.7 m outside).
+- `tests/solid-free*.spec.ts` check the model. The running build was sampled as well: a body is walked at one thing
+  of every category, 47 outdoors and 27 indoors, on the storey the thing stands on. A solid thing must stop it at the
+  drawn edge and a free place must let it through to the far end.
 - Exceptions are written in the tests with their reasons: ten models whose size is in the file, six L-shaped city
   blocks, the closed glass leaves of the front door (they open as a visitor comes near), the portico columns (0.2 m
   smaller than drawn), the Christmas huts' places (kept out of the mesh all year), and the roof, which has no
@@ -701,7 +748,10 @@ The piers of the estate gate carry a golden **A** (west) and **R** (east) on dar
 the inner faces are swapped so that both sides read A then R. A gold cartouche sits on the arch over the gate where
 the name used to be (`gate.tsx`). `entrance-avenue.ts` holds the planting as data: pleached limes in two rows outside
 the gate and two inside, clipped screens between neighbouring stems, and a hedge behind the fence on each side.
-`entrance-avenue-view.tsx` draws all of it in three draw calls. The stems go to `FIXED_CIRCLES` and the hedges to
+`entrance-avenue-view.tsx` draws all of it in three draw calls: the crowns, the stems with their stone rings and iron
+grates, and the screens with the hedges. The leaves are one small tiled drawing (`leafTexture`, 1.7 m a tile, laid
+flat on each face by `leafUv`) over the vertex colours, with the same drawing as a bump map on desktops, so the limes
+do not read as plain green blocks. The stems go to `FIXED_CIRCLES` and the hedges to
 `OBSTACLES`; the last 12 m inside the gate, the footpaths through the piers and the walk to the steps stay clear, which
 `tests/entrance.spec.ts` checks against the real layout.
 
