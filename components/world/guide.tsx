@@ -42,6 +42,8 @@ export function Guide({ entered }: { entered: boolean }) {
   mind.current ??= new Aria(TOUR[0].robot[0], 0, TOUR[0].robot[1], Math.PI);
   const met = useRef(false), hailed = useRef(false);
   const following = useVisits().guide;
+  const followingRef = useRef(following);
+  followingRef.current = following;
   /** Where she stands, for everybody who has to walk round her. */
   const self = useMemo(() => [{ x: TOUR[0].robot[0], z: TOUR[0].robot[1], floor: 0 }], []);
   useSharedCrowd(self);
@@ -69,6 +71,32 @@ export function Guide({ entered }: { entered: boolean }) {
     return () => q.removeEventListener("change", set);
   }, []);
   const company = useRef<Company>({ x: 0, y: 0, z: 0, yaw: 0, speed: 0, away: false, cx: 0, cz: 0 });
+  /** What her seat in the car needs to know, as it stands now. */
+  const rideIo = (quiet = false) => ({ ride, nav: navNow(), reduced: calm.current, speed: Math.abs(driveState.speed), visitor: company.current, quiet });
+  /** Back on her own feet and upright: out of the seat, or stopped on her way to the car. */
+  const standUp = () => {
+    const m = mind.current;
+    if (m.passenger.active) m.passenger.drop(rideIo());
+    control.current.sit = false;
+    body.current?.rotation.set(0, heading.current = m.heading, 0);
+    if (shadeMesh.current) shadeMesh.current.visible = true;
+  };
+  // The car moves after her own frame has run: it calls back once it has, and she sits where the seat now is.
+  useEffect(() => {
+    ride.moved = () => {
+      const pas = mind.current.passenger, group = body.current;
+      if (!group || touringRef.current || !pas.held) return;
+      if (pas.update(0, rideIo(!followingRef.current)) && pas.pose) {
+        const o = pas.pose, p = mind.current.position;
+        group.position.set(o.x, o.y, o.z); group.quaternion.set(...o.q);
+        // What the map, the residents and the camera read of her moves with her.
+        aria.x = self[0].x = p.x; aria.y = self[0].floor = p.y; aria.z = self[0].z = p.z;
+      }
+    };
+    return () => { ride.moved = null; };
+  }, [self]);
+  const standUpNow = useRef(standUp);
+  standUpNow.current = standUp;
   const [nearby, setNearby] = useState(true);
   const [touring, setTouring] = useState(false);
   const touringRef = useRef(false);
@@ -81,7 +109,11 @@ export function Guide({ entered }: { entered: boolean }) {
       touringRef.current = step !== null;
       const m = mind.current;
       if (step === null) { if (was) m.place(position.current[0], elevation.current, position.current[1]); }
-      else { position.current = [m.position.x, m.position.z]; elevation.current = m.position.y; met.current = true; ariaVoice.say(null); m.hush(); }
+      else {
+        // The tour goes on foot: out of the car first, and upright (the seat's tilt would otherwise stay on her).
+        standUpNow.current();
+        position.current = [m.position.x, m.position.z]; elevation.current = m.position.y; met.current = true; ariaVoice.say(null); m.hush();
+      }
       if (step === null) { route.current = []; return; }
       const stop = framedStop(step, isPortrait());
       if (insideHall(...position.current) || insideHall(...stop.robot)) {
@@ -134,7 +166,8 @@ export function Guide({ entered }: { entered: boolean }) {
       wantYaw = Math.atan2(camera.position.x - x, camera.position.z - z);
     }
     heading.current += (MathUtils.euclideanModulo(wantYaw - heading.current + Math.PI, Math.PI * 2) - Math.PI) * (1 - Math.exp(-(next ? 9 : 4) * delta));
-    group.rotation.y = heading.current;
+    group.rotation.set(0, heading.current, 0);
+    c.sit = false;
     elevation.current = MathUtils.damp(elevation.current, groundHeight(...position.current, elevation.current), 14, delta);
     group.position.set(position.current[0], elevation.current, position.current[1]);
     aria.x = self[0].x = position.current[0]; aria.y = self[0].floor = elevation.current; aria.z = self[0].z = position.current[1];
@@ -181,8 +214,10 @@ export function Guide({ entered }: { entered: boolean }) {
     // Flying: she works from the land below, and keeps off the camera (aria-mind.ts).
     v.fly = playerState.fly; v.lift = v.fly ? playerState.y - playerState.ground : undefined; v.ey = v.fly ? playerState.y : undefined;
     if (v.fly) v.y = playerState.ground;
-    if (ride.on || m.passenger.active) {
-      const pas = m.passenger, held = pas.update(dt, { ride, nav, reduced: calm.current, speed: Math.abs(driveState.speed), visitor: v });
+    // Sent away (G), she does not come to the car; already in her seat she keeps it, silent, until the visitor gets out.
+    if (!following && m.passenger.active && !m.passenger.held) standUp();
+    if ((following && ride.on) || m.passenger.active) {
+      const pas = m.passenger, held = pas.update(dt, rideIo(!following));
       if (shadeMesh.current) shadeMesh.current.visible = !pas.held;
       if (pas.hidden) { aria.x = self[0].x = p.x; aria.y = self[0].floor = p.y; aria.z = self[0].z = p.z; c.hidden = true; group.visible = false; return; }
       if (held && pas.pose) {
@@ -192,7 +227,7 @@ export function Guide({ entered }: { entered: boolean }) {
         c.hidden = false; group.visible = true; c.sit = o.sit; c.speed = 0; c.gesture = pas.gesture; c.look = pas.look; c.shadow = false;
         c.lod = camera.position.distanceToSquared(group.position) > (phone.current ? 3 * 3 : 15 * 15);
         count(phone.current ? 2 : 1, c.lod ? PERSON.plain : PERSON.sharp);
-        if (m.say) { ariaVoice.say(m.say); remember(m.say.id); } else ariaVoice.say(null);
+        if (m.say && following) { ariaVoice.say(m.say); remember(m.say.id); } else ariaVoice.say(null);
         return;
       }
       // Walking to the car, or just out of it: on her own feet.
@@ -232,7 +267,7 @@ export function Guide({ entered }: { entered: boolean }) {
   }
 
   return (
-    <group ref={body} position={[TOUR[0].robot[0], 0, TOUR[0].robot[1]]}
+    <group ref={body} name="aria" position={[TOUR[0].robot[0], 0, TOUR[0].robot[1]]}
       onClick={(event) => { event.stopPropagation(); if (!touring) window.dispatchEvent(new CustomEvent("world:tour-start")); }}
       onPointerOver={() => { document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { document.body.style.cursor = ""; }}>

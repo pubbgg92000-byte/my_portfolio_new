@@ -77,7 +77,10 @@ export type Host = {
   say: (Topic & { until: number }) | null; others: readonly { x: number; z: number; floor?: number }[];
   goTo(nav: Nav, to: Pt3): boolean; halt(): void; place(x: number, y: number, z: number): void; hail(text: Topic, seconds?: number): void;
 };
-export type RideIo = { ride: RideLike; nav: Nav | null; reduced: boolean; /** The car's speed (m/s). */ speed: number; visitor: { x: number; y: number; z: number } };
+export type RideIo = {
+  ride: RideLike; nav: Nav | null; reduced: boolean; /** The car's speed (m/s). */ speed: number; visitor: { x: number; y: number; z: number };
+  /** She has been sent away: she keeps her seat until the visitor gets out, and says nothing. */ quiet?: boolean;
+};
 type Phase = "foot" | "approach" | "wait" | "late" | "moving" | "seated" | "leaving";
 
 export class Passenger {
@@ -161,6 +164,18 @@ export class Passenger {
     }
   }
 
+  /**
+   * Out of the car at once and on her own feet: a tour begins, or she is sent away on her way to the door. From the seat she
+   * stands beside her door; on the way there she stops where she is. The next ride starts afresh.
+   */
+  drop(io: RideIo) {
+    const h = this.host;
+    if (this.phase === "foot") { this.was = false; return; }
+    if (this.held) { if (!this.end) this.pickEnd(io); this.finishOut(io); }
+    else { h.halt(); h.pace = 1.25; h.settled = false; this.phase = "foot"; this.b = 0; this.pose = null; this.hidden = false; this.end = null; }
+    this.held = false; this.was = false; this.look = null; this.gesture = "none";
+  }
+
   /** From standing beside the door into the seat: now, or over BOARD_TIME. */
   private sit(io: RideIo, move = false) {
     const h = this.host, p = h.position;
@@ -189,7 +204,7 @@ export class Passenger {
     this.phase = "foot"; this.b = 0; this.pose = null; this.held = false; this.hidden = false; this.end = null;
   }
 
-  /** Her body this frame, straight from the car: no steering and no lag, which at speed would put her through the door. */
+  /** Her body this frame, straight from the car: no steering and no lag, which at speed would put her through the door. The car calls back once it has moved (ride.moved), so the seat is this frame's. */
   private hold(io: RideIo, dt: number) {
     const r = io.ride, s = r.seat, h = this.host, b = this.b;
     this.held = true; this.hidden = false; h.settled = true;
@@ -199,7 +214,8 @@ export class Passenger {
       const side = Math.max(-SWAY, Math.min(SWAY, yawRate * io.speed * .006)), fwd = Math.max(-.05, Math.min(.05, -accel * .008));
       this.lean.side += (side - this.lean.side) * k; this.lean.fwd += (fwd - this.lean.fwd) * k;
     }
-    this.last = { yaw: s.yaw, speed: io.speed, ready: true };
+    // A second call within the frame (dt 0: the car has just moved, see ride.moved) places her again and measures nothing.
+    if (dt > 0 || !this.last.ready) this.last = { yaw: s.yaw, speed: io.speed, ready: true };
     const seated = smooth((b - .8) / .2), back = backLean(this.height, r.headroom);
     const fwd = -back * smooth(b) + this.lean.fwd * seated, side = this.lean.side * seated;
     // Door to seat: the hips drop first (the roof is low), then slide across.
@@ -210,7 +226,7 @@ export class Passenger {
     const bodyQ = qMul(carQuat(yawNow, s.pitch * u2, s.roll * u2), leanQuat(fwd, side));
     this.pose = poseAt([s.x + hipOffset[0], s.y + hipOffset[1], s.z + hipOffset[2]], bodyQ, smooth((b - .1) / .2));
     h.place(this.pose.x, this.pose.y, this.pose.z);
-    this.remarks(io);
+    if (!io.quiet) this.remarks(io);
     // Eyes: the road ahead, now and then the visitor beside her, and what she is talking about.
     const ahead = qRot(carQ, [0, .5, 14]), driver = qRot(carQ, [-.8, .45, .1]), t = this.clock % 9;
     const at = h.say?.at, target = t < 1.4 ? driver : at && t > 3.5 && t < 5.5 ? null : ahead;

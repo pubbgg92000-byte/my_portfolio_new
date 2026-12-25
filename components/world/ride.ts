@@ -16,4 +16,9 @@ export const ride = {
   door: 0,
   /** The place the car is driving itself to (an id from `PLACES`), or null while the visitor steers. */
   to: null as string | null,
+  /**
+   * Called by the car straight after it has written `seat` for the frame. The passenger's own frame runs before the car's,
+   * so without this she would sit where the car was a frame ago: at 25 m/s that is 0.4 m behind her seat.
+   */
+  moved: null as null | (() => void),
 };

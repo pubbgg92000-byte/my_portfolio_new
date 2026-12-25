@@ -80,6 +80,63 @@ test("with reduced motion she is in her seat at once; without a door she leaves 
   expect(left).toBeGreaterThan(1.8); expect(left).toBeLessThan(2.3); expect(aria.passenger.phase).toBe("foot");
 });
 
+test("sent away or on tour: from the seat she is beside her door at once, on the way there she stops, and the next ride starts afresh", () => {
+  const ride = newRide(), aria = new Aria(ride.out.x + 1, ride.seat.y - .55, ride.out.z);
+  ride.on = true; run(aria, ride, 6, undefined, true);
+  expect(aria.passenger.phase).toBe("seated");
+  aria.passenger.drop(io(ride, aria));
+  expect(aria.passenger.phase).toBe("foot"); expect(aria.passenger.held).toBe(false); expect(aria.passenger.pose).toBe(null); expect(aria.settled).toBe(false);
+  expect(Math.hypot(aria.position.x - ride.out.x, aria.position.z - ride.out.z)).toBeLessThan(2.5);
+  expect(Math.abs(aria.position.y - groundHeight(aria.position.x, aria.position.z, aria.position.y))).toBeLessThan(.05);
+  // The car is still there with its seat free: asked again, she gets in again.
+  run(aria, ride, 9, (t) => { ride.door = t > 1 && t < 5 ? 1 : 0; });
+  expect(aria.passenger.phase).toBe("seated");
+  // On her way to the door she stops where she is.
+  const r2 = newRide(), walker = new Aria(r2.out.x + 9, r2.seat.y - .55, r2.out.z + 3);
+  r2.on = true; run(walker, r2, .8);
+  expect(walker.passenger.phase).toBe("approach");
+  const was = { x: walker.position.x, z: walker.position.z };
+  walker.passenger.drop(io(r2, walker));
+  expect(walker.passenger.phase).toBe("foot");
+  // She was running (BRISK), so she needs a stride or two to pull up; then she stands.
+  for (let t = 0; t < 1.5; t += DT) { walker.before(); walker.update(DT); walker.after(DT, nav); }
+  const stopped = { x: walker.position.x, z: walker.position.z };
+  expect(Math.hypot(stopped.x - was.x, stopped.z - was.z)).toBeLessThan(1.6);
+  for (let t = 0; t < .5; t += DT) { walker.before(); walker.update(DT); walker.after(DT, nav); }
+  expect(Math.hypot(walker.position.x - stopped.x, walker.position.z - stopped.z)).toBeLessThan(.05);
+  expect(Math.hypot(walker.position.x - r2.out.x, walker.position.z - r2.out.z)).toBeGreaterThan(2);
+});
+
+test("sent away while she rides, she keeps her seat and says nothing more", () => {
+  const ride = newRide(), aria = new Aria(ride.out.x + 1, ride.seat.y - .55, ride.out.z);
+  ride.on = true; ride.to = "beach";
+  const quiet = { ...io(ride, aria, true), quiet: true };
+  for (let t = 0; t < 40; t += DT) aria.passenger.update(DT, quiet);
+  expect(aria.passenger.phase).toBe("seated");
+  expect(aria.say).toBe(null);
+  // Asked back, the first line comes at once.
+  aria.passenger.update(DT, io(ride, aria, true));
+  expect(aria.say?.id).toBe("in");
+});
+
+test("the car calls back once it has moved: a second update in the frame puts her on the seat as it is now, and measures nothing", () => {
+  const ride = newRide(), aria = new Aria(ride.out.x + 1, ride.seat.y - .55, ride.out.z);
+  ride.on = true; run(aria, ride, 3, undefined, true);
+  // Her own frame runs before the car's: she is placed, then the car moves 0.4 m (25 m/s at 60 frames a second) and calls back.
+  for (let k = 0; k < 120; k++) {
+    aria.passenger.update(1 / 60, io(ride, aria, true, 25));
+    ride.seat.z += 25 / 60; ride.seat.yaw += .01;
+    const before = hipsOf(aria.passenger.pose!);
+    expect(Math.hypot(before[0] - ride.seat.x, before[2] - ride.seat.z)).toBeGreaterThan(.3);
+    expect(aria.passenger.update(0, io(ride, aria, true, 25))).toBe(true);
+    const hips = hipsOf(aria.passenger.pose!);
+    expect(Math.hypot(hips[0] - ride.seat.x, hips[1] - ride.seat.y, hips[2] - ride.seat.z)).toBeLessThan(1e-6);
+  }
+  // The lean still comes from how the car turns between frames (0.6 rad/s to the left at 25 m/s): it is not zeroed by the second call.
+  const up = qRot(aria.passenger.pose!.q, [0, 1, 0]), local = qRot(qInv(carQuat(ride.seat.yaw, 0, 0)), up);
+  expect(Math.abs(local[0])).toBeGreaterThan(.01);
+});
+
 test("at 25 m/s her hips are on the seat every frame", () => {
   const ride = newRide(), aria = new Aria(ride.out.x, ride.seat.y, ride.out.z);
   ride.on = true; run(aria, ride, DT * 2, undefined, true);
