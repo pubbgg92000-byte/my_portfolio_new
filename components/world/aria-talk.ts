@@ -1,7 +1,8 @@
 // What there is to say about the spot somebody stands on. Every word comes from the portfolio content or the registry of places.
 import { experiments, projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
-import { MAKER_STREET, PLACES, PROJECT_SLOTS, SHOPS, SKILLS } from "./layout";
+import { HALL, MAKER_STREET, PLACES, PROJECT_SLOTS, SHOPS, SKILLS } from "./layout";
+import { DECK, OBSERVATORY } from "./observatory";
 import { FRAMES, isReal, ROOMS } from "./mansion-derive";
 import { floorY } from "./mansion-rooms";
 import { whereabouts } from "./mansion-guide";
@@ -64,7 +65,11 @@ function outside(x: number, z: number): Topic | null {
 }
 export function topicAt(x: number, y: number, z: number): Topic | null {
   const room = whereabouts(x, y, z);
-  if (!room) return y > 20 ? { id: "place:rooftop", title: "Rooftop terrace", text: "The whole city from above the front doors." } : outside(x, z);
+  // The hilltop is as high as the mansion's roof, so the roof topic also needs the position to be over the mansion.
+  if (!room && Math.hypot(x - OBSERVATORY.x, z - OBSERVATORY.z) < OBSERVATORY.radius + .4) return { id: "place:observatory-inside", title: "The observatory", text: "The telescope here opens the directory of work." };
+  if (!room && x > DECK.minX && x < DECK.maxX && z > DECK.minZ && z < DECK.maxZ) return { id: "place:observatory-deck", title: "The observatory deck", text: "The dome has a slit that opens at night, and turns, so the telescope inside can look at the sky." };
+  const overHall = x > HALL.minX && x < HALL.maxX && z > HALL.minZ && z < HALL.maxZ;
+  if (!room) return y > 20 && overHall ? { id: "place:rooftop", title: "Rooftop terrace", text: "The whole city from above the front doors." } : outside(x, z);
   const near = exhibitNear(x, y, z);
   if (near) return near;
   return { id: `room:${room.id}`, title: room.name.replace(/^Gallery \d+ · /, ""), text: room.summary ? `In this room: ${room.summary.replace(/[.]$/, "")}.` : "A quiet room to look around in." };

@@ -15,6 +15,8 @@ export type Company = {
   /** In the car or in the air: she keeps out of it and only talks. */ away: boolean;
   /** The camera, which she never stands in front of. */ cx: number; cz: number;
   /** An upright phone shows little to either side, so she walks a step ahead to stay in the picture. */ narrow?: boolean;
+  /** Flying: x, z and the camera are one place, `y` is the land below it, `lift` the camera's height above that land and `ey` its height in the world. */
+  fly?: boolean; lift?: number; ey?: number;
 };
 export type Say = Topic & { until: number; from: number };
 /** Where she walks, seen from the visitor: metres to the right and ahead. The right-hand side first. */
@@ -85,7 +87,7 @@ export class Aria extends Walker {
         : d < 1 || offSight(p.x, p.z, v) < CLEAR - .15 && d < 6 || doorAt(p.x, p.y, p.z);
       // Too high or too fast to follow: she waits where she is, and is back beside them when they come down.
       if (v.away || still) this.halt();
-      else if (fly ? d > 7.5 || v.speed > 2 && d > 5.5 || crowding && this.arrived : d > 3 || other || v.speed > .4 && d > 1.9 || crowding && this.arrived) {
+      else if (fly ? d > 5.5 || v.speed > 2 && d > 5.2 || crowding && this.arrived : d > 3 || other || v.speed > .4 && d > 1.9 || crowding) {
         const to = this.spot(nav, v);
         if (to && lost && !seen(p.x, p.y, p.z)) this.appear(nav, v, to, seen);
         else if (to && !(nav && this.goTo(nav, to)) && !seen(p.x, p.y, p.z)) this.place(...to);
@@ -93,6 +95,8 @@ export class Aria extends Walker {
       // Walks as long as that is enough, runs when the visitor is well ahead.
       const want = Math.max(v.speed * 1.04, 1.25) + Math.max(0, d - 2.4) * .3;
       this.pace = Math.min(6.2, want > 1.85 && want < 2.6 ? d > 4 || v.speed > 2.1 ? 2.6 : 1.85 : want);
+      // In the line between the camera and the visitor she hurries out of it.
+      if (!fly && offSight(p.x, p.z, v) < CLEAR && d < 6) this.pace = Math.min(6.2, Math.max(this.pace, v.speed * 1.3 + 1.6));
     }
     this.talk(v, d, other);
   }

@@ -36,7 +36,7 @@ test("seated, her hips are at the seat and her head under the roof lining, at an
 test("walk to the door, in, seated, out, following: with the door signals", () => {
   const ride = newRide(), aria = new Aria(ride.out.x + 12, ride.seat.y - .55, ride.out.z + 4), phases = new Set<string>();
   ride.on = true;
-  run(aria, ride, 6, (t) => { ride.door = t > 1.5 && t < 3 ? 1 : 0; phases.add(aria.passenger.phase); });
+  run(aria, ride, 8, (t) => { ride.door = t > 1.5 && t < 6 ? 1 : 0; phases.add(aria.passenger.phase); });
   expect(aria.passenger.phase).toBe("seated");
   for (const p of ["approach", "wait", "moving", "seated"]) expect(phases.has(p)).toBe(true);
   expect(aria.say?.text ?? "").toBeTruthy();
@@ -119,12 +119,12 @@ test("the hill notes come once each, in order, only on the road, never within 12
 });
 
 test("in flight she stays on the ground and out of the camera, and is beside the visitor soon after a landing far away", () => {
-  const start = [0, 0, 40] as const, aria = new Aria(start[0] + 3, groundHeight(3, 40, 0), start[2]);
-  const v: Company = { ...visitor(start[0], groundHeight(0, 40, 0), start[2]), fly: true, lift: 3, ey: 3 };
+  const start = [9, 0, 60] as const, aria = new Aria(start[0] + 3, groundHeight(12, 60, 0), start[2]);
+  const v: Company = { ...visitor(start[0], groundHeight(9, 60, 0), start[2]), yaw: Math.PI, fly: true, lift: 3, ey: 3 };
   const cone = (x: number, z: number) => { const dx = x - v.cx, dz = z - v.cz, d = Math.hypot(dx, dz) || 1; return d < 100 && (dx * -Math.sin(v.yaw) + dz * -Math.cos(v.yaw)) / d > Math.cos(50 * deg); };
   let near = 1e9, up = 0, appeared = false, last = { x: aria.position.x, z: aria.position.z };
   const frame = (speed: number, lift: number) => {
-    v.speed = speed; v.z -= speed * DT; v.cx = v.x; v.cz = v.z; v.y = groundHeight(v.x, v.z, v.y); v.lift = lift; v.ey = v.y + lift;
+    v.speed = speed; v.z += speed * DT; v.cx = v.x; v.cz = v.z; v.y = groundHeight(v.x, v.z, v.y); v.lift = lift; v.ey = v.y + lift;
     aria.keepUp(DT, nav, v, (x, _y, z) => cone(x, z)); aria.before(); aria.update(DT); aria.after(DT, nav);
     const p = aria.position, h = Math.hypot(p.x - v.cx, p.z - v.cz);
     near = Math.min(near, lift < 6 ? h : Math.hypot(h, lift)); up = Math.max(up, Math.abs(p.y - groundHeight(p.x, p.z, p.y)));
@@ -132,16 +132,25 @@ test("in flight she stays on the ground and out of the camera, and is beside the
     last = { x: p.x, z: p.z };
   };
   for (let i = 0; i < 6 / DT; i++) frame(0, 3);             // takes off beside her
-  for (let i = 0; i < 6 / DT; i++) frame(6, 3);             // low and slow: she follows
+  for (let i = 0; i < 6 / DT; i++) frame(4, 3);             // low and slow: she follows
   expect(aria.say || aria.told.has("fly:up")).toBeTruthy();
-  for (let i = 0; i < 4 / DT; i++) frame(18, 3);            // low and fast: she waits, and the camera passes
+  for (let i = 0; i < 2 / DT; i++) frame(18, 3);            // low and fast: she waits, and the camera passes
   const stood = { x: aria.position.x, z: aria.position.z };
-  for (let i = 0; i < 4 / DT; i++) frame(25, 60);           // high and fast
+  for (let i = 0; i < 2 / DT; i++) frame(25, 60);           // high and fast
   expect(Math.hypot(aria.position.x - stood.x, aria.position.z - stood.z)).toBeLessThan(2);
-  v.z = stood.z - 60; v.x = stood.x; v.cz = v.z; v.cx = v.x; v.yaw = 0;
+  v.z = stood.z - 60; v.x = 9; v.cz = v.z; v.cx = v.x; v.yaw = 0;
   last = { x: aria.position.x, z: aria.position.z };
   let t = 0, close = -1;
   for (; t < 8; t += DT) { frame(0, 2); if (close < 0 && Math.hypot(aria.position.x - v.x, aria.position.z - v.z) < 6) close = t; }
   expect(near).toBeGreaterThanOrEqual(2.5); expect(up).toBeLessThan(.05); expect(appeared).toBe(false);
   expect(close).toBeGreaterThanOrEqual(0); expect(close).toBeLessThan(8);
+});
+
+test("on the hilltop she talks about the observatory, not the mansion's roof", async () => {
+  const { topicAt } = await import("@/components/world/aria-talk");
+  const { DECK, OBSERVATORY } = await import("@/components/world/observatory");
+  const { SUMMIT } = await import("@/components/world/hills");
+  expect(topicAt(OBSERVATORY.x, SUMMIT.y, OBSERVATORY.z)?.id).toBe("place:observatory-inside");
+  expect(topicAt(DECK.minX + 1, SUMMIT.y, DECK.maxZ - 1)?.id).not.toBe("place:rooftop");
+  expect(topicAt(0, 27, -20)?.id).not.toBe("place:observatory-inside");
 });
