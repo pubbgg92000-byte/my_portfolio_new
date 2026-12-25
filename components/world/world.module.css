@@ -447,8 +447,9 @@
 @media (max-width: 760px) { .hud nav > button svg { display: none; } }
 
 /* Room label: where the visitor is, under the name pill. */
-.roomLabel { position: absolute; top: 84px; left: 16px; z-index: 8; max-width: min(300px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 14px; color: var(--ink); background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); pointer-events: none; }
+.roomLabel { position: absolute; top: 124px; left: 16px; z-index: 8; max-width: min(300px, calc(100vw - 32px)); padding: 10px 14px; border-radius: 14px; color: var(--ink); background: var(--glass); border: 1px solid var(--glass-edge); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); pointer-events: none; }
 .roomLabel[hidden] { display: none; }
+.world[data-touring] .roomLabel { top: 84px; }
 .roomLabel p { display: grid; gap: 2px; margin: 0; line-height: 1.35; }
 .roomLabel small { font-size: 11px; font-weight: 700; color: #5e4210; }
 .roomLabel strong { font-size: 15px; }
