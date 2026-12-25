@@ -102,6 +102,9 @@ function Helipad({ x, z }: { x: number; z: number }) {
   return <mesh position={[x, 0.07, z]} rotation-x={-Math.PI / 2} receiveShadow><circleGeometry args={[7, 40]} /><meshStandardMaterial map={mark} roughness={0.9} /></mesh>;
 }
 
+/** Whether the visitor has asked for less motion. */
+const stillness = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 /** Outdoor exhibits: every model sits on the ground at its menu location. */
 function Exhibits() {
   return (
@@ -110,7 +113,7 @@ function Exhibits() {
         <Helipad x={73} z={49} />
         <Model name="helicopter" height={3.4} animation={false} position={[73, 0.08, 49]} rotation-y={-0.6} shadows />
         <Plinth x={92} z={52} width={12} depth={10} label="VINTAGE PLANE" />
-        <Model name="plane" length={9} animation={false} position={[92, 0.4, 52]} rotation-y={2.4} shadows />
+        <Model name="plane" length={9} animation={false} spin={stillness() ? 0 : 7} position={[92, 0.4, 52]} rotation-y={2.4} shadows />
       </Near>
       <Near x={-76} z={57} radius={90}>
         <Plinth x={-76} z={57} width={7} depth={6} label="SCULPTURE" />

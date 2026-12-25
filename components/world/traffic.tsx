@@ -438,7 +438,7 @@ function Boats() {
 // ---- Sky ------------------------------------------------------------------------------------
 
 /** Something that circles in the sky, banking into the turn. */
-function Flyer({ name, radius, height, speed, centre = [0, 0], length, phase = 0, bank = 0, animation, optional }: { /** Triangles of a bird that is only drawn while the frame has room (draw-budget.ts). */ optional?: number; name: ModelName; radius: number; height: number; speed: number; centre?: [number, number]; length: number; phase?: number; bank?: number; animation?: string | false }) {
+function Flyer({ name, radius, height, speed, centre = [0, 0], length, phase = 0, bank = 0, animation, spin, optional }: { /** Propeller speed (radians a second). */ spin?: number; /** Triangles of a bird that is only drawn while the frame has room (draw-budget.ts). */ optional?: number; name: ModelName; radius: number; height: number; speed: number; centre?: [number, number]; length: number; phase?: number; bank?: number; animation?: string | false }) {
   const ref = useRef<Group>(null);
   useFrame(({ clock, camera, gl }, delta) => {
     if (!ref.current) return;
@@ -455,7 +455,7 @@ function Flyer({ name, radius, height, speed, centre = [0, 0], length, phase = 0
     // Bank into the turn (positive speed circles with the centre on its right).
     ref.current.rotation.z = Math.sign(speed) * bank + Math.sin(angle * 3) * bank * 0.1;
   });
-  return <group ref={ref}><Model name={name} length={length} animation={animation} /></group>;
+  return <group ref={ref}><Model name={name} length={length} animation={animation} spin={spin} /></group>;
 }
 
 function Helicopter() {
@@ -506,7 +506,7 @@ function Helicopter() {
 export function SkyLife() {
   return (
     <>
-      {!isPhone() && <Suspense fallback={null}><Flyer name="plane" animation={false} length={9} radius={150} height={55} speed={0.11} bank={0.32} /></Suspense>}
+      {!isPhone() && <Suspense fallback={null}><Flyer name="plane" animation={false} spin={27} length={9} radius={150} height={55} speed={0.11} bank={0.32} /></Suspense>}
       <Helicopter />
       <Suspense fallback={null}>
         {(isPhone() ? [0, 0.8] : [0, 0.4, 0.8, 1.2]).map((phase) => <Flyer key={phase} optional={1300} name="flying-bird" length={1.1} radius={40 + phase * 6} height={22 + phase * 3} speed={0.25} phase={phase} centre={[-30, 20]} bank={0.25} />)}

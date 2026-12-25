@@ -57,16 +57,17 @@ export type ModelName = keyof typeof MODEL_URLS;
  * That mesh also throws the shadow from close by, in place of all the parts.
  * small: tiny parts by material name, with their rough size in metres. They cast no shadow and are skipped when far off.
  * groundY: source-space height that should sit at the model's origin instead of its lowest point.
+ * spin: the node that turns about its own middle, along the model's z (a propeller). The rest of the model stays one still copy.
  * box: known source-space size/centre, for rigs whose measured bounds are unreliable.
  */
-const MODEL_FIXES: Partial<Record<ModelName, { drop?: RegExp; small?: { material: RegExp; size: number }; far?: number; groundY?: number; box?: { size: [number, number, number]; centre: [number, number, number] } }>> = {
+const MODEL_FIXES: Partial<Record<ModelName, { drop?: RegExp; spin?: string; small?: { material: RegExp; size: number }; far?: number; groundY?: number; box?: { size: [number, number, number]; centre: [number, number, number] } }>> = {
   island: { drop: /skybox/i, groundY: 0.2, box: { size: [61, 11, 61], centre: [0, 0, 0] } },
   museum: { drop: /^material$/, groundY: 0 },
   "bird-monster": { small: { material: /eye/i, size: .3 } },
   "fountain-sim": { drop: /^hShape$/ },
   helicopter: { far: 36 },
   // Stray cubes far from the aircraft made it measure three times too long, so it came out small and hung in the air.
-  plane: { drop: /^pCube12_/, groundY: -.01, far: 36 }, // wheels, not the propeller blur that reaches lower
+  plane: { drop: /^pCube12_/, spin: "polySurface171", groundY: -.01, far: 36 }, // wheels, not the propeller blur that reaches lower
 };
 
 /** Bounds are measured once per source scene; skinned meshes make this expensive. */
@@ -226,6 +227,25 @@ function distantCopy(key: string, still: Object3D) {
   return mesh?.clone() ?? null;
 }
 
+const turning = new Map<string, Object3D>();
+/** Takes the turning part out of a model, as a shape of its own that turns about its middle (one mesh where the colours can be read). */
+function takeTurning(key: string, copy: Object3D, node: string) {
+  const part = copy.getObjectByName(node);
+  if (!part) return null;
+  copy.updateMatrixWorld(true);
+  const done = turning.get(key);
+  if (done) { part.removeFromParent(); return done.clone(); }
+  const whole = new Group();
+  whole.attach(part);
+  const centre = new Box3().setFromObject(whole, true).getCenter(new Vector3());
+  const shape = distantCopy(`${key}:${node}`, whole) ?? whole;
+  shape.position.copy(centre).negate();
+  const pivot = new Group();
+  pivot.name = "turning"; pivot.position.copy(centre); pivot.add(shape);
+  turning.set(key, pivot);
+  return pivot.clone();
+}
+
 type ModelProps = Omit<ThreeElements["group"], "scale"> & {
   name: ModelName;
   /** Target height in metres. */
@@ -236,13 +256,15 @@ type ModelProps = Omit<ThreeElements["group"], "scale"> & {
   timeScale?: number;
   shadows?: boolean;
   tint?: string;
+  /** Turning speed of the model's propeller in radians a second. */
+  spin?: number;
 };
 
 /** Loads a model, sits it on y=0, centres it and scales it to real-world metres. */
-export function Model({ name, height, length, animation, timeScale = 1, shadows = false, tint, ...group }: ModelProps) {
+export function Model({ name, height, length, animation, timeScale = 1, shadows = false, tint, spin = 0, ...group }: ModelProps) {
   const { scene, animations } = useGLTF(MODEL_URLS[name]);
   const root = useRef<Group>(null);
-  const { object, far, scale, offset } = useMemo(() => {
+  const { object, far, turn, scale, offset } = useMemo(() => {
     let copy: Object3D = clone(scene);
     const fix = MODEL_FIXES[name];
     if (fix?.drop) {
@@ -253,6 +275,9 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       });
       unwanted.forEach((child) => child.removeFromParent());
     }
+    if (fix?.spin) measure(scene, copy); // with every part still on it
+    const turn = fix?.spin ? takeTurning(name, copy, fix.spin) : null;
+    turn?.traverse((o) => { o.castShadow = shadows; });
     if (animation === false || !animations.length) copy = mergeStatic(name, copy);
     copy.traverse((child: Object3D) => {
       const mesh = child as Mesh;
@@ -274,7 +299,7 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       : measure(scene, copy);
     const factor = height ? height / size.y : length ? length / Math.max(size.x, size.z) : 1;
     const still = animation === false || !animations.length;
-    return { object: copy, far: still && !tint && fix?.far ? { at: fix.far, mesh: null as Mesh | null, made: false } : null, scale: factor, offset: [-centre.x, -(fix?.groundY ?? minY), -centre.z] as const };
+    return { object: copy, far: still && !tint && fix?.far ? { at: fix.far, mesh: null as Mesh | null, made: false } : null, turn, scale: factor, offset: [-centre.x, -(fix?.groundY ?? minY), -centre.z] as const };
   }, [scene, animations, animation, name, height, length, shadows, tint]);
 
   const { actions, names } = useAnimations(animations, root);
@@ -286,7 +311,8 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
   }, [actions, names, animation, timeScale]);
 
   // Far away the one-mesh copy takes over.
-  useFrame(({ camera }) => {
+  useFrame(({ camera }, delta) => {
+    if (turn && spin) turn.rotation.z += spin * Math.min(delta, .05);
     if (!far || !root.current) return;
     const e = root.current.matrixWorld.elements, distance = Math.hypot(camera.position.x - e[12], camera.position.y - e[13], camera.position.z - e[14]);
     const away = distance > far.at * (object.visible ? 1.05 : .95);
@@ -305,6 +331,7 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       <group scale={scale}>
         <group ref={root} position={offset}>
           <primitive object={object} />
+          {turn && <primitive object={turn} />}
         </group>
       </group>
     </group>
