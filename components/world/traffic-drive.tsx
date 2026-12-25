@@ -40,6 +40,8 @@ import { clearParked, Guard, PorchCars, ROW_IDS } from "./porch-cars";
 import { toast } from "./secrets";
 import { sightBlock } from "./solid-bvh";
 
+/** How far from the middle of the wheel the hands hold its rim (m). */
+const RIM = .17;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const smooth = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
@@ -219,7 +221,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     m: new Matrix4(), a: new Matrix4(), b: new Matrix4(), c: new Color(),
     /** Getting in or out, the doors (driver's, passenger's) now and where they are heading, and the passenger door's countdown. */
     seq: null as Seq | null, door: [0, 0] as [number, number], doorTo: [0, 0] as [number, number], passenger: -1, motor: false,
-    pose: new Matrix4(), base: new Matrix4(), world: new Matrix4(), q: new Quaternion(), e: new Euler(0, 0, 0, "YXZ"), v: new Vector3(), w: new Vector3(),
+    pose: new Matrix4(), base: new Matrix4(), world: new Matrix4(), q: new Quaternion(), e: new Euler(0, 0, 0, "YXZ"), v: new Vector3(), w: new Vector3(), u: new Vector3(),
     own: [{ x: 0, z: 0, radius: 1.3 }, { x: 0, z: 0, radius: 1.3 }], wheel: 0, lastImpact: 0, lastSurface: 0.1, seen: -1, rideOutAt: -1, view: false, sat: 0,
   }), [sim]);
   const rigNow = () => (builtRef.current?.id === st.cur ? builtRef.current.rig : null);
@@ -696,6 +698,20 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       driver.control.hidden = false; driver.control.sit = p.sitting; driver.control.speed = p.walking ? 1.5 : 0; driver.control.opacity = 1;
     } else driver.control.hidden = true;
     driver.seatView = driveState.seat && seated;
+    // Where the hands belong: on the rim, at nine and three o'clock, held where they are as the wheel turns (they slide up it, hand over hand).
+    driver.grip.on = seated && !!rig?.baked.steering;
+    if (driver.grip.on && rig) {
+      const m = st.a.multiplyMatrices(st.base, rig.places[7]);
+      // The way the column points at the driver; the node of a model has its +Z that way, the one built in code the other.
+      const toward = st.w.set(0, 0, rig.baked.steering!.basis ? 1 : -1).transformDirection(m);
+      const centre = st.v.setFromMatrixPosition(m);
+      // A right turn (wheel above zero) carries the top of the rim to the right: the left hand goes up, the right hand down.
+      const turn = -clamp(st.wheel, -1.1, 1.1), side = st.u.set(1, 0, 0).transformDirection(st.base);
+      side.addScaledVector(toward, -toward.dot(side)).normalize();
+      for (const [hand, sign] of [[driver.grip.left, 1], [driver.grip.right, -1]] as const) {
+        hand.copy(side).multiplyScalar(sign).applyAxisAngle(toward, turn).multiplyScalar(RIM).add(centre);
+      }
+    }
 
     // Whoever sits beside the visitor.
     const seatP = spec.seatPassenger;
