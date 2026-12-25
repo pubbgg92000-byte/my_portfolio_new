@@ -266,9 +266,20 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     if (req) {
       ask.current = null;
       const wantFly = req.fly ?? !wasFlying, persist = req.persist ?? true;
+      /** A flight to a place stops here, so that the change of mode starts from where it has led and the two never run at once. */
+      const endFlight = () => {
+        const f = flight.current;
+        if (!f) return;
+        flight.current = null;
+        if (f.hover) { fly.current = newFly(camera.position.x, camera.position.y, camera.position.z); return; }
+        // On foot the body of a long flight already waits at the place; a short one puts it there as it ends.
+        if (!f.path) Object.assign(b, newBody(f.to.x, f.floor, f.to.z, f.toYaw + Math.PI));
+        yaw.current = f.toYaw; pitch.current = f.toPitch; r.snap = true; r.arm = f.arm ?? .8;
+      };
       if (glide.current) { /* a take-off or landing is under way: it finishes first */ }
       else if (wantFly === wasFlying) { if (req.note) setMove(moveMode.current, false, req.note); }
       else if (wantFly) {
+        endFlight();
         // Up from where the visitor stands, a few metres, same heading. Not from inside the mansion.
         if (insideHall(b.x, b.z, b.y)) setMove("walk", false, "Fly from outside the mansion");
         else {
@@ -280,6 +291,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         }
       } else {
         // Down to the ground below the camera, or to the nearest ground that can be stood on.
+        endFlight();
         const f = fly.current, spot = landingSpot(f.x, f.z), from = camera.position.clone();
         const to = new Vector3(spot.x, spot.y + EYE_HEIGHT, spot.z);
         const seconds = !persist || state.reducedMotion ? 0 : glideSeconds(from.distanceTo(to));

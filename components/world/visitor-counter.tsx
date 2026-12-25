@@ -15,17 +15,22 @@ export function useCity(): City {
   return useSyncExternalStore(subscribe, () => { publish(Date.now()); return latest(); }, () => server);
 }
 
+/** How many things on screen need the counts below: the chip, and the board by the gate. */
+let holders = 0;
 /**
  * Until the people's owners register their whole groups with `census.set`, count the visitor, ARIA (while she follows)
- * and whoever is drawn near (`crowdNow.people`). Owners' groups replace the drawn ones (see visitor-count.ts).
+ * and whoever is drawn near (`crowdNow.people`). Owners' groups replace the drawn ones (see visitor-count.ts). The chip
+ * leaves the screen in the car and on the tour while the board stays, so each of them holds the sources while it is there.
  */
-function useFallbackSources() {
+export function useFallbackSources() {
   useEffect(() => {
-    const you = [{ x: 0, z: 0 }], her = [{ x: 0, z: 0 }];
-    census.watch("you", () => { you[0].x = playerState.x; you[0].z = playerState.z; return you; });
-    if (!census.has("aria")) census.watch("aria:auto", () => { if (!visits.get().guide) return null; her[0].x = aria.x; her[0].z = aria.z; return her; });
-    census.watch("shown:auto", () => crowdNow.people);
-    return () => { census.clear("you"); census.clear("shown:auto"); census.clear("aria:auto"); };
+    if (holders++ === 0) {
+      const you = [{ x: 0, z: 0 }], her = [{ x: 0, z: 0 }];
+      census.watch("you", () => { you[0].x = playerState.x; you[0].z = playerState.z; return you; });
+      if (!census.has("aria")) census.watch("aria:auto", () => { if (!visits.get().guide) return null; her[0].x = aria.x; her[0].z = aria.z; return her; });
+      census.watch("shown:auto", () => crowdNow.people);
+    }
+    return () => { if (--holders === 0) { census.clear("you"); census.clear("shown:auto"); census.clear("aria:auto"); } };
   }, []);
 }
 

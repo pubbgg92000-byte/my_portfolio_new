@@ -164,8 +164,8 @@ function Loading({ onEnter, onSkip, onContact, onTour, ready }: { onEnter: () =>
         <a href="/3d/walk">Lightweight walk</a>
       </p>
       {fly
-        ? <small className={styles.keysHint}><kbd>W A S D</kbd> fly · <kbd>Space</kbd> up · <kbd>Shift</kbd> down · <kbd>drag</kbd> look · <kbd>F</kbd> land and walk · <kbd>P</kbd> photo · <kbd>M</kbd> map · the ring is your pointer</small>
-        : <small className={styles.keysHint}><kbd>W A S D</kbd> move · <kbd>Shift</kbd> run · <kbd>drag</kbd> look · <kbd>F</kbd> fly · <kbd>E</kbd> open or drive · <kbd>P</kbd> photo · <kbd>M</kbd> map · the ring is your pointer</small>}
+        ? <small className={styles.keysHint}><kbd>W A S D</kbd> fly · <kbd>Space</kbd> up · <kbd>Shift</kbd> down · <kbd>drag</kbd> look · <kbd>F</kbd> land and walk · <kbd>P</kbd> photo · <kbd>M</kbd> map · <kbd>N</kbd> sound · the ring is your pointer</small>
+        : <small className={styles.keysHint}><kbd>W A S D</kbd> move · <kbd>Shift</kbd> run · <kbd>drag</kbd> look · <kbd>F</kbd> fly · <kbd>E</kbd> open or drive · <kbd>P</kbd> photo · <kbd>M</kbd> map · <kbd>N</kbd> sound · the ring is your pointer</small>}
       <small className={styles.touchHint}>{fly ? "Left thumb flies · the round buttons go up and down · drag the view to look" : "Left thumb walks · drag the view to look · tap an exhibit or the car"}</small>
     </div>
   );
@@ -257,7 +257,8 @@ function NearbyPrompt() {
 const NavIcon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 
 export function PortfolioWorld() {
-  const [byCar, setByCar] = useState(true);
+  /** How the visitor asked to get about; until they choose, a walker is driven and a flier flies on. */
+  const [carChoice, setByCar] = useState<boolean | null>(null);
   const tripMode = useTrip().mode;
   const [cameraMode, setCameraMode] = useState<CameraMode>("third");
   const [time, setTime] = useState(worldTime);
@@ -308,6 +309,7 @@ export function PortfolioWorld() {
   // Beside the car or inside it, E belongs to the car.
   const [shooting, setShooting] = useState(false);
   const move = useMoveMode();
+  const byCar = carChoice ?? !move.fly;
   const flyingNow = move.fly && cameraMode !== "aerial" && !driving;
   const nearExhibit = nearCar || driving || shooting || flyingNow ? null : nearby;
   useEffect(() => {
@@ -431,7 +433,7 @@ export function PortfolioWorld() {
     setPanel(null);
   };
 
-  /** A place picked from the list or the map: the car drives there, unless it is indoors or close by. */
+  /** A place picked from the list or the map: the car drives there, unless it is indoors or close by, or the visitor is flying and has not asked for the car. */
   const go = (id: string) => {
     const place = PLACES.find((p) => p.id === id);
     const far = place && Math.hypot(place.position[0] - viewer.x, place.position[1] - viewer.z) > 60;
@@ -556,7 +558,7 @@ export function PortfolioWorld() {
       {entered && panel === null ? <MiniMap onTravel={go} /> : null}
 
       <footer className={styles.footer}>
-        <span>{tripMode === "riding" ? "The car is driving · drag: look around · V: view · W/A/S/D: take the wheel" : driving ? "W/S: gas and brake · A/D: steer · Space: drift · drag: look around · V: view · E: get out" : flyingNow ? "WASD: fly · Space: up · Shift: down · drag: look · wheel: push · F: land · P: photo · V: view · C: car · M: map" : "WASD: walk · Shift: run · drag: look · F: fly · E: open or drive · P: photo · 1 to 6: actions · V: view · C: car · M: map"}</span>
+        <span>{tripMode === "riding" ? "The car is driving · drag: look around · V: view · N: sound · W/A/S/D: take the wheel" : driving ? "W/S: gas and brake · A/D: steer · Space: drift · drag: look around · V: view · N: sound · E: get out" : flyingNow ? "WASD: fly · Space: up · Shift: down · drag: look · wheel: push · F: land · P: photo · V: view · C: car · M: map · N: sound" : "WASD: walk · Shift: run · drag: look · F: fly · E: open or drive · P: photo · 1 to 6: actions · V: view · C: car · M: map · N: sound"}</span>
         <div>
           <a href={profile.resumeUrl} download>Résumé</a>
           <button type="button" className={styles.cta} onClick={openContact}>Contact me</button>

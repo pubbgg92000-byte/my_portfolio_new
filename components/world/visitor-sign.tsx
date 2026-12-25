@@ -6,7 +6,7 @@ import { BoxGeometry, CanvasTexture, type Group, MeshStandardMaterial, PlaneGeom
 import { groundHeight, insideHall } from "./layout";
 import { playerState } from "./player-state";
 import { bodyFont, displayFont } from "./textures";
-import { useCity } from "./visitor-counter";
+import { useCity, useFallbackSources } from "./visitor-counter";
 import { type City, VISITOR_SIGN, visitsNote, WORDS } from "./visitor-count";
 import { useDispose } from "./use-dispose";
 
@@ -34,6 +34,7 @@ function paint(c: CanvasRenderingContext2D, city: City) {
  */
 export function VisitorSign() {
   const city = useCity(), group = useRef<Group>(null);
+  useFallbackSources();
   const rig = useMemo(() => {
     const canvas = document.createElement("canvas"); canvas.width = PX; canvas.height = PY;
     const map = new CanvasTexture(canvas); map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
