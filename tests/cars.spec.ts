@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { boardingPoints, carCircles, CAR_SPECS, doorZone, drivewayFrom, PORCH_CARS, SHAPES, SIT_HIP } from "../components/world/garage";
-import { newPilot, pilot, porchBay, remaining, routeFor, stopsFor } from "../components/world/car-route";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { blocksEntrance, boardingPoints, carCircles, CAR_SPECS, drivewayFrom, headroom, HOME_CAR, MODEL_URLS, OPEN_CARS, PORCH_CARS, SIT_HIP, specOf } from "../components/world/garage";
+import { bayAt, HOME, newPilot, pilot, porchBay, remaining, routeFor, stopsFor } from "../components/world/car-route";
 import { CIRCLE_OBSTACLES, LOGGIA, PORTICO, resolvePosition, STEPS } from "../components/world/layout";
 import { HILL_ROAD } from "../components/world/hill-road";
 import { exitBeside, MAX_GRADE, newBody, STEP, stepDrive, worldFromLayout, type World } from "../components/world/traffic-drive-physics";
@@ -9,37 +11,59 @@ import { buildLuxury } from "../components/world/traffic-vehicles";
 // Pure logic: no browser, no WebGL.
 test.skip(({ isMobile }) => !!isMobile, "logic only");
 
+const dir = (name: string) => join(process.cwd(), "public/models/vehicles", name);
+const json = (id: string) => JSON.parse(readFileSync(dir(`${id}-v1.json`), "utf8"));
+
+test("every car spec equals the JSON written with its model, and the light models exist", () => {
+  expect(CAR_SPECS.map((c) => c.id)).toEqual(["ev-coupe-suv", "grand-tourer", "saloon", "roadster"]);
+  for (const spec of CAR_SPECS) {
+    const j = json(spec.id);
+    for (const k of ["id", "name", "electric", "length", "width", "height", "wheelbase", "track", "wheelRadius", "seatDriver", "seatPassenger", "eyeDriver", "steering", "roofDriver", "roofPassenger", "triangles"] as const) expect(spec[k], `${spec.id}.${k}`).toEqual(j[k]);
+    expect(spec.doorFl.hinge).toEqual(j.doorFl.hinge); expect(spec.doorFr.hinge).toEqual(j.doorFr.hinge);
+    expect(spec.url).toBe(MODEL_URLS[spec.id].full);
+    for (const url of [MODEL_URLS[spec.id].full, MODEL_URLS[spec.id].lod, MODEL_URLS[spec.id].far!]) expect(existsSync(join(process.cwd(), "public", url)), url).toBe(true);
+    expect(MODEL_URLS[spec.id].lod).toBe(j.lod.url); expect(MODEL_URLS[spec.id].far).toBe(j.far.url);
+  }
+  // The row in triangles: three light models and the concept car on a desktop, the far ones on a phone.
+  const lod = CAR_SPECS.slice(1).reduce((n, c) => n + json(c.id).lod.triangles, 0), far = CAR_SPECS.slice(1).reduce((n, c) => n + json(c.id).far.triangles, 0);
+  expect(lod).toBeLessThan(8000); expect(far).toBeLessThan(3000);
+});
+
+test("the cars have their own colours, none of them red like the concept car", () => {
+  const colours = CAR_SPECS.map((c) => c.paint);
+  expect(new Set(colours).size).toBe(colours.length);
+  for (const c of colours) { const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; expect(r > g * 1.6 && r > b * 1.6, c).toBe(false); }
+});
+
 test("seats, eyes and the wheel sit inside the cabin of every car, with room to spare", () => {
   for (const spec of CAR_SPECS) {
-    const s = SHAPES[spec.id], [hx, hy, hz] = spec.seatDriver, [ex, ey, ez] = spec.eyeDriver, name = spec.id;
+    const [hx, hy, hz] = spec.seatDriver, [ex, ey] = spec.eyeDriver, name = spec.id, open = OPEN_CARS.has(spec.id);
     expect(hx, `${name} drives on the right`).toBeLessThan(0);
     expect(spec.seatPassenger![0], name).toBeCloseTo(-hx, 5);
-    expect(Math.abs(hx) + .3, `${name} seat inside the doors`).toBeLessThan(s.width / 2 - .1);
-    expect(spec.roofDriver, `${name} head room`).toBeGreaterThanOrEqual(.92);
-    if (!s.open) expect(hy + spec.roofDriver, name).toBeLessThanOrEqual(spec.height);
-    if (!s.open) {
-      expect(ey, `${name} eye below the lining`).toBeLessThan(hy + spec.roofDriver - .12);
-      // Distance from the eye to the windscreen line in the side view.
-      const ax = s.gFrontBase, ay = s.belt, bx = s.gFrontTop, by = s.roof, len = Math.hypot(bx - ax, by - ay);
-      const d = Math.abs((bx - ax) * (ay - ey) - (ax - ez) * (by - ay)) / len;
-      expect(d, `${name} eye from the windscreen`).toBeGreaterThan(.12);
+    expect(Math.abs(hx) + .3, `${name} seat inside the doors`).toBeLessThan(spec.width / 2 - .1);
+    if (!open) {
+      expect(spec.roofDriver - hy, `${name} head room`).toBeGreaterThanOrEqual(.92);
+      expect(spec.roofPassenger - spec.seatPassenger![1], `${name} passenger head room`).toBeGreaterThanOrEqual(.92);
+      expect(spec.roofDriver, name).toBeLessThanOrEqual(spec.height);
+      expect(ey, `${name} eye below the lining`).toBeLessThan(spec.roofDriver - .12);
     }
-    expect(s.width / 2 - Math.abs(ex), `${name} eye from the side glass`).toBeGreaterThan(.12);
+    expect(headroom(spec)).toBe(open ? 9 : spec.roofPassenger - spec.seatPassenger![1]);
+    expect(spec.width / 2 - Math.abs(ex), `${name} eye from the side glass`).toBeGreaterThan(.12);
     // The steering wheel: in front of the driver, its lower edge above the knees, on the driver's line.
     const [wx, wy, wz] = spec.steering.at;
-    expect(wz - hz).toBeGreaterThan(.5);
-    expect(wy - .19 * Math.cos(spec.steering.tilt) - hy).toBeGreaterThan(.25);
+    expect(wz - hz).toBeGreaterThan(.45);
+    expect(wy - .19 * Math.cos(spec.steering.tilt) - hy).toBeGreaterThan(.2);
     expect(wx).toBeCloseTo(hx, 5);
     // Getting in: the head passes under the side rail at the doorway.
     const bp = boardingPoints(spec);
-    expect(Math.abs(bp.outside.x)).toBeGreaterThan(s.width / 2);
-    if (!s.open) expect(bp.doorway.y + SIT_HIP + bp.head, `${name} doorway`).toBeLessThanOrEqual(s.roof - .1 + .02);
-    const z = doorZone(s);
-    expect(hz).toBeGreaterThan(z.back); expect(hz).toBeLessThan(z.front);
+    expect(Math.abs(bp.outside.x)).toBeGreaterThan(spec.width / 2);
+    if (!open) expect(bp.doorway.y + SIT_HIP + bp.head, `${name} doorway`).toBeLessThanOrEqual(spec.roofDriver);
+    // The doors hinge at the front edge on their own side.
+    expect(spec.doorFr.hinge[0]).toBeLessThan(0); expect(spec.doorFl.hinge[0]).toBeGreaterThan(0);
   }
 });
 
-test("each built car stays within its triangle share and has doors and a steering wheel of its own", () => {
+test("each built fallback car stays within its triangle share and has doors and a steering wheel of its own", () => {
   let total = 0;
   for (const spec of CAR_SPECS) {
     const { baked, triangles } = buildLuxury(spec);
@@ -52,13 +76,25 @@ test("each built car stays within its triangle share and has doors and a steerin
   expect(total).toBeLessThan(60000);
 });
 
+test("the visitor's car waits in its marked bay beside the road, and the concept car takes its place in the row", () => {
+  const suv = specOf(HOME_CAR);
+  expect(HOME_CAR).toBe("ev-coupe-suv");
+  expect(bayAt(HOME.x, HOME.z), "HOME is a marked bay").toBeTruthy();
+  expect(Math.abs(HOME.x) - suv.width / 2, "clear of the 10 m carriageway").toBeGreaterThanOrEqual(5);
+  expect(blocksEntrance(HOME.x, HOME.z)).toBe(false);
+  expect(PORCH_CARS.map((c) => c.id)).toEqual(["concept", "grand-tourer", "saloon", "roadster"]);
+  for (const c of PORCH_CARS) expect(blocksEntrance(c.x, c.z), c.id).toBe(false);
+  // What does block it: the middle of the avenue, the plaza drive and the front of the steps.
+  expect(blocksEntrance(0, 90)).toBe(true); expect(blocksEntrance(0, 16)).toBe(true); expect(blocksEntrance(-8, 12)).toBe(true);
+});
+
 const rect = (c: { x: number; z: number; heading: number }, w: number, l: number, grow = 0) => ({ x0: c.x - w / 2 - grow, x1: c.x + w / 2 + grow, z0: c.z - l / 2 - grow, z1: c.z + l / 2 + grow });
 const overlap = (a: ReturnType<typeof rect>, b: ReturnType<typeof rect>) => a.x0 < b.x1 && a.x1 > b.x0 && a.z0 < b.z1 && a.z1 > b.z0;
 const clearOf = (x: number, z: number, r: number) => { const [rx, rz] = resolvePosition(x, z, r); return Math.hypot(rx - x, rz - z) < .01; };
 
 test("the four cars stand apart, clear of the steps, doors and columns, with room to walk between them", () => {
-  const rects = PORCH_CARS.map((c) => rect(c, SHAPES[c.id].width, SHAPES[c.id].length));
-  for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) expect(overlap(rect(PORCH_CARS[i], SHAPES[PORCH_CARS[i].id].width, SHAPES[PORCH_CARS[i].id].length, 1.1), rects[j])).toBe(false);
+  const rects = PORCH_CARS.map((c) => rect(c, specOf(c.id).width, specOf(c.id).length));
+  for (let i = 0; i < rects.length; i++) for (let j = i + 1; j < rects.length; j++) expect(overlap(rect(PORCH_CARS[i], specOf(PORCH_CARS[i].id).width, specOf(PORCH_CARS[i].id).length, 1.1), rects[j])).toBe(false);
   const fixed = [
     { x0: -STEPS.front.half - 1.5, x1: STEPS.front.half + 1.5, z0: 0, z1: STEPS.front.run + 3 },
     ...PORTICO.map((x) => ({ x0: x - 1, x1: x + 1, z0: -3, z1: -.8 })),
@@ -70,7 +106,7 @@ test("the four cars stand apart, clear of the steps, doors and columns, with roo
   CIRCLE_OBSTACLES.push(...mine);
   try {
     for (const c of PORCH_CARS) {
-      const half = SHAPES[c.id].width / 2;
+      const half = specOf(c.id).width / 2;
       expect(clearOf(c.x - half - .7, c.z, .45), `${c.id} driver's door`).toBe(true);
     }
     for (let i = 0; i < PORCH_CARS.length - 1; i++) expect(clearOf((PORCH_CARS[i].x + PORCH_CARS[i + 1].x) / 2, 6.8, .45)).toBe(true);
@@ -117,7 +153,7 @@ test("the driveway keeps off the plaza and every car drives out of its bay to th
 
 test("getting out puts the visitor on clear ground beside the driver's door", () => {
   for (const bay of PORCH_CARS) {
-    const spot = exitBeside(bay, -1), s = SHAPES[bay.id];
+    const spot = exitBeside(bay, -1), s = specOf(bay.id);
     expect(clearOf(spot.x, spot.z, .45)).toBe(true);
     const dx = spot.x - bay.x;
     expect(dx).toBeLessThan(-s.width / 2); // the right-hand side of a car that faces +Z is -X

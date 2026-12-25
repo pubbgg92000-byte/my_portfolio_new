@@ -14,7 +14,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   AdditiveBlending, type BufferGeometry, CanvasTexture, Color, Euler, type Group, InstancedMesh, Matrix4, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry,
-  type PerspectiveCamera, Quaternion, Sphere, SRGBColorSpace, type Texture, Vector3,
+  type Object3D, type PerspectiveCamera, Quaternion, Sphere, SRGBColorSpace, Vector3,
 } from "three";
 import { PIER, PLACES, resolvePosition, ringDistance } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
@@ -23,40 +23,22 @@ import { envState, signal } from "./env-state";
 import { isPhone, worldQuality } from "./quality";
 import { STARS, useStars } from "./secrets";
 import {
-  collideCircles, DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveAudio, driveInput, driveObstacles, exitBeside, newBody, PARKED, STEP, stepDrive, terrainY, worldFromLayout,
+  collideCircles, DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveAudio, driveInput, driveObstacles, exitBeside, newBody, STEP, stepDrive, terrainY, worldFromLayout,
 } from "./traffic-drive-physics";
-import { type BakedVehicle, bakeVehicle, batchShapes, buildLuxury, GLB_CARS, useDeferredDispose } from "./traffic-vehicles";
+import { type BakedVehicle, bakeVehicle, batchShapes, buildLuxury, useDeferredDispose } from "./traffic-vehicles";
 import type { TrafficSim } from "./traffic-sim";
-import { type Ahead, bayAt, HILL_STOPS, nearestStop, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
+import { type Ahead, bayAt, HILL_STOPS, HOME, nearestStop, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
 import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress } from "./car-trip";
 import { glowing } from "./glow";
 import { hillHeight } from "./hills";
 import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
-import { boardingPoints, type CarSpec, CONCEPT_SPEC, fleet, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
+import { blocksEntrance, boardingPoints, type CarSpec, fleet, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
 import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, carEvent } from "./car-events";
 import { ride } from "./ride";
 import { newDriverRig, SeatedDriver } from "./car-cabin";
-import { clearParked, PorchCars, rowSize } from "./porch-cars";
+import { clearParked, Guard, PorchCars, ROW_IDS } from "./porch-cars";
+import { toast } from "./secrets";
 import { sightBlock } from "./solid-bvh";
-
-/** The car's texture with its green paint turned gold. Leather, chrome and lamps keep their colours. */
-function goldPaint(source: Texture) {
-  const image = source.image as CanvasImageSource & { width: number; height: number };
-  const c = document.createElement("canvas"); c.width = image.width; c.height = image.height;
-  const g = c.getContext("2d", { willReadFrequently: true })!;
-  g.drawImage(image, 0, 0);
-  const pixels = g.getImageData(0, 0, c.width, c.height), d = pixels.data;
-  for (let i = 0; i < d.length; i += 4) {
-    if (d[i + 1] < 18 || d[i + 1] < d[i] * 1.12 || d[i + 1] < d[i + 2]) continue;
-    const light = d[i + 1] / 128;
-    d[i] = 226 * light; d[i + 1] = 162 * light; d[i + 2] = 48 * light;
-  }
-  g.putImageData(pixels, 0, 0);
-  const texture = new CanvasTexture(c);
-  texture.colorSpace = source.colorSpace; texture.flipY = source.flipY; texture.anisotropy = source.anisotropy;
-  texture.wrapS = source.wrapS; texture.wrapT = source.wrapT;
-  return texture;
-}
 
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
@@ -104,7 +86,8 @@ const typingTarget = (e: Event) => {
 // ---- One car's drawn parts ----------------------------------------------------------------------------------------------------
 // Parts are numbered: 0 the body, 1 to 4 the wheels (front-left first), 5 the driver's door, 6 the passenger's, 7 the steering wheel.
 
-function makeRig(baked: BakedVehicle, concept: boolean) {
+/** `flip`: the right-hand wheels are copies of the left-hand ones (the concept car's model). `tint` multiplies into the paint of a model. */
+function makeRig(baked: BakedVehicle, flip: boolean, tint?: string) {
   const lamps: MeshStandardMaterial[] = [];
   const tails: MeshStandardMaterial[] = [];
   const sets = new Map<MeshStandardMaterial, { geometry: BufferGeometry; part: number }[]>();
@@ -115,16 +98,17 @@ function makeRig(baked: BakedVehicle, concept: boolean) {
   baked.steering?.parts.forEach((p) => put(p, 7));
   const batches = [...sets].map(([source, shapes]) => {
     const material = source.clone();
-    material.envMapIntensity = concept ? 1.2 : material.envMapIntensity; material.forceSinglePass = true;
+    material.envMapIntensity = flip ? 1.2 : Math.max(1, material.envMapIntensity); material.forceSinglePass = true;
+    if (tint && source.name === "PAINT") material.color.multiply(new Color(tint));
     if (/HEADLIGHTS|LAMP_HEAD/.test(source.name)) { material.emissive = new Color("#ffe6b0"); material.emissiveIntensity = 0; lamps.push(glowing(material, 0.8)); }
     else if (/lamps|LAMP_TAIL/.test(source.name)) { material.emissive = new Color("#ff2a18"); material.emissiveIntensity = 0; tails.push(glowing(material, 0.6)); }
-    const batch = batchShapes(shapes.map((q) => q.geometry), material, shapes.map(() => 1), !isPhone() && !/GLASS|HEADLIGHTS|LAMP|lamps|MIRRORS|TRIM/.test(source.name));
+    const batch = batchShapes(shapes.map((q) => q.geometry), material, shapes.map(() => 1), !isPhone() && !/GLASS|HEADLIGHTS|LAMP|lamps|MIRRORS|TRIM|INTERIOR/.test(source.name));
     // The parts stay within a fixed distance of the car, so the car can be culled as a whole.
     batch.mesh.frustumCulled = true; batch.mesh.perObjectFrustumCulled = false; batch.mesh.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 3);
     if (/GLASS/.test(source.name)) batch.mesh.renderOrder = 2;
     return { ...batch, material, parts: shapes.map((q) => q.part) };
   });
-  return { baked, concept, batches, places: Array.from({ length: 8 }, () => new Matrix4()), lamps, tails };
+  return { baked, flip, batches, places: Array.from({ length: 8 }, () => new Matrix4()), lamps, tails };
 }
 type Rig = ReturnType<typeof makeRig>;
 const disposeRig = (rig: Rig) => {
@@ -150,8 +134,8 @@ function drawRig(rig: Rig, spec: CarSpec, p: Pose, pose: Matrix4) {
   rig.baked.wheels.forEach((w, i) => {
     a.makeTranslation(...w.hub);
     if (i < 2) turn(b.makeRotationY(p.steer));
-    if (i % 2) turn(b.makeRotationY(Math.PI));
-    turn(b.makeRotationX(i % 2 ? -p.spin : p.spin));
+    if (rig.flip && i % 2) turn(b.makeRotationY(Math.PI));
+    turn(b.makeRotationX(rig.flip && i % 2 ? -p.spin : p.spin));
     rig.places[i + 1].copy(a);
   });
   rig.baked.doors?.forEach((d, k) => {
@@ -160,13 +144,14 @@ function drawRig(rig: Rig, spec: CarSpec, p: Pose, pose: Matrix4) {
   });
   if (rig.baked.steering) {
     a.copy(pose).multiply(b.makeTranslation(...rig.baked.steering.at));
-    if (!rig.concept) a.multiply(b.makeRotationX(spec.steering.tilt));
-    a.multiply(b.makeRotationZ(p.wheel));
+    // A model's steering node carries its own rest rotation (its Z up the column, towards the driver), the one built in code is tilted here.
+    const basis = rig.baked.steering.basis;
+    if (basis) a.multiply(basis).multiply(b.makeRotationZ(-p.wheel)); else a.multiply(b.makeRotationX(spec.steering.tilt)).multiply(b.makeRotationZ(p.wheel));
     rig.places[7].copy(a);
   }
   for (const { mesh, ids, parts } of rig.batches) parts.forEach((part, k) => mesh.setMatrixAt(ids[k][0], rig.places[part]));
 }
-const NEUTRAL: Pose = { pitch: 0, roll: 0, heave: 0, steer: 0, spin: 0, doors: [0, 0], wheel: 0 };
+
 
 /** How long the driver's body takes for each part of getting in or out (s). */
 const WALK_SPEED = 2.4, SLIDE = .55, SWING = .35;
@@ -185,14 +170,18 @@ const toCar = (x: number, z: number, car: { x: number; z: number; heading: numbe
 export function DriveCar({ sim }: { sim: TrafficSim }) {
   const { camera, gl } = useThree();
   const root = useRef<Group>(null);
-  const rootB = useRef<Group>(null);
-
-  const { scene } = useGLTF(isPhone() ? GLB_CARS.sports.lod : GLB_CARS.sports.url);
   const phone = useMemo(isPhone, []);
-  const conceptRig = useMemo(() => makeRig(bakeVehicle(scene), true), [scene]);
-  // The other cars are built in code (or, once the Blender models are in, from `CarSpec.url`). Only the one in use has a rig.
-  const [curId, setCurId] = useState("concept");
-  const builtRig = useMemo(() => (curId === "concept" ? null : { id: curId, rig: makeRig(buildLuxury(specOf(curId)).baked, false) }), [curId]);
+  // The cars are Blender models. Until one has loaded (or if it never does) the shape built in code stands in for it.
+  const [models, setModels] = useState<Record<string, Object3D>>({});
+  const gotModel = useMemo(() => (id: string, scene: Object3D) => setModels((m) => (m[id] === scene ? m : { ...m, [id]: scene })), []);
+  const [curId, setCurId] = useState<string>(HOME_CAR);
+  const [warm, setWarm] = useState(false);
+  const model = models[curId];
+  const builtRig = useMemo(() => {
+    const spec = specOf(curId);
+    if (model) return { id: curId, rig: makeRig(bakeVehicle(model), curId === "concept", curId === "concept" ? undefined : spec.paint) };
+    return curId === "concept" ? null : { id: curId, rig: makeRig(buildLuxury(spec).baked, false) };
+  }, [curId, model]);
   const builtRef = useRef(builtRig);
   builtRef.current = builtRig;
   useEffect(() => {
@@ -216,13 +205,13 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   const driver = useMemo(newDriverRig, []);
 
   const st = useMemo(() => ({
-    body: newBody(PARKED.x, PARKED.z, PARKED.heading),
-    cur: "concept",
+    body: newBody(HOME.x, HOME.z, HOME.heading),
+    cur: HOME_CAR as string,
     keys: new Set<string>(),
-    near: false, label: "", target: "concept", driving: false, paused: false, fov: 62, near0: .1,
+    near: false, label: "", target: HOME_CAR as string, parkAt: 0, warm: false, driving: false, paused: false, fov: 62, near0: .1,
     /** The autopilot, the bay it is heading for, the place beyond it and the traffic it watches. */
     auto: null as Pilot | null, stop: null as Stop | null, ahead: [] as Ahead[], noProgress: 0, reached: 0,
-    camYaw: PARKED.heading as number, look: { yaw: 0, pitch: 0, drag: false, last: -10 },
+    camYaw: HOME.heading as number, look: { yaw: 0, pitch: 0, drag: false, last: -10 },
     dist: 7, pull: 1, look3: new Vector3(), ready: false,
     pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0, brake: 0, y: 0.1, tp: 0, tr: 0,
     acc: 0, markAt: 0, markIdx: 0, reduced: false, noTraffic: new Float32Array(sim.cars.length * 6),
@@ -231,9 +220,9 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     /** Getting in or out, the doors (driver's, passenger's) now and where they are heading, and the passenger door's countdown. */
     seq: null as Seq | null, door: [0, 0] as [number, number], doorTo: [0, 0] as [number, number], passenger: -1, motor: false,
     pose: new Matrix4(), base: new Matrix4(), world: new Matrix4(), q: new Quaternion(), e: new Euler(0, 0, 0, "YXZ"), v: new Vector3(), w: new Vector3(),
-    own: [{ x: 0, z: 0, radius: 1.3 }, { x: 0, z: 0, radius: 1.3 }], wheel: 0, lastImpact: 0, lastSurface: 0.1, seen: -1, rideOutAt: -1, conceptDrawn: false, view: false, sat: 0,
+    own: [{ x: 0, z: 0, radius: 1.3 }, { x: 0, z: 0, radius: 1.3 }], wheel: 0, lastImpact: 0, lastSurface: 0.1, seen: -1, rideOutAt: -1, view: false, sat: 0,
   }), [sim]);
-  const rigNow = () => (st.cur === "concept" ? conceptRig : builtRef.current?.id === st.cur ? builtRef.current.rig : null);
+  const rigNow = () => (builtRef.current?.id === st.cur ? builtRef.current.rig : null);
 
   // ---- Enter / exit ------------------------------------------------------------------------
   const setPrompt = (near: boolean, driving: boolean, label = "") => {
@@ -264,9 +253,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   const makeCurrent = (id: string) => {
     if (id === st.cur) return;
     setWhereabouts(st.cur, { x: st.body.x, z: st.body.z, heading: st.body.heading, y: st.y });
-    st.conceptDrawn = false;
     st.cur = id; fleet.current = id; setCurId(id);
-    const at = whereabouts(id) ?? PARKED;
+    const at = whereabouts(id) ?? HOME;
     Object.assign(st.body, newBody(at.x, at.z, at.heading));
     st.y = surfaceY(at.x, at.z); st.camYaw = at.heading; st.ready = false;
     st.pitch = st.pv = st.roll = st.rv = st.heave = st.hv = st.tp = st.tr = 0;
@@ -337,6 +325,11 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     if (id === "observatory" && !HILL_STOPS.length) return; // no road up the hill yet: not offered by car
     const to = PLACES.find((p) => p.id === id) ?? (id === "observatory" ? { id, label: "Observatory", position: [0, 0] as [number, number] } : null);
     if (!to) return;
+    if (!driveState.active && !car().seatPassenger) {
+      // The concept car has a single seat: the ride takes the visitor's own car, which has one for ARIA.
+      makeCurrent(HOME_CAR);
+      toast({ title: "Your car", text: `The concept car has only one seat, so the ${specOf(HOME_CAR).name} takes you.` });
+    }
     if (!driveState.active) {
       if (Math.hypot(playerState.x - st.body.x, playerState.z - st.body.z) > 9 || !canStart()) {
         const kerb = nearestStop(playerState.x, playerState.z);
@@ -415,7 +408,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     st.reduced = media.matches;
     const onMedia = () => { st.reduced = media.matches; };
     media.addEventListener("change", onMedia);
-    setWhereabouts("concept", { x: PARKED.x, z: PARKED.z, heading: PARKED.heading, y: 0.1 });
+    setWhereabouts(HOME_CAR, { x: HOME.x, z: HOME.z, heading: HOME.heading, y: 0.1 });
     driveObstacles.push(...st.own);
     const down = (e: KeyboardEvent) => {
       if (st.paused || typingTarget(e) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -487,9 +480,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       clearParked();
       st.keys.clear();
     };
-  }, [gl, conceptRig, st]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [gl, st]); // eslint-disable-line react-hooks/exhaustive-deps
   useDeferredDispose(() => {
-    disposeRig(conceptRig);
     if (builtRef.current) disposeRig(builtRef.current.rig);
     fx.plane.dispose(); fx.tex.dispose(); fx.shadow.dispose(); fx.head.dispose(); fx.tail.dispose(); fx.markMat.dispose(); fx.marks.dispose();
   });
@@ -497,14 +489,12 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   // Finding every hidden star earns gold paint.
   const gold = useStars().length === STARS.length;
   useEffect(() => {
-    if (!gold) return;
-    const painted = conceptRig.batches.filter((b) => b.material.map && !/GLASS|HEADLIGHTS|lamps/.test(b.material.name));
-    const before = painted.map((b) => b.material.map);
-    if (!before[0]) return;
-    const texture = goldPaint(before[0]);
-    painted.forEach((b) => { b.material.map = texture; });
-    return () => { painted.forEach((b, i) => { b.material.map = before[i]; }); texture.dispose(); };
-  }, [gold, conceptRig]);
+    if (!gold || !builtRig) return;
+    const paints = builtRig.rig.batches.filter((b) => b.material.name === "PAINT");
+    const before = paints.map((b) => b.material.color.clone());
+    paints.forEach((b) => b.material.color.set("#e2a230"));
+    return () => paints.forEach((b, i) => b.material.color.copy(before[i]));
+  }, [gold, builtRig]);
 
   /** One frame of the autopilot: watch the traffic and the visitor, stop at the crossing, arrive. */
   const autopilot = (p: Pilot, dt: number) => {
@@ -537,16 +527,9 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const b = st.body;
     const active = driveState.active;
     const now = clock.elapsedTime;
-    const spec = car(), rig = rigNow(), group = st.cur === "concept" ? root.current : rootB.current;
-
-    // The other concept car, when a luxury car is the one in use: it stays where it stands, drawn once.
-    if (st.cur !== "concept" && root.current) {
-      const at = whereabouts("concept") ?? { ...PARKED, y: .1 };
-      root.current.position.set(at.x, at.y, at.z); root.current.rotation.y = at.heading;
-      root.current.visible = Math.hypot(camera.position.x - at.x, camera.position.z - at.z) < (phone ? 90 : 200);
-      if (!st.conceptDrawn) { drawRig(conceptRig, CONCEPT_SPEC, NEUTRAL, st.pose); st.conceptDrawn = true; }
-      if (rootB.current) rootB.current.visible = true;
-    } else if (rootB.current) rootB.current.visible = false;
+    const spec = car(), rig = rigNow(), group = root.current;
+    // Within a short walk of the row the models of every car are fetched, so that getting in does not wait for them.
+    if (!st.warm && (PORCH_NEAR(playerState.x, playerState.z) || active)) { st.warm = true; setWarm(true); }
 
     // ---- Getting in and out: the doors, and the body that passes through them
     let local: { x: number; y: number; z: number; yaw: number; walking: boolean; sitting: boolean } | null = null;
@@ -637,7 +620,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     // Prompt: only when the visitor is on foot and close to one of the cars.
     if (!active && !st.seq) {
       let best = "", least = Infinity;
-      for (const id of ["concept", ...PORCH_CARS.slice(0, rowSize()).map((c) => c.id)]) {
+      for (const id of [HOME_CAR, ...ROW_IDS]) {
         const at = id === st.cur ? b : whereabouts(id);
         if (!at) continue;
         const d = toCar(playerState.x, playerState.z, at);
@@ -645,6 +628,12 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       }
       if (best) st.target = best;
       setPrompt(!flying() && playerState.y < 1.8 && least < 3.2, false);
+    }
+
+    // Nothing stays on the entrance road: once the visitor has walked off, a car left on the carriageway, the plaza drive or in front of the steps goes home.
+    if (!active && !st.seq && !st.auto && now - st.parkAt > 1.5) {
+      st.parkAt = now;
+      if (blocksEntrance(b.x, b.z) && Math.abs(b.vf) < .5 && canStart() && Math.hypot(playerState.x - b.x, playerState.z - b.z) > 14) { setOff(routeFor(b, HOME), HOME); trip.clear(); }
     }
 
     // Visual body: springs, wheels, lights, and the ground under it.
@@ -715,7 +704,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       worldPoint(seatP[0], seatP[1], seatP[2], st.w);
       ride.seat.x = st.w.x; ride.seat.y = st.w.y; ride.seat.z = st.w.z; ride.seat.yaw = b.heading;
       ride.seat.pitch = -(st.tp + st.pitch); ride.seat.roll = st.tr + st.roll;
-      ride.headroom = spec.roofPassenger; ride.door = st.door[1];
+      ride.headroom = headroom(spec); ride.door = st.door[1];
       if (now - st.rideOutAt > .25) { st.rideOutAt = now; const o = exitBeside(b, 1); ride.out.x = o.x; ride.out.z = o.z; }
     } else { ride.door = 0; }
 
@@ -804,33 +793,34 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     if (Math.abs(cam.fov - fovT) > 0.05) { cam.fov += (fovT - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
   });
 
-  const CS = CONCEPT_SPEC, bs = builtRig ? specOf(builtRig.id) : null;
+  const cs = specOf(curId);
   const pick = (id: string) => (e: { stopPropagation: () => void }) => { if (!st.paused && (!driveState.active)) { e.stopPropagation(); api.current.enter(id); } };
+  const wanted = [...new Set([curId, ...(warm ? [HOME_CAR, ...ROW_IDS] : [])])];
   return (
     <>
-      <group ref={root} name="drive-car" position={[PARKED.x, 0.1, PARKED.z]} rotation-y={PARKED.heading} onClick={pick("concept")}>
-        {conceptRig.batches.map((b, i) => <primitive key={i} object={b.mesh} />)}
-        <mesh geometry={fx.plane} material={fx.shadow} position={[0, 0.012, 0]} scale={[CS.width * 1.35, 1, CS.length * 1.2]} />
-        {curId === "concept" && <>
-          <mesh geometry={fx.plane} material={fx.head} position={[0, 0.016, CS.length / 2 + 4.2]} scale={[5.5, 1, 9]} />
-          <mesh geometry={fx.plane} material={fx.tail} position={[0, 0.016, -CS.length / 2 - 1.1]} scale={[CS.width * 1.6, 1, 3.2]} />
-        </>}
+      <group ref={root} name="drive-car" visible={false} onClick={pick(curId)}>
+        {builtRig?.rig.batches.map((b, i) => <primitive key={`${builtRig.id}${i}${builtRig.rig.batches.length}`} object={b.mesh} />)}
+        <mesh geometry={fx.plane} material={fx.shadow} position={[0, 0.012, 0]} scale={[cs.width * 1.35, 1, cs.length * 1.2]} />
+        <mesh geometry={fx.plane} material={fx.head} position={[0, 0.016, cs.length / 2 + 4.2]} scale={[5.5, 1, 9]} />
+        <mesh geometry={fx.plane} material={fx.tail} position={[0, 0.016, -cs.length / 2 - 1.1]} scale={[cs.width * 1.6, 1, 3.2]} />
       </group>
-      {builtRig && bs && (
-        <group ref={rootB} name="drive-car-built" onClick={pick(builtRig.id)}>
-          {builtRig.rig.batches.map((b, i) => <primitive key={`${builtRig.id}${i}`} object={b.mesh} />)}
-          <mesh geometry={fx.plane} material={fx.shadow} position={[0, 0.012, 0]} scale={[bs.width * 1.35, 1, bs.length * 1.2]} />
-          <mesh geometry={fx.plane} material={fx.head} position={[0, 0.016, bs.length / 2 + 4.2]} scale={[5.5, 1, 9]} />
-          <mesh geometry={fx.plane} material={fx.tail} position={[0, 0.016, -bs.length / 2 - 1.1]} scale={[bs.width * 1.6, 1, 3.2]} />
-        </group>
-      )}
       <primitive object={fx.marks} />
       <PorchCars onPick={(id) => api.current.enter(id)} />
+      {wanted.map((id) => <Guard key={id} fallback={null}><Suspense fallback={null}><CarModel id={id} onLoad={gotModel} /></Suspense></Guard>)}
       <SeatedDriverMount rig={driver} />
     </>
   );
 }
 
+/** Loads the full model of a car and hands it to the driving code. */
+function CarModel({ id, onLoad }: { id: string; onLoad: (id: string, scene: Object3D) => void }) {
+  const urls = MODEL_URLS[id];
+  const { scene } = useGLTF(id === "concept" && isPhone() ? urls.lod : urls.full);
+  useEffect(() => { onLoad(id, scene); }, [id, scene, onLoad]);
+  return null;
+}
+/** The visitor is within about 12 m of the row of cars. */
+const PORCH_NEAR = (x: number, z: number) => PORCH_CARS.some((c) => Math.hypot(c.x - x, c.z - z) < 12);
 const ONE = new Vector3(1, 1, 1);
 /** In free flight the visitor cannot get into a car (merged player state; absent in older builds). */
 const flying = () => !!(playerState as { fly?: boolean }).fly;

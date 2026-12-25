@@ -1,43 +1,71 @@
 "use client";
 
-// The cars that stand (or have been left) anywhere but under the driver's hands: one batch per material, so the whole row is
-// three draw calls. The car the visitor drove last is drawn by traffic-drive.tsx instead and is hidden here.
+// The cars that stand (or have been left) anywhere but under the driver's hands: one batch per material class, so the whole row
+// is four draw calls (paint, trim and metal, glass, lamps). It is drawn from the light Blender models (`-lod`, on phones `-far`);
+// while they load, or if they fail, from the cars built in code. The car the visitor drove last is drawn by traffic-drive.tsx
+// instead and is hidden here.
+import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { useMemo } from "react";
-import { Color, type BufferGeometry, Matrix4, type Vector3 } from "three";
+import { Component, type ReactNode, Suspense, useMemo } from "react";
+import { BoxGeometry, Color, type BufferGeometry, Matrix4, type Object3D, type Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { painted } from "./env-geom";
-import { carCircles, CAR_SPECS, fleet, PORCH_CARS, whereabouts } from "./garage";
+import { carCircles, CAR_SPECS, fleet, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, whereabouts } from "./garage";
 import { CIRCLE_OBSTACLES } from "./layout";
 import { isPhone, worldQuality } from "./quality";
 import { driveObstacles } from "./traffic-drive-physics";
-import { batchShapes, buildLuxury, luxuryMaterials, useDeferredDispose } from "./traffic-vehicles";
+import { type BakedPart, bakeVehicle, batchShapes, buildLuxury, luxuryMaterials, plain, useDeferredDispose } from "./traffic-vehicles";
 
-/** How many of the row's cars stand there: a phone has room for two. */
-export const rowSize = () => (isPhone() ? 2 : PORCH_CARS.length);
+/** The row's cars, concept car first. */
+export const ROW_IDS: string[] = PORCH_CARS.map((c) => c.id);
+/** All of the row stands there on phones too: the far models are small enough. */
+export const rowSize = () => PORCH_CARS.length;
 
-/** The resting shape of a built car in one geometry per material class: doors shut, wheels in place, steering wheel straight. */
-function frozen(id: string) {
-  const spec = CAR_SPECS.find((c) => c.id === id)!, { baked } = buildLuxury(spec);
-  const into: Record<"PAINT" | "GLASS" | "TRIM", BufferGeometry[]> = { PAINT: [], GLASS: [], TRIM: [] };
-  const put = (parts: { geometry: BufferGeometry; material: { name: string } }[], at: [number, number, number] = [0, 0, 0], tilt = 0) => {
+type Class = "PAINT" | "TRIM" | "GLASS" | "LAMP";
+const CLASSES: Class[] = ["PAINT", "TRIM", "GLASS", "LAMP"];
+type Frozen = { id: string; paint: Color; geometry: Record<Class, BufferGeometry> };
+/** Colours of the parts that are not paint: they share a batch, so each carries its own. */
+const SHADE: Record<string, string> = { TRIM: "#16171a", METAL: "#9a9ea4", INTERIOR: "#2a2522", HEADLIGHTS: "#f4f1e8", LAMP_HEAD: "#f4f1e8", lamps: "#8a1510", LAMP_TAIL: "#8a1510" };
+const classOf = (name: string): Class => (name === "PAINT" ? "PAINT" : name === "GLASS" ? "GLASS" : /HEADLIGHTS|LAMP|lamps/.test(name) ? "LAMP" : "TRIM");
+
+/** A baked vehicle at rest (doors shut, wheels in place, steering wheel straight) as one geometry per class. */
+function freeze(id: string, baked: ReturnType<typeof bakeVehicle>, paint: Color | null, flipRight: boolean): Frozen {
+  const into: Record<Class, BufferGeometry[]> = { PAINT: [], TRIM: [], GLASS: [], LAMP: [] };
+  let own = paint;
+  const put = (parts: BakedPart[], move: (g: BufferGeometry) => BufferGeometry) => {
     for (const { geometry, material } of parts) {
-      const g = geometry.clone().rotateX(tilt).translate(...at);
-      // Lamps are plain-coloured parts here: the row does not light them.
-      if (material.name === "LAMP_HEAD") painted(g, "#f4f1e8");
-      else if (material.name === "LAMP_TAIL") painted(g, "#7a1510");
-      (material.name === "PAINT" ? into.PAINT : material.name === "GLASS" ? into.GLASS : into.TRIM).push(g);
+      const name = material.name, kind = classOf(name);
+      if (name === "PAINT") own ??= material.color.clone();
+      const g = plain(move(geometry.clone()));
+      into[kind].push(kind === "TRIM" || kind === "LAMP" ? painted(g, SHADE[name] ?? "#202226") : g);
+    }
+  };
+  put(baked.bodies, (g) => g);
+  baked.wheels.forEach((w, i) => put(w.parts, (g) => (flipRight && i % 2 ? g.rotateY(Math.PI) : g).translate(...w.hub)));
+  baked.doors?.forEach((d) => put(d.parts, (g) => g.translate(...d.hinge)));
+  const s = baked.steering;
+  if (s) put(s.parts, (g) => (s.basis ? g.applyMatrix4(s.basis) : g).translate(...s.at));
+  // A class a model does not use still needs a shape (a speck below the ground) so that the batches stay alike.
+  for (const k of CLASSES) if (!into[k].length) into[k].push(painted(plain(new BoxGeometry(.001, .001, .001).translate(0, -1, 0)), "#000000"));
+  return { id, paint: own ?? new Color("#ffffff"), geometry: Object.fromEntries(CLASSES.map((k) => [k, mergeGeometries(into[k], false)!])) as Record<Class, BufferGeometry> };
+}
+
+/** The cars as built in code (for the three Blender cars; the concept car has no built twin). */
+function builtFrozen(id: string): Frozen {
+  const spec = CAR_SPECS.find((c) => c.id === id)!, { baked } = buildLuxury(spec);
+  const into: Record<Class, BufferGeometry[]> = { PAINT: [], TRIM: [], GLASS: [], LAMP: [] };
+  const put = (parts: BakedPart[], at: [number, number, number] = [0, 0, 0], tilt = 0) => {
+    for (const { geometry, material } of parts) {
+      const kind = classOf(material.name), g = geometry.clone().rotateX(tilt).translate(...at);
+      into[kind].push(kind === "LAMP" ? painted(g, SHADE[material.name]) : g);
     }
   };
   put(baked.bodies);
   baked.doors?.forEach((d) => put(d.parts, d.hinge));
   baked.wheels.forEach((w) => put(w.parts, w.hub));
   if (baked.steering) put(baked.steering.parts, baked.steering.at, spec.steering.tilt);
-  for (const q of baked.bodies) q.geometry.dispose();
-  baked.doors?.forEach((d) => d.parts.forEach((q) => q.geometry.dispose()));
-  baked.wheels.forEach((w) => w.parts.forEach((q) => q.geometry.dispose()));
-  baked.steering?.parts.forEach((q) => q.geometry.dispose());
-  return { spec, geometry: { PAINT: mergeGeometries(into.PAINT, false)!, GLASS: mergeGeometries(into.GLASS, false)!, TRIM: mergeGeometries(into.TRIM, false)! } };
+  for (const q of [...baked.bodies, ...baked.doors!.flatMap((d) => d.parts), ...baked.wheels.flatMap((w) => w.parts), ...baked.steering!.parts]) q.geometry.dispose();
+  return { id, paint: new Color(spec.paint), geometry: Object.fromEntries(CLASSES.map((k) => [k, mergeGeometries(into[k], false)!])) as Record<Class, BufferGeometry> };
 }
 
 const owned: { x: number; z: number; radius: number }[] = [];
@@ -45,50 +73,50 @@ const owned: { x: number; z: number; radius: number }[] = [];
  * Keeps the parked cars solid: for walkers (CIRCLE_OBSTACLES) and for the cars on the road (driveObstacles). Call it again after
  * a car has moved; the car being driven is not among them, it carries its own circles.
  */
-export function syncParked(count: number = PORCH_CARS.length) {
+export function syncParked(on = true) {
   for (const o of owned) {
     const a = CIRCLE_OBSTACLES.indexOf(o); if (a >= 0) CIRCLE_OBSTACLES.splice(a, 1);
     const b = driveObstacles.indexOf(o); if (b >= 0) driveObstacles.splice(b, 1);
   }
   owned.length = 0;
-  for (const id of ["concept", ...PORCH_CARS.slice(0, count).map((c) => c.id)]) {
+  if (!on) return;
+  for (const id of [HOME_CAR, ...ROW_IDS]) {
     const at = whereabouts(id);
     if (!at || id === fleet.current) continue;
-    for (const circle of carCircles(at)) { owned.push(circle); CIRCLE_OBSTACLES.push(circle); driveObstacles.push(circle); }
+    for (const circle of carCircles(at, id === "concept" ? 1.1 : 1.05)) { owned.push(circle); CIRCLE_OBSTACLES.push(circle); driveObstacles.push(circle); }
   }
 }
-export function clearParked() { syncParked(0); owned.length = 0; }
+export const clearParked = () => syncParked(false);
 
-export function PorchCars({ onPick }: { onPick: (id: string) => void }) {
+/** One batch per class holding every car of the row. */
+function Row({ cars, onPick }: { cars: Frozen[]; onPick: (id: string) => void }) {
   const phone = useMemo(isPhone, []);
-  const count = rowSize();
   const rig = useMemo(() => {
-    const cars = CAR_SPECS.slice(0, count).map((s) => frozen(s.id));
     const m = luxuryMaterials("#ffffff");
+    m.GLASS.opacity = .5;
     const shadow = !phone && worldQuality.tier !== "low";
-    const make = (key: "PAINT" | "GLASS" | "TRIM", material: typeof m.PAINT) => {
-      const batch = batchShapes(cars.map((c) => c.geometry[key]), material, cars.map(() => 1), shadow && key === "PAINT");
-      if (key === "GLASS") batch.mesh.renderOrder = 2;
+    const materials = { PAINT: m.PAINT, TRIM: m.TRIM, GLASS: m.GLASS, LAMP: m.TRIM };
+    const batches = CLASSES.map((k) => {
+      const batch = batchShapes(cars.map((c) => c.geometry[k]), materials[k], cars.map(() => 1), shadow && k === "PAINT");
+      if (k === "GLASS") batch.mesh.renderOrder = 2;
       return batch;
-    };
-    const batches = [make("PAINT", m.PAINT), make("GLASS", m.GLASS), make("TRIM", m.TRIM as typeof m.PAINT)];
-    cars.forEach((c, i) => batches[0].mesh.setColorAt(batches[0].ids[i][0], new Color(c.spec.paint)));
-    return { cars, batches, m, at: new Matrix4(), seen: -1, current: "" };
-  }, [count, phone]);
+    });
+    cars.forEach((c, i) => batches[0].mesh.setColorAt(batches[0].ids[i][0], c.paint));
+    return { batches, m, at: new Matrix4(), seen: -1, current: "" };
+  }, [cars, phone]);
   useDeferredDispose(() => {
     rig.batches.forEach((b) => b.mesh.dispose());
-    rig.cars.forEach((c) => Object.values(c.geometry).forEach((g) => g.dispose()));
+    cars.forEach((c) => Object.values(c.geometry).forEach((g) => g.dispose()));
     Object.values(rig.m).forEach((x) => x.dispose());
-    clearParked();
   });
 
   useFrame(({ camera }) => {
     const moved = rig.seen !== fleet.revision || rig.current !== fleet.current;
-    if (moved) { rig.seen = fleet.revision; rig.current = fleet.current; syncParked(count); }
-    rig.cars.forEach((c, i) => {
-      const at = whereabouts(c.spec.id);
+    if (moved) { rig.seen = fleet.revision; rig.current = fleet.current; syncParked(); }
+    cars.forEach((c, i) => {
+      const at = whereabouts(c.id);
       if (!at) return;
-      const show = c.spec.id !== fleet.current && Math.hypot(camera.position.x - at.x, camera.position.z - at.z) < (phone ? 90 : 200);
+      const show = c.id !== fleet.current && Math.hypot(camera.position.x - at.x, camera.position.z - at.z) < (phone ? 90 : 200);
       for (const b of rig.batches) {
         const id = b.ids[i][0];
         if (moved) b.mesh.setMatrixAt(id, rig.at.makeRotationY(at.heading).setPosition(at.x, at.y, at.z));
@@ -99,7 +127,7 @@ export function PorchCars({ onPick }: { onPick: (id: string) => void }) {
 
   const pick = (point: Vector3) => {
     let best = "", least = Infinity;
-    for (const c of rig.cars) { const at = whereabouts(c.spec.id); if (at && c.spec.id !== fleet.current) { const d = Math.hypot(at.x - point.x, at.z - point.z); if (d < least) { least = d; best = c.spec.id; } } }
+    for (const c of cars) { const at = whereabouts(c.id); if (at && c.id !== fleet.current) { const d = Math.hypot(at.x - point.x, at.z - point.z); if (d < least) { least = d; best = c.id; } } }
     if (best && least < 4) onPick(best);
   };
   return (
@@ -108,3 +136,40 @@ export function PorchCars({ onPick }: { onPick: (id: string) => void }) {
     </group>
   );
 }
+
+/** The cars in code: what the row shows until the models are in. */
+function BuiltRow({ onPick }: { onPick: (id: string) => void }) {
+  const cars = useMemo(() => ROW_IDS.filter((id) => CAR_SPECS.some((c) => c.id === id)).map(builtFrozen), []);
+  return <Row cars={cars} onPick={onPick} />;
+}
+/** The light Blender models of the row. */
+function ModelRow({ onPick }: { onPick: (id: string) => void }) {
+  const phone = useMemo(isPhone, []);
+  const urls = ROW_IDS.map((id) => (phone ? MODEL_URLS[id].far ?? MODEL_URLS[id].lod : MODEL_URLS[id].lod));
+  const scenes = useGLTF(urls).map((g) => g.scene) as Object3D[];
+  const key = scenes.map((o) => o.uuid).join();
+  const cars = useMemo(() => ROW_IDS.map((id, i) => {
+    const spec = specOf(id), concept = id === "concept";
+    return freeze(id, bakeVehicle(scenes[i]), concept ? null : new Color(spec.paint), concept);
+  }), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Row cars={cars} onPick={onPick} />;
+}
+
+/** Shows `fallback` if anything below throws (a model that will not load). */
+export class Guard extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  componentDidCatch() { /* the cars in code stand in */ }
+  render() { return this.state.failed ? this.props.fallback : this.props.children; }
+}
+
+export function PorchCars({ onPick }: { onPick: (id: string) => void }) {
+  return (
+    <Guard fallback={<BuiltRow onPick={onPick} />}>
+      <Suspense fallback={<BuiltRow onPick={onPick} />}>
+        <ModelRow onPick={onPick} />
+      </Suspense>
+    </Guard>
+  );
+}
+
