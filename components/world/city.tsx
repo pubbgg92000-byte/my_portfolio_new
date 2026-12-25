@@ -8,7 +8,8 @@ import { type BufferGeometry, Matrix4 } from "three";
 import { CatmullRomCurve3, type Group, Vector3 } from "three";
 import { facingAlong } from "./motion";
 import { Quarter } from "./quarter-view";
-import { CONTACT_BOOTH, LANDMARKS, LIGHTHOUSE, MAKER_STREET, POND } from "./layout";
+import { BUS_STOP, CONTACT_BOOTH, LANDMARKS, LIGHTHOUSE, MAKER_STREET, POND } from "./layout";
+import { BusStop } from "./bus-stop";
 import { MakerStreet } from "./maker-street";
 import { Model, type ModelName, Near } from "./model";
 import { isPhone } from "./quality";
@@ -148,6 +149,7 @@ export function City() {
       <SkillsGarden />
       <JourneyWalk />
       <Near x={CONTACT_BOOTH.x} z={CONTACT_BOOTH.z} radius={120}><ContactPier /></Near>
+      <Near x={BUS_STOP.x} z={BUS_STOP.z} radius={75}><BusStop /></Near>
       <Near x={LIGHTHOUSE.x} z={LIGHTHOUSE.z} radius={170}><Lighthouse /></Near>
       {/* West landmarks. Each tower is a draw per material (six), and Near keeps what it has shown until 1.2 radii: a radius
           of 120 stops short of the plaza, the gate and the avenue, where the frame is full already. */}

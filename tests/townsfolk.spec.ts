@@ -4,7 +4,7 @@ import { resolvePosition } from "@/components/world/layout";
 import { Nav, unpackNav } from "@/components/world/nav";
 import { count, draws, LIMIT, openDraws, PERSON, take } from "@/components/world/draw-budget";
 import { OUTFITS } from "@/components/world/people-assets";
-import { CHATS, hello, QUEUE, RESIDENTS, TICKET_QUEUE, Town } from "@/components/world/townsfolk";
+import { CHATS, TRIOS, hello, QUEUE, RESIDENTS, TICKET_QUEUE, Town } from "@/components/world/townsfolk";
 import { wrapPi } from "@/components/world/walker";
 
 const nav = new Nav(unpackNav(JSON.parse(readFileSync("public/models/world/navmesh-v1.json", "utf8"))));
@@ -91,6 +91,31 @@ test("no two residents look the same, and nobody chats with their double", () =>
     town.step(DT, 16, null);
     for (const p of town.people) if (p.partner) expect(p.partner.who.person).not.toBe(p.who.person);
   }
+});
+
+test("somebody joins two people who are talking, and the three stand together and part again", () => {
+  let trios = 0, tight = 0, wide = 0, stuck = 0;
+  const said = new Set<string>(), since = new Map<string, number>();
+  for (const hour of [11, 16]) {
+    const town = new Town(nav, RESIDENTS);
+    town.settle(hour);
+    for (let i = 0; i < 8 * 60 / DT; i++) {
+      town.step(DT, hour, null);
+      for (const p of town.people) {
+        if (p.line) said.add(p.line.text);
+        if (p.partner) { since.set(p.who.id, (since.get(p.who.id) ?? 0) + DT); if (since.get(p.who.id)! > 130) stuck++; } else since.set(p.who.id, 0);
+        // The one who joined points at somebody whose own partner is another.
+        const o = p.partner, q = o?.partner;
+        if (!o || !q || q === p || !p.line) continue;
+        trios++;
+        expect(new Set([p, o, q].map((a) => a.who.person)).size).toBe(3);
+        for (const [a, b] of [[p, o], [p, q], [o, q]]) { const d = Math.hypot(a.position.x - b.position.x, a.position.z - b.position.z); if (d < .7) tight++; if (d > 2.6) wide++; }
+      }
+    }
+  }
+  expect(trios).toBeGreaterThan(30);
+  expect(TRIOS.flat().filter(([, words]) => said.has(words)).length).toBeGreaterThan(4);
+  expect({ tight, wide, stuck }).toEqual({ tight: 0, wide: 0, stuck: 0 });
 });
 
 test("the optional people only get what the place leaves of a frame, and come back slowly", () => {

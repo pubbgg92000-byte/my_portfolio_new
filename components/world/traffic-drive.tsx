@@ -13,9 +13,10 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AdditiveBlending, type BufferGeometry, CanvasTexture, Color, Euler, type Group, InstancedMesh, Matrix4, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry,
+  AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, CanvasTexture, Color, Euler, type Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
   type Object3D, type PerspectiveCamera, Quaternion, Sphere, SRGBColorSpace, Vector3,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { insideHall, PIER, PLACES, resolvePosition, RING, ringDistance } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { playerState } from "./player-state";
@@ -34,7 +35,8 @@ import { COAST, onCoastRoad } from "./coast-road";
 import { hillHeight } from "./hills";
 import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
 import { blocksEntrance, boardingPoints, type CarSpec, fleet, freeRowPlace, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
-import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, carEvent } from "./car-events";
+import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, CAR_SIGNAL_EVENT, CAR_TICK_EVENT, carEvent } from "./car-events";
+import { newLever, routeSignal } from "./indicators";
 import { behindHouse } from "./outdoors";
 import { ride } from "./ride";
 import { EYES, newDriverRig, SeatedDriver } from "./car-cabin";
@@ -158,6 +160,36 @@ function drawRig(rig: Rig, spec: CarSpec, p: Pose, pose: Matrix4) {
 }
 
 
+/** The bodywork's surface at the four corners, where the indicator lamps sit: x is the lamp's place to the left, z the surface. */
+function cornersOf(rig: Rig, spec: CarSpec) {
+  const x = spec.width / 2 - .24, y = spec.height * .47, p = new Vector3();
+  return [1, -1].map((end) => {
+    let z = 0;
+    for (const { geometry } of rig.baked.bodies) {
+      const at = geometry.attributes.position;
+      for (let i = 0; i < at.count; i++) {
+        p.fromBufferAttribute(at, i);
+        if (Math.abs(p.y - y) < .14 && Math.abs(Math.abs(p.x) - x) < .14) z = Math.max(z, p.z * end);
+      }
+    }
+    return { x, y, z: (z || spec.length / 2 - .1) * end };
+  });
+}
+/** The four indicator lamps of a car, and the mirror at the top of the windscreen, which only the view from the seat shows. */
+function makeFittings() {
+  const amber = new MeshBasicMaterial({ color: "#ffa51f", toneMapped: false });
+  const lamp = new BoxGeometry(.2, .055, .03), lamps = [0, 1].map(() => new Mesh(lamp, amber));
+  // One mesh: the dark shell and stalk, and in front of them the glass, which mirrors the sky and the light around it.
+  const shade = (g: BufferGeometry, v: number) => g.setAttribute("color", new BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(v), 3));
+  // The glass is flat but shaded as if it bulged, so that it takes in the ground, the horizon and the sky at once.
+  const bowed = (g: BufferGeometry) => { const { position: p, normal: n } = g.attributes; for (let i = 0; i < p.count; i++) { const v = new Vector3(p.getX(i) * 3, p.getY(i) * 13, 1).normalize(); n.setXYZ(i, v.x, v.y, v.z); } return g; };
+  const glass = mergeGeometries([shade(new BoxGeometry(.25, .072, .022).translate(0, 0, .012), .012), shade(new BoxGeometry(.012, .07, .012).translate(0, .06, .02), .012), shade(bowed(new PlaneGeometry(.236, .058, 12, 6)).rotateY(Math.PI).translate(0, 0, -.0005), .92)])!;
+  const mirrorMat = new MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: .06, envMapIntensity: 1.3 });
+  const mirror = new Mesh(glass, mirrorMat);
+  for (const m of [...lamps, mirror]) { m.visible = false; m.matrixAutoUpdate = false; }
+  return { lamps, mirror, dispose() { lamp.dispose(); amber.dispose(); glass.dispose(); mirrorMat.dispose(); } };
+}
+
 /** How long the driver's body takes for each part of getting in or out (s). */
 const WALK_SPEED = 2.4, SLIDE = .55, SWING = .35;
 /** The passenger's door stays open this long after the driver's has shut (s), so that a second person can get in. */
@@ -208,6 +240,9 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     return { plane, tex, shadow, head, tail, markMat, marks };
   }, []);
   const driver = useMemo(newDriverRig, []);
+  const fit = useMemo(makeFittings, []);
+  const lever = useMemo(newLever, []);
+  const corners = useMemo(() => builtRig && cornersOf(builtRig.rig, specOf(builtRig.id)), [builtRig]);
 
   const st = useMemo(() => ({
     body: newBody(HOME.x, HOME.z, HOME.heading),
@@ -441,6 +476,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
         return;
       }
       if (!driveState.active) return;
+      if (k === "z" || k === "x") { if (!e.repeat && !st.seq && !st.auto) lever.press(k === "z" ? -1 : 1); return; }
       if (k === "h") { if (!e.repeat && !st.seq) carEvent(CAR_HORN_EVENT, { x: st.body.x, z: st.body.z, own: true }); return; }
       if (["w", "a", "s", "d", "arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) { st.keys.add(k); api.current.takeWheel(); e.preventDefault(); e.stopPropagation(); }
     };
@@ -462,6 +498,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       [CAR_SKIP_EVENT, () => api.current.skip()], [CAR_WHEEL_EVENT, () => api.current.takeWheel()],
     ];
     for (const [name, run] of requests) window.addEventListener(name, run);
+    const onSignal = (e: Event) => { if (driveState.active && !st.auto) lever.press((e as CustomEvent<-1 | 1>).detail); };
+    window.addEventListener(CAR_SIGNAL_EVENT, onSignal);
     const element = gl.domElement;
     const pdown = (e: PointerEvent) => { if (driveState.active) { st.look.drag = true; st.look.last = performance.now() / 1000; element.setPointerCapture?.(e.pointerId); } };
     const pmove = (e: PointerEvent) => {
@@ -489,6 +527,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       document.removeEventListener("visibilitychange", clear);
       window.removeEventListener(DRIVE_TOGGLE_EVENT, toggle);
       window.removeEventListener("world:drive-pause", pause);
+      window.removeEventListener(CAR_SIGNAL_EVENT, onSignal);
       for (const [name, run] of requests) window.removeEventListener(name, run);
       trip.clear(); driveState.moving = false; ride.on = false; ride.to = null;
       element.removeEventListener("pointerdown", pdown);
@@ -500,8 +539,9 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       clearParked();
       st.keys.clear();
     };
-  }, [gl, st]);
+  }, [gl, st, lever]);
   useDeferredDispose(() => {
+    fit.dispose();
     if (builtRef.current) disposeRig(builtRef.current.rig);
     fx.plane.dispose(); fx.tex.dispose(); fx.shadow.dispose(); fx.head.dispose(); fx.tail.dispose(); fx.markMat.dispose(); fx.marks.dispose();
   });
@@ -729,6 +769,19 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     // Nothing to draw while the lights are off.
     fx.head.visible = fx.head.opacity > .01; fx.tail.visible = fx.tail.opacity > .01;
 
+    // The indicators: the driver's lever, or the autopilot before it turns off at a junction.
+    if (!awake || st.seq) lever.set(0); else if (st.auto) lever.set(routeSignal(st.auto.route, st.auto.at));
+    if (lever.step(dt, b.yawRate, !st.auto) && active) fire(CAR_TICK_EVENT, { on: lever.lit });
+    driveState.signal = active ? lever.side : 0;
+    fit.lamps.forEach((m, i) => {
+      m.visible = lever.lit && !!corners;
+      if (m.visible) { const c = corners![i]; m.matrix.copy(st.pose).multiply(st.a.makeTranslation(-lever.side * c.x, c.y, c.z)); }
+    });
+    // The mirror hangs from the top of the windscreen, turned a little towards the driver.
+    const eyes = spec.eyeDriver;
+    fit.mirror.visible = active && driveState.seat && !st.seq && !!rig;
+    if (fit.mirror.visible) fit.mirror.matrix.copy(st.pose).multiply(st.a.makeRotationY(eyes[0] * .5).setPosition(0, Math.min(eyes[1] + .16, spec.roofDriver - .07), eyes[2] + .78));
+
     // The visitor's own body, in the car or on the way in or out.
     const seated = active && !st.seq;
     driver.visible = rig !== null && (seated || !!local);
@@ -849,6 +902,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     <>
       <group ref={root} name="drive-car" visible={false} onClick={pick(curId)}>
         {builtRig?.rig.batches.map((b, i) => <primitive key={`${builtRig.id}${i}${builtRig.rig.batches.length}`} object={b.mesh} />)}
+        {fit.lamps.map((m, i) => <primitive key={`lamp${i}`} object={m} />)}
+        <primitive object={fit.mirror} />
         <mesh geometry={fx.plane} material={fx.shadow} position={[0, 0.012, 0]} scale={[cs.width * 1.35, 1, cs.length * 1.2]} />
         <mesh geometry={fx.plane} material={fx.head} position={[0, 0.016, cs.length / 2 + 4.2]} scale={[5.5, 1, 9]} />
         <mesh geometry={fx.plane} material={fx.tail} position={[0, 0.016, -cs.length / 2 - 1.1]} scale={[cs.width * 1.6, 1, 3.2]} />

@@ -61,8 +61,8 @@ type Waiting = { spots: Spot[]; people: Person[] };
 /* ------------------------------------------------------------------ talking */
 
 export type Line = { text: string; until: number };
-/** [who, words, gesture]. 0 starts the conversation. Only things that are true of this island. */
-type Beat = [0 | 1, string, HumanGesture?, "nod"?];
+/** [who, words, gesture]. 0 starts the conversation, 2 is somebody who joined in. Only things that are true of this island. */
+type Beat = [0 | 1 | 2, string, HumanGesture?, "nod"?];
 export const CHATS: Beat[][] = [
   [[0, "Have you been up to the roof?", "talk"], [1, "Not yet. Is the view good?", "talk"], [0, "You can see the whole island.", "present"], [1, "Then I know where I am going next.", "none", "nod"]],
   [[0, "The film in the open-air cinema is on.", "talk"], [1, "The one behind the lamp shop?", "talk"], [0, "Yes, through the little gate.", "present"], [1, "Save me a seat!", "wave"]],
@@ -70,6 +70,13 @@ export const CHATS: Beat[][] = [
   [[0, "I walked all the way from the pier.", "talk"], [1, "You could have taken the car.", "talk"], [0, "And missed the sea? Never.", "talk"], [1, "Ha! Fair enough.", "laugh"]],
   [[0, "Which room did you like best?", "talk"], [1, "The theatre. I stayed for the whole reel.", "talk"], [0, "All of it?", "surprised"], [1, "Twice!", "laugh"], [0, "The library is lovely too.", "present"], [1, "I missed that one.", "none", "nod"]],
   [[0, "Good to see you out and about.", "wave"], [1, "You too. Lovely walk today.", "talk"], [0, "Tea later, at the chai shop?", "talk"], [1, "Always.", "none", "nod"]],
+];
+/** What three people say once a third has come over. The one who joined begins. */
+export const TRIOS: Beat[][] = [
+  [[2, "May I join you two?", "wave"], [0, "Of course! We were talking about the walk.", "talk"], [1, "Which way did you come?", "talk"], [2, "Along the pier. The sea is lovely.", "present"], [0, "Then we should all go.", "talk"], [1, "After the tea.", "laugh"]],
+  [[2, "Have you two seen the observatory?", "present"], [1, "The one on the hill?", "talk"], [2, "Yes. The road goes all the way up.", "talk"], [0, "I would rather take the car.", "laugh"], [1, "So would I.", "none", "nod"]],
+  [[2, "Are you going to the market?", "talk"], [0, "In a while. Come with us.", "talk"], [1, "They have hot chocolate.", "present"], [2, "You had me at chocolate.", "laugh"]],
+  [[2, "What did I miss?", "talk"], [1, "Only the best of it.", "laugh"], [0, "We will tell you on the way.", "talk"], [2, "I am holding you to that.", "none", "nod"]],
 ];
 /** Things people say when they notice the visitor. */
 export const hello = (hour: number, met: number) => met > 1 ? "We keep meeting!" : met === 1 ? "Hello again!" : hour < 4 || hour >= 17 ? "Good evening!" : hour < 12 ? "Good morning!" : "Good afternoon!";
@@ -192,6 +199,8 @@ class Outing extends CompositeGoal<Person> {
 /** Up to somebody, then taking turns. The other one stops for it (see Wait). */
 class Chat extends CompositeGoal<Person> {
   private beat = -1; private next = 0; private script: Beat[] = []; private limit = 0; private walking = true;
+  /** Somebody who comes over to the two of them: on the way until `joined`. */
+  private third: Person | null = null; private joined = false; private patience = 0;
   constructor(owner: Person, readonly other: Person) { super(owner); }
   activate() {
     const o = this.owner, p = this.other;
@@ -212,22 +221,73 @@ class Chat extends CompositeGoal<Person> {
       if (d > 1.7 && now === STATUS.ACTIVE) return;
       if (d > 2.4) { this.status = STATUS.FAILED; return; }
       this.walking = false; this.clearSubgoals(); o.halt(); this.next = t + .5;
+      this.invite(t);
     }
     if (d > 3) { this.status = STATUS.FAILED; return; }
-    for (const [a, b] of [[o, p], [p, o]]) { a.facing(b.position.x, b.position.z); if (t >= a.nodUntil) a.look = { x: b.position.x, y: b.position.y + 1.6, z: b.position.z }; }
+    const q = this.third;
+    // Called away, or gone too far off: the two of them carry on.
+    if (q && (q.partner !== o || this.joined && Math.hypot(q.position.x - o.position.x, q.position.z - o.position.z) > 3)) { if (q.partner === o) this.release(q); this.third = null; if (this.joined) { this.status = STATUS.COMPLETED; return; } }
+    const group = this.joined && this.third ? [o, p, this.third] : [o, p];
+    for (const a of group) {
+      // Two face each other; three turn to the middle and look at whoever is talking.
+      const others = group.filter((b) => b !== a), speaking = others.find((b) => b.line) ?? others[0];
+      a.facing(others.reduce((s, b) => s + b.position.x, 0) / others.length, others.reduce((s, b) => s + b.position.z, 0) / others.length);
+      if (t >= a.nodUntil) a.look = { x: speaking.position.x, y: speaking.position.y + 1.6, z: speaking.position.z };
+    }
     if (t < this.next) return;
     this.beat++;
     const now = this.script[this.beat];
-    if (!now) { this.status = STATUS.COMPLETED; return; }
-    const [who, words, gesture, nod] = now, speaker = who ? p : o, listener = who ? o : p, seconds = 1.6 + words.length * .055;
-    speaker.say(words, seconds); speaker.gesture = gesture ?? "talk"; listener.gesture = "none"; listener.line = null;
-    (nod ? speaker : listener).nodUntil = t + (nod ? 1.4 : .7);
+    if (!now) {
+      if (!this.third || this.joined) { this.status = STATUS.COMPLETED; return; }
+      // They have said their piece: a pause for the one who is walking over.
+      this.beat = this.script.length;
+      for (const a of [o, p]) { a.gesture = "none"; a.line = null; }
+      if (this.third.brain.subgoals[0] instanceof Joining && (this.third.brain.subgoals[0] as Joining).there) { this.joined = true; this.beat = -1; this.script = TRIOS[Math.floor(o.rng() * TRIOS.length)]; this.next = t + .4; }
+      else if (t > this.patience) this.status = STATUS.COMPLETED;
+      return;
+    }
+    const [who, words, gesture, nod] = now, all = [o, p, this.third ?? p], speaker = all[who], seconds = 1.6 + words.length * .055;
+    speaker.say(words, seconds); speaker.gesture = gesture ?? "talk";
+    for (const listener of group) if (listener !== speaker) { listener.gesture = "none"; listener.line = null; if (!nod) listener.nodUntil = t + .7; }
+    if (nod) speaker.nodUntil = t + 1.4;
     this.next = t + seconds + .35;
   }
+  /** Somebody free nearby comes over and stands so that the three make a triangle. */
+  private invite(t: number) {
+    const o = this.owner, p = this.other, q = o.town.companion(o, 14, p);
+    if (!q || o.rng() < .3) return;
+    const mx = (o.position.x + p.position.x) / 2, mz = (o.position.z + p.position.z) / 2, dx = p.position.x - o.position.x, dz = p.position.z - o.position.z, d = Math.hypot(dx, dz) || 1, h = Math.sqrt(Math.max(.6, 1.7 - d * d / 4));
+    const spots = [1, -1].map((k) => [mx - dz / d * h * k, o.position.y, mz + dx / d * h * k] as Pt3).sort((a, b) => Math.hypot(a[0] - q.position.x, a[2] - q.position.z) - Math.hypot(b[0] - q.position.x, b[2] - q.position.z));
+    for (const want of spots) {
+      const at = o.town.nav.nearest(want);
+      if (!at || Math.hypot(at[0] - want[0], at[2] - want[2]) > .25) continue;
+      q.partner = o; q.brain.clearSubgoals(); q.brain.addSubgoal(new Joining(q, o, at)); q.brain.status = STATUS.ACTIVE;
+      this.third = q; this.patience = t + 26;
+      return;
+    }
+  }
+  private release(q: Person) { q.partner = null; q.gesture = "none"; q.look = null; q.line = null; q.lonely = this.joined ? 0 : .5; if (this.joined) q.lastTalk = this.owner.who.id; }
   terminate() {
     this.clearSubgoals();
+    if (this.third?.partner === this.owner) this.release(this.third);
+    this.third = null;
     for (const [a, b] of [[this.owner, this.other], [this.other, this.owner]]) if (a.partner === b) { a.partner = null; a.gesture = "none"; a.look = null; a.line = null; a.lonely = this.beat > 0 ? 0 : .5; if (this.beat > 0) a.lastTalk = b.who.id; }
   }
+}
+/** Over to two people who are talking, and there until they part. */
+class Joining extends CompositeGoal<Person> {
+  there = false;
+  constructor(owner: Person, readonly on: Person, readonly at: Pt3) { super(owner); }
+  activate() { this.clearSubgoals(); this.there = false; this.status = STATUS.ACTIVE; this.addSubgoal(new WalkTo(this.owner, this.at)); }
+  execute() {
+    this.activateIfInactive();
+    if (this.owner.partner !== this.on) { this.status = STATUS.COMPLETED; return; }
+    if (this.there) return;
+    const now = this.executeSubgoals();
+    if (now === STATUS.FAILED) this.status = STATUS.FAILED;
+    else if (now === STATUS.COMPLETED) { this.there = true; this.clearSubgoals(); this.owner.halt(); this.owner.gesture = "none"; }
+  }
+  terminate() { this.clearSubgoals(); if (this.owner.partner === this.on) { this.owner.partner = null; this.owner.look = null; this.owner.line = null; } this.owner.gesture = "none"; }
 }
 class Wait extends Goal<Person> {
   constructor(owner: Person, readonly on: Person) { super(owner); }
@@ -386,7 +446,8 @@ export class Town {
   taken(s: Spot, by: Person) { return this.people.some((p) => p !== by && (Math.hypot(p.position.x - s.at[0], p.position.z - s.at[2]) < 1.6 && Math.abs(p.position.y - s.at[1]) < 2 || p.seat === s)) || this.others.some((o) => Math.hypot(o.x - s.at[0], o.z - s.at[2]) < 1 && Math.abs((o.floor ?? 0) - s.at[1]) < 2); }
   bench(o: Person) { return SEATS.filter((s) => !this.taken(s, o)).sort((a, b) => Math.hypot(a.at[0] - o.position.x, a.at[2] - o.position.z) - Math.hypot(b.at[0] - o.position.x, b.at[2] - o.position.z))[0]; }
   /** Somebody free to talk to, whom they did not just talk to. */
-  companion(o: Person) { return this.people.filter((p) => p !== o && p.free && p.who.id !== o.lastTalk && p.who.person !== o.who.person && Math.abs(p.position.y - o.position.y) < 1.5).map((p) => ({ p, d: Math.hypot(p.position.x - o.position.x, p.position.z - o.position.z) })).filter(({ d }) => d < 30).sort((a, b) => a.d - b.d)[0]?.p ?? null; }
+  /** The nearest free person to talk to; `beside`: one who can join the two of them. */
+  companion(o: Person, reach = 30, beside: Person | null = null) { return this.people.filter((p) => p !== o && p !== beside && p.who.person !== beside?.who.person && p.free && p.who.id !== o.lastTalk && p.who.person !== o.who.person && Math.abs(p.position.y - o.position.y) < 1.5).map((p) => ({ p, d: Math.hypot(p.position.x - o.position.x, p.position.z - o.position.z) })).filter(({ d }) => d < reach).sort((a, b) => a.d - b.d)[0]?.p ?? null; }
   /** Somewhere sensible in the middle of the day, so nobody starts at their front door. */
   settle(hour: number) {
     this.hour = hour;

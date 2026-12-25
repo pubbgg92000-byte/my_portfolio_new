@@ -236,6 +236,15 @@ export const BENCH_SPOTS = [
   { x: -17, z: 47, facing: Math.atan2(17, -17) }, { x: 17, z: 47, facing: Math.atan2(-17, -17) },
   { x: -10.2, z: 84, facing: Math.PI / 2 },
 ];
+/** The bus shelter behind the pavement south of the ring road, open towards the road (bus-stop.tsx). `sign`: the pole, metres to its left. */
+export const BUS_STOP = { x: 50, z: 123.8, facing: Math.PI, width: 4, depth: 1.5, height: 2.45, sign: 3 } as const;
+/** Its solid parts: the back wall with the bench, the two glass sides, and the pole of the sign. */
+export const BUS_STOP_BOXES: Box[] = (() => {
+  const { x, z, width: w, depth: d, sign } = BUS_STOP;
+  return [box(x, z + d / 2 - .29, w + .08, .66), box(x - w / 2, z, .1, d + .08), box(x + w / 2, z, .1, d + .08), box(x - sign, z - d / 2, .12, .12)];
+})();
+/** Where one sits on its bench. */
+export const BUS_STOP_SEATS = [-1.1, 0, 1.1].map((dx) => ({ x: BUS_STOP.x + dx, z: BUS_STOP.z + BUS_STOP.depth / 2 - .34, facing: BUS_STOP.facing }));
 /** Street benches and stone planters along Project Avenue (drawn in city.tsx StreetFurniture at x = +-12). */
 const STREET_FURNITURE_Z = [72, 88, 138, 160, 182, 204, 244];
 const STREET_FURNITURE: Box[] = [-1, 1].flatMap((side) => STREET_FURNITURE_Z.flatMap((z) => [box(side * 12.25, z, 1.2, 2.8), box(side * 12, z - 4 * side, 2.1, 3.4)]));
@@ -312,6 +321,7 @@ export const OBSTACLES: Box[] = [
   ...JOURNEY.stops.map((x) => box(x, JOURNEY.z, 6.8, 0.8)),
   box(CONTACT_BOOTH.x, CONTACT_BOOTH.z - .05, 5, 2.7),
   ...STREET_FURNITURE,
+  ...BUS_STOP_BOXES,
 ];
 /** Ground-floor walls and furniture of the mansion join the outdoor obstacles for tools that want one list. */
 export const ALL_GROUND_OBSTACLES: Box[] = [...OBSTACLES, ...COLLIDERS[0]];

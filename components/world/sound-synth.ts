@@ -104,6 +104,13 @@ export function createSynth(context: AudioContext, out: AudioNode) {
       if (at) window.setTimeout(stop, 900);
       return stop;
     },
+    /** The relay of the indicators: a dry tick, a touch lower as the lamps go out. */
+    tick(on: boolean) {
+      const now = context.currentTime, filter = context.createBiquadFilter(), gain = context.createGain();
+      filter.type = "bandpass"; filter.Q.value = 3; filter.frequency.value = on ? 2600 : 1900;
+      gain.gain.setValueAtTime(.22, now); gain.gain.exponentialRampToValueAtTime(.001, now + .025);
+      burst(filter, now, .04); filter.connect(gain).connect(out);
+    },
     /** A two-tone car horn. */
     horn(at: { x: number; z: number } | null) {
       const now = context.currentTime, to = at ? placed(at.x, 1, at.z, 6) : out;

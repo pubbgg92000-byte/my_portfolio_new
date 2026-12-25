@@ -325,6 +325,15 @@
 .dashActions button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: rgba(250, 247, 240, .95); color: var(--ink); font-size: 13px; font-weight: 600; }
 .dashActions button:disabled { opacity: .75; cursor: default; }
 .dashActions kbd { font: 700 12px var(--font-mono), monospace; }
+.signals { display: grid; gap: 8px; }
+.signals button { position: relative; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, .35); background: rgba(16, 26, 32, .82); color: rgba(255, 255, 255, .72); }
+.signals svg { width: 24px; height: 24px; fill: currentColor; }
+.signals kbd { position: absolute; right: -4px; bottom: -4px; padding: 1px 5px; border-radius: 6px; background: var(--paper); color: var(--ink); font: 700 11px var(--font-mono), monospace; }
+.signals button:disabled { cursor: default; }
+.signals button[aria-pressed="true"] { color: #ffb02e; border-color: #ffb02e; animation: indicator .72s steps(1) infinite; }
+@keyframes indicator { 50% { color: rgba(255, 255, 255, .5); } }
+@media (prefers-reduced-motion: reduce) { .signals button[aria-pressed="true"] { animation: none; } }
+.frameStats { position: absolute; top: 122px; left: 16px; z-index: 14; padding: 5px 10px; border-radius: 8px; background: rgba(16, 26, 32, .84); color: #fbf6ea; font: 600 12px/1.4 var(--font-mono), monospace; font-variant-numeric: tabular-nums; pointer-events: none; }
 .wheel, .pedals { display: none; }
 @media (pointer: coarse) {
   .welcome .keysHint { display: none; }
@@ -333,7 +342,8 @@
   .dash { top: 76px; bottom: auto; left: 10px; }
   .dial { width: 88px; height: 88px; }
   .dial b { font-size: 24px; }
-  .dashActions kbd { display: none; }
+  :is(.dashActions, .signals) kbd { display: none; }
+  .frameStats { top: auto; bottom: 8px; left: 50%; transform: translateX(-50%); }
   .wheel { --steer: 0; display: block; position: absolute; left: 16px; bottom: 28px; width: min(170px, 42vw); height: 76px; border-radius: 38px; background: rgba(250, 247, 240, .5); border: 1px solid rgba(255, 255, 255, .7); touch-action: none; z-index: 14; }
   .wheel span { position: absolute; top: 10px; left: calc(50% - 28px + var(--steer) * (50% - 38px)); width: 56px; height: 56px; border-radius: 50%; background: var(--paper); box-shadow: 0 4px 14px rgba(15, 35, 45, .3); pointer-events: none; }
   .pedals { display: grid; grid-template-columns: 64px 76px; gap: 8px; position: absolute; right: 16px; bottom: 28px; z-index: 14; }

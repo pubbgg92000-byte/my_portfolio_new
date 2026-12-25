@@ -19,7 +19,9 @@ export const driveState: {
   slip: number;
   /** The car the visitor is in has an electric motor, which whines where an engine growls. */
   electric: boolean;
-} = { active: false, x: 0, z: 0, heading: 0, speed: 0, moving: false, seat: false, exit: null, throttle: 0, braking: 0, slip: 0, electric: false };
+  /** The indicator that is on: -1 left, 1 right, 0 none. */
+  signal: -1 | 0 | 1;
+} = { active: false, x: 0, z: 0, heading: 0, speed: 0, moving: false, seat: false, exit: null, throttle: 0, braking: 0, slip: 0, electric: false, signal: 0 };
 
 /** Fired with `detail: { active }` when the visitor gets in or out, so the HUD can switch controls. */
 export const DRIVE_EVENT = "world:drive";

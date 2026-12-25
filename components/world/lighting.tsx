@@ -1,5 +1,6 @@
 "use client";
 
+import { frameInfo } from "./frame-stats";
 import { Environment } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -27,7 +28,7 @@ export function Lighting({ hour, weather, shadows }: { hour: number; weather: We
   const SHADOW_SIZE = useMemo(shadowSize, []);
   const [tier, setTier] = useState(worldQuality.tier);
   useFrame(({ camera, scene, clock, gl }, delta) => {
-    (window as unknown as { __worldInfo?: unknown }).__worldInfo = gl.info; // read by dev/perf checks
+    (window as unknown as { __worldInfo?: unknown }).__worldInfo = gl.info; frameInfo.render = gl.info.render; // read by dev/perf checks
     const s = envState, u = envUniforms;
     const dt = Math.min(delta, .1);
     const wetGoal = s.weather === "rain" ? 1 : 0;

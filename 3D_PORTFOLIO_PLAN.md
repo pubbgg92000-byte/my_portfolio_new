@@ -50,7 +50,7 @@ art ticket, credits, camera, quality, season and weather.
 | --- | --- |
 | Guided tour | Next and Back move a first-person camera between 13 stops with ARIA. `framedStop` steps back for portrait screens. Visitors can leave at any point. |
 | Free exploration | Third person by default; **V** switches to first person. The camera sits on a spring arm that shortens before walls. Click the ground to walk there. |
-| Driving | Walk to the car in its bay beside the avenue and press **E** or tap **Drive the car**. Press **C** or the car button to have it drive up to you. A speedometer, exit and sound button appear; touch screens get steering and pedals. |
+| Driving | Walk to the car in its bay beside the avenue and press **E** or tap **Drive the car**. Press **C** or the car button to have it drive up to you. A speedometer, exit and sound button appear; touch screens get steering and pedals. **Z** and **X**, or the two arrows on the dash, work the indicators. |
 | Car rides | Choosing a place outdoors in **Places** or on the map sends the visitor there by car. The map shows the route, and **V** switches to the driver's seat. **Skip the ride** jumps to the end, any driving key takes the wheel, and **Straight there** in Places turns rides off. Rooms and places within 60 m are reached at once. |
 | Map | **M** opens the island map, or the plan of the current floor inside the mansion. Marked places are quick travel: the camera flies there and lands behind the visitor. Any walking key ends the flight. |
 | Directory | [Directory](components/world/directory.tsx) lists all content as HTML. It is what visitors get for `/3d?fallback=1`, reduced motion, missing WebGL, a lost context or a tier-zero device, and it works without JavaScript. |
@@ -574,6 +574,19 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 
 - In development `window.__world.draws` shows the place, the room left and what was handed out.
 
+## Speed readout, bus stop, banners and chats
+
+- **Show FPS** in the menu, or `?stats` in the address, shows frames a second, draw calls and triangles
+  (`frame-stats.tsx`). It is plain HTML and adds nothing to the picture.
+- `bus-stop.tsx` draws the shelter beside the ring road, close by only. Its place, colliders and bench are `BUS_STOP`,
+  `BUS_STOP_BOXES` and `BUS_STOP_SEATS` in `layout.ts`. No bus runs.
+- The two banners of the front hang between the columns in `mansion-exterior-geo.ts`. They are part of the existing velvet
+  and gold meshes, so they cost no draw call.
+- The windscreen mirror is drawn only in the seat view. It reflects the sky and ground of the environment light, not the
+  cars behind: a true reflection would draw the world twice.
+- In `townsfolk.ts` a third person may come over to two who are talking (`Chat.invite`, `Joining`). The three-way lines
+  are `TRIOS`; the one who joins speaks first.
+
 ## The mouse ring
 
 Browsers hide the system pointer while keys are held, which is all the time when driving. `cursor.tsx` draws a ring at the
@@ -658,6 +671,7 @@ has a seated driver on the right-hand side, merged into the car's own batch.
 
 | File | What it holds |
 | --- | --- |
+| `indicators.ts` | the indicator lever (it goes back by itself after the turn), the blink, and the side the autopilot signals before a junction |
 | `garage.ts` | the cars (`CAR_SPECS`), where each one is (`whereabouts`, `fleet`), the row on the east forecourt (`PORCH_CARS`: concept car, grand tourer, saloon, roadster), the driveway from it to the avenue and the paving under both (`forecourtMesh`) |
 | `porch-cars.tsx` | the row as four batches (paint, trim and metal, glass, lamps) and the `Forecourt` (apron, bay lines, driveway): five draw calls |
 | `traffic-drive.tsx` | getting in and out (`E`, the prompt names the car), driving, the horn (`H`), the seat view, “Bring my car here” |

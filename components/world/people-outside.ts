@@ -1,7 +1,7 @@
 // Life around the island beyond the plaza: people on the beach, the pier, the ring road, at the market, the café and the pond,
 // joggers and families out for a walk. Pure data and maths like people-crowd.ts; tests/people-outside.spec.ts simulates it.
 import { BANYAN, laneAt, QUARTER, QUARTER_BENCHES, QUARTER_SEATS } from "./quarter";
-import { CAFE_TABLES, FESTIVE_TREE, groundHeight, MARKET_HUTS, PIER, PLAZA, POND, RING, resolvePosition } from "./layout";
+import { BUS_STOP, BUS_STOP_SEATS, CAFE_TABLES, FESTIVE_TREE, groundHeight, MARKET_HUTS, PIER, PLAZA, POND, RING, resolvePosition } from "./layout";
 import { HILLTOP } from "./hills";
 import type { HumanGesture, Look, PersonId } from "./people-assets";
 import { glanceUp } from "./people-cars";
@@ -80,6 +80,10 @@ export const POSED_SITES: PosedSite[] = [
     { person: "leo", outfit: 0, x: rail, z: 270, facing: side, look: [30, -.3, 272], prop: "rod", phone: true },
     { person: "sam", outfit: 0, x: rail, z: 271.5, facing: side - .3, look: [16, -.3, 268], act: { gesture: "look", on: 5, off: 13 } },
     { person: "omar", outfit: 2, x: -rail, z: 282, facing: -side, look: [-30, -.3, 284], prop: "rod" },
+  ] },
+  { id: "bus-stop", at: [BUS_STOP.x, BUS_STOP.z], people: [
+    { person: "elena", outfit: 3, ...BUS_STOP_SEATS[0], sit: true, look: [40, 1.3, 114] },
+    { person: "victor", outfit: 1, x: BUS_STOP.x + 2.7, z: BUS_STOP.z - .6, facing: Math.PI + .5, look: [36, 1.4, 116], act: { gesture: "look", on: 5, off: 11 }, phone: true },
   ] },
   { id: "cafe", at: [92, 192], people: [cafe(TAKEN_CHAIRS[0], "grace", 0, true), cafe(TAKEN_CHAIRS[1], "leo", 0), cafe(TAKEN_CHAIRS[2], "elena", 1), cafe(TAKEN_CHAIRS[3], "victor", 3)] },
   { id: "loungers", at: [0, 240], people: [lounge(TAKEN_LOUNGERS[0], "maya", 2, true), lounge(TAKEN_LOUNGERS[1], "elena", 4)] },
@@ -163,7 +167,7 @@ export const OUTINGS: Outing[] = [
   { id: "jogger", path: there([-9.2, 123], [-9.2, 202], 1.7), speed: 2.75, phone: true, group: [{ person: "nina", outfit: 0, left: 0, back: 0 }] },
   { id: "shore-run", path: [...arc(252, .06, .27, 14), ...arc(249.6, .27, .06, 14)], speed: 2.7, group: [{ person: "leo", outfit: 0, left: 0, back: 0 }, { person: "nina", outfit: 0, left: .1, back: 1.7 }] },
   { id: "family", path: [...arc(252, -.06, -.27, 14), ...arc(249, -.27, -.06, 14)], speed: 1, phone: true, group: [{ person: "grace", outfit: 0, left: .1, back: 0 }, { person: "mia", outfit: 0, left: -.65, back: .2 }, { person: "sam", outfit: 0, left: .5, back: 1.3 }] },
-  { id: "dog-walk", path: there([26, 124.5], [104, 124.5], 2.6), speed: 1.05, group: [{ person: "omar", outfit: 2, left: 0, back: 0 }], dog: { left: .75, back: -.35 } },
+  { id: "dog-walk", path: there([58, 124.5], [104, 124.5], 2.6), speed: 1.05, group: [{ person: "omar", outfit: 2, left: 0, back: 0 }], dog: { left: .75, back: -.35 } },
   { id: "pond-walk", path: there([-98, 15.5], [-46, 15.5], 4), speed: .95, phone: true, group: [{ person: "victor", outfit: 4, left: .4, back: 0 }, { person: "sam", outfit: 0, left: -.35, back: .1 }] },
 ];
 

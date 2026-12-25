@@ -58,6 +58,7 @@ import { SoundListener } from "./sound-listener";
 import { Terrain } from "./terrain";
 import { SkyLife, Traffic } from "./traffic";
 import { WorldCursor } from "./cursor";
+import { FrameStats, setFrameStats, useFrameStats } from "./frame-stats";
 import { VisitorCounter } from "./visitor-counter";
 import { VisitorSign } from "./visitor-sign";
 import { DRIVE_TOGGLE_EVENT } from "./traffic-drive-physics";
@@ -269,6 +270,7 @@ export function PortfolioWorld() {
   const [wind, setWind] = useState(1);
   const season = seasonChoice === "auto" ? calendarSeason(time) : seasonChoice;
   useEffect(() => { const timer = window.setInterval(() => setTime(worldTime()), 1000); return () => window.clearInterval(timer); }, []);
+  const stats = useFrameStats();
   const [qualityChoice, setQualityChoice] = useState<QualityChoice>(savedQuality);
   const [autoTier, setAutoTier] = useState<QualityTier>(() => {
     const detected = detectTier();
@@ -471,6 +473,7 @@ export function PortfolioWorld() {
               {found.length ? <button type="button" onClick={() => { setMenuOpen(false); stars.hint(); }}>Stars: {found.length} of {STARS.length}</button> : null}
               <Link href="/">Classic portfolio ↗</Link>
               <SoundControls />
+              <button type="button" aria-pressed={stats} onClick={() => setFrameStats(!stats)}>{stats ? "Hide FPS" : "Show FPS"}</button>
               <label>Camera<select value={cameraMode} onChange={e => { setCameraMode(e.target.value as CameraMode); setEntered(true); bridge.current.inputRevision = (bridge.current.inputRevision ?? 0) + 1; }}><option value="first">First person</option><option value="third">Third person</option><option value="aerial">Free aerial · orbit / zoom</option></select></label>
               <label>Quality<select value={qualityChoice} onChange={e => { const choice = e.target.value as QualityChoice; saveQuality(choice); setQualityChoice(choice); }}><option value="auto">Auto ({autoTier})</option><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
               <details className={styles.climate}><summary>Season & weather</summary>
@@ -537,6 +540,7 @@ export function PortfolioWorld() {
         <button type="button" className={styles.prompt} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>{carLabel}</button>
       ) : null}
       {entered && driving && panel === null ? <DriveHud /> : null}
+      {entered && stats && !shooting ? <FrameStats /> : null}
       {entered && tourStep === null && !driving ? <div className={styles.visitorSlot}><VisitorCounter hidden={shooting || panel !== null} /></div> : null}
       {entered ? <WorldCursor /> : null}
 
@@ -558,7 +562,7 @@ export function PortfolioWorld() {
       {entered && panel === null ? <MiniMap onTravel={go} /> : null}
 
       <footer className={styles.footer}>
-        <span>{tripMode === "riding" ? "The car is driving · drag: look around · V: view · N: sound · W/A/S/D: take the wheel" : driving ? "W/S: gas and brake · A/D: steer · Space: drift · drag: look around · V: view · N: sound · E: get out" : flyingNow ? "WASD: fly · Space: up · Shift: down · drag: look · wheel: push · F: land · P: photo · V: view · C: car · M: map · N: sound" : "WASD: walk · Shift: run · drag: look · F: fly · E: open or drive · P: photo · 1 to 6: actions · V: view · C: car · M: map · N: sound"}</span>
+        <span>{tripMode === "riding" ? "The car is driving · drag: look around · V: view · N: sound · W/A/S/D: take the wheel" : driving ? "W/S: gas and brake · A/D: steer · Space: drift · Z/X: indicators · drag: look around · V: view · N: sound · E: get out" : flyingNow ? "WASD: fly · Space: up · Shift: down · drag: look · wheel: push · F: land · P: photo · V: view · C: car · M: map · N: sound" : "WASD: walk · Shift: run · drag: look · F: fly · E: open or drive · P: photo · 1 to 6: actions · V: view · C: car · M: map · N: sound"}</span>
         <div>
           <a href={profile.resumeUrl} download>Résumé</a>
           <button type="button" className={styles.cta} onClick={openContact}>Contact me</button>

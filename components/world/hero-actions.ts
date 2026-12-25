@@ -1,5 +1,5 @@
 // What the visitor's avatar is doing (wave, sit, photo). Plain shared state: the HUD writes it, the canvas reads it each frame.
-import { BENCH_SPOTS, groundHeight, resolvePosition } from "./layout";
+import { BENCH_SPOTS, BUS_STOP_SEATS, groundHeight, resolvePosition } from "./layout";
 import { ROOF, ROOF_BENCHES, roomAt } from "./mansion-derive";
 import { OBSERVATORY_SEATS } from "./observatory";
 import { AUDIENCE, inSight, ROOM_SEATS, THEATRE_SEATS } from "./people-indoor";
@@ -22,7 +22,7 @@ export const SEAT_REACH = 4;
 /** `floor` is set for seats indoors (floor height in metres). `stand` is where one stands up: metres in front of the seat, negative for behind it. */
 export type Seat = { x: number; z: number; facing: number; floor?: number; stand?: number };
 /** Park benches, then the theatre armchairs nobody is sitting in, then the sofas and chairs in the rooms, the café and the beach. */
-export const SEATS: Seat[] = [...BENCH_SPOTS, ...THEATRE_SEATS.filter((_, i) => !AUDIENCE.some((a) => a.seat === i)), ...ROOM_SEATS, ...OUTSIDE_SEATS, ...roofSeats(), ...hillSeats()];
+export const SEATS: Seat[] = [...BENCH_SPOTS, ...THEATRE_SEATS.filter((_, i) => !AUDIENCE.some((a) => a.seat === i)), ...ROOM_SEATS, ...OUTSIDE_SEATS, ...roofSeats(), ...hillSeats(), ...BUS_STOP_SEATS.slice(1)];
 /** The three stone benches on the roof, two places on each, looking out over the front of the house. Last, so the other seats keep their numbers. */
 function roofSeats(): Seat[] { return ROOF_BENCHES.flatMap((b) => [-.55, .55].map((dx) => ({ x: b.x + dx, z: b.z, facing: 0, floor: ROOF.y }))); }
 /** The four benches on the observatory's deck face the rail and the view, so one stands up behind them. After the roof's, so the other seats keep their numbers. */

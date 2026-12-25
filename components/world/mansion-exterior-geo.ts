@@ -282,6 +282,28 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
     }
     B.box("stone", x, ey - .17, z, 2.2, .34, 2.1, STONE2);
   }
+  // Two cloth banners hang between the columns, each side of the doors: over head height, in front of the balcony.
+  for (const k of [-1, 1]) {
+    const x = k * 8.55, z = -.95, top = ey - .5, foot = base + 5.2, half = 1.15, gold = "#d2a24c", cloth = "#8f1a2a", rows = light ? 4 : 10;
+    B.box("gold", x, top, z, half * 2 + .5, .09, .09, GOLD);
+    for (const e of [-1, 1]) { B.box("gold", x + e * (half + .27), top, z, .16, .16, .16, GOLD); B.box("gold", x + e * half * .8, top + .27, z, .03, .5, .03, GOLD); }
+    // The cloth sways out a little on its way down, and ends in two points.
+    const out = (t: number) => .05 + Math.sin(t * Math.PI * 1.5) * .07;
+    for (let i = 0; i < rows; i++) {
+      const [t0, t1] = [i / rows, (i + 1) / rows], [y0, y1] = [t0, t1].map((t) => top - .05 - (top - foot) * t);
+      for (const f of [1, -1]) for (const [a, b, color, lift] of [[-half, half, cloth, 0], [-half + .1, -half + .2, gold, .008], [half - .2, half - .1, gold, .008]] as const) {
+        const z0 = z + out(t0) + f * (.006 + lift), z1 = z + out(t1) + f * (.006 + lift), p: [number, number, number][] = [[x + a, y1, z1], [x + b, y1, z1], [x + b, y0, z0], [x + a, y0, z0]];
+        B.quadAuto(color === cloth ? "velvet" : "gold", p, [0, 0, f], color);
+      }
+    }
+    for (const f of [1, -1]) for (const e of [-1, 1]) {
+      const zz = z + out(1) + f * .006, a: [number, number, number] = [x, foot, zz], b: [number, number, number] = [x + e * half, foot, zz], c: [number, number, number] = [x + e * half / 2, foot - .8, zz], p = [a, b, c, c];
+      B.quadAuto("velvet", p, [0, 0, f], cloth);
+    }
+    for (const e of [-1, 1]) B.dome("gold", x + e * half / 2, z + out(1), foot - .93, .07, .14, GOLD, 8, 3);
+    // The letter of the house on each: A for Arvind.
+    for (const f of [1, -1]) { const g = nameLetters("A", 1.35, .03); if (f < 0) g.rotateY(Math.PI); B.geometry("gold", g.translate(x, (top + foot) / 2 - .1, z + out(.5) + f * .02), GOLD); }
+  }
   const w = px1 - px0, cz = (pz0 + pz1) / 2, d = pz1 - pz0;
   B.box("stone", 0, ey + .35, cz, w + .6, .7, d, STONE, 3);
   B.box("gold", 0, ey + .73, cz, w + .8, .08, d + .16, GOLD);

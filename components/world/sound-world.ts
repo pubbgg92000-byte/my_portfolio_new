@@ -1,6 +1,6 @@
 // Puts the sounds of the world together: feet, the visitor's car, passing traffic and the listener's ears.
 // Everything here runs only while `running()` says the world is being looked at, and `stop()` takes it all down again.
-import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, type CarEventDetail, HOUSE_DOOR_EVENT } from "./car-events";
+import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, CAR_TICK_EVENT, type CarEventDetail, HOUSE_DOOR_EVENT } from "./car-events";
 import { driveState } from "./drive-state";
 import { insideHall, PLAZA } from "./layout";
 import { playerState } from "./player-state";
@@ -58,6 +58,7 @@ export function startWorldSound(context: AudioContext, bus: AudioNode, running: 
     if (d.own) synth.horn(null);
     else spatial("car", 1, d.x, d.z, .6, () => synth.horn(d));
   };
+  const onTick = (event: Event) => { const d = detail(event); if (d.own && live()) synth.tick(!!d.on); };
   const onBump = (event: Event) => {
     const d = detail(event), strength = d.strength ?? .5;
     if (!live()) return;
@@ -77,6 +78,7 @@ export function startWorldSound(context: AudioContext, bus: AudioNode, running: 
   window.addEventListener(HOUSE_DOOR_EVENT, onHouseDoor);
   window.addEventListener(CAR_DOOR_EVENT, onDoor);
   window.addEventListener(CAR_HORN_EVENT, onHorn);
+  window.addEventListener(CAR_TICK_EVENT, onTick);
   window.addEventListener(CAR_BUMP_EVENT, onBump);
   window.addEventListener(CAR_POWER_EVENT, onPower);
 
@@ -156,6 +158,7 @@ export function startWorldSound(context: AudioContext, bus: AudioNode, running: 
     window.removeEventListener(HOUSE_DOOR_EVENT, onHouseDoor);
     window.removeEventListener(CAR_DOOR_EVENT, onDoor);
     window.removeEventListener(CAR_HORN_EVENT, onHorn);
+    window.removeEventListener(CAR_TICK_EVENT, onTick);
     window.removeEventListener(CAR_BUMP_EVENT, onBump);
     window.removeEventListener(CAR_POWER_EVENT, onPower);
     bed.stop(); water.stop();

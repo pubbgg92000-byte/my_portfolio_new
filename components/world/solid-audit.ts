@@ -12,7 +12,7 @@ import { HILL_ROAD } from "./hill-road";
 import { DECK, DECK_RAILS, OBSERVATORY, OBSERVATORY_BOXES, OBSERVATORY_DOOR } from "./observatory";
 import { VISITOR_SIGN } from "./visitor-count";
 import {
-  AVENUE, AVENUE_LAMPS, AVENUE_WALL, BENCH_SPOTS, CAFE_KIOSK, CAFE_TABLES, CONTACT_BOOTH, FESTIVE_TREE, GATE, SIGNAL_POLES, SIGNPOSTS, insideHall, JOURNEY, LIGHTHOUSE, LOGGIA, MAKER_STREET, MAKER_LAMPS,
+  AVENUE, AVENUE_LAMPS, AVENUE_WALL, BENCH_SPOTS, BUS_STOP, CAFE_KIOSK, CAFE_TABLES, CONTACT_BOOTH, FESTIVE_TREE, GATE, SIGNAL_POLES, SIGNPOSTS, insideHall, JOURNEY, LIGHTHOUSE, LOGGIA, MAKER_STREET, MAKER_LAMPS,
   PIER, PLACES, PLANTERS, PLAZA, PLAZA_LAMPS, PLINTH, PORTICO, POND, PROJECT_SLOTS, projectSpot, RING, ringCurve, SHOP, SHOPS, shopSpot, SKILLS, STEPS, WADE_RADIUS,
   BUILDINGS,
 } from "./layout";
@@ -163,6 +163,15 @@ export const SOLID_SOURCES: Record<string, () => Solid[]> = {
   ])),
   // people.tsx benches: 1.8 x .8, facing as given.
   "park benches": () => BENCH_SPOTS.map((b, i) => one(`park-bench-${i}`, "bench", box(b.x, b.z, 1.8, .8, b.facing))),
+  // bus-stop.tsx: the back wall with the bench in front of it, two glass sides, and the pole of the sign.
+  "bus stop": () => {
+    const { x, z, width: w, depth: d, sign } = BUS_STOP;
+    return [
+      one("bus-stop-back", "kiosk", box(x, z + d / 2 - .29, w + .08, .66)),
+      ...[-1, 1].map((k) => one(`bus-stop-side-${k}`, "kiosk", box(x + k * w / 2, z, .08, d + .08))),
+      one("bus-stop-sign", "sign", disc(x - sign, z - d / 2, .045)),
+    ];
+  },
   // quarter.ts: benches 2.6 x .6, turned when they face sideways.
   "quarter benches": () => QUARTER_BENCHES.map((b, i) => { const turned = Math.abs(Math.sin(b.facing)) > .5; return one(`quarter-bench-${i}`, "bench", box(b.x, b.z, turned ? .6 : 2.6, turned ? 2.6 : .6)); }),
   fountain: () => [one("fountain", "fountain", disc(PLAZA.x, PLAZA.z, 7.7))],

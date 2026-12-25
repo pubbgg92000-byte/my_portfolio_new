@@ -1,5 +1,6 @@
 "use client";
 
+import { CAR_SIGNAL_EVENT } from "./car-events";
 import { useFrame, useThree } from "@react-three/fiber";
 import { type MouseEvent, type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { AVENUE, HALL, insideHall, ISLAND_RADIUS, MAKER_STREET, MANSION_ROOMS, PIER, PLACES, POND, RING } from "./layout";
@@ -248,13 +249,15 @@ export function DriveHud() {
   const speed = useRef<HTMLElement>(null);
   const arc = useRef<SVGCircleElement>(null);
   const [slow, setSlow] = useState(true);
+  const [signal, setSignal] = useState<-1 | 0 | 1>(0);
+  const lever = (side: -1 | 1) => () => window.dispatchEvent(new CustomEvent(CAR_SIGNAL_EVENT, { detail: side }));
   const sound = useSound();
   useEffect(() => {
     const timer = window.setInterval(() => {
       const kmh = Math.round(driveState.speed * 3.6);
       if (speed.current) speed.current.textContent = String(kmh);
       arc.current?.setAttribute("stroke-dasharray", `${Math.min(1, kmh / 105) * DIAL} 999`);
-      setSlow(driveState.speed <= 3);
+      setSlow(driveState.speed <= 3); setSignal(driveState.signal);
     }, 80);
     return () => {
       window.clearInterval(timer);
@@ -286,6 +289,10 @@ export function DriveHud() {
             <circle ref={arc} cx="50" cy="50" r="42" strokeDasharray="0 999" />
           </svg>
           <b ref={speed}>0</b><small>km/h</small>
+        </div>
+        <div className={styles.signals} role="group" aria-label="Indicators">
+          <button type="button" disabled={riding} aria-pressed={signal === -1} aria-label="Left indicator" title="Left indicator (Z)" onClick={lever(-1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 3 12l8 8v-5h10V9H11z" /></svg><kbd>Z</kbd></button>
+          <button type="button" disabled={riding} aria-pressed={signal === 1} aria-label="Right indicator" title="Right indicator (X)" onClick={lever(1)}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m13 4 8 8-8 8v-5H3V9h10z" /></svg><kbd>X</kbd></button>
         </div>
         <div className={styles.dashActions}>
           {riding ? <>
