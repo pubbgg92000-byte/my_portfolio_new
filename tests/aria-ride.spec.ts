@@ -95,7 +95,10 @@ test("at 25 m/s her hips are on the seat every frame", () => {
 });
 
 test("the hill notes come once each, in order, only on the road, never within 12 s of another remark", () => {
-  const road = HILL_ROAD as unknown as { x: number; y: number; z: number }[], was = hillNotes;
+  // A straight made-up road stands in for the real one while this test runs; the real one is put back afterwards, because
+  // every test file in this worker shares it.
+  const road = HILL_ROAD as unknown as { x: number; y: number; z: number }[], was = hillNotes, real = road.slice();
+  road.length = 0;
   for (let i = 0; i <= 100; i++) road.push({ x: 400, y: 0, z: -400 + i * 6 });
   try {
     setHillNotes([{ s: 60, text: "one" }, { s: 120, text: "two" }, { s: 300, text: "three" }]);
@@ -115,7 +118,7 @@ test("the hill notes come once each, in order, only on the road, never within 12
     const notes = said.map((s) => s.text).filter((t) => ["one", "two", "three"].includes(t));
     expect(notes).toEqual(["one", "two", "three"]);
     for (let i = 1; i < said.length; i++) expect(said[i].at - said[i - 1].at).toBeGreaterThanOrEqual(REMARK_GAP - .2);
-  } finally { road.length = 0; setHillNotes(was); }
+  } finally { road.length = 0; road.push(...real); setHillNotes(was); }
 });
 
 test("in flight she stays on the ground and out of the camera, and is beside the visitor soon after a landing far away", () => {
