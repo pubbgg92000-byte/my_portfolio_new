@@ -57,11 +57,21 @@ function wing(id: string, rooms: string[], people: number, phone: number, seed: 
   const inside = (x: number, z: number) => boxes.some(([x0, z0, x1, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
   const bounds = [0, 1, 2, 3].map((i) => (i < 2 ? Math.min : Math.max)(...boxes.map((b) => b[i]))) as IndoorSite["bounds"];
   // A margin around the wing keeps people out of the doorways that lead out of it.
-  const inZone = (x: number, z: number) => inside(x - EDGE, z) && inside(x + EDGE, z) && inside(x, z - EDGE) && inside(x, z + EDGE);
+  const level = floorY(room(rooms[0]).floor);
+  // Also clear of sofas and tables: a straight route that grazed one made people slide along it.
+  const inZone = (x: number, z: number) => {
+    if (!(inside(x - EDGE, z) && inside(x + EDGE, z) && inside(x, z - EDGE) && inside(x, z + EDGE))) return false;
+    const [rx, rz] = resolvePosition(x, z, .4, level);
+    return Math.hypot(rx - x, rz - z) < .001;
+  };
   const nodes: Pt[] = [];
   for (const [x0, z0, x1, z1] of boxes) {
-    const nx = Math.max(2, Math.round((x1 - x0) / 3.4)), nz = Math.max(2, Math.round((z1 - z0) / 3.4));
-    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) nodes.push([x0 + (i + .5) * (x1 - x0) / nx, z0 + (j + .5) * (z1 - z0) / nz]);
+    const nx = Math.max(2, Math.round((x1 - x0) / 3.0)), nz = Math.max(2, Math.round((z1 - z0) / 3.0));
+    for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      // A meeting point inside a sofa or a table would send people to push against it for ever.
+      const x = x0 + (i + .5) * (x1 - x0) / nx, z = z0 + (j + .5) * (z1 - z0) / nz, [rx, rz] = resolvePosition(x, z, .5, floorY(room(rooms[0]).floor));
+      if (Math.hypot(rx - x, rz - z) < .001) nodes.push([x, z]);
+    }
   }
   return {
     id, rooms, bounds, people, phone, seed, inZone, nodes, benches: false, indoor: { floor: floorY(room(rooms[0]).floor) },
