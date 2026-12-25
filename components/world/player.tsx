@@ -7,7 +7,8 @@ import { OrbitControls } from "@react-three/drei";
 import { cameraBlocked } from "./camera-walls";
 import { contactShade } from "./contact-shadow";
 import { driveState } from "./drive-state";
-import { type Flight, flightAt, flying, planFlight, restingCamera, type View, viewTrack } from "./fly-in";
+import { FLY, type Glide, glideAt, glideSeconds, landingSpot, loadMove, MOVE_EVENT, MOVE_REQUEST, type MoveMode, type MoveRequest, newFly, saveMove, smooth, stepFly, takeOffSpot, vantageSpot } from "./fly";
+import { blockedAt, type Flight, flightAt, flying, planFlight, restingCamera, type View, viewTrack } from "./fly-in";
 import { giveWay, hero, photo, relax, standSpot, zoomPhoto } from "./hero-actions";
 import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition, SEA_LEVEL } from "./layout";
 import { ROOF } from "./mansion-derive";
@@ -22,7 +23,7 @@ export type CameraMode = "first" | "third" | "aerial";
 
 export type MoveInput = { forward: number; strafe: number; turn: number };
 /** Shared between the HUD (touch pad, quick travel) and the in-canvas player. */
-export type PlayerBridge = { move: MoveInput; travel: Place | null; enabled: boolean; reducedMotion?: boolean; inputRevision?: number };
+export type PlayerBridge = { move: MoveInput; travel: Place | null; enabled: boolean; reducedMotion?: boolean; inputRevision?: number; /** Up (1) or down (-1) from the phone buttons while flying. */ lift?: number };
 
 const KEYS: Record<string, keyof MoveInput | "run" | "jump"> = {
   KeyW: "forward", ArrowUp: "forward", KeyS: "forward", ArrowDown: "forward",
@@ -65,11 +66,17 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     // Three metres behind the pinned camera, so what is around that spot loads.
     ? newBody(inspect[0] + Math.sin(inspect[3]) * 3, groundHeight(inspect[0] + Math.sin(inspect[3]) * 3, inspect[2] + Math.cos(inspect[3]) * 3, 0), inspect[2] + Math.cos(inspect[3]) * 3, inspect[3] + Math.PI)
     : newBody(start.position[0], groundHeight(...start.position, start.floor), start.position[1], start.yaw + Math.PI));
+  // Free flight is the way in; the last choice is kept. A link to a room starts on foot.
+  const moveMode = useRef<MoveMode>(typeof window === "undefined" || start.floor !== undefined || insideHall(start.position[0], start.position[1], start.floor) ? "walk" : loadMove());
+  const fly = useRef(newFly(start.position[0], groundHeight(start.position[0], start.position[1], 0) + FLY.hover, start.position[1]));
+  const glide = useRef<Glide | null>(null);
+  const ask = useRef<MoveRequest | null>(null);
+  const kick = useRef(0);
   const yaw = useRef(start.yaw);
-  const pitch = useRef(-0.04);
+  const pitch = useRef(moveMode.current === "fly" ? -.12 : -0.04);
   const pressed = useRef(new Set<string>());
   const jumpQueued = useRef(false);
-  const flight = useRef<{ from: Vector3; to: Vector3; fromYaw: number; toYaw: number; fromPitch: number; toPitch: number; t: number; floor: number; path?: Flight; view?: (t: number) => View; arm?: number } | null>(null);
+  const flight = useRef<{ from: Vector3; to: Vector3; fromYaw: number; toYaw: number; fromPitch: number; toPitch: number; t: number; floor: number; path?: Flight; view?: (t: number) => View; arm?: number; hover?: boolean } | null>(null);
   const bob = useRef(0);
   const mouseMove = useRef({ forward: 0, strafe: 0 });
   const revision = useRef(bridge.current.inputRevision);
@@ -82,11 +89,15 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
   useEffect(() => {
     const isField = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.("input,textarea,select,[contenteditable]");
     const down = (event: KeyboardEvent) => {
-      if (mode === "aerial" || driveState.active || !bridge.current.enabled || isField(event.target) || !(event.code in KEYS)) return;
+      if (mode === "aerial" || driveState.active || !bridge.current.enabled || isField(event.target)) return;
+      // F lifts off or lands. It belongs to the world only without a modifier, so browser shortcuts keep working.
+      if (event.code === "KeyF" && !event.metaKey && !event.ctrlKey && !event.altKey) { if (!event.repeat) ask.current = {}; return; }
+      if (!(event.code in KEYS)) return;
       // Space presses the control the keyboard is on. After a mouse click it still means jump.
       if (event.code === "Space" && (event.target as HTMLElement | null)?.closest?.("button,a,summary")?.matches(":focus-visible")) return;
       if (event.code.startsWith("Arrow") || event.code === "Space") event.preventDefault();
-      if (event.code === "Space") { if (!event.repeat) jumpQueued.current = true; }
+      // Space is a jump on foot and up in flight, which holds it.
+      if (event.code === "Space") { if (!event.repeat) jumpQueued.current = true; pressed.current.add(event.code); }
       else pressed.current.add(event.code);
       walkTo.current = null;
     };
@@ -100,7 +111,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     const element = gl.domElement;
     const pointerDown = (event: PointerEvent) => {
       if (mode === "aerial" || driveState.active || !bridge.current.enabled) return;
-      dragging = true; panning = mode === "first" && (event.button === 1 || event.button === 2 || event.shiftKey);
+      dragging = true; panning = mode === "first" && moveMode.current === "walk" && (event.button === 1 || event.button === 2 || event.shiftKey);
       last = [event.clientX, event.clientY]; travelled = 0; downAt = performance.now();
       element.setPointerCapture(event.pointerId);
       if (panning) event.preventDefault();
@@ -118,7 +129,8 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         // A long lens turns more slowly.
         const pace = photo.on && !photo.me ? photo.fov / 60 : 1;
         yaw.current -= dx * 0.0042 * pace;
-        const lo = photo.on ? PHOTO.pitchLo : mode === "third" ? ARM.pitchLo : -0.6, hi = photo.on ? PHOTO.pitchHi : mode === "third" ? ARM.pitchHi : 0.5;
+        const air = moveMode.current === "fly";
+        const lo = photo.on ? PHOTO.pitchLo : air ? -1.4 : mode === "third" ? ARM.pitchLo : -0.6, hi = photo.on ? PHOTO.pitchHi : air ? 1.4 : mode === "third" ? ARM.pitchHi : 0.5;
         pitch.current = MathUtils.clamp(pitch.current - dy * 0.003 * pace, lo, hi);
       }
       last = [event.clientX, event.clientY];
@@ -126,7 +138,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     const pointerUp = (event: PointerEvent) => {
       const wasClick = dragging && travelled < 6 && performance.now() - downAt < 350;
       dragging = false;
-      if (!wasClick || photo.on || mode !== "third" || !bridge.current.enabled || driveState.active || event.target !== element) return;
+      if (!wasClick || photo.on || mode !== "third" || moveMode.current === "fly" || !bridge.current.enabled || driveState.active || event.target !== element) return;
       // Click open ground to walk there.
       const rect = element.getBoundingClientRect();
       ndc.set((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
@@ -141,6 +153,8 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       event.preventDefault();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
       if (photo.on) { zoomPhoto(-MathUtils.clamp(event.deltaY * unit, -120, 120) * .008); return; }
+      // Flying, the wheel gives a push along the view that eases off again.
+      if (moveMode.current === "fly") { kick.current = MathUtils.clamp(kick.current - MathUtils.clamp(event.deltaY * unit * .02, -6, 6), -9, 9); return; }
       if (mode === "third") { rig.current.zoom = MathUtils.clamp(rig.current.zoom + MathUtils.clamp(event.deltaY * unit, -120, 120) * .006, ARM.min, ARM.max); return; }
       mouseMove.current.forward -= MathUtils.clamp(event.deltaY * unit * .012, -3, 3);
       mouseMove.current.forward = MathUtils.clamp(mouseMove.current.forward, -6, 6);
@@ -170,16 +184,43 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     };
   }, [bridge, gl, mode, camera]);
 
+  /** Changes the way of moving and tells the page; only what the visitor chose is kept for the next visit. */
+  const setMove = (to: MoveMode, persist: boolean, note?: string) => {
+    moveMode.current = to;
+    if (persist) saveMove(to);
+    window.dispatchEvent(new CustomEvent(MOVE_EVENT, { detail: { fly: to === "fly", note } }));
+  };
+  /** The camera as flight leaves it: one place for the pose, for the flight itself and for a pause. */
+  const flyPose = (camera_: PerspectiveCamera, pitchNow: number) => {
+    const f = fly.current;
+    camera_.position.set(f.x, f.y, f.z);
+    camera_.rotation.set(pitchNow, yaw.current, 0, "YXZ");
+    if (avatar.current) avatar.current.visible = false;
+    playerState.x = f.x; playerState.y = f.y; playerState.z = f.z; playerState.yaw = yaw.current; playerState.speed = Math.hypot(f.vx, f.vy, f.vz); playerState.fly = true; playerState.ground = groundHeight(f.x, f.z, 0);
+  };
+
+  // Asked for by the Fly button, or by the tour and the car, which want the visitor on foot.
+  useEffect(() => {
+    const request = (event: Event) => { ask.current = (event as CustomEvent<MoveRequest>).detail ?? {}; };
+    window.addEventListener(MOVE_REQUEST, request);
+    // Tell the page where the visitor starts.
+    window.dispatchEvent(new CustomEvent(MOVE_EVENT, { detail: { fly: moveMode.current === "fly", note: "" } }));
+    return () => window.removeEventListener(MOVE_REQUEST, request);
+  }, []);
+
   useFrame((_, rawDelta) => {
     const b = body.current;
     const r = rig.current;
     if (mode === "aerial") {
       // Hero's last spot, for the map and prompts.
-      playerState.x = b.x; playerState.y = b.y; playerState.z = b.z; playerState.yaw = yaw.current; playerState.speed = 0;
+      playerState.x = b.x; playerState.y = b.y; playerState.z = b.z; playerState.yaw = yaw.current; playerState.speed = 0; playerState.fly = false; playerState.ground = b.y;
       if (avatar.current) avatar.current.visible = false;
       return;
     }
     if (driveState.active) {
+      // Getting into a car ends the flight; after getting out the visitor walks.
+      if (moveMode.current === "fly" || glide.current) { glide.current = null; setMove("walk", false); }
+      ask.current = null; kick.current = 0; playerState.fly = false;
       // The car owns the camera: no walking, no input, no camera work. The traffic code writes playerState.
       pressed.current.clear(); jumpQueued.current = false; mouseMove.current = { forward: 0, strafe: 0 }; flight.current = null; walkTo.current = null;
       bridge.current.move = { forward: 0, strafe: 0, turn: 0 };
@@ -195,7 +236,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       lastMode.current = view;
       if (shooting && third && hero.seat) yaw.current = r.yaw = hero.seat.facing; // open on the face, not the back of the bench
 
-      pitch.current = MathUtils.clamp(pitch.current, third ? ARM.pitchLo : -.6, third ? ARM.pitchHi : .5);
+      if (moveMode.current === "walk") pitch.current = MathUtils.clamp(pitch.current, third ? ARM.pitchLo : -.6, third ? ARM.pitchHi : .5);
       r.snap = true; r.arm = shooting ? photo.arm : .8;
     }
     if (driveState.exit) {
@@ -215,9 +256,79 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       pressed.current.clear(); jumpQueued.current = false;
       state.move = { forward: 0, strafe: 0, turn: 0 };
       mouseMove.current = { forward: 0, strafe: 0 };
+      state.lift = 0; kick.current = 0;
+      // Paused (the welcome card, a panel): the view stays where flight left it.
+      if (moveMode.current === "fly" && !flight.current && !glide.current && !state.travel) flyPose(camera as PerspectiveCamera, pitch.current);
       return;
     }
-    if (state.travel) {
+    const wasFlying = moveMode.current === "fly";
+    const req = ask.current;
+    if (req) {
+      ask.current = null;
+      const wantFly = req.fly ?? !wasFlying, persist = req.persist ?? true;
+      if (glide.current) { /* a take-off or landing is under way: it finishes first */ }
+      else if (wantFly === wasFlying) { if (req.note) setMove(moveMode.current, false, req.note); }
+      else if (wantFly) {
+        // Up from where the visitor stands, a few metres, same heading. Not from inside the mansion.
+        if (insideHall(b.x, b.z, b.y)) setMove("walk", false, "Fly from outside the mansion");
+        else {
+          relax(); seated.current = null; walkTo.current = null; pressed.current.clear();
+          const from = camera.position.clone(), to = takeOffSpot(b.x, b.y, b.z);
+          const seconds = state.reducedMotion ? 0 : glideSeconds(from.distanceTo(to));
+          glide.current = { from, to, t: seconds ? 0 : 1, seconds: seconds || 1, fromPitch: pitch.current, toPitch: MathUtils.clamp(pitch.current, -.5, .35), land: false };
+          setMove("fly", persist, req.note ?? "Flying: F to land");
+        }
+      } else {
+        // Down to the ground below the camera, or to the nearest ground that can be stood on.
+        const f = fly.current, spot = landingSpot(f.x, f.z), from = camera.position.clone();
+        const to = new Vector3(spot.x, spot.y + EYE_HEIGHT, spot.z);
+        const seconds = !persist || state.reducedMotion ? 0 : glideSeconds(from.distanceTo(to));
+        // Over the mansion or the sea the way down bends: along the sky first, then down.
+        const via = Math.hypot(spot.x - f.x, spot.z - f.z) > 1.5 ? new Vector3(spot.x, Math.max(from.y, to.y), spot.z) : undefined;
+        glide.current = { from, to, via, t: seconds ? 0 : 1, seconds: seconds || 1, fromPitch: pitch.current, toPitch: -.04, land: true };
+        pressed.current.clear(); jumpQueued.current = false;
+        setMove("walk", persist, req.note ?? "Walking: F to fly");
+        // Walking from here on: the body takes over at the end of the glide, and the flight state is not used again until take-off.
+      }
+    }
+    const g = glide.current;
+    if (g) {
+      g.t = Math.min(1, g.t + delta / g.seconds);
+      const k = smooth(g.t);
+      glideAt(g, k, camera.position);
+      pitch.current = MathUtils.lerp(g.fromPitch, g.toPitch, k);
+      camera.rotation.set(pitch.current, yaw.current, 0, "YXZ");
+      if (avatar.current) avatar.current.visible = false;
+      playerState.x = camera.position.x; playerState.y = camera.position.y; playerState.z = camera.position.z; playerState.yaw = yaw.current; playerState.speed = 0;
+      playerState.fly = true; playerState.ground = groundHeight(camera.position.x, camera.position.z, 0);
+      if (g.t >= 1) {
+        glide.current = null;
+        if (g.land) {
+          Object.assign(b, newBody(g.to.x, g.to.y - EYE_HEIGHT, g.to.z, yaw.current + Math.PI));
+          pitch.current = MathUtils.clamp(pitch.current, -.6, .5); r.snap = true; r.arm = .8; kick.current = 0;
+        } else fly.current = newFly(g.to.x, g.to.y, g.to.z);
+      }
+      return;
+    }
+    // Flying to a place hovers above and behind it, where the visitor then looks at it. Rooms and floors are for walking.
+    let hover = false;
+    if (state.travel && moveMode.current === "fly") {
+      const place = state.travel, [x, z] = place.position, floorY = groundHeight(x, z, place.floor);
+      if (place.floor !== undefined || insideHall(x, z, floorY)) setMove("walk", false, "Walking: this place is on foot");
+      else {
+        hover = true;
+        const v = vantageSpot(x, z, floorY, place.yaw, blockedAt), to = new Vector3(...v.spot), from = camera.position.clone();
+        const turn = MathUtils.euclideanModulo(place.yaw - yaw.current + Math.PI, Math.PI * 2) - Math.PI, toYaw = yaw.current + turn, toPitch = Math.max(v.pitch, place.pitch ?? v.pitch);
+        const far = Math.hypot(from.x - to.x, from.z - to.z);
+        const path = far > 35 && !state.reducedMotion ? planFlight([from.x, from.y, from.z], v.spot, toYaw, true, isPhone()) : null;
+        flight.current = { from, to, fromYaw: yaw.current, toYaw, fromPitch: pitch.current, toPitch, t: state.reducedMotion ? 1 : 0, floor: floorY, hover: true, path: path ?? undefined, view: path ? viewTrack(path, { yaw: camera.rotation.y, pitch: camera.rotation.x }, [x, floorY + 1.5, z], { yaw: toYaw, pitch: toPitch }) : undefined };
+        state.travel = null; walkTo.current = null;
+        pressed.current.clear(); jumpQueued.current = false; kick.current = 0;
+        state.move = { forward: 0, strafe: 0, turn: 0 };
+        mouseMove.current = { forward: 0, strafe: 0 };
+      }
+    }
+    if (state.travel && !hover) {
       const [x, z] = state.travel.position;
       const turn = MathUtils.euclideanModulo(state.travel.yaw - yaw.current + Math.PI, Math.PI * 2) - Math.PI;
       const floorY = groundHeight(x, z, state.travel.floor);
@@ -255,12 +366,20 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         camera.position.set(...flightAt(f.path, f.t));
         camera.rotation.set(view.pitch, view.yaw, 0, "YXZ");
         yaw.current = r.yaw = f.toYaw; pitch.current = r.pitch = f.toPitch;
+        if (f.hover) {
+          // Flying: no body on screen, and the visitor is where the camera is.
+          if (avatar.current) avatar.current.visible = false;
+          playerState.x = camera.position.x; playerState.y = camera.position.y; playerState.z = camera.position.z; playerState.yaw = f.toYaw; playerState.speed = 0;
+          playerState.fly = true; playerState.ground = groundHeight(camera.position.x, camera.position.z, 0);
+          if (f.t >= 1) { flight.current = null; fly.current = newFly(camera.position.x, camera.position.y, camera.position.z); }
+          return;
+        }
         if (avatar.current) {
           avatar.current.visible = camera.position.distanceTo(b) < 60; avatar.current.position.set(b.x, b.y, b.z); avatar.current.rotation.y = b.heading;
           Object.assign(control.current, { speed: 0, air: false, sit: false, gesture: "none", look: null, opacity: 1 });
           if (blob.current) blob.current.visible = false;
         }
-        playerState.x = b.x; playerState.y = b.y; playerState.z = b.z; playerState.yaw = f.toYaw; playerState.speed = 0;
+        playerState.x = b.x; playerState.y = b.y; playerState.z = b.z; playerState.yaw = f.toYaw; playerState.speed = 0; playerState.fly = false; playerState.ground = b.y;
         if (f.t >= 1) { flight.current = null; r.snap = true; r.arm = f.arm ?? .8; }
         return;
       }
@@ -274,11 +393,44 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       pitch.current = MathUtils.lerp(f.fromPitch, f.toPitch, ease);
       camera.rotation.set(pitch.current, yaw.current, 0, "YXZ");
       if (avatar.current) avatar.current.visible = false;
-      playerState.x = camera.position.x; playerState.y = camera.position.y - EYE_HEIGHT; playerState.z = camera.position.z; playerState.yaw = yaw.current; playerState.speed = 0;
+      playerState.x = camera.position.x; playerState.z = camera.position.z; playerState.yaw = yaw.current; playerState.speed = 0;
+      if (f.hover) { playerState.y = camera.position.y; playerState.fly = true; playerState.ground = groundHeight(camera.position.x, camera.position.z, 0); }
+      else { playerState.y = camera.position.y - EYE_HEIGHT; playerState.fly = false; playerState.ground = playerState.y; }
+      if (f.t >= 1 && f.hover) { flight.current = null; fly.current = newFly(camera.position.x, camera.position.y, camera.position.z); return; }
       if (f.t >= 1) {
         Object.assign(b, newBody(f.to.x, f.floor, f.to.z, yaw.current + Math.PI));
         flight.current = null; r.snap = true; r.arm = .8;
       }
+      return;
+    }
+    // ---- flying ----
+    if (moveMode.current === "fly") {
+      const f = fly.current, keys = pressed.current;
+      let forward = state.move.forward, strafe = 0, turn = state.move.turn, lift = state.lift ?? 0;
+      for (const code of keys) {
+        const kind = KEYS[code];
+        if (kind === "forward") forward += SIGN[code];
+        if (kind === "strafe") strafe += SIGN[code];
+        if (kind === "turn") turn += SIGN[code];
+      }
+      if (keys.has("Space")) lift += 1;
+      if (keys.has("ShiftLeft") || keys.has("ShiftRight")) lift -= 1;
+      jumpQueued.current = false; hero.jump = false;
+      // A photo is taken from where the camera hangs.
+      if (shooting) { forward = strafe = turn = lift = 0; kick.current = 0; }
+      yaw.current += turn * delta * 1.8;
+      pitch.current = MathUtils.clamp(pitch.current, -1.4, 1.4);
+      if (kick.current) {
+        const cp = Math.cos(pitch.current);
+        f.vx -= Math.sin(yaw.current) * cp * kick.current; f.vy += Math.sin(pitch.current) * kick.current; f.vz -= Math.cos(yaw.current) * cp * kick.current;
+        kick.current = 0;
+      }
+      stepFly(f, { forward: MathUtils.clamp(forward, -1, 1), strafe: MathUtils.clamp(strafe, -1, 1), lift: MathUtils.clamp(lift, -1, 1), yaw: yaw.current, pitch: pitch.current }, delta);
+      flyPose(camera as PerspectiveCamera, pitch.current);
+      const cam = camera as PerspectiveCamera, lens = shooting ? photo.fov : r.baseFov;
+      if (Math.abs(cam.fov - lens) > .02) { cam.fov = damp(cam.fov, lens, 8, delta); cam.updateProjectionMatrix(); }
+      r.fov = ARM.fov; r.snap = true;
+      if (inspect) { camera.position.set(inspect[0], inspect[1], inspect[2]); camera.rotation.set(inspect[4], inspect[3], 0, "YXZ"); }
       return;
     }
     // ---- walking ----
@@ -406,7 +558,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       r.fov = ARM.fov;
       if (avatar.current) avatar.current.visible = false;
     }
-    playerState.x = b.x; playerState.y = b.y; playerState.z = b.z; playerState.yaw = yaw.current; playerState.speed = b.speed;
+    playerState.x = b.x; playerState.y = b.y; playerState.z = b.z; playerState.yaw = yaw.current; playerState.speed = b.speed; playerState.fly = false; playerState.ground = b.y;
     void moving;
     if (inspect) { camera.position.set(inspect[0], inspect[1], inspect[2]); camera.rotation.set(inspect[4], inspect[3], 0, "YXZ"); }
   });
