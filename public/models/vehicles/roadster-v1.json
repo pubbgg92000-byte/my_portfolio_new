@@ -1,0 +1,72 @@
+{
+ "id": "roadster",
+ "name": "Roadster",
+ "electric": false,
+ "length": 4.404,
+ "width": 1.838,
+ "widthWithMirrors": 2.032,
+ "height": 1.1,
+ "wheelbase": 2.55,
+ "track": 1.56,
+ "wheelRadius": 0.34,
+ "seatDriver": [
+  -0.36,
+  0.3,
+  -0.42
+ ],
+ "seatPassenger": [
+  0.36,
+  0.3,
+  -0.42
+ ],
+ "eyeDriver": [
+  -0.36,
+  1.02,
+  -0.5
+ ],
+ "steering": {
+  "at": [
+   -0.36,
+   0.68,
+   0.16
+  ],
+  "tilt": 0.44
+ },
+ "doorFl": {
+  "hinge": [
+   0.825,
+   0.589,
+   0.3
+  ]
+ },
+ "doorFr": {
+  "hinge": [
+   -0.825,
+   0.589,
+   0.3
+  ]
+ },
+ "roofDriver": 1.08,
+ "roofPassenger": 1.08,
+ "triangles": 11952,
+ "bounds": {
+  "min": [
+   -1.016,
+   0.0,
+   -2.2
+  ],
+  "max": [
+   1.016,
+   1.1,
+   2.204
+  ]
+ },
+ "lod": {
+  "url": "/models/vehicles/roadster-lod-v1.glb",
+  "triangles": 1842
+ },
+ "far": {
+  "url": "/models/vehicles/roadster-far-v1.glb",
+  "triangles": 570
+ }
+}
