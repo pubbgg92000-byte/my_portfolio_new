@@ -1,3 +1,5 @@
+/** Spots of the two cats from SnowDesk: the lawn east of the front steps (7 m clear of the walk to them), and the café square in Maker Street between two tables. */
+const GROUNDS_X = 24, GROUNDS_Z = 6, CAFE_X = 90, CAFE_Z = 192;
 // Rigid shells attached to local joints. Forward is +Z, dimensions in metres.
 type Vec = [number, number, number];
 export type Rig = {
@@ -43,3 +45,25 @@ export function cat({coat,bib}:typeof pets[number]) {
   bone("tip","tail",0,.04,-.246)(bib,.084,.256,.083,0,.099);
   return data;
 }
+
+/**
+ * Every cat placed in the world, as plain data so that a test can check it. Pip and Saffron wait in the entrance hall (pets above)
+ * and Saffron is at the market at Christmas. The courtyard cat is a second copy of Saffron's model and stays. Midnight and the kitten
+ * come from the owner's SnowDesk app (Tools/ClassicCats, MIT); see public/models/animals/CREDITS.md.
+ * `clips` says how the model is animated: "ranges" is one clip cut into Idle, Walk and Paw; "named" is a clip called Walk, with
+ * standing still as the model's own base shape.
+ */
+export type PlacedCat = {
+  id: string; name: string; url: string; clips: "ranges" | "named";
+  /** Where it lives, and what it says when clicked. */
+  home: { x: number; z: number }; where: string; text: string;
+  /** Where it is in season (the market at Christmas), or null when it never leaves. */
+  festive: "market" | null;
+};
+export const PLACED: PlacedCat[] = [
+  { id: "pip", name: "Pip", url: "/models/people/pip-v3.glb", clips: "ranges", home: pets[0], where: "entrance hall", text: "Purrs. One of Arvind’s own cats.", festive: null },
+  { id: "saffron", name: "Saffron", url: "/models/people/saffron-v3.glb", clips: "ranges", home: pets[1], where: "entrance hall", text: "Purrs. One of Arvind’s own cats.", festive: "market" },
+  { id: "courtyard", name: "Courtyard cat", url: "/models/people/saffron-v3.glb", clips: "ranges", home: { x: -57.6, z: 144.6 }, where: "Lantern Quarter courtyard", text: "Purrs, and goes back to watching the well.", festive: null },
+  { id: "midnight", name: "Midnight", url: "/models/animals/midnight-v1.glb", clips: "named", home: { x: GROUNDS_X, z: GROUNDS_Z }, where: "museum grounds", text: "Purrs. Midnight, one of Arvind’s own cats from his SnowDesk app.", festive: null },
+  { id: "kitten", name: "Kitten", url: "/models/animals/kitten-v1.glb", clips: "named", home: { x: CAFE_X, z: CAFE_Z }, where: "Maker Street café", text: "Purrs. A kitten from Arvind’s SnowDesk app.", festive: null },
+];
