@@ -252,6 +252,8 @@ tower outside `BUILDINGS` needs a line in `TALL`.
 - `mansion-exterior-geo.ts`: each side of the house, and the `porch` (portico, steps, gate) for a visitor who looks into the house.
 - `model.tsx`: `small` parts, such as eyes, cast no shadow and disappear when they would be a pixel or two wide.
 - `traffic-drive.tsx`: the car's light pools while its lights are off.
+- `roomsFromOutside` and `Near` measure distance with height, so a camera high above the house loads no rooms.
+- `flying.pace` in `fly-in.ts`: halfway through a flight, things are skipped at about twice the usual size.
 - `lighting.tsx`: the sky reflection is baked per half hour, weather and quality level. Keep `ENV_SKY` constant: a new element there bakes it again every second.
 
 ## Verification and remaining work

@@ -250,7 +250,7 @@ export function Near({ x, z, radius, children }: { x: number; z: number; radius:
   useFrame(({ camera }, delta) => {
     if ((elapsed.current += delta) < .3) return;
     elapsed.current = 0;
-    const distance = Math.hypot(camera.position.x - x, camera.position.z - z);
+    const distance = Math.hypot(camera.position.x - x, camera.position.y, camera.position.z - z);
     if (!near) { if (distance < radius) setNear(true); return; }
     if (root.current) root.current.visible = distance < radius * (root.current.visible ? 1.2 : 1);
   });

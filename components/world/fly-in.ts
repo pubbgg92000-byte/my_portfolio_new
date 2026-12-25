@@ -6,6 +6,9 @@ import { castArm, clearPivot, type Env, shoulderRoom } from "./people-player";
 export type Spot = readonly [x: number, y: number, z: number];
 export type Flight = { points: readonly [Spot, Spot, Spot, Spot]; seconds: number; /** It starts in the sky near the place, not where the visitor was. */ cut: boolean; };
 
+/** How fast the camera is flying: 0 at rest and at both ends of a flight, 1 halfway. `Outdoors` skips more small things then. */
+export const flying = { pace: 0 };
+
 type Block = { minX: number; maxX: number; minZ: number; maxZ: number; top: number };
 const around = (x: number, z: number, half: number, top: number): Block => ({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half, top });
 /** The tall things on the island, a little larger than they are. */

@@ -473,3 +473,13 @@ export function wallSpans(s: WallSeg, clear = 0.45): [number, number][] {
   if (s.b > from) spans.push([from, s.b]);
   return spans;
 }
+/** Rooms to draw for a camera outside: those behind a ground-floor outside door within 36 m. Height counts, so flying over the roof loads nothing. */
+export function roomsFromOutside(x: number, y: number, z: number) {
+  const set = new Set<string>();
+  for (const d of DOORS) {
+    if (d.to !== "out" || d.floor !== 0) continue;
+    const [wx, wz] = d.axis === "x" ? [d.c, d.line] : [d.line, d.c];
+    if (Math.hypot(x - wx, y - 2, z - wz) < 36) for (const id of mountSet(d.room)) set.add(id);
+  }
+  return set;
+}

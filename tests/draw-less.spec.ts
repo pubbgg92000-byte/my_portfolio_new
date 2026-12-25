@@ -3,6 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { BoxGeometry, type BufferGeometry, PerspectiveCamera, Vector3 } from "three";
 import { createPatch } from "../components/world/env-grass";
 import { buildExterior, type Face, faceInView, porchBehind, sortByFace } from "../components/world/mansion-exterior-geo";
+import { roomsFromOutside } from "../components/world/mansion-derive";
 import { through } from "../components/world/outdoors";
 import { createCone } from "../components/world/view-cone";
 
@@ -78,4 +79,9 @@ test("grass is drawn in front of the camera only, and thins evenly", () => {
     if (d < 20 && ahead > Math.cos(.69)) expect(have.has(i), `cell ${i}`).toBe(true);
   }
   expect(patch.update(cone, 33, -71, .5) / full).toBeCloseTo(.5, 2);
+});
+
+test("flying high over the house loads no rooms, and standing at the front door does", () => {
+  expect(roomsFromOutside(0, 1.7, 4).size).toBeGreaterThan(0);
+  for (const [x, z] of [[0, 0], [-18, -50], [0, -25], [46, -30]]) expect(roomsFromOutside(x, 60, z).size, `${x},${z}`).toBe(0);
 });

@@ -7,6 +7,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useRef, type ReactNode } from "react";
 import { Sphere, type Group, type InstancedMesh, type Mesh, type Object3D, type SkinnedMesh } from "three";
+import { flying } from "./fly-in";
 import { DOORS, WALLS, roomAt } from "./mansion-derive";
 import { createCone } from "./view-cone";
 
@@ -115,12 +116,12 @@ function seen(mesh: Mesh, gaps: Gap[], house: Gap | null, x: number, y: number, 
 }
 
 const isMany = (mesh: Mesh) => "isInstancedMesh" in mesh || "isBatchedMesh" in mesh;
-/** Objects whose radius covers less than this fraction of their distance are only a few pixels tall. */
+/** Objects whose radius covers less than this fraction of their distance are only a few pixels tall. In flight the limit rises to about twice that. */
 const SPECK = 0.008;
 /** False for things that cannot matter to the picture: specks, and characters behind the camera (three.js cannot cull those itself). */
 function counts(mesh: Mesh, cone: ReturnType<typeof createCone>, y: number) {
   if (isMany(mesh)) return true;
-  const drawn = mesh.layers.isEnabled(0), least = SPECK * (drawn ? 1 : 1.2);
+  const drawn = mesh.layers.isEnabled(0), least = SPECK * (drawn ? 1 : 1.2) * (1 + flying.pace * 1.2);
   const bone = (mesh as SkinnedMesh).skeleton?.bones[0];
   if (bone) {
     const e = bone.matrixWorld.elements;

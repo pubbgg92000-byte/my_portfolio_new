@@ -11,7 +11,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { profile } from "@/content/profile";
 import { experiments, projects } from "@/content/projects/projects";
 import { ContactShadows } from "./contact-shadow";
-import { ANCHORS, DOORS, FRAMES, PLACED, SHADES, mountSet, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
+import { ANCHORS, FRAMES, PLACED, SHADES, mountSet, roomsFromOutside, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
 import { buildExterior, faceInView, porchBehind, sortByFace } from "./mansion-exterior-geo";
 import { insideHall } from "./layout";
 import { Builder } from "./mansion-build";
@@ -360,14 +360,7 @@ export function Mansion() {
     const here = roomAt(x, z, y - 1.7);
     setMansionState(inside, here?.id ?? "", !!here?.open);
     if (inside || (here && Math.abs(x) < 17 && z > -9)) set = mountSet(here?.id ?? "vestibule");
-    else {
-      set = new Set<string>();
-      for (const d of DOORS) {
-        if (d.to !== "out" || d.floor !== 0) continue;
-        const wx = d.axis === "x" ? d.c : d.line, wz = d.axis === "x" ? d.line : d.c;
-        if (Math.hypot(x - wx, z - wz) < 36) for (const id of mountSet(d.room)) set.add(id);
-      }
-    }
+    else set = roomsFromOutside(x, y, z);
     roomsDrawn.ids = set;
     const next = [...set].sort().join(",");
     if (next !== key.current) { key.current = next; setIds([...set].sort()); }

@@ -7,7 +7,7 @@ import { OrbitControls } from "@react-three/drei";
 import { cameraBlocked } from "./camera-walls";
 import { contactShade } from "./contact-shadow";
 import { driveState } from "./drive-state";
-import { type Flight, flightAt, planFlight, restingCamera, type View, viewTrack } from "./fly-in";
+import { type Flight, flightAt, flying, planFlight, restingCamera, type View, viewTrack } from "./fly-in";
 import { giveWay, hero, photo, relax, standSpot, zoomPhoto } from "./hero-actions";
 import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition, SEA_LEVEL } from "./layout";
 import { ROOF } from "./mansion-derive";
@@ -241,6 +241,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     }
     let moving = false;
     let sprint = false;
+    flying.pace = flight.current?.path ? Math.sin(flight.current.t * Math.PI) : 0;
     if (flight.current) {
       const f = flight.current;
       if (f.path && f.view) {
