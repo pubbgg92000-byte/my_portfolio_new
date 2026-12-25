@@ -14,6 +14,8 @@ export type CarSpec = {
   length: number; width: number; height: number; wheelbase: number; track: number; wheelRadius: number;
   /** The hips on the seat. `seatPassenger` is null for a car with one seat (the original concept car). */
   seatDriver: V3; seatPassenger: V3 | null; eyeDriver: V3;
+  /** Where the seat view looks from instead of the eyes, for a car whose windows cannot be seen through. */
+  view?: V3;
   /** The middle of the steering wheel, and how far the top of it leans away from the driver (radians). */
   steering: { at: V3; tilt: number };
   /** Each door turns about a vertical line at its front edge. */
@@ -70,12 +72,15 @@ export const doorZone = (s: CarShape) => { const reach = s.wheelbase / 2 - (s.wh
 /** The sill below the doors and the thickness of a door (m), of the shapes built in code. */
 export const SILL = .3, DOOR_THICK = .09;
 
-/** The original red concept car, in its model (traffic-vehicles.ts, GLB_CARS.sports). One seat, in the middle: nobody rides beside the driver. */
+/**
+ * The original red concept car, in its model (traffic-vehicles.ts, GLB_CARS.sports). One seat, in the middle: nobody rides beside the driver.
+ * Its canopy is 1.05 m high inside, so the driver sits right on the floor pan, or the head would come out through the roof.
+ */
 export const CONCEPT_SPEC: CarSpec = {
   id: "concept", name: "Concept car", electric: true, length: 4.4, width: 2.04, height: 1.2, wheelbase: 2.83, track: 1.78, wheelRadius: .387,
-  seatDriver: [0, .5, -.3], seatPassenger: null, eyeDriver: [0, 1.17, -.3],
-  steering: { at: [0, .95, .3], tilt: .5 }, doorFl: { hinge: [1, .4, .8] }, doorFr: { hinge: [-1, .4, .8] },
-  roofDriver: 9, roofPassenger: 9, triangles: 0, paint: "#ffffff",
+  seatDriver: [0, .13, -.5], seatPassenger: null, eyeDriver: [0, .84, -.4], view: [0, 1.27, -.2],
+  steering: { at: [0, .7, 0], tilt: .5 }, doorFl: { hinge: [1, .4, .8] }, doorFr: { hinge: [-1, .4, .8] },
+  roofDriver: 1.05, roofPassenger: 1.05, triangles: 0, paint: "#ffffff",
 };
 export const ALL_SPECS: CarSpec[] = [...CAR_SPECS, CONCEPT_SPEC];
 export const specOf = (id: string) => ALL_SPECS.find((s) => s.id === id) ?? CAR_SPECS[0];

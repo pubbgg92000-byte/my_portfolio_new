@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { blocksEntrance, boardingPoints, carCircles, CAR_SPECS, drivewayFrom, forecourtMesh, headroom, HOME_CAR, MODEL_URLS, OPEN_CARS, PORCH_CARS, SIT_HIP, specOf } from "../components/world/garage";
+import { ALL_SPECS, blocksEntrance, boardingPoints, carCircles, CAR_SPECS, drivewayFrom, forecourtMesh, headroom, HOME_CAR, MODEL_URLS, OPEN_CARS, PORCH_CARS, SIT_HIP, specOf } from "../components/world/garage";
 import { bayAt, HILL_STOPS, HOME, newPilot, pilot, porchBay, remaining, routeFor, stopsFor, type Stop } from "../components/world/car-route";
 import { CIRCLE_OBSTACLES, LOGGIA, MARKET_WALLS, PORTICO, resolvePosition, STEPS } from "../components/world/layout";
 import { HILL_PARKING, HILL_ROAD, HILL_TURN, padCut } from "../components/world/hill-road";
@@ -33,6 +33,16 @@ test("the cars have their own colours, none of them red like the concept car", (
   const colours = CAR_SPECS.map((c) => c.paint);
   expect(new Set(colours).size).toBe(colours.length);
   for (const c of colours) { const n = parseInt(c.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255; expect(r > g * 1.6 && r > b * 1.6, c).toBe(false); }
+});
+
+test("no driver's head comes out through a roof, in the concept car either", () => {
+  for (const spec of ALL_SPECS) {
+    if (OPEN_CARS.has(spec.id)) continue;
+    const seat = boardingPoints(spec).seat;
+    expect(seat.y + SIT_HIP + boardingPoints(spec).head, spec.id).toBeLessThan(spec.roofDriver - .03);
+    expect(spec.eyeDriver[1], `${spec.id} eyes`).toBeLessThan(spec.roofDriver - .12);
+    expect(spec.roofDriver, `${spec.id} lining`).toBeLessThan(spec.height);
+  }
 });
 
 test("seats, eyes and the wheel sit inside the cabin of every car, with room to spare", () => {

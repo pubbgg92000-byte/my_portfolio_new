@@ -779,7 +779,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     });
     // The mirror hangs from the top of the windscreen, turned a little towards the driver.
     const eyes = spec.eyeDriver;
-    fit.mirror.visible = active && driveState.seat && !st.seq && !!rig;
+    fit.mirror.visible = active && driveState.seat && !st.seq && !!rig && !spec.view;
     if (fit.mirror.visible) fit.mirror.matrix.copy(st.pose).multiply(st.a.makeRotationY(eyes[0] * .5).setPosition(0, Math.min(eyes[1] + .16, spec.roofDriver - .07), eyes[2] + .78));
 
     // The visitor's own body, in the car or on the way in or out.
@@ -853,8 +853,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     if (seatView) {
       // From the driver's eyes: where the head is, turned as the car is, and the drag looks about from there.
       // The model's eye point is only where the eyes of the body are expected: once the body has been drawn, its own head says where they are.
-      const eye = spec.eyeDriver;
-      if (driver.eye) st.w.copy(driver.eye).add(EYES).applyMatrix4(driver.matrix); else worldPoint(eye[0], eye[1], eye[2], st.w);
+      const eye = spec.view ?? spec.eyeDriver;
+      if (driver.eye && !spec.view) st.w.copy(driver.eye).add(EYES).applyMatrix4(driver.matrix); else worldPoint(eye[0], eye[1], eye[2], st.w);
       cam.position.copy(st.w);
       st.e.set(-st.look.pitch, Math.PI + st.look.yaw, 0, "YXZ");
       cam.quaternion.setFromRotationMatrix(st.a.extractRotation(st.world)).multiply(st.q.setFromEuler(st.e));
