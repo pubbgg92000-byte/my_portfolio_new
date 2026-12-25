@@ -10,7 +10,8 @@ test("the hills start clear of the road and stay a sensible height", () => {
     expect(h).toBeGreaterThanOrEqual(0);
     expect(h).toBeLessThan(32);
     if (Math.abs(ringDistance(x, z)) < RING.roadWidth / 2 + 3) expect(h).toBe(0);
-    expect(groundHeight(x, z, 0)).toBe(h);
+    // Beyond the lawn the sand slopes into the sea, except where a hill stands.
+    if (h > 0 || Math.hypot(x, z) < 257) expect(groundHeight(x, z, 0)).toBe(h);
   }
   expect(GRID.y.every(Number.isFinite)).toBe(true);
 });

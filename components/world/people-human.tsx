@@ -6,6 +6,7 @@ import { type RefObject, useEffect, useState } from "react";
 import { type AnimationAction, AnimationMixer, type Bone, BoxGeometry, Group, MathUtils, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, Quaternion, type SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ANIMATION_URL, CLIPS, type ClipName, CYCLE, GESTURE_CLIP, HERO_ANIMATION_URL, type HumanGesture, PEOPLE, type PersonId, gait } from "./people-assets";
+import { createFace } from "./people-face";
 import { dressed } from "./people-outfit";
 
 /** Written by the owner of a character each frame (guide, visitor, avatar); read by `Human`. */
@@ -97,6 +98,8 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
   const head = root.getObjectByName("Bip01_Head") as Bone | undefined;
   const neck = root.getObjectByName("Bip01_Neck") as Bone | undefined;
   const phone = actions.Phone ? holdPhone(root) : null;
+  const face = createFace(root, Math.random());
+  let age = 0;
   let lookYaw = 0, lookPitch = 0, pending = 0, phase = 0;
   const target: Partial<Record<ClipName, number>> = {};
   /** `dt` seconds; `world` is the character's world matrix owner for the look direction. */
@@ -131,7 +134,11 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     if (actions.Walk) { actions.Walk.timeScale = 0; actions.Walk.time = phase * cycle.walk; }
     if (actions.Run) { actions.Run.timeScale = 0; actions.Run.time = phase * cycle.run; }
     if (actions.Sprint) { actions.Sprint.timeScale = 0; actions.Sprint.time = phase * cycle.sprint; }
+    age += step;
+    const near = !c.far && !c.lod;
+    if (near) face.before();
     mixer.update(step);
+    if (near) face.after(step, age, g > 0 && (c.gesture === "talk" || c.gesture === "present"), !!c.look || c.gesture === "wave");
     if (phone) phone.visible = weights.Phone > .5;
     if (head && neck) {
       let wantYaw = 0, wantPitch = 0;
@@ -153,7 +160,12 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
       }
     }
   }
-  function dispose() { mixer.stopAllAction(); mixer.uncacheRoot(root); for (const m of owned) m.dispose(); }
+  function dispose() {
+    mixer.stopAllAction(); mixer.uncacheRoot(root);
+    for (const m of owned) m.dispose();
+    // Each copy has its own bone texture on the graphics card.
+    root.traverse((o) => (o as SkinnedMesh).skeleton?.dispose());
+  }
   return { root, update, dispose, gender };
 }
 

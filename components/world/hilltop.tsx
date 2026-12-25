@@ -109,7 +109,7 @@ function Stonework() {
 }
 
 function Boulders() {
-  const { scene } = useGLTF(MODEL_URLS.boulder);
+  const { scene } = useGLTF(isPhone() ? MODEL_URLS.boulder.replace("-v1", "-lod-v1") : MODEL_URLS.boulder);
   const stones = useRef<InstancedMesh>(null);
   const source = useMemo(() => { let found: Mesh | null = null; scene.updateMatrixWorld(true); scene.traverse((o) => { if ((o as Mesh).isMesh) found ??= o as Mesh; }); return found as Mesh | null; }, [scene]);
   // The scanned stone is dark; out in the open it should match the rock around it.

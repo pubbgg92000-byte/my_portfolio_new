@@ -217,6 +217,8 @@ function TreeGroup({ kind, variant, items, assets, season, shadows }: { kind: Tr
   const geo = assets.geo[kind][variant], mat = assets.mats[kind];
   const phone = useMemo(isPhone, []);
   // Trees this close can cast a shadow into view (see `shadowSize` in lighting.tsx). Small shrubs need less.
+  // A bush further off than this is two or three pixels high on a phone.
+  const farthest = phone && kind === "shrub" ? 110 : Infinity;
   const shadowReach = !shadows ? 0 : phone ? 22 : 75;
   // Every tree's matrix and colour, so the ones worth drawing can be moved to the front of the buffers.
   const all = useRef<{ matrix: Float32Array; colour: Float32Array } | null>(null);
@@ -233,7 +235,7 @@ function TreeGroup({ kind, variant, items, assets, season, shadows }: { kind: Tr
     const close = (t: TreeSpot) => pass.cone.distance(t.x, t.z) < shadowReach;
     items.forEach((t, i) => { if (close(t)) put(i); });
     pass.shadow = n;
-    items.forEach((t, i) => { if (!close(t) && pass.cone.sees(t.x, t.z, 5 * t.s)) put(i); });
+    items.forEach((t, i) => { if (!close(t) && pass.cone.distance(t.x, t.z) < farthest && pass.cone.sees(t.x, t.z, 5 * t.s)) put(i); });
     pass.view = l.count = n; l.visible = n > 0;
     l.instanceMatrix.needsUpdate = true; l.instanceColor.needsUpdate = true;
   });

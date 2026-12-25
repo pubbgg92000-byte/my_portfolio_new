@@ -1,6 +1,7 @@
 /** The optional mission: six short steps that lead a visitor through the work and end at the contact pier. */
 import { useSyncExternalStore } from "react";
 import { PLACES, type Place } from "./layout";
+import { STOREY } from "./mansion-rooms";
 import type { WorldPanel } from "./places";
 import { TOUR } from "./tour";
 
@@ -18,14 +19,24 @@ const place = (id: string): Place => {
 };
 const [ariaX, ariaZ] = TOUR[0].robot;
 
+/** Where ARIA stands now. She moves with a tour and stays where it ended. Written by <Guide>. */
+export const aria = { x: ariaX as number, y: 0, z: ariaZ as number };
+
 export const MISSION: MissionStep[] = [
-  { title: "Meet ARIA", hint: "She waits by the fountain", place: { id: "mission-aria", label: "ARIA", position: [ariaX, ariaZ + 3], yaw: 0 }, radius: 3.5 },
+  { title: "Meet ARIA", hint: "She can show you around", place: { id: "mission-aria", label: "ARIA", position: [ariaX, ariaZ + 3], yaw: 0 }, radius: 3.5 },
   { title: "Step inside the mansion", hint: "Up the front steps", place: place("museum"), radius: 4 },
   { title: "Open a project", hint: "Any frame in the west gallery", place: place("gallery-w"), opens: "project" },
   { title: "See the video theatre", hint: "Recent work on the big screen", place: place("theatre"), radius: 6 },
   { title: "Try an AI tool", hint: "Upstairs, off the rotunda", place: place("ai-tools"), opens: "experiment" },
   { title: "Say hello at the pier", hint: "A long way: take the car", place: place("contact"), radius: 12 },
 ];
+
+/** The first step leads to ARIA herself, the others to a fixed place. */
+export function targetOf(step: MissionStep): Place {
+  if (step !== MISSION[0]) return step.place;
+  // In front of her, so quick travel never lands on her.
+  return { ...step.place, position: [aria.x, aria.z + (aria.y > 1 ? 1.6 : 3)], floor: aria.y, upper: aria.y > STOREY };
+}
 
 export type MissionState = { step: number; hidden: boolean };
 const KEY = "world-mission";
@@ -62,8 +73,8 @@ export const mission = {
   at(x: number, y: number, z: number) {
     const step = mission.current();
     if (!step?.radius) return;
-    const [px, pz] = step.place.position;
-    if (Math.abs((step.place.floor ?? 0) - y) < 2.5 && Math.hypot(px - x, pz - z) <= step.radius) advance();
+    const target = targetOf(step), [px, pz] = target.position;
+    if (Math.abs((target.floor ?? 0) - y) < 2.5 && Math.hypot(px - x, pz - z) <= step.radius) advance();
   },
   /** Report that a details panel opened. */
   opened(kind: WorldPanel["kind"]) { if (mission.current()?.opens === kind) advance(); },

@@ -55,7 +55,8 @@ const run = (...args) => execFileSync(CLI, args, { stdio: ["ignore", "ignore", "
 const mb = (file) => (statSync(file).size / 1048576).toFixed(1) + " MB";
 
 // Models are cached hard by browsers, so a changed one gets a new file name. Keep this in step with MODEL_URLS.
-const VERSION = { "flying-bird": 2, helicopter: 2, island: 2, "art-poplars": 2 };
+// Some then go through shrink-textures.mjs, which writes the last version named here.
+const VERSION = { "flying-bird": 2, helicopter: 2, island: 3, "art-poplars": 3, museum: 2, "loft-15": 2, "loft-16": 2 };
 const fileOf = (name) => `${name}${VERSION[name] ? `-v${VERSION[name]}` : ""}.glb`;
 
 mkdirSync(OUT, { recursive: true });

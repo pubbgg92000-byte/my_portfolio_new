@@ -29,7 +29,9 @@ export type WorldPanel =
   /** A floor guide: opens the places list instead of a details panel. */
   | { kind: "guide" }
   /** The list of all projects and experiments. */
-  | { kind: "directory" };
+  | { kind: "directory" }
+  /** The free camera above the island. */
+  | { kind: "flight" };
 /** In-world clicks open HUD panels through a window event, so scene code needs no React plumbing. */
 export const openWorldPanel = (detail: WorldPanel) => window.dispatchEvent(new CustomEvent<WorldPanel>("world:panel", { detail }));
 
@@ -46,19 +48,21 @@ const PAVILION = ["snowdesk", "openflow", "nexadesk", "interview-coach", "3d-ani
   .flatMap((slug) => experiments.find((e) => e.slug === slug) ?? []);
 
 /** Everything in the world with a details panel, used for the "Press E" proximity prompt. */
-export const INTERACTABLES: { upper?: boolean; /** Floor height in metres (prefer this over `upper`). */ floor?: number; x: number; z: number; label: string; panel: WorldPanel; /** Prompt distance in metres (default 9). */ reach?: number; /** Size of the ring of light on the floor (default 1). */ ring?: number }[] = [
+const AIRCRAFT = [{ x: 73, z: 49, reach: 13 }, { x: 92, z: 52, reach: 9 }];
+export const INTERACTABLES: { /** Offered in this room only, so never through a wall. */ room?: string; upper?: boolean; /** Floor height in metres (prefer this over `upper`). */ floor?: number; x: number; z: number; label: string; panel: WorldPanel; /** Prompt distance in metres (default 9). */ reach?: number; /** Size of the ring of light on the floor (default 1). */ ring?: number }[] = [
   ...PEDESTALS.map((p) => ({ floor: p.y, x: p.x, z: p.z, reach: 2.8, label: `Look at ${museumObject(p.object).title.toLowerCase()} · ${museumObject(p.object).theme}`, panel: { kind: "object" as const, object: p.object } })),
   ...PROJECT_SLOTS.flatMap((slot, i) => projects[i] ? [{ floor: 0, ...projectSpot(slot), reach: 7, label: `Read ${projects[i].title} case study`, panel: { kind: "project" as const, slug: projects[i].slug } }] : []),
   ...SHOPS.flatMap((shop, i) => experiments[i] ? [{ floor: 0, ...shopSpot(shop), reach: 6, label: `Open ${experiments[i].title}`, panel: { kind: "experiment" as const, slug: experiments[i].slug } }] : []),
   ...SKILLS.pillars.map((p, i) => ({ floor: 0, x: p.x, z: p.z, ring: 1.9, label: `See ${profile.skillGroups[i].title} skills & proof`, panel: { kind: "skill" as const, index: i } })),
   ...JOURNEY.stops.map((x, i) => ({ floor: 0, x, z: JOURNEY.z + 3, label: `Read ${profile.journey[i].period}: ${profile.journey[i].title}`, panel: { kind: "journey" as const, index: i } })),
   { floor: SUMMIT.y, x: HILLTOP.telescope.x, z: HILLTOP.telescope.z, reach: 3.2, label: "See all the work on the island", panel: { kind: "directory" } },
+  ...AIRCRAFT.map(({ x, z, reach }) => ({ floor: 0, x, z, reach, label: "See the island from the air", panel: { kind: "flight" as const } })),
   { floor: 0.4, x: CONTACT_BOOTH.x, z: CONTACT_BOOTH.z - 5, label: "Contact Arvind", panel: { kind: "contact" } },
   ...GUIDES.map((f) => ({ floor: floorY(f.floor), x: f.view[0], z: f.view[1], reach: 3, label: "Choose a room to visit", panel: { kind: "guide" as const } })),
   // Mansion exhibits: the prompt point is the viewing spot in front of each work, derived from the room registry.
-  ...FRAMES.flatMap((f): { upper: boolean; floor: number; x: number; z: number; label: string; panel: WorldPanel }[] => {
+  ...FRAMES.flatMap((f): { room: string; upper: boolean; floor: number; x: number; z: number; label: string; panel: WorldPanel }[] => {
     const e = f.exhibit;
-    const at = { x: f.view[0], z: f.view[1], upper: f.floor > 0, floor: floorY(f.floor) };
+    const at = { x: f.view[0], z: f.view[1], upper: f.floor > 0, floor: floorY(f.floor), room: f.room };
     if (e.kind === "project") { const p = projects.find((q) => q.slug === e.slug); return p ? [{ ...at, label: `Read ${p.title} case study`, panel: { kind: "project" as const, slug: e.slug } }] : []; }
     if (e.kind === "experiment") { const p = experiments.find((q) => q.slug === e.slug); return p ? [{ ...at, label: `View experiment: ${p.title}`, panel: { kind: "experiment" as const, slug: e.slug } }] : []; }
     if (e.kind === "skill") return [{ ...at, label: `See ${profile.skillGroups[e.index].title} skills & proof`, panel: { kind: "skill" as const, index: e.index } }];
@@ -141,7 +145,6 @@ function SkillPillar({ index }: { index: number }) {
   const board = useMemo(() => textTexture(640, 420, INK, [
     [group.title.toUpperCase(), 64, CREAM, 700, 6],
     ...group.items.map((item) => [item, 30, "#d5dee2", 500] as [string, number, string, number]),
-    ["Click for projects using these →", 24, "#e0b46a", 600, 2],
   ]), [group]);
   useFrame(({ clock }) => {
     if (ring.current) (ring.current.material as MeshStandardMaterial).emissiveIntensity = 0.6 + Math.sin(clock.elapsedTime * 2 + index) * 0.4;
@@ -179,7 +182,6 @@ function Milestone({ index }: { index: number }) {
     [step.period, 40, "#c4492f", 700, 4],
     [step.title, 52, INK, 700],
     [step.detail.length > 46 ? `${step.detail.slice(0, 46)}…` : step.detail, 26, "#4a5358", 500],
-    ["Click to read more →", 24, "#c4492f", 600, 2],
   ]), [step]);
   useFrame(({ clock }) => {
     if (lantern.current) lantern.current.position.y = 4.2 + Math.sin(clock.elapsedTime * 1.4 + index) * 0.12;
@@ -219,7 +221,6 @@ export function ContactPier() {
   const sign = useMemo(() => textTexture(1024, 300, "#c4492f", [
     ["LET’S BUILD SOMETHING", 72, "#fff6e8", 700, 6],
     [profile.email, 40, "#ffe2c4", 600],
-    ["Click for email, résumé & socials", 30, "#ffe2c4", 500],
   ]), []);
   return (
     <group position={[CONTACT_BOOTH.x, 0.4, CONTACT_BOOTH.z]} rotation-y={Math.PI} {...clickable(() => openWorldPanel({ kind: "contact" }))}>

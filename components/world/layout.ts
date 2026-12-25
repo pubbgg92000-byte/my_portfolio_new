@@ -68,10 +68,15 @@ const inPlinth = (x: number, z: number) => x > PLINTH.minX && x < PLINTH.maxX &&
 const storeyOf = (previous: number) => Math.max(0, Math.min(3, Math.round((previous - FLOOR_BASE) / STOREY)));
 
 /** Walkable surface height: floors, landings and continuous stair ramps of the mansion, plinth and steps, pier deck, hills. */
+/** Height of the sea, and of the sand: level where people walk, then sloping under the water. */
+export const SEA_LEVEL = -.35;
+export const WADE_RADIUS = 280;
+export const beachHeight = (r: number) => 0 - Math.max(0, r - 257) * .032 - Math.max(0, r - 267) * .045;
+
 export function groundHeight(x: number, z: number, previous: number = FLOOR_BASE) {
   const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 2;
   if (onPier) return 0.4;
-  if (x < PLINTH.minX - STEPS.west.run || x > PLINTH.maxX + 1 || z < PLINTH.minZ - STEPS.back.run || z > PLINTH.maxZ + STEPS.front.run) return hillHeight(x, z);
+  if (x < PLINTH.minX - STEPS.west.run || x > PLINTH.maxX + 1 || z < PLINTH.minZ - STEPS.back.run || z > PLINTH.maxZ + STEPS.front.run) return hillHeight(x, z) || beachHeight(Math.hypot(x, z));
   let ramp: number | null = null;
   for (const st of STAIRS) {
     const h = rampHeight(st, x, z);
@@ -121,7 +126,7 @@ export const PLACES: Place[] = [
   { id: "rooftop", label: "Rooftop terrace", position: [0, -9], yaw: Math.PI, floor: ROOF.y, upper: true, description: "The whole city from above the front doors" },
   { id: "long-gallery", label: "Long gallery", position: [0, -17.5], yaw: 0, floor: floorY(2), upper: true },
   { id: "dock", label: "Arrival dock", position: [0, 270], yaw: 0 },
-  { id: "clock", label: "Clock tower · live local time", position: [8, 53], yaw: -.976, pitch: .16, description: "Shows your own local time" },
+  { id: "clock", label: "Clock tower · live local time", position: [-8, 47], yaw: -1.244, pitch: .2, description: "Shows your own local time" },
   { id: "plaza", label: "Fountain plaza", position: [11, 43], yaw: 0.7, description: "Three-tier fountain in front of the mansion" },
   { id: "park", label: "Pond park", position: [-56, 6], yaw: 0.9 },
   { id: "pavilion", label: "Experiments pavilion", position: [62, 16], yaw: 0 },
@@ -133,7 +138,7 @@ export const PLACES: Place[] = [
   { id: "journey", label: "Journey Walk", position: [-72, -47], yaw: 0, description: "Career milestones along a lantern path" },
   { id: "contact", label: "Contact Pier", position: [0, 284], yaw: Math.PI, description: "Email, résumé and socials at the end of the pier" },
   { id: "lighthouse", label: "Lighthouse Point", position: [118, 139], yaw: -2.42, description: "Striped lighthouse with a rotating beam" },
-  { id: "aviation", label: "Aviation lawn", position: [73, 71], yaw: 0, description: "Helicopter and vintage plane exhibits" },
+  { id: "aviation", label: "Aviation lawn", position: [65, 68], yaw: -.72, description: "A helicopter and a vintage plane. Press E beside one to see the island from the air" },
   { id: "sculpture", label: "Sculpture grove", position: [-77, 75], yaw: 0, description: "Creatures among trees" },
   { id: "architecture", label: "Architecture garden", position: [64, -68], yaw: 0, description: "Downloaded gallery house and loft displays" },
   { id: "observatory", label: "Hilltop observatory", position: [SUMMIT.x - 3.6, SUMMIT.z + 5.4], yaw: Math.PI, pitch: -.12, description: "Follow the lantern trail for a view over the whole island" },
@@ -277,12 +282,12 @@ export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [
   ...MAKER_LAMPS.map(({ x, z }) => ({ x, z, radius: .16 })),
 ];
 
-/** Keep the visitor on land (or on the pier) and outside every obstacle, using the colliders of their storey. */
+/** Keep the visitor on the island, at most waist-deep in the sea (or on the pier) and outside every obstacle, using the colliders of their storey. */
 export function resolvePosition(x: number, z: number, radius = 0.45, previous: number = FLOOR_BASE): [number, number] {
   const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 4 && z < PIER.to;
   if (!onPier) {
     const distance = Math.hypot(x, z);
-    const limit = BEACH_RADIUS - 6;
+    const limit = WADE_RADIUS;
     if (distance > limit) { x = (x / distance) * limit; z = (z / distance) * limit; }
   }
   const near = x > -53 && x < 53 && z > -58 && z < 6;
@@ -347,6 +352,9 @@ export function ringDistance(x: number, z: number) {
 /** `resolvePosition` for a car, which is also stopped by walls, steps, posts, rails and the planted median. */
 export function resolveCar(x: number, z: number, radius: number): [number, number] {
   [x, z] = resolvePosition(x, z, radius);
+  // Visitors may wade, cars stay on dry sand.
+  const out = Math.hypot(x, z), dry = BEACH_RADIUS - 6;
+  if (out > dry && !(Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 4 && z < PIER.to)) { x *= dry / out; z *= dry / out; }
   for (const o of CAR_BOXES) {
     const left = x - (o.minX - radius), right = o.maxX + radius - x, back = z - (o.minZ - radius), front = o.maxZ + radius - z;
     const least = Math.min(left, right, back, front);

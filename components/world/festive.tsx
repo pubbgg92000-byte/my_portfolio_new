@@ -5,7 +5,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import {
   type Mesh,
   BoxGeometry, type BufferGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, type InstancedMesh, LatheGeometry, Matrix4,
-  MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, Points, ShaderMaterial, Shape, SphereGeometry, TorusGeometry, Vector2, BufferAttribute, BufferGeometry as Buffer,
+  MeshBasicMaterial, MeshStandardMaterial, Points, ShaderMaterial, Shape, SphereGeometry, TetrahedronGeometry, TorusGeometry, Vector2, BufferAttribute, BufferGeometry as Buffer,
 } from "three";
 import { merge, painted } from "./env-geom";
 import { envUniforms } from "./env-state";
@@ -51,17 +51,18 @@ function star(r: number) {
   for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 + Math.PI / 2, q = i % 2 ? r * .45 : r; if (i) s.lineTo(Math.cos(a) * q, Math.sin(a) * q); else s.moveTo(Math.cos(a) * q, Math.sin(a) * q); }
   return new ExtrudeGeometry(s, { depth: .14, bevelEnabled: true, bevelSize: .05, bevelThickness: .08, bevelSegments: 1 });
 }
-function gift(x: number, z: number, s: number, h: number, ry: number, paper: string, ribbon: string) {
+function gift(x: number, z: number, s: number, h: number, ry: number, paper: string, ribbon: string, light: boolean) {
   const parts = [painted(new BoxGeometry(s, h, s).toNonIndexed(), paper), painted(new BoxGeometry(s * 1.02, h * 1.02, s * .16).toNonIndexed(), ribbon), painted(new BoxGeometry(s * .16, h * 1.02, s * 1.02).toNonIndexed(), ribbon)];
-  for (const k of [-1, 1]) parts.push(painted(flat(new TorusGeometry(s * .14, s * .045, 5, 10).rotateY(k * .6).translate(k * s * .13, h / 2 + s * .12, 0)), ribbon));
+  for (const k of [-1, 1]) parts.push(painted(flat(new TorusGeometry(s * .14, s * .045, light ? 3 : 5, light ? 6 : 10).rotateY(k * .6).translate(k * s * .13, h / 2 + s * .12, 0)), ribbon));
   return parts.map((g) => g.rotateY(ry).translate(x, h / 2, z));
 }
-function snowman(x: number, z: number, y: number, face: number) {
+function snowman(x: number, z: number, y: number, face: number, light: boolean) {
+  const round = (n: number) => Math.max(4, Math.round(light ? n * .55 : n));
   const list = [
-    at(new SphereGeometry(.62, 20, 14), 0, .55, 0, "#f7fafc"), at(new SphereGeometry(.45, 18, 12), 0, 1.4, 0, "#fbfdff"), at(new SphereGeometry(.32, 16, 12), 0, 2.03, 0, "#ffffff"),
+    at(new SphereGeometry(.62, round(20), round(14)), 0, .55, 0, "#f7fafc"), at(new SphereGeometry(.45, round(18), round(12)), 0, 1.4, 0, "#fbfdff"), at(new SphereGeometry(.32, round(16), round(12)), 0, 2.03, 0, "#ffffff"),
     painted(flat(new ConeGeometry(.055, .36, 8).rotateX(Math.PI / 2).translate(0, 2.02, .45)), "#e8772e"),
-    painted(flat(new TorusGeometry(.33, .085, 8, 20).rotateX(Math.PI / 2).translate(0, 1.76, 0)), "#b91f2e"), painted(flat(new BoxGeometry(.16, .5, .07).rotateZ(.12).translate(.18, 1.52, .42)), "#b91f2e"),
-    at(new CylinderGeometry(.42, .42, .05, 18), 0, 2.29, 0, "#20262c"), at(new CylinderGeometry(.27, .29, .42, 18), 0, 2.52, 0, "#20262c"), at(new CylinderGeometry(.295, .295, .09, 18), 0, 2.37, 0, "#b91f2e"),
+    painted(flat(new TorusGeometry(.33, .085, round(8), round(20)).rotateX(Math.PI / 2).translate(0, 1.76, 0)), "#b91f2e"), painted(flat(new BoxGeometry(.16, .5, .07).rotateZ(.12).translate(.18, 1.52, .42)), "#b91f2e"),
+    at(new CylinderGeometry(.42, .42, .05, round(18)), 0, 2.29, 0, "#20262c"), at(new CylinderGeometry(.27, .29, .42, round(18)), 0, 2.52, 0, "#20262c"), at(new CylinderGeometry(.295, .295, .09, round(18)), 0, 2.37, 0, "#b91f2e"),
   ];
   for (const k of [-1, 1]) {
     list.push(at(new SphereGeometry(.04, 8, 6), k * .11, 2.11, .29, "#15191d"));
@@ -71,10 +72,10 @@ function snowman(x: number, z: number, y: number, face: number) {
   return list.map((g) => g.rotateY(face).translate(x, y, z));
 }
 /** Evergreen wreath with a red bow, facing +z. */
-function wreath(x: number, y: number, z: number, r: number) {
+function wreath(x: number, y: number, z: number, r: number, light: boolean) {
   const list: BufferGeometry[] = [];
   for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; list.push(painted(new ConeGeometry(r * .2, r * .5, 4).toNonIndexed().rotateZ(a + (i % 2 ? .5 : -.4)).translate(Math.cos(a) * r, Math.sin(a) * r, 0), ["#1d4a33", "#2d6743"][i % 2])); }
-  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + .3; list.push(painted(flat(new SphereGeometry(r * .09, 8, 6).translate(Math.cos(a) * r, Math.sin(a) * r, r * .16)), i % 2 ? "#e0b04a" : "#c9202f")); }
+  for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + .3; list.push(painted(flat((light ? new IcosahedronGeometry(r * .09) : new SphereGeometry(r * .09, 8, 6)).translate(Math.cos(a) * r, Math.sin(a) * r, r * .16)), i % 2 ? "#e0b04a" : "#c9202f")); }
   for (const k of [-1, 1]) list.push(painted(new ConeGeometry(r * .24, r * .5, 4).toNonIndexed().rotateZ(k * Math.PI / 2).translate(k * -r * .24, -r, r * .16), "#b91f2e"), painted(new BoxGeometry(r * .14, r * .6, r * .05).toNonIndexed().rotateZ(k * .35).translate(k * r * .15, -r * 1.35, r * .14), "#b91f2e"));
   return list.map((g) => g.translate(x, y, z));
 }
@@ -116,8 +117,8 @@ export function bulbs(light: boolean): Bulb[] {
   return out;
 }
 
-/** A bulb is a few pixels wide: eight faces on phones and twenty elsewhere are enough. */
-const sphere = () => (isPhone() ? new OctahedronGeometry(1) : new IcosahedronGeometry(1));
+/** A bulb is a few pixels wide: four faces on phones and twenty elsewhere are enough. */
+const sphere = () => (isPhone() ? new TetrahedronGeometry(1.35) : new IcosahedronGeometry(1));
 function Lights() {
   const list = useMemo(() => bulbs(isPhone()), []);
   const mesh = useRef<InstancedMesh>(null);
@@ -155,9 +156,9 @@ export function Festive({ on }: { on: boolean }) {
     for (let i = 0; i < n; i++) { const t = ((i + .5) / n) ** 1.3, a = i * 2.399, r = treeRadius(t) * (.94 + rnd(i) * .08); solid.push(painted(new IcosahedronGeometry(.11 + rnd(i, 2) * .07, light ? 0 : 1).translate(x + Math.cos(a) * r, TREE_Y + .5 + t * (TREE_H - 1.5) - r * .3, z + Math.sin(a) * r), BALLS[i % BALLS.length])); }
     // Gifts stand round the tree on the rim of its planter.
     const papers = [["#b91f2e", "#e8c46a"], ["#1f5a4d", "#f3ead8"], ["#f3ead8", "#b91f2e"], ["#274b7d", "#e8c46a"]];
-    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + rnd(i) * .2, r = FESTIVE_TREE.radius * .7, [p, q] = papers[i % 4]; solid.push(...gift(x + Math.cos(a) * r, z + Math.sin(a) * r, .42 + rnd(i, 2) * .3, .36 + rnd(i, 3) * .36, a * 1.7, p, q).map((g) => g.translate(0, .8, 0))); }
-    for (const p of PLANTERS) solid.push(at(new CylinderGeometry(p.radius * .86, p.radius * .86, .14, 24), p.x, .68, p.z, "#f4f8fb"), ...snowman(p.x, p.z, .62, p.x < 0 ? .35 : -.35));
-    solid.push(...wreath(-3.75, FLOOR_BASE + 4.3, -4.9, .55), ...wreath(3.75, FLOOR_BASE + 4.3, -4.9, .55), ...GATE.piers.flatMap((px, i) => wreath(px, i % 3 ? 4.2 : 2.9, GATE.z + .84, .62)));
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 + rnd(i) * .2, r = FESTIVE_TREE.radius * .7, [p, q] = papers[i % 4]; solid.push(...gift(x + Math.cos(a) * r, z + Math.sin(a) * r, .42 + rnd(i, 2) * .3, .36 + rnd(i, 3) * .36, a * 1.7, p, q, light).map((g) => g.translate(0, .8, 0))); }
+    for (const p of PLANTERS) solid.push(at(new CylinderGeometry(p.radius * .86, p.radius * .86, .14, 24), p.x, .68, p.z, "#f4f8fb"), ...snowman(p.x, p.z, .62, p.x < 0 ? .35 : -.35, light));
+    solid.push(...wreath(-3.75, FLOOR_BASE + 4.3, -4.9, .55, light), ...wreath(3.75, FLOOR_BASE + 4.3, -4.9, .55, light), ...GATE.piers.flatMap((px, i) => wreath(px, i % 3 ? 4.2 : 2.9, GATE.z + .84, .62, light)));
     // Evergreen garland along the balcony rail.
     const rail = floorY(1) + 1.05;
     for (let i = 0; i < 10; i++) for (let j = 0; j < (light ? 7 : 13); j++) { const t = j / (light ? 7 : 13); solid.push(painted(new ConeGeometry(.13, .46, 4).toNonIndexed().rotateZ(Math.PI / 2 + (j % 2 ? .5 : -.5)).translate(-15 + (i + t) * 3, rail - Math.sin(t * Math.PI) * .5, -1.36), j % 2 ? "#1d4a33" : "#2d6743")); }

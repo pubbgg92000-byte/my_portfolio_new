@@ -2,8 +2,9 @@
 
 The table covers the optimized GLBs in this directory, including models available
 only in the collection viewer. The robot prototype display uses `biped-robot.glb` by Willy Decarpentrie.
-The gallery house (`museum.glb`) is an architecture exhibit. The main Portfolio
-Museum is built in code.
+The gallery house (`museum-v2.glb`) is an architecture exhibit. The main Portfolio
+Museum is built in code. The `-v2` gallery house, lofts, the `-v3` island and poplars have smaller textures than the
+first optimized copies (`scripts/shrink-textures.mjs`), and `boulder-lod-v1.glb` is a simplified boulder for phones.
 
 `scripts/optimize-models.mjs` produces the Meshopt and WebP copies and updates
 [credits.json](credits.json), which supplies the collection viewer and in-world
@@ -11,8 +12,8 @@ Credits panel. Update this table separately when models or attributions change.
 
 | File | Title | Author | License | Source |
 |---|---|---|---|---|
-| museum.glb | VR Gallery House (baked) | Elin | CC-BY-4.0 | https://sketchfab.com/3d-models/vr-gallery-house-baked-8e3b280476eb4790af97e2abd3d9be59 |
-| island-v2.glb | Tropical Island | Elin | CC-BY-4.0 | https://sketchfab.com/3d-models/tropical-island-f91862f8c38b481aa19edccac851eefb |
+| museum-v2.glb | VR Gallery House (baked) | Elin | CC-BY-4.0 | https://sketchfab.com/3d-models/vr-gallery-house-baked-8e3b280476eb4790af97e2abd3d9be59 |
+| island-v3.glb | Tropical Island | Elin | CC-BY-4.0 | https://sketchfab.com/3d-models/tropical-island-f91862f8c38b481aa19edccac851eefb |
 | city-block.glb | street city buildings (8) | dasy444 | SKETCHFAB Standard | https://sketchfab.com/3d-models/street-city-buildings-8-873c5f14ec464966a11a4d772d187270 |
 | simple-building.glb | FREE - SM_SimpleBuilding_1A - public domain | Unity Fan youtube channel | CC-BY-4.0 | https://sketchfab.com/3d-models/free-sm-simplebuilding-1a-public-domain-83d2711fe26d4ee8b9d0e7b5b06bbe1c |
 | tower-building.glb | Building | abhayexe | SKETCHFAB Standard | https://sketchfab.com/3d-models/building-71d0bf5dfd134c53a0d436bff0cb29b2 |
@@ -31,14 +32,15 @@ Credits panel. Update this table separately when models or attributions change.
 | staircase.glb | Staircase Modular Frame - Steel | brandon_grey | CC-BY-4.0 | https://sketchfab.com/3d-models/staircase-modular-frame-steel-c4c326966b4a43c88ad50f5da52d0df9 |
 | sweeper.glb | Autonomous Robot Sweeper | Janis Zeps | CC-BY-4.0 | https://sketchfab.com/3d-models/autonomous-robot-sweeper-0d285c3d015a4573ae1100d298935cb9 |
 | biped-robot.glb | Biped robot | Willy Decarpentrie | CC-BY-4.0 | https://sketchfab.com/3d-models/biped-robot-801d2a245e4a4405a0c2152b35b5e486 |
-| loft-16.glb | Loft 16 interior | dasy444 | SKETCHFAB Standard | https://sketchfab.com/3d-models/loft-16-interior-6fcba30b42d94581b068b448b6da85a2 |
-| loft-15.glb | interior (15) mini loft | dasy444 | SKETCHFAB Standard | https://sketchfab.com/3d-models/interior-15-mini-loft-ace0229c6a9d4d7d9cbf709b53964f13 |
+| loft-16-v2.glb | Loft 16 interior | dasy444 | SKETCHFAB Standard | https://sketchfab.com/3d-models/loft-16-interior-6fcba30b42d94581b068b448b6da85a2 |
+| loft-15-v2.glb | interior (15) mini loft | dasy444 | SKETCHFAB Standard | https://sketchfab.com/3d-models/interior-15-mini-loft-ace0229c6a9d4d7d9cbf709b53964f13 |
 | loft-18.glb | free Loft 18 mini office v.optimization | dasy444 | SKETCHFAB Standard | https://sketchfab.com/3d-models/free-loft-18-mini-office-voptimization-e434caaeaa4a4347a3c45eac6c138c30 |
 | interior-14.glb | The interior (14) is spacious. | dasy444 | SKETCHFAB Standard | https://sketchfab.com/3d-models/the-interior-14-is-spacious-79262bfc39d54fd2a0edc9d80fafdb6d |
-| art-poplars-v2.glb | 1958.32 Two Poplars in the Alpilles | Cleveland Museum of Art | CC0-1.0 | https://sketchfab.com/3d-models/195832-two-poplars-in-the-alpilles-e89d1437be394b238a85adba5cd8067a |
+| art-poplars-v3.glb | 1958.32 Two Poplars in the Alpilles | Cleveland Museum of Art | CC0-1.0 | https://sketchfab.com/3d-models/195832-two-poplars-in-the-alpilles-e89d1437be394b238a85adba5cd8067a |
 | fountain-sim.glb | fountain water simulation | UJJWAL CHAUHAN | CC-BY-4.0 | https://sketchfab.com/3d-models/fountain-water-simulation-d6c0f03a8287427692078398cfda4ff1 |
 | retro-car.glb | Cicada - Retro Cartoon Car | RCC Design | CC-BY-4.0 | https://sketchfab.com/3d-models/cicada-retro-cartoon-car-135b16b4f77249d8ad13185270f94251 |
 | boulder-v1.glb | Rock 07 | Jenelle van Heerden, Poly Haven | CC0-1.0 | https://polyhaven.com/a/rock_07 |
+| boulder-lod-v1.glb | Rock 07 | Jenelle van Heerden, Poly Haven | CC0-1.0 | https://polyhaven.com/a/rock_07 |
 | fire-pit-v1.glb | Stone Fire Pit | Sebastian Platen, Poly Haven | CC0-1.0 | https://polyhaven.com/a/stone_fire_pit |
 | picnic-table-v1.glb | Wooden Picnic Table | Ulan Cabanilla, Poly Haven | CC0-1.0 | https://polyhaven.com/a/wooden_picnic_table |
 

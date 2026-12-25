@@ -30,9 +30,17 @@ export function canvasTexture({ width, height, background, draw }: SignOptions) 
   return texture;
 }
 
+/**
+ * Lets go of a drawing once it is on the graphics card. A canvas keeps its own copy of every pixel otherwise. Only for
+ * textures that are never drawn again; a lost WebGL context leads to the directory, so nothing needs the copy back.
+ */
+export function releaseCanvas(texture: CanvasTexture) {
+  texture.onUpdate = () => { texture.onUpdate = null; (texture.image as HTMLCanvasElement).width = 0; };
+}
+
 /** Centred lines of text: [text, sizePx, colour, weight, letterSpacingPx?]. */
 export function textTexture(width: number, height: number, background: string, lines: [string, number, string, number, number?][]) {
-  return canvasTexture({
+  const texture = canvasTexture({
     width, height, background,
     draw: (context) => {
       const total = lines.reduce((sum, [, size]) => sum + size * 1.25, 0);
@@ -52,6 +60,8 @@ export function textTexture(width: number, height: number, background: string, l
       }
     },
   });
+  releaseCanvas(texture);
+  return texture;
 }
 
 /** Repeating facade: lit and dark windows on a wall colour. */

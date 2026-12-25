@@ -13,7 +13,8 @@ import { seasonStore } from "./env-state";
 import { TreeField, type TreeSpot } from "./env-trees";
 import { useWaterMaterial } from "./env-water";
 import { Near, Model } from "./model";
-import { BEACH_RADIUS, CIRCLE_OBSTACLES, ISLAND_RADIUS, OBSTACLES, PIER, PLAZA, POND, PROJECT_SLOTS, RING, random } from "./layout";
+import { BEACH_RADIUS, beachHeight, CIRCLE_OBSTACLES, ISLAND_RADIUS, OBSTACLES, PIER, PLAZA, POND, PROJECT_SLOTS, RING, random, SEA_LEVEL } from "./layout";
+import { Ripples } from "./ripples";
 import { Surface } from "./surface";
 import { isPhone } from "./quality";
 
@@ -28,7 +29,7 @@ const SEASONS: Record<Season, { tint: string; dry: string; dryAmount: number; fr
 
 function Water() {
   const sea = useWaterMaterial({ centre: [0, 0], shore: BEACH_RADIUS + 6, span: 70, foam: true });
-  return <mesh rotation-x={-Math.PI / 2} position-y={-0.35} material={sea}><circleGeometry args={[1800, 96]} /></mesh>;
+  return <mesh rotation-x={-Math.PI / 2} position-y={SEA_LEVEL} material={sea}><circleGeometry args={[1800, 96]} /></mesh>;
 }
 
 /** Ground kept free of trees so that the work and the sights stay in view: [minX, minZ, maxX, maxZ]. */
@@ -131,9 +132,9 @@ function BeachFurniture() {
 
 /** Level with the lawn where people walk (feet are at y = 0), then sloping under the sea. */
 function beachGeometry() {
-  const edge = BEACH_RADIUS - 5, ring = new RingGeometry(ISLAND_RADIUS - 3, BEACH_RADIUS + 16, 128, 21).rotateX(-Math.PI / 2);
+  const ring = new RingGeometry(ISLAND_RADIUS - 3, BEACH_RADIUS + 30, 128, 21).rotateX(-Math.PI / 2);
   const p = ring.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, -.015 - Math.max(0, Math.hypot(p.getX(i), p.getZ(i)) - edge) * .032);
+  for (let i = 0; i < p.count; i++) p.setY(i, -.015 + beachHeight(Math.hypot(p.getX(i), p.getZ(i))));
   ring.computeVertexNormals();
   return ring;
 }
@@ -153,6 +154,7 @@ export function Terrain({ season = "summer" }: { night?: boolean; season?: Seaso
   return (
     <group>
       <Water />
+      <Ripples />
       <mesh geometry={beach} receiveShadow material={sand} />
       <mesh rotation-x={-Math.PI / 2} position-y={0} receiveShadow material={grass}><circleGeometry args={[ISLAND_RADIUS, 128]} /></mesh>
       <Roads season={season} />

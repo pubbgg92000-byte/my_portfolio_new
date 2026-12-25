@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef } from "react";
+import { useLayoutEffect, useMemo, useRef } from "react";
 import { DataTexture, Euler, type InstancedMesh, LinearFilter, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, RGBAFormat, Vector3 } from "three";
 
 const SIZE = 64;
@@ -26,12 +26,15 @@ export type Shade = { x: number; y: number; z: number; w: number; d: number; rot
 export function ContactShadows({ items }: { items: Shade[] }) {
   const mesh = useRef<InstancedMesh>(null);
   const { geometry, material } = useMemo(contactShade, []);
-  useEffect(() => {
+  // Layout effects, because the group is hidden and shown again while the next room loads.
+  useLayoutEffect(() => {
     const m = mesh.current;
     if (!m) return;
     const matrix = new Matrix4(), turn = new Quaternion(), euler = new Euler();
     items.forEach((s, i) => m.setMatrixAt(i, matrix.compose(new Vector3(s.x, s.y + .045, s.z), turn.setFromEuler(euler.set(0, s.rotY, 0)), new Vector3(s.w * 1.45, 1, s.d * 1.55))));
     m.count = items.length; m.instanceMatrix.needsUpdate = true; m.computeBoundingSphere();
   }, [items]);
+  // `dispose={null}` protects the shared shadow, so the positions have to be freed here.
+  useLayoutEffect(() => { const m = mesh.current; return () => { m?.dispose(); }; }, [items.length]);
   return items.length ? <instancedMesh key={items.length} ref={mesh} args={[geometry, material, items.length]} dispose={null} /> : null;
 }

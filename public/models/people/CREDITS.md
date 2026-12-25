@@ -19,7 +19,7 @@
 
 ## Version 2 files (draw-call optimisation)
 
-`<person>-v2.glb` joins body, head and hair into one mesh with one material: the three colour maps and the two normal maps are packed into one 2048 px WebP atlas (tile 1024), hair and lashes stay alpha-keyed through the atlas alpha. `<person>-lod-v2.glb` is the same skeleton and atlas at 512 px per tile with the mesh simplified to about 3,000 triangles (meshoptimizer), shown beyond 15 m. `pip-v2.glb` and `saffron-v2.glb` merge the 19 cat meshes into two (fur with its texture, and one vertex-coloured mesh for eyes, nose, ears, whiskers and mouth). The v1 files were removed. Build script: assets are produced with @gltf-transform and sharp from the Rocketbox conversions.
+`<person>-v3.glb` joins body, head and hair into one mesh with one material: the three colour maps and the two normal maps are packed into one WebP atlas, 2048 px for ARIA and the visitor and 1024 px for the others (their normal maps are 1024 px), hair and lashes stay alpha-keyed through the atlas alpha. `<person>-lod-v3.glb` is the same skeleton and atlas at 512 px per tile with the mesh simplified to about 3,000 triangles (meshoptimizer), shown beyond 15 m. `pip-v2.glb` and `saffron-v2.glb` merge the 19 cat meshes into two (fur with its texture, and one vertex-coloured mesh for eyes, nose, ears, whiskers and mouth). The v1 files were removed. Build script: assets are produced with @gltf-transform and sharp from the Rocketbox conversions.
 
 ## Version 3 clips (corrected poses)
 

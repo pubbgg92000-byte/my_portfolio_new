@@ -8,7 +8,7 @@ import { cameraBlocked } from "./camera-walls";
 import { contactShade } from "./contact-shadow";
 import { driveState } from "./drive-state";
 import { giveWay, hero, photo, relax, standSpot, zoomPhoto } from "./hero-actions";
-import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition } from "./layout";
+import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition, SEA_LEVEL } from "./layout";
 import { movementDelta } from "./motion";
 import { HERO_ID } from "./people-assets";
 import { Human, type HumanControl, newControl } from "./people-human";
@@ -267,6 +267,9 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       top = stick < .75 ? s.walk * stick / .75 : s.walk + (s.run - s.walk) * (stick - .75) / .25;
       sprint = stick > .9;
     }
+    // Water slows the visitor down, more with every step in.
+    const depth = Math.hypot(b.x, b.z) > 250 ? Math.max(0, SEA_LEVEL - b.y) : 0;
+    if (depth > .05) { top = Math.min(top ?? Infinity, MathUtils.lerp(2.6, 1, Math.min(1, depth / .8))); sprint = false; }
     if (top !== undefined && stick > 0) { const l = Math.hypot(dir.x, dir.z) || 1; dir = { x: dir.x / l, z: dir.z / l }; }
     // Click-to-walk target (third person), cancelled by any key.
     const target = walkTo.current;
@@ -311,7 +314,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     if (!hero.seat) {
       const [x, z] = giveWay(b.x, b.z, b.y);
       // Outdoors the rooms' own collision does not apply, so it is always checked there.
-      if (Math.abs(b.y) < .5) [b.x, b.z] = resolvePosition(x, z, MOVE.outdoor.radius, b.floor);
+      if (b.y < .5) [b.x, b.z] = resolvePosition(x, z, MOVE.outdoor.radius, b.floor);
       else if (x !== b.x || z !== b.z) [b.x, b.z] = resolvePosition(x, z, MOVE.indoor.radius, b.floor);
     }
     moving = b.speed > .15 || pending > .01;

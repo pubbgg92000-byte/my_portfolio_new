@@ -69,6 +69,14 @@ const ISLAND = { x: 0, z: 0, halfX: ISLAND_RADIUS + 70, halfZ: ISLAND_RADIUS + 7
 const PLAN = { x: 0, z: (HALL.minZ + HALL.maxZ) / 2, halfX: 52, halfZ: 27 };
 const indoors = ({ position: [x, z], floor }: (typeof PLACES)[number]) => insideHall(x, z, floor);
 
+/** Names written on the large island map, and the side of the dot they stand on. Rooms are named by the floor plan. */
+const MAP_NAMES: Record<string, [name: string, side: "left" | "right" | "above" | "below" | "upper-left"]> = {
+  entrance: ["Mansion", "right"], projects: ["Project Avenue", "upper-left"], makers: ["Maker Street", "right"], skills: ["Skills Garden", "above"],
+  journey: ["Journey Walk", "left"], contact: ["Contact Pier", "right"], observatory: ["Observatory", "right"], lighthouse: ["Lighthouse", "right"],
+  aviation: ["Aircraft", "right"], pavilion: ["Pavilion", "right"], park: ["Pond park", "left"], sculpture: ["Sculptures", "below"], city: ["City", "below"],
+  architecture: ["Architecture", "right"], coast: ["Coast", "left"],
+};
+
 /** The room the visitor is standing in, or null outdoors. */
 function useRoom() {
   const [room, setRoom] = useState<Whereabouts | null>(null);
@@ -171,7 +179,9 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
       {large ? places.map((place) => (
         <button key={place.id} type="button" className={styles.mapPlace} title={place.label} aria-label={`Go to ${place.label}`}
           style={{ left: left(place.position[0]), top: top(place.position[1]) }}
-          onClick={(event) => { if (event.detail === 0) { event.stopPropagation(); go(place.id); } }} />
+          onClick={(event) => { if (event.detail === 0) { event.stopPropagation(); go(place.id); } }}>
+          {MAP_NAMES[place.id] ? <span data-side={MAP_NAMES[place.id][1]}>{MAP_NAMES[place.id][0]}</span> : null}
+        </button>
       )) : null}
       <button type="button" className={large ? styles.mapClose : styles.mapOpen} aria-expanded={large} aria-label={large ? "Close map" : "Open map"} onClick={(event) => { event.stopPropagation(); setLarge(!large); }}>{large ? "✕" : <span>M</span>}</button>
     </div>

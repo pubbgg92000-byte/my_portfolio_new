@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { AdditiveBlending, BufferAttribute, BufferGeometry, CanvasTexture, Color, DoubleSide, type Group, type Mesh, type Points, PointsMaterial, Vector3 } from "three";
 import { insideHall } from "./layout";
-import { CELEBRATE_EVENT, mission, waypoint } from "./mission";
+import { CELEBRATE_EVENT, mission, targetOf, waypoint } from "./mission";
 import { findRoute } from "./mission-route";
 import { playerState } from "./player-state";
 import { useDispose } from "./use-dispose";
@@ -33,8 +33,8 @@ export function MissionBeacon({ paused }: { paused: boolean }) {
       const step = paused ? null : mission.current();
       waypoint.on = !!step;
       if (step) {
-        const [x, z] = step.place.position;
-        const route = findRoute(playerState, { x, y: step.place.floor ?? 0, z });
+        const target = targetOf(step), [x, z] = target.position;
+        const route = findRoute(playerState, { x, y: target.floor ?? 0, z });
         Object.assign(waypoint, route.next, { distance: route.distance });
       }
     }

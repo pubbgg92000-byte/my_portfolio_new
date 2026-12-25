@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { profile, profileEmailUrl } from "@/content/profile";
 import { viewer } from "./hud";
 import type { Place } from "./layout";
-import { MISSION, mission, useMission, waypoint } from "./mission";
+import { MISSION, mission, targetOf, useMission, waypoint } from "./mission";
 import styles from "./world.module.css";
 
 const MARKS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -47,7 +47,7 @@ export function MissionHud({ onTravel, onProjects }: { onTravel: (place: Place) 
         <section aria-label="Mission" className={styles.missionCard}>
           <p aria-live="polite"><small>{step + 1}/{MISSION.length}</small> <b>{now.title}</b><span>{now.hint}</span></p>
           <em ref={far} aria-label="Distance" />
-          <button type="button" onClick={() => onTravel(now.place)}>Take me</button>
+          <button type="button" onClick={() => onTravel(targetOf(now))}>Take me</button>
           <button type="button" className={styles.missionHide} aria-label="Hide mission" onClick={() => mission.hide(true)}>✕</button>
         </section>
       ) : null}

@@ -89,8 +89,7 @@ export const PROPS = {
   bookcase: { file: "", h: 5.6, proc: true }, cabinet: { file: "vintage_cabinet_01", h: 1.6 }, lamp: { file: "modern_ceiling_lamp_01", h: 0.7, hang: true },
 } as const;
 export type PropKey = keyof typeof PROPS;
-const V3 = new Set(["potted_plant_01", "potted_plant_02", "Chandelier_03", "Chandelier_01", "CoffeeTable_01", "dining_chair_02"]);
-export const propUrl = (key: PropKey) => `/models/mansion/${PROPS[key].file}-${V3.has(PROPS[key].file) ? "v3" : "v2"}.glb`;
+export const propUrl = (key: PropKey) => `/models/mansion/${PROPS[key].file}-v4.glb`;
 
 /** Visual themes: surfaces and light colour for each room type. */
 export const THEMES: Record<Theme, { floor: "marble" | "parquet" | "wood" | "carpet"; wall: string; trim: string; accent: string; light: string; rug?: string }> = {
@@ -115,7 +114,6 @@ export const THEMES: Record<Theme, { floor: "marble" | "parquet" | "wood" | "car
 
 /** An experiment on a wall. The frame is cut for a 16:9 picture; one without a picture shows its name instead. */
 const tryout = (slug: string, wall: Edge, at: number, w: number): Exhibit => ({ kind: "experiment", slug, wall, at, w, h: w * 0.5625 + 0.2 });
-const emptyBoard = (name: string, at: number): Exhibit => ({ kind: "board", wall: "n", at, w: 5, h: 1.6, y: 2.4, lines: [["SPACE FOR NEW WORK", 50], [name, 28]], accent: "#c9a45c" });
 /** Public-domain painting (Met Open Access, CC0). `ratio` = width / height of the image. */
 const ART = {
   wheat: ["wheat-field-cypresses", 1.256, "Wheat Field with Cypresses", "Vincent van Gogh"], berceuse: ["la-berceuse", 0.795, "La Berceuse", "Vincent van Gogh"],
@@ -151,7 +149,7 @@ export const ROOMS: Room[] = [
     props: [{ m: "coffee", at: [0, 0], s: 1.6 }, { m: "vase", at: [0, 0], y: 0.8, s: 1.6 }, { m: "armchair", at: [-3.2, 0.5], r: 60 }, { m: "armchair", at: [3.2, 0.5], r: -60 }] },
   { id: "lounge", name: "Guestbook Lounge", floor: 0, bounds: [-24, -16, -12, -6], theme: "lounge",
     doors: [{ to: "library", w: 2.6 }, { to: "gallery-w1", w: 2.4 }],
-    exhibits: [{ kind: "guestbook", wall: "n", at: -3.6, w: 3.9, h: 2.7, y: 2.5 }, { kind: "contact", wall: "n", at: 3.6, w: 3.4, h: 2.4, y: 2.5 }],
+    exhibits: [{ kind: "guestbook", wall: "n", at: -3.6, w: 3.9, h: 2.7, y: 2.5 }, art("roulin", "n", 3.6)],
     props: [{ m: "sofa", at: [-1, 2.6], r: 180 }, { m: "coffee", at: [-1, 0.4] }, { m: "armchair", at: [-4, 0.6], r: 90 }, { m: "plant", at: [-5, 3.8] }] },
   { id: "gallery-w1", name: "Gallery 01 · Professional Work", floor: 0, bounds: [-24, -32, -12, -16], theme: "gallery",
     doors: [{ to: "gallery-w2", w: 2.6 }],
@@ -163,7 +161,7 @@ export const ROOMS: Room[] = [
     props: [{ m: "sofa", at: [0, -1], r: 0 }, { m: "plant", at: [-4.6, 7.4] }, { m: "plant", at: [4.6, 7.4] }] },
   { id: "library", name: "Library", floor: 0, bounds: [-48, -24, -24, -6], theme: "library",
     doors: [{ to: "music", at: 6, w: 3 }, { to: "out", edge: "w", at: 4, w: 2.6, kind: "garden" }],
-    exhibits: [{ kind: "board", wall: "s", at: 4.5, w: 5, h: 2.2, y: 2.6, lines: [["THE LIBRARY", 52], ["Case-study reading corner", 26]] }],
+    exhibits: [art("wave", "s", 4.5)],
     props: [{ m: "bookcase", at: [-10.4, -8.6] }, { m: "bookcase", at: [-7.2, -8.6] }, { m: "bookcase", at: [-4, -8.6] }, { m: "bookcase", at: [-0.8, -8.6] }, { m: "bookcase", at: [2.4, -8.6] }, { m: "bookcase", at: [9.6, -8.6] },
       { m: "armchair", at: [-4, 1.5], r: 40 }, { m: "armchair", at: [4, 1.5], r: -40 }, { m: "coffee", at: [0, 1.8] }, { m: "sofa", at: [0, 5.4], r: 180 }, { m: "clock", at: [-11.3, -6.2], r: 90 }, { m: "chandelier", at: [0, 0] }] },
   { id: "music", name: "Music Room", floor: 0, bounds: [-48, -36, -24, -24], theme: "music",
@@ -175,7 +173,7 @@ export const ROOMS: Room[] = [
       { m: "plant2", at: [-6, 5.4] }, { m: "plant2", at: [6, 5.4] }, { m: "coffee", at: [0, 0], s: 1.5 }, { m: "armchair", at: [-3, 0], r: 90 }, { m: "armchair", at: [3, 0], r: -90 }, { m: "lamp", at: [0, 0] }] },
   { id: "reception", name: "Reception", floor: 0, bounds: [12, -16, 24, -6], theme: "lounge",
     doors: [{ to: "theatre", w: 2.6 }, { to: "gallery-e1", w: 2.4 }],
-    exhibits: [{ kind: "board", wall: "n", at: 3.6, w: 3.4, h: 2.4, y: 2.5, lines: [["RECEPTION", 44], ["Free entry · Collect a ticket outside", 24]] }],
+    exhibits: [art("wheat", "n", 3.6)],
     props: [{ m: "console", at: [2.5, -3.2] }, { m: "armchair", at: [-2, 1.8], r: 150 }, { m: "armchair", at: [2.5, 1.8], r: 210 }, { m: "coffee", at: [0, 1.6] }, { m: "plant", at: [5, 3.8] }] },
   { id: "gallery-e1", name: "Gallery 03 · Full-Stack Builds", floor: 0, bounds: [12, -32, 24, -16], theme: "gallery",
     doors: [{ to: "gallery-e2", w: 2.6 }],
@@ -183,7 +181,7 @@ export const ROOMS: Room[] = [
     props: [{ m: "sofa", at: [0, 0], r: -90 }, { m: "plant", at: [-3.6, -6.8] }, { m: "plant", at: [-3.6, 6.8] }] },
   { id: "gallery-e2", name: "Gallery 04 · Creative Work", floor: 0, bounds: [12, -50, 24, -32], theme: "gallery",
     doors: [{ to: "study", w: 3 }],
-    exhibits: [{ kind: "project", slug: pr(6), wall: "n", at: -3.6, w: 5.2 }, { kind: "board", wall: "n", at: 3.6, w: 4.4, h: 2.4, y: 2.5, lines: [["MORE SOON", 50], ["Space for the next project", 24]] }],
+    exhibits: [{ kind: "project", slug: pr(6), wall: "n", at: -3.6, w: 5.2 }, art("wave", "n", 3.6, 2.4)],
     props: [{ m: "sofa", at: [0, -1], r: 0 }, { m: "plant", at: [-4.6, 7.4] }, { m: "plant", at: [4.6, 7.4] }] },
   { id: "theatre", name: "Video Theatre", floor: 0, bounds: [24, -24, 48, -6], theme: "theatre",
     doors: [{ to: "dining", at: -8, w: 3 }, { to: "out", edge: "s", at: 10, w: 2.4, kind: "garden" }],
@@ -203,7 +201,7 @@ export const ROOMS: Room[] = [
   { id: "art-salon", name: "Art Salon", floor: 1, bounds: [-12, -16, 12, -6], theme: "salon",
     doors: [{ to: "terrace", w: 3.8, kind: "double" }, { to: "guest-1", w: 2.4 }, { to: "suite-3", w: 2.4 }],
     exhibits: [
-      { kind: "model", glb: "/models/world/art-poplars-v2.glb", wall: "n", at: 0, w: 5.2, h: 4.2, y: 3.0, title: "VINCENT VAN GOGH · TWO POPLARS IN THE ALPILLES, 1889", caption: "3D scan courtesy of the Cleveland Museum of Art (CC0)" },
+      { kind: "model", glb: "/models/world/art-poplars-v3.glb", wall: "n", at: 0, w: 5.2, h: 4.2, y: 3.0, title: "VINCENT VAN GOGH · TWO POPLARS IN THE ALPILLES, 1889", caption: "3D scan courtesy of the Cleveland Museum of Art (CC0)" },
       { kind: "image", src: profile.portraitUrl, title: profile.name.toUpperCase(), caption: `${profile.role} · ${profile.location}`, wall: "n", at: -8.2, w: 2.6, h: 3.4, y: 3.0 },
       { kind: "board", wall: "n", at: 8.2, w: 3.6, h: 3.4, y: 3.0, lines: [["CERTIFICATIONS", 36], ...profile.certifications.slice(0, 6).map((c): [string, number] => [c, 22])] },
     ],
@@ -229,8 +227,8 @@ export const ROOMS: Room[] = [
   { id: "guest-2", name: "Guest Suite II", floor: 1, bounds: [-48, -24, -24, -6], theme: "bedroom",
     doors: [{ to: "empty-w1", at: 6, w: 2.4 }],
     props: [{ m: "bed", at: [-6, -5], r: 0 }, { m: "nightstand", at: [-9, -6.6] }, { m: "nightstand", at: [-3, -6.6] }, { m: "sofa", at: [5, 4.6], r: 180 }, { m: "coffee", at: [5, 2] }, { m: "armchair", at: [9, 1], r: -80 }, { m: "plant", at: [10.4, -6.6] }, { m: "chandelier", at: [0, 0] }] },
-  { id: "empty-w1", name: "Future Gallery W1", floor: 1, bounds: [-48, -36, -24, -24], theme: "empty", empty: true, doors: [{ to: "empty-w2", at: -6, w: 2.4 }], exhibits: [emptyBoard("Future gallery W1", 8)] },
-  { id: "empty-w2", name: "Future Gallery W2", floor: 1, bounds: [-48, -50, -24, -36], theme: "empty", empty: true, exhibits: [emptyBoard("Future gallery W2", 8)] },
+  { id: "empty-w1", name: "Future Gallery W1", floor: 1, bounds: [-48, -36, -24, -24], theme: "empty", empty: true, doors: [{ to: "empty-w2", at: -6, w: 2.4 }], exhibits: [art("wave", "n", 8)] },
+  { id: "empty-w2", name: "Future Gallery W2", floor: 1, bounds: [-48, -50, -24, -36], theme: "empty", empty: true, exhibits: [art("monet", "n", 8)] },
   { id: "suite-3", name: "Guest Suite III", floor: 1, bounds: [12, -16, 24, -6], theme: "bedroom",
     doors: [{ to: "experiments", w: 2.4 }, { to: "apps", w: 2.4 }],
     props: [{ m: "bed", at: [2, -3], r: 0 }, { m: "nightstand", at: [5, -4.6] }, { m: "nightstand", at: [-4.2, -4.6] }, { m: "armchair", at: [-3.6, 2.4], r: 160 }, { m: "plant", at: [5, 3.8] }, { m: "lamp", at: [0, 0] }] },
@@ -244,8 +242,8 @@ export const ROOMS: Room[] = [
   { id: "apps", name: "Apps Gallery", floor: 1, bounds: [24, -24, 48, -6], theme: "gallery", doors: [{ to: "empty-e1", w: 2.4 }],
     exhibits: [tryout("studioflow", "s", -5, 5.4), tryout("nexadesk", "s", 5, 5.4), tryout("snowdesk", "e", 0, 5.4)],
     props: [{ m: "sofa", at: [0, 0], r: 0 }, { m: "coffee", at: [0, -2.2] }, { m: "chandelier", at: [-6, 0] }, { m: "chandelier", at: [6, 0] }, { m: "plant", at: [-10.6, 7.6] }, { m: "plant", at: [10.6, 7.6] }, { m: "plant", at: [10.6, -7.6] }] },
-  { id: "empty-e1", name: "Future Gallery E1", floor: 1, bounds: [24, -36, 48, -24], theme: "empty", empty: true, doors: [{ to: "empty-e2", at: 6, w: 2.4 }], exhibits: [emptyBoard("Future gallery E1", -8)] },
-  { id: "empty-e2", name: "Future Gallery E2", floor: 1, bounds: [24, -50, 48, -36], theme: "empty", empty: true, exhibits: [emptyBoard("Future gallery E2", -8)] },
+  { id: "empty-e1", name: "Future Gallery E1", floor: 1, bounds: [24, -36, 48, -24], theme: "empty", empty: true, doors: [{ to: "empty-e2", at: 6, w: 2.4 }], exhibits: [art("harvest", "n", -8)] },
+  { id: "empty-e2", name: "Future Gallery E2", floor: 1, bounds: [24, -50, 48, -36], theme: "empty", empty: true, exhibits: [art("paulin", "n", -8)] },
 
   /* ------------------------------- second floor ----------------------------- */
   { id: "sky-lounge", name: "Sky Lounge", floor: 2, bounds: [-12, -16, 12, -6], theme: "lounge",
@@ -253,7 +251,7 @@ export const ROOMS: Room[] = [
     props: [{ m: "sofa", at: [-4, 2.4], r: 180 }, { m: "sofa", at: [4, 2.4], r: 180 }, { m: "coffee", at: [0, 0.4], s: 1.4 }, { m: "armchair", at: [-8, 0], r: 90 }, { m: "armchair", at: [8, 0], r: -90 }, { m: "chandelier", at: [0, 0] }] },
   { id: "long-gallery", name: "Long Gallery", floor: 2, bounds: [-12, -32, 12, -16], theme: "corridor",
     doors: [{ to: "master", w: 2.6 }, { to: "guest-e", w: 2.6 }],
-    exhibits: [{ kind: "guide", wall: "s", at: 4.6, w: 2.2, h: 3.05, y: 2.3 }, { kind: "board", wall: "w", at: -5, w: 4.4, h: 2.6, y: 2.6, lines: [["THE LONG GALLERY", 44], ["Room for more exhibits", 26]] }],
+    exhibits: [{ kind: "guide", wall: "s", at: 4.6, w: 2.2, h: 3.05, y: 2.3 }, art("harvest", "w", -5, 2.4)],
     props: [{ m: "chandelier2", at: [0, -4] }, { m: "chandelier2", at: [0, 4] }, { m: "sofa", at: [-9, 0], r: 90 }, { m: "sofa", at: [9, 0], r: -90 }, { m: "bust", at: [-9.6, -6.6], y: 1.1 }, { m: "bust", at: [9.6, -6.6], y: 1.1 }] },
   { id: "landing-2", name: "Rotunda Upper Landing", floor: 2, bounds: [-12, -34, 12, -32], theme: "landing", parent: "rotunda", open: true, rails: ["n"], blurb: "Stairs down",
     doors: [{ to: "long-gallery", w: 3.6 }, { to: "reading-w", w: 1.6 }, { to: "reading-e", w: 1.6 }], props: [] },
@@ -266,7 +264,7 @@ export const ROOMS: Room[] = [
   { id: "bedroom-2", name: "Bedroom II", floor: 2, bounds: [-48, -24, -24, -6], theme: "bedroom",
     doors: [{ to: "empty-w3", at: -6, w: 2.4 }],
     props: [{ m: "bed", at: [-6, -5], r: 0 }, { m: "nightstand", at: [-9, -6.6] }, { m: "nightstand", at: [-3, -6.6] }, { m: "sofa", at: [5, 4.6], r: 180 }, { m: "armchair", at: [9, 1], r: -80 }, { m: "plant", at: [10.4, -6.6] }, { m: "chandelier", at: [0, 0] }] },
-  { id: "empty-w3", name: "Future Gallery W3", floor: 2, bounds: [-48, -50, -24, -24], theme: "empty", empty: true, exhibits: [emptyBoard("Future gallery W3", 8)] },
+  { id: "empty-w3", name: "Future Gallery W3", floor: 2, bounds: [-48, -50, -24, -24], theme: "empty", empty: true, exhibits: [art("dance", "n", 8)] },
   { id: "guest-e", name: "Guest Bedroom", floor: 2, bounds: [12, -32, 24, -6], theme: "bedroom",
     doors: [{ to: "bedroom-3", at: 4, w: 2.4 }],
     props: [{ m: "bed", at: [1, -8], r: 0, s: 1.1 }, { m: "nightstand", at: [4.6, -11.6] }, { m: "nightstand", at: [-2.6, -11.6] }, { m: "sofa", at: [0, 7.4], r: 180 }, { m: "armchair", at: [3.6, 3], r: 240 }, { m: "plant", at: [-4.6, 11.6] }, { m: "chandelier", at: [0, 0] }] },
@@ -276,7 +274,7 @@ export const ROOMS: Room[] = [
   { id: "bedroom-3", name: "Bedroom III", floor: 2, bounds: [24, -24, 48, -6], theme: "bedroom",
     doors: [{ to: "empty-e3", at: 6, w: 2.4 }],
     props: [{ m: "bed", at: [6, -5], r: 0 }, { m: "nightstand", at: [9, -6.6] }, { m: "nightstand", at: [3, -6.6] }, { m: "sofa", at: [-5, 4.6], r: 180 }, { m: "armchair", at: [-9, 1], r: 80 }, { m: "plant", at: [-10.4, -6.6] }, { m: "chandelier", at: [0, 0] }] },
-  { id: "empty-e3", name: "Future Gallery E3", floor: 2, bounds: [24, -50, 48, -24], theme: "empty", empty: true, exhibits: [emptyBoard("Future gallery E3", -8)] },
+  { id: "empty-e3", name: "Future Gallery E3", floor: 2, bounds: [24, -50, 48, -24], theme: "empty", empty: true, exhibits: [art("wheat", "n", -8)] },
 ];
 
 /** Paintings for walls that would otherwise be bare (public-domain works, credited in public/textures/mansion/art/CREDITS.md). */

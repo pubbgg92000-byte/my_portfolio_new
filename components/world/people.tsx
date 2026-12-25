@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { Suspense, useEffect, useMemo, useRef } from "react";
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { type Group, type InstancedMesh, Matrix4 } from "three";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { Batch } from "./batch";
@@ -66,6 +66,8 @@ export function CrowdShades({ agents }: { agents: Agent[] }) {
     agents.forEach((a, i) => m.setMatrixAt(i, matrix.makeScale(.8, 1, .8).setPosition(a.x, a.floor + .035, a.z)));
     m.instanceMatrix.needsUpdate = true;
   });
+  // `dispose={null}` protects the shared shadow, so the positions have to be freed here.
+  useLayoutEffect(() => { const m = mesh.current; return () => { m?.dispose(); }; }, [agents.length]);
   return <instancedMesh ref={mesh} args={[shade.geometry, shade.material, agents.length]} frustumCulled={false} dispose={null} />;
 }
 

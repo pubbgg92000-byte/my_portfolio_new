@@ -288,6 +288,27 @@ table are CC0 models from Poly Haven. The windmills stand on the other three
 hilltops. After changing a peak or the trail, run `tests/hills.spec.ts`: it
 walks the whole trail and checks that nothing stands on it.
 
+## Memory
+
+A picture takes graphics memory by its pixel size, not its file size: 2048 px costs 21 MB, 1024 px costs 5 MB.
+Files stay in memory once a visitor has been near them, so a tour of every room adds up.
+
+- Run new models through `scripts/shrink-textures.mjs`. Furniture uses 1024 px for colour and 512 px for the
+  normal and roughness maps. Small ornaments and distant buildings use 512 px or less.
+- Signs drawn on a canvas let go of it after the upload (`releaseCanvas` in `textures.ts`). A room's sign sheet is
+  only as tall as its signs need.
+- Anything with `dispose={null}` or made with `clone()` has to free its own buffers when it unmounts. That includes
+  the bone texture of every person.
+
+Three tours of 18 places took the tab from 526 to about 800 MB on a Mac at 1440 x 900 (December 2026), with no
+growth after the first tour. Before, it went from 819 to about 1,440 MB.
+
+## Signs
+
+A door has a sign only when the room holds work or leads to the stairs or out to the garden. Room names are on the
+HUD and the map. Cards name the work and leave out how to open it, because the prompt at the bottom of the screen says
+so. A painting that hangs in several rooms is labelled once.
+
 ## What stops the car
 
 The car uses `resolveCar` in `components/world/layout.ts`. It includes everything

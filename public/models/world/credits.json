@@ -1,13 +1,13 @@
 {
   "museum": {
-    "file": "museum.glb",
+    "file": "museum-v2.glb",
     "title": "VR Gallery House (baked)",
     "author": "Elin (https://sketchfab.com/ElinHohler)",
     "source": "https://sketchfab.com/3d-models/vr-gallery-house-baked-8e3b280476eb4790af97e2abd3d9be59",
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
   "island": {
-    "file": "island-v2.glb",
+    "file": "island-v3.glb",
     "title": "Tropical Island",
     "author": "Elin (https://sketchfab.com/ElinHohler)",
     "source": "https://sketchfab.com/3d-models/tropical-island-f91862f8c38b481aa19edccac851eefb",
@@ -154,14 +154,14 @@
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
   "loft-16": {
-    "file": "loft-16.glb",
+    "file": "loft-16-v2.glb",
     "title": "Loft 16 interior",
     "author": "dasy444 (https://sketchfab.com/dasy444)",
     "source": "https://sketchfab.com/3d-models/loft-16-interior-6fcba30b42d94581b068b448b6da85a2",
     "license": "SKETCHFAB Standard (https://sketchfab.com/licenses)"
   },
   "loft-15": {
-    "file": "loft-15.glb",
+    "file": "loft-15-v2.glb",
     "title": "interior (15) mini loft",
     "author": "dasy444 (https://sketchfab.com/dasy444)",
     "source": "https://sketchfab.com/3d-models/interior-15-mini-loft-ace0229c6a9d4d7d9cbf709b53964f13",
@@ -182,7 +182,7 @@
     "license": "SKETCHFAB Standard (https://sketchfab.com/licenses)"
   },
   "art-poplars": {
-    "file": "art-poplars-v2.glb",
+    "file": "art-poplars-v3.glb",
     "title": "1958.32 Two Poplars in the Alpilles",
     "author": "Cleveland Museum of Art (https://sketchfab.com/clevelandart)",
     "source": "https://sketchfab.com/3d-models/195832-two-poplars-in-the-alpilles-e89d1437be394b238a85adba5cd8067a",

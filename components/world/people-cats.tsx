@@ -3,7 +3,7 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { type AnimationAction, AnimationClip, AnimationMixer, AnimationUtils, type Group } from "three";
+import { type AnimationAction, AnimationClip, AnimationMixer, AnimationUtils, type Group, type SkinnedMesh } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { groundHeight } from "./layout";
 import { pets } from "./companions";
@@ -12,8 +12,8 @@ import { toast } from "./secrets";
 
 /** The owner's own cats (Pip and Saffron), rigged and animated in their Tabby Lab project. */
 const CATS = [
-  { name: "Pip", url: "/models/people/pip-v2.glb", pet: pets[0] },
-  { name: "Saffron", url: "/models/people/saffron-v2.glb", pet: pets[1] },
+  { name: "Pip", url: "/models/people/pip-v3.glb", pet: pets[0] },
+  { name: "Saffron", url: "/models/people/saffron-v3.glb", pet: pets[1] },
 ];
 const FPS = 24;
 /** Frame ranges of the single exported clip, from the Tabby Lab notes (idle, steady walk, paw tap). */
@@ -45,7 +45,7 @@ function Cat({ name, url, pet, offset }: { name: string; url: string; pet: typeo
       actions[name].play(); actions[name].setEffectiveWeight(0);
     }
     setRig({ scene, mixer, actions });
-    return () => { mixer.stopAllAction(); mixer.uncacheRoot(scene); setRig(null); };
+    return () => { mixer.stopAllAction(); mixer.uncacheRoot(scene); scene.traverse((o) => (o as SkinnedMesh).skeleton?.dispose()); setRig(null); };
   }, [gltf]);
   const weights = useRef({ Idle: 1, Walk: 0, Paw: 0 });
   useFrame(({ camera, clock }, delta) => {

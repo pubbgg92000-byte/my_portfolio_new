@@ -30,7 +30,7 @@ import { Museum } from "./museum";
 import { DetailPanel } from "./detail-panel";
 import { framedStop, isPortrait, TOUR, setTourStep } from "./tour";
 import { Festive, isFestive } from "./festive";
-import { ROOF } from "./mansion-derive";
+import { ROOF, roomAt } from "./mansion-derive";
 import { floorY } from "./mansion-rooms";
 import { INTERACTABLES, openWorldPanel, type WorldPanel } from "./places";
 import { playerState } from "./player-state";
@@ -204,8 +204,10 @@ function NearbyPrompt() {
     let bestScore = Infinity;
     // Between two shops, offer the one the visitor is looking at.
     const m = camera.matrixWorld.elements, facing = Math.hypot(m[8], m[10]) || 1;
+    const here = roomAt(playerState.x, playerState.z, playerState.y)?.id;
     for (const item of INTERACTABLES) {
       if (Math.abs((item.floor ?? 0) - playerState.y) > 2.5) continue;
+      if (item.room && here && here !== item.room) continue;
       const distance = Math.hypot(playerState.x - item.x, playerState.z - item.z);
       if (distance > (item.reach ?? 9)) continue;
       const ahead = distance > .8 ? -((item.x - playerState.x) * m[8] + (item.z - playerState.z) * m[10]) / (distance * facing) : 1;
@@ -294,6 +296,7 @@ export function PortfolioWorld() {
       setMenuOpen(false);
       if (next.kind === "guide") { setPanel("places"); return; }
       if (next.kind === "directory") { setPanel("directory"); return; }
+      if (next.kind === "flight") { setCameraMode((mode) => mode === "aerial" ? "third" : "aerial"); return; }
       setDetail(next); setPanel("detail");
     };
     window.addEventListener("world:panel", open);
@@ -497,7 +500,7 @@ export function PortfolioWorld() {
 
       {entered && nearExhibit && panel === null && !(tourStep !== null && TOUR[tourStep].panel) ? (
         <button type="button" className={`${styles.prompt} ${tourStep !== null ? styles.promptHigh : ""}`} onClick={() => activate(nearExhibit)}>
-          <kbd>E</kbd>{nearExhibit.label}
+          <kbd>E</kbd>{cameraMode === "aerial" && nearExhibit.panel?.kind === "flight" ? "Back to the ground" : nearExhibit.label}
         </button>
       ) : null}
 

@@ -6,12 +6,12 @@ export type PersonSpec = { id: PersonId; name: string; gender: Gender; url: stri
 
 const base = "/models/people/";
 export const PEOPLE: Record<PersonId, PersonSpec> = {
-  aria: { id: "aria", name: "ARIA", gender: "f", url: base + "aria-v2.glb", lodUrl: base + "aria-lod-v2.glb" },
-  maya: { id: "maya", name: "Maya", gender: "f", url: base + "maya-v2.glb", lodUrl: base + "maya-lod-v2.glb" },
-  elena: { id: "elena", name: "Elena", gender: "f", url: base + "elena-v2.glb", lodUrl: base + "elena-lod-v2.glb" },
-  daniel: { id: "daniel", name: "Daniel", gender: "m", url: base + "daniel-v2.glb", lodUrl: base + "daniel-lod-v2.glb" },
-  omar: { id: "omar", name: "Omar", gender: "m", url: base + "omar-v2.glb", lodUrl: base + "omar-lod-v2.glb" },
-  victor: { id: "victor", name: "Victor", gender: "m", url: base + "victor-v2.glb", lodUrl: base + "victor-lod-v2.glb" },
+  aria: { id: "aria", name: "ARIA", gender: "f", url: base + "aria-v3.glb", lodUrl: base + "aria-lod-v3.glb" },
+  maya: { id: "maya", name: "Maya", gender: "f", url: base + "maya-v3.glb", lodUrl: base + "maya-lod-v3.glb" },
+  elena: { id: "elena", name: "Elena", gender: "f", url: base + "elena-v3.glb", lodUrl: base + "elena-lod-v3.glb" },
+  daniel: { id: "daniel", name: "Daniel", gender: "m", url: base + "daniel-v3.glb", lodUrl: base + "daniel-lod-v3.glb" },
+  omar: { id: "omar", name: "Omar", gender: "m", url: base + "omar-v3.glb", lodUrl: base + "omar-lod-v3.glb" },
+  victor: { id: "victor", name: "Victor", gender: "m", url: base + "victor-v3.glb", lodUrl: base + "victor-lod-v3.glb" },
 };
 export const VISITOR_IDS: PersonId[] = ["maya", "omar", "elena", "victor"];
 /**

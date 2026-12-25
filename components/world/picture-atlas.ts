@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { type BufferGeometry, CanvasTexture, PlaneGeometry, SRGBColorSpace } from "three";
 import { isPhone } from "./quality";
+import { releaseCanvas } from "./textures";
 import { useDispose } from "./use-dispose";
 
 /** One picture or sign. `draw` runs once without the picture and again when all pictures have loaded. */
@@ -51,7 +52,7 @@ export function usePictureAtlas(cells: AtlasCell[], { width, height, columns, co
   useEffect(() => {
     let live = true;
     // One repaint for all of them: every repaint uploads the whole texture again.
-    void Promise.all(cells.map((cell) => cell.src ? load(cell.src) : null)).then((pictures) => { if (live) atlas.paint(pictures); });
+    void Promise.all(cells.map((cell) => cell.src ? load(cell.src) : null)).then((pictures) => { if (live) { atlas.paint(pictures); releaseCanvas(atlas.texture); } });
     return () => { live = false; };
   }, [atlas, cells]);
   useDispose(() => atlas.texture.dispose(), [atlas]);

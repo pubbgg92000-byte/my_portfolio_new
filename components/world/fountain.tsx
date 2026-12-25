@@ -2,12 +2,13 @@
 
 import { Batch } from "./batch";
 import { useFrame, useThree } from "@react-three/fiber";
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, LatheGeometry, NormalBlending,
+  AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, type Group, LatheGeometry, NormalBlending,
   RepeatWrapping, ShaderMaterial, Vector2,
 } from "three";
 import { PLAZA } from "./layout";
+import { isPhone } from "./quality";
 import { useWaterMaterial } from "./env-water";
 import { canvasTexture, rippleTexture } from "./textures";
 
@@ -150,7 +151,10 @@ export function Fountain() {
     streaks.repeat.set(10, 1);
     return { ripples, streaks };
   }, []);
-  useFrame((_, delta) => {
+  const phone = useMemo(isPhone, []), round = phone ? 36 : 64, root = useRef<Group>(null);
+  useFrame(({ camera }, delta) => {
+    // From the hills the mansion hides it, and from the pier it is a few pixels wide.
+    if (root.current) root.current.visible = !phone || Math.hypot(camera.position.x - PLAZA.x, camera.position.z - PLAZA.z) < 180;
     ripples.offset.x += delta * 0.05;
     ripples.offset.y += delta * 0.03;
     streaks.offset.y += delta * 1.4;
@@ -174,13 +178,13 @@ export function Fountain() {
 
   return (
     // Kept low, so the front doors show over it from the avenue.
-    <group position={[PLAZA.x, 0, PLAZA.z]} scale-y={.66}>
+    <group ref={root} position={[PLAZA.x, 0, PLAZA.z]} scale-y={.66}>
       {/* Pool wall, carved rim, step and three tiers: the same stone settings throughout, so they draw as one mesh. */}
       <Batch>
-        <mesh position-y={0.12} castShadow receiveShadow><cylinderGeometry args={[7.4, 7.6, 0.24, 64]} /><meshStandardMaterial color={STONE_DARK} roughness={0.75} side={DoubleSide} /></mesh>
-        <mesh position-y={0.5} castShadow receiveShadow><cylinderGeometry args={[6.5, 6.7, 0.8, 64, 1, true]} /><meshStandardMaterial color={STONE} roughness={0.75} side={DoubleSide} /></mesh>
-        <mesh position-y={0.92} rotation-x={Math.PI / 2} castShadow receiveShadow><torusGeometry args={[6.45, 0.3, 12, 72]} /><meshStandardMaterial color={STONE} roughness={0.75} side={DoubleSide} /></mesh>
-        <mesh position-y={0.3} rotation-x={-Math.PI / 2} castShadow receiveShadow><circleGeometry args={[6.4, 64]} /><meshStandardMaterial color="#2f6f80" roughness={0.75} side={DoubleSide} /></mesh>
+        <mesh position-y={0.12} castShadow receiveShadow><cylinderGeometry args={[7.4, 7.6, 0.24, round]} /><meshStandardMaterial color={STONE_DARK} roughness={0.75} side={DoubleSide} /></mesh>
+        <mesh position-y={0.5} castShadow receiveShadow><cylinderGeometry args={[6.5, 6.7, 0.8, round, 1, true]} /><meshStandardMaterial color={STONE} roughness={0.75} side={DoubleSide} /></mesh>
+        <mesh position-y={0.92} rotation-x={Math.PI / 2} castShadow receiveShadow><torusGeometry args={[6.45, 0.3, phone ? 6 : 12, round]} /><meshStandardMaterial color={STONE} roughness={0.75} side={DoubleSide} /></mesh>
+        <mesh position-y={0.3} rotation-x={-Math.PI / 2} castShadow receiveShadow><circleGeometry args={[6.4, round]} /><meshStandardMaterial color="#2f6f80" roughness={0.75} side={DoubleSide} /></mesh>
         <Column from={0.3} to={2.25} radius={0.55} />
         <Bowl y={2.4} radius={3.1} />
         <Column from={2.5} to={3.85} radius={0.32} />

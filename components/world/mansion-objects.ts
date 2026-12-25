@@ -24,42 +24,42 @@ const from = (id: string, name: string, author: string) => ({ name, author, sour
 
 export const OBJECTS = {
   laptop: {
-    file: "classic_laptop-v1", size: .78, title: "The laptop", theme: "Frontend", skill: 0,
+    file: "classic_laptop-v2", size: .78, title: "The laptop", theme: "Frontend", skill: 0,
     story: "Admin panels, a design system, product sites and this island: the parts of software people see and touch.",
     projects: ["apex-admin-panels", "apex-design-system", "mivi-official-website"],
     credit: from("classic_laptop", "Classic Laptop", "Arrangemonk"),
   },
   board: {
-    file: "circuit_board-v1", size: .8, tilt: 50, title: "The circuit board", theme: "Backend", skill: 1,
+    file: "circuit_board-v2", size: .8, tilt: 50, title: "The circuit board", theme: "Backend", skill: 1,
     story: "The part nobody sees: APIs, data and access rules behind the screen.",
     projects: ["staffly"], experiments: ["nexadesk"],
     credit: from("circuit_board", "Circuit Board", "Benny Weimer"),
   },
   radio: {
-    file: "vintage_radio_transceiver-v1", size: .85, title: "The radio", theme: "AI tools", skill: 2,
+    file: "vintage_radio_transceiver-v2", size: .85, title: "The radio", theme: "AI tools", skill: 2,
     story: "Talking to a machine once took a handset. Now it takes a good prompt and a well-planned agent.",
     experiments: ["openflow", "interview-coach"],
     credit: from("vintage_radio_transceiver", "Vintage Radio Transceiver", "Mateusz Sadek"),
   },
   toolbox: {
-    file: "metal_toolbox-v1", size: .8, title: "The toolbox", theme: "Automation", skill: 3,
+    file: "metal_toolbox-v2", size: .8, title: "The toolbox", theme: "Automation", skill: 3,
     story: "Apps that take over repeated work, from sending job updates to keeping orders and bills in one place.",
     experiments: ["studioflow", "nexadesk"],
     credit: from("metal_toolbox", "Metal Toolbox", "Mateusz Sadek"),
   },
   compass: {
-    file: "seadogs_compass-v1", size: .62, title: "The compass", theme: "Career path", journey: true,
+    file: "seadogs_compass-v2", size: .62, title: "The compass", theme: "Career path", journey: true,
     story: "From mechanical engineering to business operations, then on to frontend development and AI automation.",
     credit: from("seadogs_compass", "Seadogs Compass", "Benny Weimer"),
   },
   gamepad: {
-    file: "gamepad-v1", size: .7, tilt: 62, title: "The gamepad", theme: "Interactive 3D",
+    file: "gamepad-v2", size: .7, tilt: 62, title: "The gamepad", theme: "Interactive 3D",
     story: "Websites you can walk through and play with. This mansion is one of them.",
     projects: ["sculpt-verse"], experiments: ["3d-animal-world", "forest-life"],
     credit: from("gamepad", "Gamepad", "Josh Dean"),
   },
   camera: {
-    file: "vintage_video_camera-v1", size: .72, title: "The film camera", theme: "Creative work",
+    file: "vintage_video_camera-v2", size: .72, title: "The film camera", theme: "Creative work",
     story: "Showcases for creative businesses, and an app that runs the studio behind them.",
     projects: ["pro-shoot", "sculpt-verse"], experiments: ["studioflow"],
     credit: from("vintage_video_camera", "Vintage Video Camera", "James Ray Cock, Jenelle van Heerden"),

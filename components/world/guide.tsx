@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { MathUtils, type Group } from "three";
 import { isPhone } from "./quality";
 import { groundHeight, insideHall } from "./layout";
+import { aria } from "./mission";
 import { canSee } from "./people-view";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { framedStop, isPortrait, TOUR, type TourEvent, robotRoute } from "./tour";
@@ -90,6 +91,7 @@ export function Guide() {
     group.rotation.y = heading.current;
     elevation.current = MathUtils.damp(elevation.current, groundHeight(...position.current, elevation.current), 14, delta);
     group.position.set(position.current[0], elevation.current, position.current[1]);
+    aria.x = position.current[0]; aria.y = elevation.current; aria.z = position.current[1];
     const d2 = camera.position.distanceToSquared(group.position);
     c.lod = d2 > (phone.current ? 5 * 5 : 15 * 15);
     const close = d2 < 17 * 17;
