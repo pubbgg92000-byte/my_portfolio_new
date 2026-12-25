@@ -1,7 +1,10 @@
 import { type BufferGeometry, CylinderGeometry, Matrix4, SphereGeometry, TorusGeometry } from "three";
+import { PAVILION } from "./gate-place";
 import { AVENUE, GATE } from "./layout";
 import { Builder } from "./mansion-build";
 import { nameLetters } from "./name-letters";
+
+export { PAVILION };
 
 const STONE = "#efe5cf", STONE2 = "#ddd0b2", IRON = "#1d2a27", GOLD = "#d9b46a";
 
@@ -91,8 +94,6 @@ function buildPavilion() {
   return B.build();
 }
 
-/** Where the ticket pavilion stands on the plaza (its click target is in museum.tsx). */
-export const PAVILION = { at: [-20, 0, 13] as [number, number, number], turn: .35 };
 
 /** The estate gate and the ticket pavilion by material, ready to merge with the mansion's exterior: they add no draw calls. */
 export function buildGrounds(light: boolean): Record<string, BufferGeometry[]> {

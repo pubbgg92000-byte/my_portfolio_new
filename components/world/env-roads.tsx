@@ -40,9 +40,11 @@ function avenueKerbs() {
     // The kerb stops at each parking bay and goes on behind it.
     const cuts = KERB_BAYS.filter((b) => Math.abs(b.x) < 10 && Math.sign(b.x) === side && b.z > from && b.z < to).sort((a, b) => a.z - b.z);
     let at = from;
-    for (const end of [...cuts.map((b) => b.z - b.length / 2), to]) {
-      parts.push(boxAt(2.1, .34, end - at, side * (AVENUE.width / 2 + 1.05), .23, (at + end) / 2));
-      at = end + KERB_BAYS[0].length;
+    for (const cut of [...cuts, null]) {
+      const end = cut ? cut.z - cut.length / 2 : to;
+      // Two bays end to end have no kerb between them.
+      if (end - at > .1) parts.push(boxAt(2.1, .34, end - at, side * (AVENUE.width / 2 + 1.05), .23, (at + end) / 2));
+      if (cut) at = cut.z + cut.length / 2;
     }
   }
   return merge(parts);

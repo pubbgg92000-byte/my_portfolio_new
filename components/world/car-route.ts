@@ -1,7 +1,8 @@
 // Roads, parking bays and the autopilot of the visitor's car. Pure maths: no scene, no DOM.
 // Every road is a loop that starts and ends at the junction of the avenue and the ring road, and
 // traffic keeps left. A route is the rest of the current road, then whole roads, then the stop.
-import { AVENUE, insideHall, MAKER_STREET, pavementGaps, PLACES, PLAZA, RING, resolveCar, ringCurve } from "./layout";
+// No road goes through the estate gate: the plaza behind it belongs to people, so the way north turns round outside.
+import { AVENUE, insideHall, MAKER_STREET, pavementGaps, PLACES, RING, resolveCar, ringCurve } from "./layout";
 import { drivewayFrom, PORCH_CARS } from "./garage";
 import { HILL_PARKING, HILL_ROAD, HILL_ROAD_WIDTH, hillRoadAt, padCut, type RoadPoint } from "./hill-road";
 import { CAR, type DriveBody, type DriveInputLike } from "./traffic-drive-physics";
@@ -9,7 +10,7 @@ import { CAR, type DriveBody, type DriveInputLike } from "./traffic-drive-physic
 type Pt = [number, number];
 type End = "N" | "S" | "E" | "W";
 type Road = {
-  id: "ring-out" | "ring-in" | "avenue" | "plaza";
+  id: "ring-out" | "ring-in" | "avenue" | "gate";
   x: number[]; z: number[]; heading: number[]; n: number;
   /** Side of the junction the road leaves from and comes back to. */
   from: End; to: End;
@@ -52,8 +53,13 @@ const headings = (points: Pt[]) => points.map((_, i) => {
 const LANE = 2.4, RING_LANE = 3, CLEAR = 14, SOUTH = 124, NORTH = 100;
 /** Where the avenue turns round, just short of the pier rails. */
 const TURN = 222;
-/** Radius of the drive round the fountain. */
-const DRIVE = 14;
+/**
+ * The turning circle in front of the estate gate (z 65). The carriageway is 10 m wide there and the car has to stay on it, so it is
+ * driven at walking pace, and its middle is a little to the left because a car runs wide on the way out.
+ */
+const CIRCLE = { x: -.4, z: 70.5, radius: 4.1, speed: 2.5 };
+/** From here south the lane that comes back from the gate runs straight: the driveway and a car leaving the bay join it. */
+const MERGE = 85;
 
 /** The ring lane at `offset`, cut open at the junction. */
 function ringLane(offset: number, reverse: boolean): Pt[] {
@@ -67,9 +73,10 @@ function avenueLoop(): Pt[] {
   const bulb = Array.from({ length: 13 }, (_, k): Pt => [Math.cos(k / 12 * Math.PI) * 4.2, TURN + Math.sin(k / 12 * Math.PI) * 4.2]);
   return smooth(resample([[LANE, SOUTH], [LANE, TURN - 10], ...bulb, [-LANE, TURN - 10], [-LANE, SOUTH]]), 3);
 }
-function plazaLoop(): Pt[] {
-  const round = Array.from({ length: 41 }, (_, k): Pt => { const a = .75 + k / 40 * (Math.PI * 2 - 1.5); return [PLAZA.x - Math.sin(a) * DRIVE, PLAZA.z + Math.cos(a) * DRIVE]; });
-  return smooth(resample([[-LANE, NORTH], [-LANE, 54], ...round, [LANE, 54], [LANE, NORTH]]), 4);
+/** The last stretch north: past the visitor's bay (z 80), round in front of the gate and back. */
+function gateLoop(): Pt[] {
+  const bulb = Array.from({ length: 13 }, (_, k): Pt => [CIRCLE.x - Math.cos(k / 12 * Math.PI) * CIRCLE.radius, CIRCLE.z - Math.sin(k / 12 * Math.PI) * CIRCLE.radius]);
+  return smooth(resample([[-LANE, NORTH], [-LANE, 76], ...bulb, [LANE, MERGE - 3], [LANE, NORTH]]), 3);
 }
 const road = (id: Road["id"], points: Pt[], from: End, to: End, speed: number, bay: number): Road => {
   const p = resample(points);
@@ -79,8 +86,9 @@ export const ROADS: Road[] = [
   road("ring-out", ringLane(RING_LANE, false), "W", "E", 16, 4.4),
   road("ring-in", ringLane(-RING_LANE, true), "E", "W", 16, 4.4),
   road("avenue", avenueLoop(), "S", "S", 13, 3.65),
-  road("plaza", plazaLoop(), "N", "N", 10, 3.65),
+  road("gate", gateLoop(), "N", "N", 10, 3.65),
 ];
+const GATE = 3;
 
 /** Across the junction: from the end of one road to the start of another. */
 function across(from: Road, to: Road): Pt[] {
@@ -88,10 +96,13 @@ function across(from: Road, to: Road): Pt[] {
   const along = from.to === "N" || from.to === "S", leaves = to.from === "N" || to.from === "S";
   if (along === leaves) return resample([a, b]);
   const corner: Pt = along ? [a[0], b[1]] : [b[0], a[1]];
-  return resample(Array.from({ length: 25 }, (_, k): Pt => {
+  // A turn across the other carriageway stays straight on the ring until it is past the rounded end of the median (8.7 m from the middle).
+  const c: Pt = [...a], d: Pt = [...b], ring = along ? d : c, far = Math.abs(a[0] - b[0]) - 11;
+  if (far > 2) ring[0] -= Math.sign(ring[0]) * far;
+  return resample([a, ...Array.from({ length: 25 }, (_, k): Pt => {
     const t = k / 24, u = 1 - t;
-    return [u * u * a[0] + 2 * u * t * corner[0] + t * t * b[0], u * u * a[1] + 2 * u * t * corner[1] + t * t * b[1]];
-  }));
+    return [u * u * c[0] + 2 * u * t * corner[0] + t * t * d[0], u * u * c[1] + 2 * u * t * corner[1] + t * t * d[1]];
+  }), b]);
 }
 
 const stopAt = (road: number, i: number, side: number): Stop => {
@@ -103,21 +114,19 @@ const fits = (s: { x: number; z: number; heading: number }) => [CAR.circleOffset
   const x = s.x + Math.sin(s.heading) * o, z = s.z + Math.cos(s.heading) * o, [rx, rz] = resolveCar(x, z, CAR.circleRadius);
   return Math.hypot(rx - x, rz - z) < .01;
 });
-/** In front of the mansion steps, on the drive round the fountain. */
-const FRONT: Stop = (() => {
-  const road = 3, r = ROADS[road];
-  let best = 0;
-  for (let i = 0; i < r.n; i++) if (r.z[i] < r.z[best]) best = i;
-  return stopAt(road, best, 0);
-})();
+/** The visitor's own bay, on the left of the way to the gate. It serves the mansion and everything behind the gate. */
+const gateStop = (at: number) => stopAt(GATE, ROADS[GATE].z.findIndex((z) => Math.abs(z - at) < .5), ROADS[GATE].bay);
+export const HOME: Stop = gateStop(80);
+/** The place behind it, for the second of the visitor's cars. */
+export const SPARE: Stop = gateStop(89);
 
 /** Every spot where the car may pull over: straight kerbs, clear of the junction, the crossing and Maker Street. */
-const KERBS: Stop[] = [FRONT, ...ROADS.flatMap((r, road) => {
+const KERBS: Stop[] = [HOME, ...ROADS.flatMap((r, road) => {
   const spots: Stop[] = [];
+  if (road === GATE) return spots;
   for (let i = 18; i < r.n - 24; i++) {
     const x = r.x[i], z = r.z[i];
     if (Math.abs(wrap(r.heading[i + 6] - r.heading[i - 6])) > .02) continue;
-    if (r.id === "plaza" && (z < 77 || z > 90)) continue;
     if (r.id === "avenue" && (x > 0 && Math.abs(z - MAKER_STREET.z) < 14 || z > TURN - 12)) continue;
     if (r.id.startsWith("ring") && Math.abs(x) < 30 && z > 0) continue;
     const s = stopAt(road, i, r.bay);
@@ -125,16 +134,15 @@ const KERBS: Stop[] = [FRONT, ...ROADS.flatMap((r, road) => {
   }
   return spots;
 })];
-/** The kerb nearest to a point. Inside the mansion that is the front steps. */
+/** The kerb nearest to a point. Inside the mansion that is the bay outside the gate. */
 export function nearestStop(x: number, z: number, from: readonly Stop[] = KERBS): Stop {
-  if (insideHall(x, z)) return FRONT;
+  if (insideHall(x, z)) return HOME;
   let best = from[0], least = Infinity;
   for (const s of from) { const d = Math.hypot(s.x - x, s.z - z); if (d < least) { least = d; best = s; } }
   return best;
 }
 
 /** Parking bays: the car's own beside the avenue, then one near every place outdoors (neighbours share). */
-export const HOME: Stop = nearestStop(-6, 80);
 const byPlace = new Map<string, Stop[]>();
 export const BAYS: Stop[] = [HOME];
 const bay = (near: Stop) => {
@@ -144,8 +152,7 @@ const bay = (near: Stop) => {
 };
 for (const place of PLACES) {
   const [x, z] = place.position;
-  const near = insideHall(x, z, place.floor) ? FRONT : nearestStop(x, z);
-  if (near === FRONT) { byPlace.set(place.id, [FRONT]); continue; }
+  const near = insideHall(x, z, place.floor) ? HOME : nearestStop(x, z);
   const stops = [bay(near)];
   // Each side of the ring road runs one way only. A bay across the road can save a long way round.
   if (near.road < 2) {
@@ -154,10 +161,20 @@ for (const place of PLACES) {
   }
   byPlace.set(place.id, stops);
 }
-/** Bays cut into the kerb (all but the front of the mansion), drawn by env-roads: centre, heading, and length and width in metres. */
-export const KERB_BAYS = BAYS.filter((b) => b.side).map((b) => {
-  const r = ROADS[b.road], side = b.road < 2 ? RING.roadWidth / 2 + 1.35 - RING_LANE : AVENUE.width / 2 + 1.05 - LANE;
-  return { x: r.x[b.i] + Math.cos(b.heading) * side, z: r.z[b.i] - Math.sin(b.heading) * side, heading: b.heading, length: 8.6, width: b.road < 2 ? 2.7 : 2.1 };
+BAYS.push(SPARE);
+/** `stop` while none of the visitor's other cars stands there. Else the place behind their bay, and if that is taken too the nearest free kerb of the avenue. */
+export function freeStop(stop: Stop, others: readonly { x: number; z: number }[]): Stop {
+  const taken = (s: Stop) => others.some((o) => Math.hypot(o.x - s.x, o.z - s.z) < 5.5);
+  if (!taken(stop)) return stop;
+  if (stop === HOME && !taken(SPARE)) return SPARE;
+  const near = (s: Stop) => Math.hypot(s.x - stop.x, s.z - stop.z);
+  return KERBS.filter((s) => s.road !== GATE && !taken(s)).reduce((a, b) => (near(b) < near(a) ? b : a));
+}
+/** Bays cut into the kerb, drawn by env-roads: centre, heading, and length and width in metres. The visitor's is longer at the front, where the car turns out of it. */
+export const KERB_BAYS = BAYS.map((b) => {
+  const r = ROADS[b.road], side = b.road < 2 ? RING.roadWidth / 2 + 1.35 - RING_LANE : AVENUE.width / 2 + 1.05 - LANE, more = b === HOME ? 2.2 : b === SPARE ? .4 : 0;
+  const x = r.x[b.i] + Math.cos(b.heading) * side + Math.sin(b.heading) * more / 2, z = r.z[b.i] - Math.sin(b.heading) * side + Math.cos(b.heading) * more / 2;
+  return { x, z, heading: b.heading, length: 8.6 + more, width: b.road < 2 ? 2.7 : 2.1 };
 });
 /** Metres along and across the nearest bay's own axes, or null away from all of them. */
 export function bayAt(x: number, z: number, reach = 0) {
@@ -169,7 +186,7 @@ export function bayAt(x: number, z: number, reach = 0) {
 }
 pavementGaps.push((x, z) => !!bayAt(x, z, 1.3));
 /** Where the car may stop for a place, nearest first. */
-export const stopsFor = (id: string): readonly Stop[] => (id === "observatory" && HILL_STOPS.length ? HILL_STOPS : byPlace.get(id)) ?? [FRONT];
+export const stopsFor = (id: string): readonly Stop[] => (id === "observatory" && HILL_STOPS.length ? HILL_STOPS : byPlace.get(id)) ?? [HOME];
 /** The best stop for a place from here: the drive counts by the metre, the walk at the end ten times as much. */
 export function routeTo(id: string, from: { x: number; z: number; heading: number }) {
   const place = PLACES.find((p) => p.id === id);
@@ -203,8 +220,23 @@ function join(x: number, z: number, heading: number) {
   });
   return best;
 }
-/** Whether the car stands close enough to a lane to drive off by itself. */
-export const onRoad = (b: { x: number; z: number; heading: number }) => join(b.x, b.z, b.heading).d < 6 || hillRoadAt(b.x, b.z).d < HILL_ROAD_WIDTH / 2 + 3;
+/** Whether the car stands close enough to a lane to drive off by itself. Behind the gate no lane counts. */
+export const onRoad = (b: { x: number; z: number; heading: number }) => {
+  const near = join(b.x, b.z, b.heading);
+  return near.d < 6 && !(near.road === GATE && b.z < 65) || hillRoadAt(b.x, b.z).d < HILL_ROAD_WIDTH / 2 + 3;
+};
+/**
+ * The way out of the visitor's bay: one turn to the right across the carriageway into the lane going south, wide at first so that the tail
+ * keeps off the hedge. Null for a car that does not stand at the kerb on the left, facing the gate.
+ */
+function turnOut(from: { x: number; z: number; heading: number }): Pt[] | null {
+  if (from.x > -4.6 || from.x < -7 || from.z < 76 || from.z > 91 || Math.abs(wrap(from.heading - Math.PI)) > .3) return null;
+  const wide = 12, first = .26, x = from.x + wide * (1 - Math.cos(first)), r = (LANE - x) / (1 + Math.cos(first));
+  const lead = Array.from({ length: 7 }, (_, k): Pt => { const a = first * k / 6; return [from.x + wide * (1 - Math.cos(a)), from.z - wide * Math.sin(a)]; });
+  const cx = LANE - r, cz = from.z - (wide - r) * Math.sin(first);
+  const turn = Array.from({ length: 40 }, (_, k): Pt => { const a = first + (Math.PI - first) * (k + 1) / 40; return [cx - r * Math.cos(a), cz - r * Math.sin(a)]; });
+  return resample([...lead, ...turn, [LANE, Math.max(MERGE, cz + 4)]]);
+}
 
 /** Drive from where the car stands to a stop, by the shortest way that needs no U-turn. */
 export function planRoute(from: { x: number; z: number; heading: number }, stop: Stop): Route {
@@ -233,17 +265,20 @@ function planPoints(from: { x: number; z: number; heading: number }, stop: Stop)
   }
   const { roads } = best!;
   const points: Pt[] = [], speeds: number[] = [];
+  const out = start.road === GATE && roads.length > 1 ? turnOut(from) : null;
+  if (out) for (const p of out) { points.push(p); speeds.push(5); }
   roads.forEach((id, k) => {
-    const r = ROADS[id], a = k ? 0 : start.i, b = k === roads.length - 1 ? stop.i : r.n - 1;
+    const r = ROADS[id], a = k ? 0 : out ? r.z.findLastIndex((z) => z <= out[out.length - 1][1]) + 1 : start.i, b = k === roads.length - 1 ? stop.i : r.n - 1;
     if (k) for (const p of across(ROADS[roads[k - 1]], r).slice(1, -1)) { points.push(p); speeds.push(8); }
-    for (let i = a; i <= b; i++) { points.push([r.x[i], r.z[i]]); speeds.push(r.id === "plaza" && r.z[i] < 62 ? 7.5 : r.speed); }
+    for (let i = a; i <= b; i++) { points.push([r.x[i], r.z[i]]); speeds.push(id === GATE && r.z[i] < 76 ? CIRCLE.speed : r.speed); }
   });
   // Pull out of the bay at one end and into it at the other, both with a smooth sideways shift.
   const h = headings(points), ease = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
   const off = (from.x - points[0][0]) * Math.cos(h[0]) - (from.z - points[0][1]) * Math.sin(h[0]);
-  const last = points.length - 1;
+  // A stop only a few metres on leaves less room to pull in.
+  const last = points.length - 1, pull = Math.min(PULL, last - 2);
   const shifted = points.map(([x, z], i): Pt => {
-    const side = off * ease(1 - i / PULL) + stop.side * ease(1 - (last - i - 2) / PULL);
+    const side = off * ease(1 - i / pull) + stop.side * ease(1 - (last - i - 2) / pull);
     return [x + Math.cos(h[i]) * side, z - Math.sin(h[i]) * side];
   });
   return { points: shifted, speeds };
@@ -307,8 +342,9 @@ export function pilot(p: Pilot, b: DriveBody, dt: number, ahead: readonly Ahead[
   let waiting = false;
   if (hold) for (const line of r.lines) {
     const gap = line - at - CAR.length / 2;
-    // Too late to stop comfortably: drive on.
-    if (gap > -.5 && gap < 60 && v * v / (2 * Math.max(.1, gap)) < 7) { roomFor(gap + 1); waiting ||= gap < 6; }
+    // Too late to stop comfortably: drive on. A car that rolls up to the line at walking pace always stops, even with its nose on it.
+    const slow = v < 2.5;
+    if (gap > (v < .3 ? -1.5 : -.5) && gap < 60 && (slow || v * v / (2 * Math.max(.1, gap)) < 7)) { roomFor(gap + 1); waiting ||= gap < 6; }
   }
   p.ghost = Math.max(0, p.ghost - dt);
   if (!p.ghost) for (const o of ahead) {
@@ -443,9 +479,9 @@ export function routeFor(from: Spot, stop: Stop): Route {
   const bay = porchBay(from);
   if (bay) {
     const way = drivewayFrom(bay);
-    for (let z = 65; z <= 70; z++) way.push([2.4, z]);
+    for (let z = way[way.length - 1][1] + 1; z <= MERGE; z++) way.push([LANE, z]);
     before = { points: way, speeds: way.map(() => 5) };
-    start = { x: 2.4, z: 70, heading: 0 };
+    start = { x: LANE, z: MERGE, heading: 0 };
   } else if (road.length && (hillRoadAt(from.x, from.z).d < HILL_ROAD_WIDTH / 2 + 3 || padCut(from.x, from.z).d < 0) && Math.hypot(from.x - road[0][0], from.z - road[0][1]) > 8) {
     const inBay = HILL_STOPS.some((s) => Math.hypot(s.x - from.x, s.z - from.z) < 2.5 && Math.abs(wrap(s.heading - from.heading)) < .6);
     const down = descend(from, road, inBay), foot = junction(road[0]);

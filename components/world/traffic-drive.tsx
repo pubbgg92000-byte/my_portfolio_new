@@ -16,7 +16,7 @@ import {
   AdditiveBlending, type BufferGeometry, CanvasTexture, Color, Euler, type Group, InstancedMesh, Matrix4, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry,
   type Object3D, type PerspectiveCamera, Quaternion, Sphere, SRGBColorSpace, Vector3,
 } from "three";
-import { PIER, PLACES, resolvePosition, ringDistance } from "./layout";
+import { insideHall, PIER, PLACES, resolvePosition, ringDistance } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { playerState } from "./player-state";
 import { envState, signal } from "./env-state";
@@ -27,13 +27,14 @@ import {
 } from "./traffic-drive-physics";
 import { type BakedVehicle, bakeVehicle, batchShapes, buildLuxury, useDeferredDispose } from "./traffic-vehicles";
 import type { TrafficSim } from "./traffic-sim";
-import { type Ahead, bayAt, HILL_STOPS, HOME, nearestStop, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
+import { type Ahead, bayAt, freeStop, HILL_STOPS, HOME, nearestStop, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
 import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, type Trip } from "./car-trip";
 import { glowing } from "./glow";
 import { hillHeight } from "./hills";
 import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
-import { blocksEntrance, boardingPoints, type CarSpec, fleet, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
+import { blocksEntrance, boardingPoints, type CarSpec, fleet, freeRowPlace, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
 import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, carEvent } from "./car-events";
+import { behindHouse } from "./outdoors";
 import { ride } from "./ride";
 import { EYES, newDriverRig, SeatedDriver } from "./car-cabin";
 import { clearParked, Guard, PorchCars, ROW_IDS } from "./porch-cars";
@@ -290,10 +291,21 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   };
   /** The car can start from here by itself: on a road, or in its bay in front of the mansion. */
   const canStart = () => onRoad(st.body) || !!porchBay(st.body);
+  /** Where the visitor's other cars stand. */
+  const others = () => [HOME_CAR, ...ROW_IDS].filter((id) => id !== st.cur).flatMap((id) => whereabouts(id) ?? []);
+  /** The kerb nearest to a point; the visitor's bay has a second place behind it. */
+  const kerbAt = (x: number, z: number) => freeStop(nearestStop(x, z), others());
+  /** Whether the camera may have this spot in the picture. */
+  const inView = (x: number, z: number) => {
+    const c = camera.position, d = Math.hypot(x - c.x, z - c.z);
+    if (d > (insideHall(c.x, c.z, c.y) ? 45 : 150) || behindHouse(x, 1, z, 3, c.x, c.y, c.z)) return false;
+    camera.getWorldDirection(st.w);
+    return d < 12 || ((x - c.x) * st.w.x + (z - c.z) * st.w.z) / (d * (Math.hypot(st.w.x, st.w.z) || 1)) > .3;
+  };
   /** Bring the car the visitor drove last to the kerb nearest to them. From far away it turns up round the corner. */
   const call = () => {
     if (driveState.active) return;
-    const stop = nearestStop(playerState.x, playerState.z);
+    const stop = kerbAt(playerState.x, playerState.z);
     if (Math.hypot(stop.x - st.body.x, stop.z - st.body.z) < 10 || Math.hypot(playerState.x - st.body.x, playerState.z - st.body.z) < 9) {
       trip.set({ mode: "here", label: "Your car", goal: { x: st.body.x, z: st.body.z }, route: null });
       return;
@@ -324,11 +336,13 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     }
     if (!aboard) {
       if (Math.hypot(playerState.x - st.body.x, playerState.z - st.body.z) > 9 || !canStart()) {
-        const kerb = nearestStop(playerState.x, playerState.z);
+        const kerb = kerbAt(playerState.x, playerState.z);
         place(kerb.x, kerb.z, kerb.heading);
       }
-    } else if (!canStart()) { const kerb = nearestStop(st.body.x, st.body.z); place(kerb.x, kerb.z, kerb.heading); }
-    const { stop, route } = routeTo(id, st.body);
+    } else if (!canStart()) { const kerb = kerbAt(st.body.x, st.body.z); place(kerb.x, kerb.z, kerb.heading); }
+    let { stop, route } = routeTo(id, st.body);
+    const free = freeStop(stop, others());
+    if (free !== stop) { stop = free; route = routeFor(st.body, stop); }
     const there = Math.hypot(stop.x - st.body.x, stop.z - st.body.z) < 10;
     if (!aboard && there) {
       // The car would stop at the kerb it starts from: nobody gets in for that, the visitor goes straight to the place.
@@ -643,10 +657,23 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       setPrompt(!flying() && playerState.y < 1.8 && least < 3.2, false);
     }
 
-    // Nothing stays on the entrance road: once the visitor has walked off, a car left on the carriageway, the plaza drive or in front of the steps goes home.
+    // Nothing stays in the way of the entrance once the visitor has walked off. From the avenue the car drives home. On the plaza no car
+    // drives by itself, so there it is put back in its place while nobody is looking.
     if (!active && !st.seq && !st.auto && now - st.parkAt > 1.5) {
       st.parkAt = now;
-      if (blocksEntrance(b.x, b.z) && Math.abs(b.vf) < .5 && canStart() && Math.hypot(playerState.x - b.x, playerState.z - b.z) > 14) { setOff(routeFor(b, HOME), HOME); trip.clear(); }
+      if (blocksEntrance(b.x, b.z) && Math.abs(b.vf) < .5 && Math.hypot(playerState.x - b.x, playerState.z - b.z) > 14) {
+        const stop = freeStop(HOME, others()), free = !others().some((o) => Math.hypot(o.x - stop.x, o.z - stop.z) < 4.5);
+        if (canStart() && free) { setOff(routeFor(b, stop), stop); trip.clear(); }
+        else {
+          // The visitor's own car belongs in the bay outside the gate, the others in the row.
+          const row = freeRowPlace(st.cur), spot = st.cur === HOME_CAR && free || !row ? (free ? stop : null) : row;
+          if (spot && !inView(b.x, b.z) && !inView(spot.x, spot.z)) {
+            place(spot.x, spot.z, spot.heading); trip.clear();
+            setWhereabouts(st.cur, { ...spot, y: st.y });
+            toast({ title: "Your car", text: `The ${spec.name} was standing in the way of the entrance. It is ${spot === row ? "in the row on the forecourt" : "in the bay outside the gate"} now.` });
+          }
+        }
+      }
     }
 
     // Visual body: springs, wheels, lights, and the ground under it.

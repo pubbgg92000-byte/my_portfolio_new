@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
-import { BAYS, HOME, newPilot, onRoad, pilot, planRoute, remaining, ROADS, routeFor, routeTo, stopsFor } from "../components/world/car-route";
-import { PLACES, resolveCar } from "../components/world/layout";
+import { bayAt, BAYS, freeStop, HILL_STOPS, HOME, newPilot, onRoad, pilot, planRoute, remaining, ROADS, routeFor, routeTo, SPARE, stopsFor } from "../components/world/car-route";
+import { carCircles, freeRowPlace, PORCH_CARS, setWhereabouts, whereabouts } from "../components/world/garage";
+import { CIRCLE_OBSTACLES, PLACES, resolveCar } from "../components/world/layout";
 import { newBody, STEP, stepDrive, worldFromLayout } from "../components/world/traffic-drive-physics";
 
 // Pure logic: no browser, no WebGL.
@@ -56,9 +57,9 @@ test("the car waits at the crossing on red and behind whatever stands on the roa
   expect(held.done).toBe(true);
   expect(held.t).toBeGreaterThan(Math.max(40, free.t));
 
-  const b = newBody(HOME.x, HOME.z, HOME.heading), p = newPilot(planRoute(HOME, stopsFor("museum")[0]));
-  const i = 14, post = { x: p.route.x[i], z: p.route.z[i], radius: .5, vx: 0, vz: 0 };
-  for (let t = 0; t < 4.5; t += STEP * 2) { const input = pilot(p, b, STEP * 2, [post], false)!; for (let k = 0; k < 2; k++) stepDrive(b, input, STEP, worldFromLayout); }
+  const b = newBody(HOME.x, HOME.z, HOME.heading), p = newPilot(planRoute(HOME, south));
+  const i = 40, post = { x: p.route.x[i], z: p.route.z[i], radius: .5, vx: 0, vz: 0 };
+  for (let t = 0; t < 11; t += STEP * 2) { const input = pilot(p, b, STEP * 2, [post], false)!; for (let k = 0; k < 2; k++) stepDrive(b, input, STEP, worldFromLayout); }
   expect(Math.hypot(b.x - post.x, b.z - post.z)).toBeGreaterThan(2);
   expect(b.vf).toBeLessThan(.6);
 });
@@ -70,8 +71,63 @@ test("the ride picks a stop near the place and never goes further than once roun
     expect(route.n, place.id).toBeLessThan(1000);
     expect(route.limit[route.n - 1]).toBe(0);
   }
-  // From inside the mansion the car waits in front of the steps.
-  const front = stopsFor("museum")[0];
-  expect(Math.abs(front.x)).toBeLessThan(2);
-  expect(front.z).toBeLessThan(18);
+  // The mansion and the plaza are served by the bay outside the gate.
+  for (const id of ["museum", "library", "plaza", "rooftop"]) expect(stopsFor(id), id).toEqual([HOME]);
+});
+
+test("no car that drives itself goes through the gate: only the way out of the row runs behind it", () => {
+  const starts: Spot[] = [...BAYS, ...HILL_STOPS, ...PORCH_CARS];
+  for (const a of starts) for (const b of [...BAYS, ...HILL_STOPS]) {
+    if (Math.hypot(a.x - b.x, a.z - b.z) < 1) continue;
+    const r = routeFor(a, b), row = PORCH_CARS.some((c) => c === a);
+    for (let i = 0; i < r.n; i++) {
+      const x = r.x[i], z = r.z[i];
+      if (Math.abs(x) < 100 && Math.abs(z) < 65 && !row) throw new Error(`route from ${a.x},${a.z} is at ${x.toFixed(1)},${z.toFixed(1)}`);
+      if (row && Math.abs(x) < 100 && z < 53 && Math.abs(z) < 65 && x < 24) throw new Error(`way out of the row is on the plaza at ${x.toFixed(1)},${z.toFixed(1)}`);
+    }
+  }
+});
+
+test("the turning circle and the turn out of both bays keep every wheel on the asphalt", () => {
+  const beach = stopsFor("beach")[0];
+  for (const from of [{ x: -2.4, z: 98, heading: Math.PI }, HOME, SPARE]) {
+    const b = newBody(from.x, from.z, from.heading), p = newPilot(routeFor(from, beach));
+    // A car that leaves the second place finds the first one taken.
+    const parked = from === SPARE ? carCircles(HOME) : [];
+    CIRCLE_OBSTACLES.push(...parked);
+    try {
+      let impact = 0;
+      for (let t = 0; t < 40 && !(t > 4 && b.z > 97); t += STEP * 2) {
+        const input = pilot(p, b, STEP * 2, [], false)!;
+        for (let k = 0; k < 2; k++) stepDrive(b, input, STEP, worldFromLayout);
+        impact = Math.max(impact, b.impact);
+        const s = Math.sin(b.heading), c = Math.cos(b.heading);
+        for (const side of [.85, -.85]) for (const along of [1.35, -1.35]) {
+          const x = b.x + s * along + c * side, z = b.z + c * along - s * side;
+          expect(Math.abs(x) < 5 || !!bayAt(x, z), `wheel at ${x.toFixed(2)},${z.toFixed(2)}`).toBe(true);
+          expect(z).toBeGreaterThan(65);
+        }
+      }
+      expect(b.z).toBeGreaterThan(95);
+      expect(impact).toBeLessThan(.3);
+    } finally { for (const o of parked) CIRCLE_OBSTACLES.splice(CIRCLE_OBSTACLES.indexOf(o), 1); }
+  }
+});
+
+test("two of the visitor's cars never share a place", () => {
+  expect(freeStop(HOME, [])).toBe(HOME);
+  expect(freeStop(HOME, [HOME])).toBe(SPARE);
+  const third = freeStop(HOME, [HOME, SPARE]);
+  expect(Math.min(...[HOME, SPARE].map((s) => Math.hypot(third.x - s.x, third.z - s.z)))).toBeGreaterThan(5.5);
+  expect(ride(HOME, third).done).toBe(true);
+  const r = ride(stopsFor("beach")[0], SPARE);
+  expect(r.done).toBe(true);
+  expect(Math.hypot(r.b.x - SPARE.x, r.b.z - SPARE.z)).toBeLessThan(2.2);
+  // Left on the plaza, a car goes back to its own place in the row, or to an empty one if that is taken.
+  const own = PORCH_CARS[1], was = { ...whereabouts(own.id)! };
+  setWhereabouts(own.id, { x: 0, z: 40, heading: 0 });
+  expect(freeRowPlace(own.id)).toMatchObject({ x: own.x, z: own.z });
+  expect(freeRowPlace("ev-coupe-suv")).toMatchObject({ x: own.x, z: own.z });
+  setWhereabouts(own.id, was);
+  expect(freeRowPlace("ev-coupe-suv")).toBeNull();
 });

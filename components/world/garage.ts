@@ -163,6 +163,12 @@ export function setWhereabouts(id: string, at: Spot & { y?: number }) {
   else place.set(id, { x: at.x, z: at.z, heading: at.heading, y: at.y ?? 0, away: true });
 }
 
+/** Places in the row nobody stands in, the car's own first. Five cars share five places (the row and the visitor's bay), so one is always free. */
+export function freeRowPlace(id: string): Spot | null {
+  const taken = (p: Spot) => ALL_SPECS.some((c) => { const w = c.id === id ? null : place.get(c.id); return !!w && Math.hypot(w.x - p.x, w.z - p.z) < 3.5; });
+  return [...PORCH_CARS].sort((a, b) => Number(b.id === id) - Number(a.id === id)).find((p) => !taken(p)) ?? null;
+}
+
 // ---- Getting in -------------------------------------------------------------------------------------------------------------
 /** How far the pelvis of the "Sit" pose (people-human.tsx) is above the figure's origin (m), measured on the seated body in the running world. */
 export const SIT_HIP = .59;
@@ -183,5 +189,5 @@ export function boardingPoints(spec: CarSpec, side: 1 | -1 = -1) {
   };
 }
 
-/** Where nothing may stand for good: the carriageway of the avenue from the ring road to the gate, the drive round the plaza in front of the steps, and the steps. */
+/** Where nothing may stand for good: the carriageway of the avenue from the ring road to the gate, the plaza in front of the steps, and the steps. */
 export const blocksEntrance = (x: number, z: number) => (Math.abs(x) < 4.6 && z > 44 && z < 125) || Math.hypot(x, z - 30) < 17.5 || (Math.abs(x) < 18 && z < 18);

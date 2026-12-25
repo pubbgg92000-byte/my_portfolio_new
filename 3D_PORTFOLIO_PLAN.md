@@ -293,7 +293,7 @@ An old town west of Project Avenue: one street, narrow alleys, two courtyards, a
 - **Targets.** 60 fps on desktop, at least 30 on a mid-range phone, and at most
   15 MB for the first load. Measure on real devices. The Lighthouse script
   excludes `/3d`.
-- **Open work.** Theatre footage and an interactive tour test in WebGL.
+- **Open work.** An interactive tour test in WebGL.
 
 ## Objects on pedestals
 
@@ -333,13 +333,20 @@ autopilot as plain functions. `car-trip.ts` holds the current ride, and
 `traffic-drive.tsx` runs it.
 
 - Each road is a loop that starts and ends at the junction of the avenue and the
-  ring road. Traffic keeps left, and no route needs a U-turn.
+  ring road. Traffic keeps left, and no route needs a U-turn between them.
+- No road goes through the estate gate. The way north ends in a turning circle
+  outside it, on the carriageway. The mansion and the plaza are served by the
+  visitor's bay there (`HOME`); a second car takes the place behind it (`SPARE`).
+- Only a car leaving the row on the forecourt drives behind the gate, on the
+  driveway. A car left on the plaza does not drive off: once it and its place
+  (the bay, or the row) are both out of sight it is put back, and a message says so.
 - Bays are chosen from the positions in `PLACES`, so a new place outdoors gets one
   without extra work. `env-roads.tsx` cuts the kerb and paints it. A bay must stay
   more than 3 m from every lane, or traffic will wait behind the parked car.
 - The car stops for traffic, the visitor and a red crossing light. If it has waited
   5 seconds for another car it drives on, and if it is stuck for 25 seconds it
   continues from the next clear stretch.
+- A car that rolls up to a red light at walking pace always stops, even with its nose on the line.
 - A car called from far away appears 60 m up the road and drives the rest.
 
 `tests/car-route.spec.ts` drives between the home bay and every other bay, and

@@ -249,7 +249,7 @@ for (const seed of [3, 8, 21]) test(`ambient traffic keeps to the roads, obeys l
   const people: { x: number; z: number }[] = [];
   const bad: string[] = [];
   let maxStill = 0, present = [N, N], minPerson = Infinity, parks = 0, arrivals = 0, departures = 0, passedRed = 0, stoppedAtLine = 0, crossedGreen = 0, yielded = 0;
-  const was = new Map(sim.cars.map((c) => [c.id, { phase: sim.state(c), still: 0, along: [0, 0, 0, 0], x: c.x, z: c.z }]));
+  const was = new Map(sim.cars.map((c) => [c.id, { phase: sim.state(c), still: 0, idle: 0, along: [0, 0, 0, 0], x: c.x, z: c.z }]));
   let redSince = -1;
   const total = 20 * 60;
   for (now = 0; now < total; now += STEP) {
@@ -282,15 +282,18 @@ for (const seed of [3, 8, 21]) test(`ambient traffic keeps to the roads, obeys l
       mem.phase = st;
       if (st === "away") continue;
       if (insidePlaza(car.x, car.z)) bad.push(`car at the plaza ${car.x.toFixed(1)},${car.z.toFixed(1)}`);
-      // Standing still on the carriageway for more than 8 s needs a reason.
+      // Standing still on the carriageway for more than 8 s needs a reason. A car whose reason has just gone gets a second to move off.
       mem.still = st === "drive" && car.v < 0.1 ? mem.still + STEP : 0;
       maxStill = Math.max(maxStill, mem.still);
-      if (mem.still > 8 && Math.abs(mem.still - 8 - STEP) < STEP / 2 + 1e-9) {
+      if (mem.still <= 8) mem.idle = 0;
+      else {
         const sx = Math.sin(car.heading), cz = Math.cos(car.heading);
         const ahead = (x: number, z: number, reach: number) => { const dx = x - car.x, dz = z - car.z; return dx * sx + dz * cz > 0 && dx * sx + dz * cz < reach && Math.abs(dx * cz - dz * sx) < 6; };
         const reason = sim.cars.some((o) => o !== car && sim.state(o) !== "away" && ahead(o.x, o.z, 20)) || people.some((p) => ahead(p.x, p.z, 20))
           || (light !== "green" && crossings.some((c) => ahead(c.x, c.z, 25))) || (sim.cars.some((o) => o !== car && sim.state(o) !== "away" && (inJunction(o.x, o.z) || (Math.abs(o.x) < 30 && o.z > 95 && o.z < 150))) && Math.hypot(car.x, car.z - 118) < 60);
-        if (!reason) bad.push(`stood still with nothing in the way at ${car.x.toFixed(0)},${car.z.toFixed(0)} t=${now.toFixed(0)}`);
+        const idle = mem.idle;
+        mem.idle = reason ? 0 : idle + STEP;
+        if (idle <= 1 && mem.idle > 1) bad.push(`stood still with nothing in the way at ${car.x.toFixed(0)},${car.z.toFixed(0)} t=${now.toFixed(0)}`);
       }
       // Stop lines.
       crossings.forEach((c, k) => {
