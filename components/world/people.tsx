@@ -6,6 +6,8 @@ import { type Group, type InstancedMesh, Matrix4 } from "three";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { Batch } from "./batch";
 import { contactShade } from "./contact-shadow";
+import type { Body } from "./people-outside";
+import { inPicture } from "./people-view";
 import { type Agent, BENCHES, corridorsFor, createCrowd, type Hazard, MAKER_SITE, stepCrowd } from "./people-crowd";
 import { crowdNow, hero, seatsTaken } from "./hero-actions";
 import { tourViews } from "./tour";
@@ -19,24 +21,26 @@ const PHONE = () => (phone ??= isPhone());
 /** About 12 visitors on desktop, fewer on small screens. */
 const countForScreen = () => typeof window === "undefined" ? 0 : window.innerWidth < 700 ? 5 : 12;
 
-function Visitor({ agent }: { agent: Agent }) {
+/** Anybody out of doors, drawn where their `body` says. They stand on the ground and rest while out of the picture. */
+export function Visitor({ agent, ground = false }: { agent: Body; ground?: boolean }) {
   const root = useRef<Group>(null);
   const control = useRef<HumanControl>(newControl());
   useFrame(({ camera }) => {
     const g = root.current;
     if (!g) return;
+    const y = ground ? agent.floor : 0;
     const dx = camera.position.x - agent.x, dz = camera.position.z - agent.z, d2 = dx * dx + dz * dz;
     const c = control.current;
-    c.hidden = d2 > 90 * 90;
+    c.hidden = d2 > 90 * 90 || (d2 > 16 && !inPicture(camera, agent.x, y, agent.z));
     g.visible = !c.hidden;
     // Low-detail mesh (15 m) and shadows (10 m) switch with a 2 m margin so nobody flickers at the border.
     const sharp = PHONE() ? 6 : 15;
     c.lod = d2 > (c.lod ? sharp - 2 : sharp) ** 2;
     c.shadow = d2 < (c.shadow ? 11 : 9) ** 2;
     c.far = d2 > 30 * 30;
-    g.position.set(agent.x, 0, agent.z);
+    g.position.set(agent.x, y, agent.z);
     g.rotation.y = agent.heading;
-    c.speed = agent.stride; c.gesture = agent.gesture; c.sit = agent.sit; c.look = agent.look;
+    c.speed = agent.stride; c.gesture = agent.gesture; c.sit = agent.sit; c.look = agent.look; c.holding = agent.holding;
   });
   return <group ref={root}><Suspense fallback={null}><Human person={agent.person} outfit={agent.outfit} control={control} shadows /></Suspense></group>;
 }
@@ -58,7 +62,7 @@ function Benches() {
 const shade = contactShade();
 const matrix = new Matrix4();
 /** A soft patch under every visitor, in one draw call: real shadows stop 10 m from the camera. */
-export function CrowdShades({ agents }: { agents: Agent[] }) {
+export function CrowdShades({ agents }: { agents: readonly Pick<Agent, "x" | "z" | "floor">[] }) {
   const mesh = useRef<InstancedMesh>(null);
   useFrame(() => {
     const m = mesh.current;

@@ -1,6 +1,6 @@
 // Human characters: Microsoft Rocketbox adults (MIT) converted to GLB, plus shared motion-captured clips.
 // Pure data and blend maths, no three.js, so it is covered by tests/people.spec.ts.
-export type PersonId = "aria" | "maya" | "elena" | "daniel" | "omar" | "victor";
+export type PersonId = "aria" | "maya" | "elena" | "daniel" | "omar" | "victor" | "nina" | "leo" | "grace" | "mia" | "sam";
 export type Gender = "f" | "m";
 export type PersonSpec = { id: PersonId; name: string; gender: Gender; url: string; lodUrl: string };
 
@@ -12,6 +12,12 @@ export const PEOPLE: Record<PersonId, PersonSpec> = {
   daniel: { id: "daniel", name: "Daniel", gender: "m", url: base + "daniel-v3.glb", lodUrl: base + "daniel-lod-v3.glb" },
   omar: { id: "omar", name: "Omar", gender: "m", url: base + "omar-v3.glb", lodUrl: base + "omar-lod-v3.glb" },
   victor: { id: "victor", name: "Victor", gender: "m", url: base + "victor-v3.glb", lodUrl: base + "victor-lod-v3.glb" },
+  // Made with scripts/blender/people-body.py and scripts/pack-person.mjs. Mia and Sam are children.
+  nina: { id: "nina", name: "Nina", gender: "f", url: base + "nina-v1.glb", lodUrl: base + "nina-lod-v1.glb" },
+  leo: { id: "leo", name: "Leo", gender: "m", url: base + "leo-v1.glb", lodUrl: base + "leo-lod-v1.glb" },
+  grace: { id: "grace", name: "Grace", gender: "f", url: base + "grace-v1.glb", lodUrl: base + "grace-lod-v1.glb" },
+  mia: { id: "mia", name: "Mia", gender: "f", url: base + "mia-v1.glb", lodUrl: base + "mia-lod-v1.glb" },
+  sam: { id: "sam", name: "Sam", gender: "m", url: base + "sam-v1.glb", lodUrl: base + "sam-lod-v1.glb" },
 };
 export const VISITOR_IDS: PersonId[] = ["maya", "omar", "elena", "victor"];
 /**
@@ -22,7 +28,7 @@ export type Outfit = { tint: string; cloth: "neutral" | "warm" };
 const neutral = (...tints: string[]): Outfit[] => tints.map((tint) => ({ tint, cloth: "neutral" }));
 const warm = (...tints: string[]): Outfit[] => tints.map((tint) => ({ tint, cloth: "warm" }));
 export const OUTFITS: Record<PersonId, Outfit[]> = {
-  aria: [], daniel: [],
+  aria: [], daniel: [], nina: [], leo: [], grace: [], mia: [], sam: [],
   maya: warm("#4c7a7e", "#ddd6c8", "#b5894a", "#5f5678"),
   elena: neutral("#33404f", "#6b3640", "#3d5a50", "#a8967c"),
   omar: neutral("#2f3b4d", "#5e4836", "#4d5440", "#6f7276"),

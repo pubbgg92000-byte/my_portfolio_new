@@ -30,6 +30,8 @@ import { Museum } from "./museum";
 import { DetailPanel } from "./detail-panel";
 import { framedStop, isPortrait, TOUR, setTourStep } from "./tour";
 import { Festive, isFestive } from "./festive";
+import { ChristmasMarket } from "./festive-market";
+import { Carolers } from "./people-outside-view";
 import { ROOF, roomAt } from "./mansion-derive";
 import { floorY } from "./mansion-rooms";
 import { INTERACTABLES, openWorldPanel, type WorldPanel } from "./places";
@@ -97,6 +99,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
         <Terrain night season={season} />
         <Climate time={time} season={season} weather={weather} wind={wind} />
         <Festive on={festive} />
+        {festive ? <><Carolers /><ChristmasMarket /></> : null}
       </Outdoors>
       <Museum onTicket={onTicket} />
       <Guide />

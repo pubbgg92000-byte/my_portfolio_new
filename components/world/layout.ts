@@ -73,10 +73,20 @@ export const SEA_LEVEL = -.35;
 export const WADE_RADIUS = 280;
 export const beachHeight = (r: number) => 0 - Math.max(0, r - 257) * .032 - Math.max(0, r - 267) * .045;
 
+/** Raised pavement on both sides of the ring road (drawn in env-roads.tsx), with gaps at the avenue and the parking bays. */
+export const PAVEMENT_HEIGHT = .22;
+/** Filled by car-route.ts: whether a point is in a parking bay, where the pavement is cut. */
+export const pavementGaps: ((x: number, z: number) => boolean)[] = [];
+function pavement(x: number, z: number) {
+  const d = Math.abs(ringDistance(x, z));
+  if (d < RING.roadWidth / 2 || d > RING.roadWidth / 2 + 2.7) return 0;
+  return (z > 0 && Math.abs(x) < AVENUE.width / 2 + 1.5) || pavementGaps.some((gap) => gap(x, z)) ? 0 : PAVEMENT_HEIGHT;
+}
+
 export function groundHeight(x: number, z: number, previous: number = FLOOR_BASE) {
   const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 2;
   if (onPier) return 0.4;
-  if (x < PLINTH.minX - STEPS.west.run || x > PLINTH.maxX + 1 || z < PLINTH.minZ - STEPS.back.run || z > PLINTH.maxZ + STEPS.front.run) return hillHeight(x, z) || beachHeight(Math.hypot(x, z));
+  if (x < PLINTH.minX - STEPS.west.run || x > PLINTH.maxX + 1 || z < PLINTH.minZ - STEPS.back.run || z > PLINTH.maxZ + STEPS.front.run) return hillHeight(x, z) || pavement(x, z) || beachHeight(Math.hypot(x, z));
   let ramp: number | null = null;
   for (const st of STAIRS) {
     const h = rampHeight(st, x, z);
@@ -229,6 +239,8 @@ const STREET_FURNITURE: Box[] = [-1, 1].flatMap((side) => STREET_FURNITURE_Z.fla
 export const PORTICO = [-15, -9.6, -4.2, 4.2, 9.6, 15] as const;
 /** The fir on the plaza (dressed at Christmas) and the two planters in front of the steps, drawn in festive.tsx. */
 export const FESTIVE_TREE = { x: 15, z: 18.5, radius: 2.5 } as const;
+/** Christmas market huts on the lawn beside the plaza, open side to the fountain (festive-market.tsx, in season only). */
+export const MARKET_HUTS = [94, 107, 120].map((degrees) => { const a = degrees * Math.PI / 180, r = PLAZA.radius + 3.4; return { x: PLAZA.x + Math.sin(a) * r, z: PLAZA.z + Math.cos(a) * r, facing: a + Math.PI }; });
 export const PLANTERS = [{ x: -13.4, z: 11.2, radius: 1.05 }, { x: 13.4, z: 11.2, radius: 1.05 }] as const;
 /** The estate gate across the avenue (drawn in gate.tsx): two piers a side with a path between them, then a fence. */
 export const GATE = { z: 65, piers: [-13, -6.6, 6.6, 13], fenceTo: 36 } as const;
@@ -275,8 +287,8 @@ export const ALL_GROUND_OBSTACLES: Box[] = [...OBSTACLES, ...COLLIDERS[0]];
 
 export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [
   FESTIVE_TREE, ...PLANTERS, ...HILL_POSTS,
-  ...[-1, 1].flatMap(side => [0, 1, 2].map(i => ({ x: side * (18 + i * 12) + 3, z: 234 - i * 4, radius: .65 }))),
-  ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].flatMap(([x, z]) => [{ x, z, radius: 1 }, { x: x + 7, z: z - 9, radius: .8 }]),
+  ...[-1, 1].flatMap(side => [0, 1, 2].flatMap(i => [{ x: side * (18 + i * 12), z: 240 - i * 4, radius: .8 }, { x: side * (18 + i * 12) + 2, z: 240 - i * 4, radius: .12 }])),
+  ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].map(([x, z]) => ({ x, z, radius: 1 })),
   { x: POND.x, z: POND.z, radius: POND.radius + 0.5 },
   ...CAFE_TABLES.map(({ x, z }) => ({ x, z, radius: 1.15 })),
   ...MAKER_LAMPS.map(({ x, z }) => ({ x, z, radius: .16 })),

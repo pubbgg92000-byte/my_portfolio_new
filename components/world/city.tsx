@@ -1,6 +1,7 @@
 "use client";
 
 import { Shoppers, Visitors } from "./people";
+import { OutsidePeople } from "./people-outside-view";
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { type BufferGeometry, Matrix4 } from "three";
@@ -16,6 +17,7 @@ import { textTexture } from "./textures";
 import { FacadeBuildings } from "./env-buildings";
 import { boxAt, merge, painted } from "./env-geom";
 import { TreeField, type TreeSpot } from "./env-trees";
+import { SeaLife } from "./sea-life-view";
 import type { Season } from "./climate";
 import { StreetLamps } from "./env-lamps";
 import { seasonStore } from "./env-state";
@@ -145,6 +147,8 @@ export function City() {
       </Near>
       <Near x={62} z={-22} radius={85}><Pavilion /></Near>
       <Visitors />
+      <OutsidePeople />
+    <SeaLife />
       <Wildlife />
     </group>
   );

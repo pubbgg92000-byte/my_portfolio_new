@@ -58,7 +58,10 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     const at = new URLSearchParams(window.location.search).get("at")?.split(",").map(Number);
     return at?.length === 5 && at.every(Number.isFinite) ? at : null;
   });
-  const body = useRef(newBody(start.position[0], groundHeight(...start.position, start.floor), start.position[1], start.yaw + Math.PI));
+  const body = useRef(inspect
+    // Three metres behind the pinned camera, so what is around that spot loads.
+    ? newBody(inspect[0] + Math.sin(inspect[3]) * 3, groundHeight(inspect[0] + Math.sin(inspect[3]) * 3, inspect[2] + Math.cos(inspect[3]) * 3, 0), inspect[2] + Math.cos(inspect[3]) * 3, inspect[3] + Math.PI)
+    : newBody(start.position[0], groundHeight(...start.position, start.floor), start.position[1], start.yaw + Math.PI));
   const yaw = useRef(start.yaw);
   const pitch = useRef(-0.04);
   const pressed = useRef(new Set<string>());

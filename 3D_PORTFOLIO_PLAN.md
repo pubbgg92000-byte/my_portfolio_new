@@ -215,6 +215,21 @@ Maker Street runs east from the avenue to a small café square. Each experiment 
 - `CLEARINGS` in `terrain.tsx` keeps trees out of the way of the work. Add new sights there.
 - A part of the island gets its own visitors through a `Site` in `people-crowd.ts`.
 
+## People, animals and the Christmas market outside
+
+- `people-outside.ts` holds everybody beyond the plaza as data. `OUTSIDE_SITES` are areas where people stroll (both beaches, the
+  city pavement, the market and the pond). `POSED_SITES` are people who stay put (fishing on the pier, at the café, on the
+  loungers, on the hill). `OUTINGS` are fixed walks: joggers, a family, and a walker with a dog on a lead.
+- `people-outside-view.tsx` draws a group only while the visitor is within 58 m (32 m on phones), so the crowd costs nothing
+  elsewhere. Phones show fewer people; set `phone` on an entry to keep it there.
+- `tree-spots.ts` places the trees and keeps them off those walks, viewpoints and loungers. The tests use the same trees.
+- The empty café chairs and loungers can be sat on (`OUTSIDE_SEATS`).
+- `sea-life.ts` moves the crabs on the wet sand and the fish that leap beside the pier: three draw calls, near the beach only.
+- In the Christmas season `festive-market.tsx` adds three wooden huts with sellers, and `CAROLERS` sing beside the plaza.
+  The huts block the way only while they stand there.
+- To add a person: `scripts/blender/people-body.py`, then `scripts/pack-person.mjs`, then an entry in `people-assets.ts`.
+- `/3d?at=x,y,z,yaw,pitch` (development only) pins the camera and puts the visitor just behind it.
+
 ## Verification and remaining work
 
 - **Automated.** [Smoke tests](tests/smoke.spec.ts) cover the directory. The

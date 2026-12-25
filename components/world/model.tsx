@@ -29,6 +29,7 @@ export const MODEL_URLS = {
   "bird-monster": `${WORLD}/bird-monster.glb`,
   stag: "/models/animals/stag-v1.glb",
   doe: "/models/animals/doe-v1.glb",
+  dog: "/models/animals/dog-v1.glb",
   "food-stand": `${WORLD}/food-stand.glb`,
   staircase: `${WORLD}/staircase.glb`,
   sweeper: `${WORLD}/sweeper.glb`,

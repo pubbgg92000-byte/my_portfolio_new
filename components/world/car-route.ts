@@ -1,7 +1,7 @@
 // Roads, parking bays and the autopilot of the visitor's car. Pure maths: no scene, no DOM.
 // Every road is a loop that starts and ends at the junction of the avenue and the ring road, and
 // traffic keeps left. A route is the rest of the current road, then whole roads, then the stop.
-import { AVENUE, insideHall, MAKER_STREET, PLACES, PLAZA, RING, resolveCar, ringCurve } from "./layout";
+import { AVENUE, insideHall, MAKER_STREET, pavementGaps, PLACES, PLAZA, RING, resolveCar, ringCurve } from "./layout";
 import { CAR, type DriveBody, type DriveInputLike } from "./traffic-drive-physics";
 
 type Pt = [number, number];
@@ -165,6 +165,7 @@ export function bayAt(x: number, z: number, reach = 0) {
   }
   return null;
 }
+pavementGaps.push((x, z) => !!bayAt(x, z, 1.3));
 /** Where the car may stop for a place, nearest first. */
 export const stopsFor = (id: string): readonly Stop[] => byPlace.get(id) ?? [FRONT];
 /** The best stop for a place from here: the drive counts by the metre, the walk at the end ten times as much. */

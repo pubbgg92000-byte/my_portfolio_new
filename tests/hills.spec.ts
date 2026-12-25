@@ -1,8 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { BOULDERS, GRID, hillHeight, hillSlope, HILLTOP, LANTERNS, PINES, SUMMIT, TRAIL, trailAt } from "../components/world/hills";
-import { groundHeight, PLACES, resolvePosition, ringDistance, RING } from "../components/world/layout";
+import { AVENUE, groundHeight, PAVEMENT_HEIGHT, pavementGaps, PLACES, resolvePosition, ringDistance, RING } from "../components/world/layout";
 import { newBody, stepBody } from "../components/world/people-player";
 import { stopsFor } from "../components/world/car-route";
+
+/** The raised strip on both sides of the ring road, apart from the avenue and the parking bays. */
+const onPavement = (x: number, z: number) => {
+  const d = Math.abs(ringDistance(x, z)) - RING.roadWidth / 2;
+  return d >= 0 && d <= 2.7 && !(z > 0 && Math.abs(x) < AVENUE.width / 2 + 1.5) && !pavementGaps.some((gap) => gap(x, z));
+};
 
 test("the hills start clear of the road and stay a sensible height", () => {
   for (let x = -170; x < 156; x += 4) for (let z = -248; z < -100; z += 4) {
@@ -11,7 +17,7 @@ test("the hills start clear of the road and stay a sensible height", () => {
     expect(h).toBeLessThan(32);
     if (Math.abs(ringDistance(x, z)) < RING.roadWidth / 2 + 3) expect(h).toBe(0);
     // Beyond the lawn the sand slopes into the sea, except where a hill stands.
-    if (h > 0 || Math.hypot(x, z) < 257) expect(groundHeight(x, z, 0)).toBe(h);
+    if (h > 0 || Math.hypot(x, z) < 257) expect(groundHeight(x, z, 0)).toBe(h > 0 ? h : onPavement(x, z) ? PAVEMENT_HEIGHT : 0);
   }
   expect(GRID.y.every(Number.isFinite)).toBe(true);
 });

@@ -28,3 +28,7 @@ Each Rocketbox clip file has its own rest pose. The first conversion ignored tha
 ## Version 4 male clips (longer walking stride)
 
 The captured male walk has short steps (1.21 m per cycle), which looked hurried at a normal walking pace. `scripts/stretch-walk.mjs` with factor 1.25 swings the legs and arms further about their average pose and lowers the pelvis by up to 3 cm so the feet stay on the ground: 1.47 m per cycle. The other male clips are unchanged.
+
+## People around the island
+
+`nina-v1.glb`, `leo-v1.glb`, `grace-v1.glb`, `mia-v1.glb`, `sam-v1.glb` and their `-lod-v1.glb` files come from the same MIT-licensed Microsoft Rocketbox library: `Sports_Female_02` (Nina), `Male_Adult_08` (Leo), `Female_Adult_05` (Grace), `Female_Child_01` (Mia) and `Male_Child_01` (Sam). `scripts/blender/people-body.py` joins each into one mesh with one texture atlas and a simplified copy; `scripts/pack-person.mjs` renames the children's bones to match the shared clips and compresses the textures. The motion clips are unchanged.

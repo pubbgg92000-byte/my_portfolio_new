@@ -23,6 +23,8 @@ export type HumanControl = {
   lod?: boolean;
   /** Cast a shadow this frame (only when the Human was created with shadows). */
   shadow?: boolean;
+  /** Both hands hold something open in front of the chest, such as a song book. */
+  holding?: boolean;
   /** Skip animation entirely (character is out of range). */
   hidden?: boolean;
   /** Mid-jump: the stride pose is held loosely. */
@@ -33,7 +35,18 @@ export type HumanControl = {
 export const newControl = (): HumanControl => ({ speed: 0, gesture: "none", look: null });
 
 const GESTURES = new Set<ClipName>(["Wave", "Present", "Talk", "Look", "Clap", "Cheer", "Phone"]);
+const v2 = new Vector3(), v3 = new Vector3(), v4 = new Vector3(), q4 = new Quaternion();
 const v1 = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion(), UP = new Vector3(0, 1, 0);
+
+/** Turn a bone so that its child lies in a world direction from it. */
+function aim(bone: Bone, child: Object3D, direction: Vector3) {
+  bone.getWorldPosition(v3); child.getWorldPosition(v4).sub(v3).normalize();
+  q2.setFromUnitVectors(v4, direction.normalize());
+  bone.getWorldQuaternion(q1).premultiply(q2);
+  bone.parent!.getWorldQuaternion(q3).invert();
+  bone.quaternion.copy(q3.multiply(q1));
+  bone.updateMatrixWorld(true);
+}
 
 /** Turn a bone about the world up axis (and pitch) towards a target, blended by `amount`. */
 function turnBone(bone: Bone, yaw: number, pitch: number, amount: number) {
@@ -98,7 +111,20 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
   const head = root.getObjectByName("Bip01_Head") as Bone | undefined;
   const neck = root.getObjectByName("Bip01_Neck") as Bone | undefined;
   const phone = actions.Phone ? holdPhone(root) : null;
+  // Children have the same bones on shorter legs, so they take more steps for the same speed.
+  const hips = root.getObjectByName("Bip01"), legs = hips ? hips.position.y / (gender === "f" ? .923 : .895) : 1, size = legs < .9 ? legs : 1;
   const face = createFace(root, Math.random());
+  const arms = (["L", "R"] as const).map((side) => ({ out: side === "L" ? 1 : -1, upper: root.getObjectByName(`Bip01_${side}_UpperArm`) as Bone | undefined, fore: root.getObjectByName(`Bip01_${side}_Forearm`) as Bone | undefined, hand: root.getObjectByName(`Bip01_${side}_Hand`) as Bone | undefined }));
+  /** Point both arms at a book: elbows by the ribs, hands together in front of the chest. Works for any height. */
+  function hold() {
+    root.updateMatrixWorld(true);
+    root.getWorldQuaternion(q4);
+    for (const { out, upper, fore, hand } of arms) {
+      if (!upper || !fore || !hand) continue;
+      aim(upper, fore, v2.set(.1 * out, -.95, .28).applyQuaternion(q4));
+      aim(fore, hand, v2.set(-.42 * out, .3, .85).applyQuaternion(q4));
+    }
+  }
   let age = 0;
   let lookYaw = 0, lookPitch = 0, pending = 0, phase = 0;
   const target: Partial<Record<ClipName, number>> = {};
@@ -110,7 +136,7 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     if (c.far && pending < .1) return;
     const step = pending; pending = 0;
     if (unique) fade(c.opacity ?? 1);
-    const gt = gait(c.speed, gender, !!actions.Sprint);
+    const gt = gait(c.speed / size, gender, !!actions.Sprint);
     const loco = c.air ? { idle: 0, walk: 0, run: 1, sprint: 0 } : gt;
     const gestureClip = c.sit ? "Sit" : GESTURE_CLIP[c.gesture ?? "none"];
     const still = c.speed < .35;
@@ -139,6 +165,7 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     if (near) face.before();
     mixer.update(step);
     if (near) face.after(step, age, g > 0 && (c.gesture === "talk" || c.gesture === "present"), !!c.look || c.gesture === "wave");
+    if (c.holding) hold();
     if (phone) phone.visible = weights.Phone > .5;
     if (head && neck) {
       let wantYaw = 0, wantPitch = 0;

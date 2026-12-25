@@ -4,19 +4,19 @@ import { Batch } from "./batch";
 import { useLayoutEffect, useMemo } from "react";
 import { RingGeometry } from "three";
 import type { Season } from "./climate";
-import { hillFree, hillHeight, PINES } from "./hills";
 import { HillGround, Hilltop } from "./hilltop";
 import { GrassField } from "./env-grass";
 import { grassUniforms, useWorldMaterial } from "./env-materials";
 import { Roads } from "./env-roads";
 import { seasonStore } from "./env-state";
-import { TreeField, type TreeSpot } from "./env-trees";
+import { TreeField } from "./env-trees";
 import { useWaterMaterial } from "./env-water";
 import { Near, Model } from "./model";
-import { BEACH_RADIUS, beachHeight, CIRCLE_OBSTACLES, ISLAND_RADIUS, OBSTACLES, PIER, PLAZA, POND, PROJECT_SLOTS, RING, random, SEA_LEVEL } from "./layout";
+import { BEACH_RADIUS, beachHeight, CIRCLE_OBSTACLES, ISLAND_RADIUS, PIER, PLAZA, POND, SEA_LEVEL } from "./layout";
 import { Ripples } from "./ripples";
 import { Surface } from "./surface";
 import { isPhone } from "./quality";
+import { treeSpots } from "./tree-spots";
 
 export const SUN: [number, number, number] = [120, 160, 90];
 
@@ -32,56 +32,8 @@ function Water() {
   return <mesh rotation-x={-Math.PI / 2} position-y={SEA_LEVEL} material={sea}><circleGeometry args={[1800, 96]} /></mesh>;
 }
 
-/** Ground kept free of trees so that the work and the sights stay in view: [minX, minZ, maxX, maxZ]. */
-const CLEARINGS = [
-  [8, 174, 104, 210], // Maker Street
-  [62, 42, 101, 74], [-86, 50, -66, 78], // aviation lawn and sculpture, with their viewpoints
-  ...PROJECT_SLOTS.map((s) => s.x < 0 ? [-24, s.z - 15, -8, s.z + 5] : [8, s.z - 15, 24, s.z + 5]),
-];
-const inClearing = ({ x, z }: { x: number; z: number }) => CLEARINGS.some(([x0, z0, x1, z1]) => x > x0 && x < x1 && z > z0 && z < z1);
-
-/** Natural trees near walkways and the distant forest: one instanced batch per tree shape. */
-function useSpots() {
-  return useMemo(() => {
-    const next = random(7);
-    const list: TreeSpot[] = [];
-    const tryAdd = (x: number, z: number, kind?: TreeSpot["kind"]) => {
-      const d = Math.hypot(x, z);
-      if (d > ISLAND_RADIUS - 6) return;
-      const onRing = Math.abs(Math.abs(x) - RING.halfWidth) < 10 && Math.abs(z) < RING.halfDepth + 10 || Math.abs(Math.abs(z) - RING.halfDepth) < 10 && Math.abs(x) < RING.halfWidth + 10;
-      const blocked = onRing || Math.abs(x) < 56 && z > -58 && z < 64 || Math.abs(x) < 10 && z > 55 || Math.abs(x) > 136 && Math.abs(z) < 118 || Math.hypot(x - POND.x, z - POND.z) < POND.radius + 3 || Math.hypot(x - 62, z + 22) < 18
-        || Math.abs(x) > 10 && Math.abs(x) < 25 && z > 66 && z < 200 // Project Avenue
-        || Math.hypot(x - 0, z + 66) < 24 // Skills Garden
-        || x > -106 && x < -38 && z > -90 && z < -40 // Journey Walk and its viewpoint
-        || Math.hypot(x - 150, z - 175) < 10 || Math.hypot(x - 134, z - 157) < 24 // Lighthouse and its viewpoint
-        || x > 48 && x < 76 && z > -22 && z < 24; // Pavilion approach
-      if (blocked) return;
-      const k = kind ?? (next() < .6 ? "oak" : "pine");
-      const s = k === "pine" ? .85 + next() * .8 : .9 + next() * .7;
-      // Never through a building, an exhibit stand or anything else visitors walk around.
-      if (!OBSTACLES.some((o) => x > o.minX - 1.5 && x < o.maxX + 1.5 && z > o.minZ - 1.5 && z < o.maxZ + 1.5)) list.push({ x, z, kind: k, s });
-    };
-    for (let i = 0; i < 300; i++) tryAdd((next() - 0.5) * 2 * ISLAND_RADIUS, (next() - 0.5) * 2 * ISLAND_RADIUS);
-    for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; tryAdd(POND.x + Math.cos(a) * (POND.radius + 7 + next() * 6), POND.z + Math.sin(a) * (POND.radius + 7 + next() * 6), "oak"); }
-    // Avenue trees stand behind the hedge wall (|x| >= 10), never on the roadway.
-    const benches = [72, 88, 138, 160, 182, 204, 244];
-    for (let z = 70; z < 228; z += 12) for (const side of [-1, 1]) if (Math.abs(z - RING.halfDepth) > 12 && !benches.some(b => Math.abs(b - z) < 3.5)) list.push({ x: side * 11.5, z, kind: "oak", s: .78 + next() * .2 });
-    // Plaza and park accents (previously the bare tree model).
-    [[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].forEach(([x, z], i) => list.push({ x, z, kind: "oak", s: 1.1 + (i % 2) * .15 }));
-    // Pines on the hills. Phones draw every other one.
-    PINES.forEach(({ x, z, size }, i) => { if (!isPhone() || i % 2) list.push({ x, z, kind: "pine", s: size }); });
-    // Palms along the beach.
-    for (let i = 0; i < 34; i++) {
-      const a = next() * Math.PI * 2, r = ISLAND_RADIUS + 3 + next() * 14, x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (Math.abs(x) < 12 && z > 200 || Math.abs(x) > 110 && Math.abs(z) < 30) continue;
-      list.push({ x, z, kind: "palm", s: .85 + next() * .5 });
-    }
-    return list.filter((t) => !inClearing(t) && (hillHeight(t.x, t.z) < .05 || t.kind === "pine" && hillFree(t.x, t.z, 1.4))).map((t) => ({ ...t, y: hillHeight(t.x, t.z) - (t.z < -125 ? .15 : 0) }));
-  }, []);
-}
-
 function Forest({ season }: { season: Season }) {
-  const spots = useSpots();
+  const spots = useMemo(() => treeSpots(isPhone()), []);
   useLayoutEffect(() => {
     const colliders = spots.filter(t => t.kind !== "shrub").map(t => ({ x: t.x, z: t.z, radius: .34 * t.s }));
     CIRCLE_OBSTACLES.push(...colliders);
@@ -120,9 +72,9 @@ function BeachFurniture() {
   return <Near x={0} z={236} radius={120}><Batch>{[-1, 1].map(side => [0, 1, 2].map(i =>
     <group key={`${side}-${i}`} position={[side * (18 + i * 12), 0, 240 - i * 4]}>
       <group rotation-y={.25 * side}>
-        <mesh position={[0, .55, 0]} castShadow><boxGeometry args={[1.2, .15, 2.4]} /><meshStandardMaterial color="#f1e6cc" roughness={.8} side={2} /></mesh>
-        <mesh position={[0, 1.05, -1.25]} rotation-x={-.55} castShadow><boxGeometry args={[1.2, 1.3, .15]} /><meshStandardMaterial color="#f1e6cc" roughness={.8} side={2} /></mesh>
-        {[-.5, .5].map(x => [-.8, .8].map(z => <mesh key={`${x}-${z}`} position={[x, .25, z]} castShadow><boxGeometry args={[.1, .5, .1]} /><meshStandardMaterial color="#926f4b" roughness={.8} side={2} /></mesh>))}
+        <mesh position={[0, .4, 0]} castShadow><boxGeometry args={[1.2, .15, 2.4]} /><meshStandardMaterial color="#f1e6cc" roughness={.8} side={2} /></mesh>
+        <mesh position={[0, .9, -1.25]} rotation-x={-.55} castShadow><boxGeometry args={[1.2, 1.3, .15]} /><meshStandardMaterial color="#f1e6cc" roughness={.8} side={2} /></mesh>
+        {[-.5, .5].map(x => [-.8, .8].map(z => <mesh key={`${x}-${z}`} position={[x, .17, z]} castShadow><boxGeometry args={[.1, .34, .1]} /><meshStandardMaterial color="#926f4b" roughness={.8} side={2} /></mesh>))}
       </group>
       <mesh position={[2, 1.5, 0]} castShadow><cylinderGeometry args={[.06, .08, 3, 8]} /><meshStandardMaterial color="#a58050" roughness={.8} side={2} /></mesh>
       <mesh position={[2, 3, 0]} castShadow><coneGeometry args={[2.1, .7, 16]} /><meshStandardMaterial color={i % 2 ? "#e9b25e" : "#e8674f"} roughness={.8} side={2} /></mesh>

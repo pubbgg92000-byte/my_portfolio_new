@@ -3,14 +3,14 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import {
-  type Mesh,
+  type Group, type Mesh,
   BoxGeometry, type BufferGeometry, Color, ConeGeometry, CylinderGeometry, ExtrudeGeometry, IcosahedronGeometry, type InstancedMesh, LatheGeometry, Matrix4,
   MeshBasicMaterial, MeshStandardMaterial, OctahedronGeometry, PlaneGeometry, Points, ShaderMaterial, Shape, SphereGeometry, TorusGeometry, Vector2, BufferAttribute, BufferGeometry as Buffer,
 } from "three";
 import { merge, painted } from "./env-geom";
 import { envUniforms } from "./env-state";
 import { glowing } from "./glow";
-import { FESTIVE_TREE, GATE, HALL, PLANTERS, PORTICO } from "./layout";
+import { FESTIVE_TREE, GATE, HALL, MARKET_HUTS, PLANTERS, PORTICO } from "./layout";
 import { FLOOR_BASE, floorY } from "./mansion-rooms";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
@@ -74,7 +74,7 @@ function snowman(x: number, z: number, y: number, face: number, light: boolean) 
   return list.map((g) => g.rotateY(face).translate(x, y, z));
 }
 /** Evergreen wreath with a red bow, facing +z. */
-function wreath(x: number, y: number, z: number, r: number, light: boolean) {
+export function wreath(x: number, y: number, z: number, r: number, light: boolean) {
   const list: BufferGeometry[] = [];
   for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; list.push(painted(new ConeGeometry(r * .2, r * .5, 4).toNonIndexed().rotateZ(a + (i % 2 ? .5 : -.4)).translate(Math.cos(a) * r, Math.sin(a) * r, 0), ["#1d4a33", "#2d6743"][i % 2])); }
   for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2 + .3; list.push(painted(flat(bauble(r * .09, light).translate(Math.cos(a) * r, Math.sin(a) * r, r * .16)), i % 2 ? "#e0b04a" : "#c9202f")); }
@@ -116,6 +116,11 @@ export function bulbs(light: boolean): Bulb[] {
   for (let i = 0; i <= 44 / k; i++) { const t = i / (44 / k); out.push({ p: [-half + 2 * half * t, 6.62 + Math.sin(t * Math.PI) * 1.7, GATE.z + .14], color: WARM[i % 2], size: .07 }); }
   // From lamp to lamp across the avenue, leaving the crossing clear.
   for (const z of [86, 126, 146, 166, 186, 206]) out.push(...swag([-7.4, 6.1, z], [7.4, 6.1, z], .95, .55 * k, MIXED, .1));
+  // Along the front of each market hut's roof.
+  for (const h of MARKET_HUTS) {
+    const c = Math.cos(h.facing), s = Math.sin(h.facing), at3 = (x: number, y: number): P3 => [h.x + c * x + s * 1.56, y, h.z - s * x + c * 1.56];
+    for (const k of [-1, 1]) out.push(...swag(at3(k * 1.92, 2.1), at3(0, 3.47), .02, .2 * (light ? 1.9 : 1), WARM, .055));
+  }
   return out;
 }
 
@@ -175,10 +180,14 @@ export function Festive({ on }: { on: boolean }) {
   }), []);
   useDispose(() => { parts.solid.dispose(); parts.star?.dispose(); }, [parts]);
   useDispose(() => Object.values(mats).forEach((m) => m.dispose()), [mats]);
-  // From across the island a phone shows the lights only.
-  const solid = useRef<Mesh>(null);
-  useFrame(({ camera }) => { if (solid.current && isPhone()) solid.current.visible = Math.hypot(camera.position.x, camera.position.z - 30) < 130; });
-  return <group>
+  const solid = useRef<Mesh>(null), all = useRef<Group>(null);
+  useFrame(({ camera }) => {
+    // All of it stands in front of the house: nothing to draw for somebody indoors who looks the other way.
+    if (all.current) all.current.visible = !(camera.position.z < -5.2 && camera.matrixWorld.elements[10] > .8);
+    // From across the island a phone shows the lights only.
+    if (solid.current && isPhone()) solid.current.visible = Math.hypot(camera.position.x, camera.position.z - 30) < 130;
+  });
+  return <group ref={all}>
     <mesh ref={solid} geometry={parts.solid} material={mats.solid} castShadow={!isPhone()} receiveShadow />
     {parts.star ? <mesh geometry={parts.star} material={mats.star} /> : null}
     {on ? <Lights /> : null}

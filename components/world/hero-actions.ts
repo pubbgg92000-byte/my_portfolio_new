@@ -1,6 +1,7 @@
 // What the visitor's avatar is doing (wave, sit, photo). Plain shared state: the HUD writes it, the canvas reads it each frame.
 import { BENCH_SPOTS, resolvePosition } from "./layout";
 import { AUDIENCE, ROOM_SEATS, THEATRE_SEATS } from "./people-indoor";
+import { OUTSIDE_SEATS } from "./people-outside";
 import type { HumanGesture } from "./people-assets";
 
 export type ActionId = "wave" | "clap" | "cheer" | "look" | "phone" | "sit" | "jump";
@@ -18,8 +19,8 @@ export const ACTIONS: { id: ActionId; label: string; code: string; hint: string;
 export const SEAT_REACH = 4;
 /** `floor` is set for seats indoors (floor height in metres). */
 export type Seat = { x: number; z: number; facing: number; floor?: number };
-/** Park benches, then the theatre armchairs nobody is sitting in, then the sofas and chairs in the rooms. */
-export const SEATS: Seat[] = [...BENCH_SPOTS, ...THEATRE_SEATS.filter((_, i) => !AUDIENCE.some((a) => a.seat === i)), ...ROOM_SEATS];
+/** Park benches, then the theatre armchairs nobody is sitting in, then the sofas and chairs in the rooms, the café and the beach. */
+export const SEATS: Seat[] = [...BENCH_SPOTS, ...THEATRE_SEATS.filter((_, i) => !AUDIENCE.some((a) => a.seat === i)), ...ROOM_SEATS, ...OUTSIDE_SEATS];
 /** Benches in use by other people, written by the crowd. */
 export const seatsTaken = new Set<number>();
 /** The people walking about, shared by the crowd so the visitor does not run through them. */
