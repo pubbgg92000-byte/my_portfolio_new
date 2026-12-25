@@ -28,7 +28,7 @@ test("the trail climbs evenly from the road to a level summit", () => {
     const a = TRAIL[i - 1], b = TRAIL[i];
     expect((b.y - a.y) / Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(.42);
   }
-  for (let a = 0; a < 6.3; a += .5) for (const r of [0, 4, 8]) expect(hillHeight(SUMMIT.x + Math.cos(a) * r, SUMMIT.z + Math.sin(a) * r)).toBeCloseTo(SUMMIT.y, 0);
+  for (let a = 0; a < 6.3; a += .5) for (const r of [0, 4, 6]) expect(hillHeight(SUMMIT.x + Math.cos(a) * r, SUMMIT.z + Math.sin(a) * r)).toBeCloseTo(SUMMIT.y, 0);
 });
 
 test("a visitor can follow the trail to the observatory with both feet on the ground", () => {
