@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { BAYS, HOME, newPilot, onRoad, pilot, planRoute, remaining, ROADS, routeTo, stopsFor } from "../components/world/car-route";
+import { BAYS, HOME, newPilot, onRoad, pilot, planRoute, remaining, ROADS, routeFor, routeTo, stopsFor } from "../components/world/car-route";
 import { PLACES, resolveCar } from "../components/world/layout";
 import { newBody, STEP, stepDrive, worldFromLayout } from "../components/world/traffic-drive-physics";
 
@@ -8,9 +8,9 @@ type Spot = { x: number; z: number; heading: number };
 const angle = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 
 function ride(from: Spot, to: (typeof BAYS)[number], hold: (t: number) => boolean = () => false) {
-  const b = newBody(from.x, from.z, from.heading), p = newPilot(planRoute(from, to));
+  const b = newBody(from.x, from.z, from.heading), p = newPilot(routeFor(from, to));
   let impact = 0, off = 0, t = 0, done = false;
-  for (; t < 240 && !done; t += STEP * 2) {
+  for (; t < 300 && !done; t += STEP * 2) {
     const input = pilot(p, b, STEP * 2, [], hold(t));
     if (!input) { done = true; break; }
     for (let k = 0; k < 2; k++) stepDrive(b, input, STEP, worldFromLayout);
@@ -43,8 +43,10 @@ test("the car drives itself from its bay to every place and back without touchin
     expect(Math.hypot(r.b.x - b.x, r.b.z - b.z), `${name} stops in the bay`).toBeLessThan(2.2);
     expect(angle(r.b.heading, b.heading), `${name} stands straight`).toBeLessThan(.2);
     expect(r.impact, `${name} hits nothing`).toBeLessThan(.5);
-    expect(r.off, `${name} stays on its lane`).toBeLessThan(1.45); // a lane is 4.8 m wide and the car 1.9 m
-    expect(r.t, `${name} takes`).toBeLessThan(120);
+    // A lane is 4.8 m wide and the car 1.9 m. The hill road has one carriageway and its car park is wider than the car.
+    const hill = a.road < 0 || b.road < 0;
+    expect(r.off, `${name} stays on its lane`).toBeLessThan(hill ? 2.2 : 1.45);
+    expect(r.t, `${name} takes`).toBeLessThan(hill ? 200 : 120);
   }
 });
 

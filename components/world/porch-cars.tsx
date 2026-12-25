@@ -7,10 +7,10 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Component, type ReactNode, Suspense, useMemo } from "react";
-import { BoxGeometry, Color, type BufferGeometry, Matrix4, type Object3D, type Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Matrix4, MeshStandardMaterial, type Object3D, type Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { painted } from "./env-geom";
-import { carCircles, CAR_SPECS, fleet, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, whereabouts } from "./garage";
+import { carCircles, CAR_SPECS, drivewayFrom, fleet, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, whereabouts } from "./garage";
 import { CIRCLE_OBSTACLES } from "./layout";
 import { isPhone, worldQuality } from "./quality";
 import { driveObstacles } from "./traffic-drive-physics";
@@ -163,13 +163,57 @@ export class Guard extends Component<{ fallback: ReactNode; children: ReactNode 
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
-export function PorchCars({ onPick }: { onPick: (id: string) => void }) {
-  return (
-    <Guard fallback={<BuiltRow onPick={onPick} />}>
-      <Suspense fallback={<BuiltRow onPick={onPick} />}>
-        <ModelRow onPick={onPick} />
-      </Suspense>
-    </Guard>
-  );
+// ---- The forecourt -----------------------------------------------------------------------------------------------------------
+/**
+ * A paved apron with a bay line round each car and the driveway to the avenue, so the row does not stand on the snowy lawn. One merged
+ * mesh with colours in its vertices: a single draw call, which is the only one the row adds to its four.
+ */
+function forecourtGeometry() {
+  const pos: number[] = [], col: number[] = [];
+  const quad = (a: [number, number], b: [number, number], c: [number, number], e: [number, number], y: number, rgb: [number, number, number]) => {
+    for (const [x, z] of [a, b, c, a, c, e]) { pos.push(x, y, z); col.push(...rgb); }
+  };
+  const asphalt: [number, number, number] = [.2, .21, .23], paint: [number, number, number] = [.82, .8, .72];
+  // The apron: from just in front of the porch to a little beyond the way out of the row.
+  const x0 = PORCH_CARS[0].x - 2.7, x1 = PORCH_CARS[PORCH_CARS.length - 1].x + 2.7, z0 = PORCH_CARS[0].z - 2.9, z1 = PORCH_CARS[0].z + 8.3;
+  quad([x0, z0], [x0, z1], [x1, z1], [x1, z0], .03, asphalt);
+  // The driveway: a ribbon along the way out as far as the lane of the avenue, wider than a car.
+  const way = drivewayFrom(PORCH_CARS[PORCH_CARS.length - 1]).filter((p, i) => i % 2 === 0 && p[1] > z1 - 1 && p[0] > 8);
+  for (let i = 1; i < way.length; i++) {
+    const [ax, az] = way[i - 1], [bx, bz] = way[i], l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l * 2.1, nz = (bx - ax) / l * 2.1;
+    quad([ax + nx, az + nz], [ax - nx, az - nz], [bx - nx, bz - nz], [bx + nx, bz + nz], .03, asphalt);
+  }
+  // Bay lines: both sides and the back of each bay.
+  for (const c of PORCH_CARS) {
+    const half = specOf(c.id).width / 2 + .35, front = c.z - 2.6, back = c.z + 2.9;
+    for (const side of [-1, 1]) quad([c.x + side * half - .05, front], [c.x + side * half - .05, back], [c.x + side * half + .05, back], [c.x + side * half + .05, front], .045, paint);
+    quad([c.x - half, front - .1], [c.x - half, front], [c.x + half, front], [c.x + half, front - .1], .045, paint);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new Float32BufferAttribute(col, 3));
+  g.setAttribute("normal", new Float32BufferAttribute(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3));
+  // The quads above are wound either way; the material draws both faces.
+  return g;
+}
+function Forecourt() {
+  const { geometry, material } = useMemo(() => ({
+    geometry: forecourtGeometry(),
+    material: new MeshStandardMaterial({ vertexColors: true, roughness: .95, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, side: 2 }),
+  }), []);
+  useDeferredDispose(() => { geometry.dispose(); material.dispose(); });
+  return <mesh geometry={geometry} material={material} receiveShadow />;
 }
 
+export function PorchCars({ onPick }: { onPick: (id: string) => void }) {
+  return (
+    <>
+      <Forecourt />
+      <Guard fallback={<BuiltRow onPick={onPick} />}>
+        <Suspense fallback={<BuiltRow onPick={onPick} />}>
+          <ModelRow onPick={onPick} />
+        </Suspense>
+      </Guard>
+    </>
+  );
+}
