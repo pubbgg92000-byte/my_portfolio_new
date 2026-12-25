@@ -12,20 +12,29 @@ import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
 import { glowing, glowLevel } from "./glow";
 
-const NAMES = ["NOVA CAFE", "LUMEN BOOKS", "HARBOR & CO", "PIXEL PIZZA", "ORBIT SPORTS", "MAPLE BAKERY", "BYTE BAR", "SOLSTICE"];
+/** Shop signs of the main blocks, in Telugu with the English under it. None of them is a real business. */
+const NAMES: [telugu: string, english: string][] = [
+  ["కాఫీ", "NOVA CAFE"], ["పుస్తకాలు", "LUMEN BOOKS"], ["బట్టలు", "HARBOR & CO"], ["పిజ్జా", "PIXEL PIZZA"], ["ఆటలు", "ORBIT SPORTS"], ["బేకరీ", "MAPLE BAKERY"], ["కంప్యూటర్లు", "BYTE BAR"], ["నగలు", "SOLSTICE"],
+  ["మందులు", "GREEN PHARMACY"], ["సంగీతం", "RAGA RECORDS"], ["సైకిళ్లు", "TWO WHEELS"], ["మిఠాయిలు", "SWEET HOUSE"], ["ఫోటో స్టూడియో", "FIRST LIGHT"], ["పండ్లు", "FRUIT CORNER"], ["పువ్వులు", "JASMINE FLOWERS"], ["హోటల్", "BAY HOTEL"],
+];
+const SIGN_ROWS = NAMES.length / 2;
 const NEON = ["#ff4fa3", "#35e0ff", "#ffb23a", "#7dff6a", "#b278ff", "#ff6b4a"];
 
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 function signAtlas() {
-  const c = document.createElement("canvas"); c.width = 1024; c.height = 512;
+  const c = document.createElement("canvas"); c.width = 1024; c.height = SIGN_ROWS * 128;
   const g = c.getContext("2d")!;
-  NAMES.forEach((name, i) => {
-    const x = (i % 2) * 512, y = Math.floor(i / 2) * 128, col = NEON[i % NEON.length];
-    g.fillStyle = "#14181d"; g.fillRect(x, y, 512, 128);
-    g.strokeStyle = col; g.lineWidth = 6; g.strokeRect(x + 8, y + 8, 496, 112);
-    g.fillStyle = col; g.font = "700 62px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
-    g.shadowColor = col; g.shadowBlur = 14; g.fillText(name, x + 256, y + 66); g.shadowBlur = 0;
+  g.textAlign = "center"; g.textBaseline = "middle";
+  NAMES.forEach(([telugu, english], i) => {
+    const x = (i % 2) * 512, y = Math.floor(i / 2) * 128, col = NEON[i % NEON.length], painted = i % 3 === 1;
+    // Neon on a dark board, or a painted board with cream letters.
+    g.fillStyle = painted ? ["#7a1f2b", "#1d4f5c", "#274b2f", "#6a3a14", "#3a2a5e"][Math.floor(i / 3) % 5] : "#14181d"; g.fillRect(x, y, 512, 128);
+    const ink = painted ? "#fff1d2" : col;
+    g.strokeStyle = ink; g.lineWidth = 6; g.strokeRect(x + 8, y + 8, 496, 112);
+    g.fillStyle = ink; g.shadowColor = ink; g.shadowBlur = painted ? 0 : 12;
+    g.font = "700 50px 'Noto Sans Telugu', 'Kohinoor Telugu', 'Telugu Sangam MN', system-ui, sans-serif"; g.fillText(telugu, x + 256, y + 48, 470);
+    g.font = "700 30px system-ui, sans-serif"; g.fillText(english, x + 256, y + 98, 470); g.shadowBlur = 0;
   });
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t;
 }
@@ -75,13 +84,13 @@ function buildGeometry(light: boolean) {
 function buildSigns() {
   const r = rng(5), parts: BufferGeometry[] = [];
   BUILDINGS.forEach((b, i) => {
-    if (r() < .25) return;
+    if (r() < .12) return;
     const face = b.x > 0 ? -1 : 1, name = Math.floor(r() * NAMES.length);
     const g = new BoxGeometry(.2, 1.5, 6); // thin sign box facing the island centre, on the longest wall there
     const wall = CITY[i].parts.filter((p) => p.wall && p.y - p.h / 2 < 1 && Math.abs(p.x + face * p.w / 2 - b.x - face * b.width / 2) < .1).sort((p, q) => q.d - p.d)[0];
     g.translate(b.x + face * (b.width / 2 + .12), 4.3, wall.z + (r() - .5) * Math.max(0, wall.d - 8));
     const uv = g.getAttribute("uv"), col = name % 2, row = Math.floor(name / 2);
-    for (let k = 0; k < uv.count; k++) uv.setXY(k, (col + uv.getX(k)) / 2, 1 - (row + 1 - uv.getY(k)) / 4);
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, (col + uv.getX(k)) / 2, 1 - (row + 1 - uv.getY(k)) / SIGN_ROWS);
     parts.push(g);
   });
   if (!parts.length) return null;
