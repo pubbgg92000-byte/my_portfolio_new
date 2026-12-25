@@ -2,13 +2,15 @@
 
 import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Suspense, useEffect, useRef, useState } from "react";
-import { type AnimationAction, AnimationClip, AnimationMixer, AnimationUtils, type Group, type SkinnedMesh } from "three";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { type AnimationAction, AnimationClip, AnimationMixer, AnimationUtils, type BufferGeometry, ConeGeometry, type Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, type SkinnedMesh, SphereGeometry, TorusGeometry, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { groundHeight } from "./layout";
+import { merge, painted } from "./env-geom";
+import { groundHeight, MARKET_HUTS } from "./layout";
 import { pets } from "./companions";
 import { isPhone } from "./quality";
 import { toast } from "./secrets";
+import { useDispose } from "./use-dispose";
 
 /** The owner's own cats (Pip and Saffron), rigged and animated in their Tabby Lab project. */
 const CATS = [
@@ -24,7 +26,18 @@ const WALK_RATE = 2.4;
 /** Seconds of idle, then a walk, then idle again. */
 const IDLE_TIME = 16, WALK_TIME = 7, LOOP_RADIUS = .45;
 
-function Cat({ name, url, pet, offset }: { name: string; url: string; pet: typeof pets[number]; offset: number }) {
+/** A small Santa hat: one unit is the space between the ears. */
+function santaHat() {
+  const flat = (g: BufferGeometry) => { const out = g.index ? g.toNonIndexed() : g; out.deleteAttribute("uv"); return out; };
+  const cone = new ConeGeometry(.52, 1.25, 14, 5, true).translate(0, .625, 0), p = cone.attributes.position;
+  // The tip flops over to one side.
+  for (let i = 0; i < p.count; i++) { const k = Math.max(0, p.getY(i) - .35); p.setX(i, p.getX(i) + k * k * .75); p.setY(i, p.getY(i) - k * k * .35); }
+  cone.computeVertexNormals();
+  return merge([painted(flat(cone), "#c4202c"), painted(flat(new TorusGeometry(.5, .13, 7, 16).rotateX(Math.PI / 2).translate(0, .06, 0)), "#f6f3ee"), painted(flat(new SphereGeometry(.17, 10, 8).translate(.62, .98, 0)), "#f6f3ee")]);
+}
+
+type CatProps = { name: string; url: string; pet: { x: number; z: number }; offset: number; festive: boolean };
+function Cat({ name, url, pet, offset, festive }: CatProps) {
   const gltf = useGLTF(url);
   const root = useRef<Group>(null);
   const clock = useThree((state) => state.clock);
@@ -47,6 +60,20 @@ function Cat({ name, url, pet, offset }: { name: string; url: string; pet: typeo
     setRig({ scene, mixer, actions });
     return () => { mixer.stopAllAction(); mixer.uncacheRoot(scene); scene.traverse((o) => (o as SkinnedMesh).skeleton?.dispose()); setRig(null); };
   }, [gltf]);
+  const hat = useMemo(() => new Mesh(santaHat(), new MeshStandardMaterial({ vertexColors: true, roughness: .85 })), []);
+  useDispose(() => { hat.geometry.dispose(); (hat.material as MeshStandardMaterial).dispose(); }, [hat]);
+  useEffect(() => {
+    if (!rig || !festive) return;
+    const [head, left, right] = ["head", "ear1", "ear-1"].map((n) => rig.scene.getObjectByName(n));
+    if (!head || !left || !right) return;
+    // Measured on the cat at rest: between the ears, and as wide as the space there. From then on it moves with the head.
+    rig.scene.updateMatrixWorld(true);
+    const a = left.getWorldPosition(new Vector3()), b = right.getWorldPosition(new Vector3()), size = a.distanceTo(b);
+    hat.matrixAutoUpdate = false;
+    hat.matrix.copy(head.matrixWorld).invert().multiply(new Matrix4().compose(a.add(b).multiplyScalar(.5).add(new Vector3(0, size * .1, 0)), rig.scene.getWorldQuaternion(new Quaternion()), new Vector3().setScalar(size)));
+    head.add(hat);
+    return () => { hat.removeFromParent(); };
+  }, [rig, festive, hat]);
   const weights = useRef({ Idle: 1, Walk: 0, Paw: 0 });
   useFrame(({ camera, clock }, delta) => {
     const g = root.current;
@@ -82,6 +109,10 @@ function Cat({ name, url, pet, offset }: { name: string; url: string; pet: typeo
   );
 }
 
-export function GlbCats() {
-  return <Suspense fallback={null}>{CATS.map((c, i) => <Cat key={c.url} {...c} offset={i * 9} />)}</Suspense>;
+/** Beside the middle market hut, where the visitor passes. */
+const HUT = MARKET_HUTS[1], MARKET_SPOT = { x: HUT.x + Math.sin(HUT.facing) * 2 + Math.cos(HUT.facing) * 2.3, z: HUT.z + Math.cos(HUT.facing) * 2 - Math.sin(HUT.facing) * 2.3 };
+
+/** Both cats wait in the entrance hall. At Christmas they wear hats, and Saffron is out at the market instead. */
+export function GlbCats({ festive = false }: { festive?: boolean }) {
+  return <Suspense fallback={null}>{CATS.map((c, i) => <Cat key={c.url} {...c} pet={festive && i === 1 ? MARKET_SPOT : c.pet} festive={festive} offset={i * 9} />)}</Suspense>;
 }

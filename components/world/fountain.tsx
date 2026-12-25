@@ -4,9 +4,10 @@ import { Batch } from "./batch";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, type Group, LatheGeometry, NormalBlending,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, type Group, LatheGeometry, NormalBlending,
   RepeatWrapping, ShaderMaterial, Vector2,
 } from "three";
+import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PLAZA } from "./layout";
 import { isPhone } from "./quality";
 import { useWaterMaterial } from "./env-water";
@@ -113,11 +114,11 @@ function Column({ from, to, radius }: { from: number; to: number; radius: number
   return <mesh geometry={geometry} position-y={from} castShadow receiveShadow><meshStandardMaterial color={STONE} roughness={0.75} side={DoubleSide} /></mesh>;
 }
 
-/** Thin sheet of water spilling from a bowl lip, scrolling downward. */
-function Curtain({ top, bottom, radius, flare, texture }: { top: number; bottom: number; radius: number; flare: number; texture: ReturnType<typeof canvasTexture> }) {
+/** Thin sheets of water spilling from the two bowl lips, scrolling downward. */
+function Curtains({ texture }: { texture: ReturnType<typeof canvasTexture> }) {
+  const geometry = useMemo(() => mergeGeometries(([[2.5, POOL_Y, 3.18, .35], [4.08, 2.52, 1.78, .25]] as const).map(([top, bottom, radius, flare]) => new CylinderGeometry(radius, radius + flare, top - bottom, 48, 1, true).translate(0, (top + bottom) / 2, 0)))!, []);
   return (
-    <mesh position-y={(top + bottom) / 2}>
-      <cylinderGeometry args={[radius, radius + flare, top - bottom, 48, 1, true]} />
+    <mesh geometry={geometry}>
       <meshStandardMaterial color="#d7f1fa" map={texture} alphaMap={texture} transparent opacity={0.7} depthWrite={false} side={DoubleSide} forceSinglePass roughness={0.05} />
     </mesh>
   );
@@ -194,9 +195,8 @@ export function Fountain() {
       </Batch>
       <WaterDisc y={POOL_Y} radius={6.3} texture={ripples} />
       <WaterDisc y={2.5} radius={2.9} texture={ripples} />
-      <Curtain top={2.5} bottom={POOL_Y} radius={3.18} flare={0.35} texture={streaks} />
       <WaterDisc y={4.08} radius={1.55} texture={ripples} />
-      <Curtain top={4.08} bottom={2.52} radius={1.78} flare={0.25} texture={streaks} />
+      <Curtains texture={streaks} />
       {/* Water in motion. */}
       <Droplets jets={jets.centre} perJet={26} life={1.35} size={0.16} opacity={0.75} />
       <Droplets jets={jets.rim} perJet={22} life={0.8} size={0.12} opacity={0.7} />

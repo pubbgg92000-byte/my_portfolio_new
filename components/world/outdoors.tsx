@@ -34,12 +34,23 @@ function clear(x: number, z: number, tx: number, tz: number, floor: number) {
   return true;
 }
 
-/** From outside: the ground-floor doorways, because the garden can be seen straight through the house. */
-function through(x: number, z: number): Gap[] {
-  return OUT.filter((d) => d.floor === 0).flatMap((d) => {
-    const cx = d.axis === "x" ? d.c : d.line, cz = d.axis === "x" ? d.line : d.c, near = Math.hypot(cx - x, cz - z);
-    return near > 60 ? [] : [{ angle: Math.atan2(cx - x, cz - z), half: Math.atan2(d.w / 2 + 0.6, near) }];
-  });
+/** The angles two doorways have in common, or null. */
+function overlap(a: Gap, b: Gap): Gap | null {
+  const d = turn(b.angle - a.angle), lo = Math.max(-a.half, d - b.half), hi = Math.min(a.half, d + b.half);
+  return lo < hi ? { angle: a.angle + (lo + hi) / 2, half: (hi - lo) / 2 } : null;
+}
+/** From outside: what lies behind the house shows only in at one ground-floor doorway and out at another on a different side. */
+export function through(x: number, z: number): Gap[] {
+  const near: (Gap & { hole: Hole })[] = [], far: typeof near = [];
+  for (const d of OUT) {
+    if (d.floor !== 0) continue;
+    const cx = d.axis === "x" ? d.c : d.line, cz = d.axis === "x" ? d.line : d.c, distance = Math.hypot(cx - x, cz - z);
+    // Which way the doorway faces, and whether we stand on that side of it (or in it).
+    const out = d.axis === "x" ? Math.sign(d.line - (HOUSE.minZ + HOUSE.maxZ) / 2) * (z - d.line) : Math.sign(d.line) * (x - d.line);
+    const gap = { angle: Math.atan2(cx - x, cz - z), half: distance < 1.2 ? Math.PI : Math.atan2(d.w / 2 + 0.6, distance), hole: d };
+    if (out < -1.5) far.push(gap); else if (distance < 60) near.push(gap);
+  }
+  return near.flatMap((a) => far.flatMap((b) => overlap(a, b) ?? []));
 }
 
 /** Doorways to the outside that can be seen from here; null means "outside, draw everything". */
@@ -113,7 +124,7 @@ function counts(mesh: Mesh, cone: ReturnType<typeof createCone>, y: number) {
   const bone = (mesh as SkinnedMesh).skeleton?.bones[0];
   if (bone) {
     const e = bone.matrixWorld.elements;
-    return cone.sees(e[12], e[14], 4) && 0.9 > least * cone.distance(e[12], e[14]);
+    return cone.sees(e[12], e[14], 4) && (mesh.userData.size ?? 0.9) > least * cone.distance(e[12], e[14]);
   }
   // Points, sky and other things that manage their own bounds.
   if (!mesh.isMesh || !mesh.frustumCulled) return true;

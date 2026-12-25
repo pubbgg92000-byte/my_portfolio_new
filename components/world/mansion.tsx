@@ -12,7 +12,7 @@ import { profile } from "@/content/profile";
 import { experiments, projects } from "@/content/projects/projects";
 import { ContactShadows } from "./contact-shadow";
 import { ANCHORS, DOORS, FRAMES, PLACED, SHADES, mountSet, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
-import { buildExterior, faceInView, sortByFace } from "./mansion-exterior-geo";
+import { buildExterior, faceInView, porchBehind, sortByFace } from "./mansion-exterior-geo";
 import { insideHall } from "./layout";
 import { Builder } from "./mansion-build";
 import { buildGrounds } from "./gate";
@@ -92,7 +92,10 @@ function Exterior() {
   useFrame(({ camera }) => {
     const inside = camera.position.x > -48 && camera.position.x < 48 && camera.position.z < -6 && camera.position.z > -50.4 && camera.position.y < ROOF.y;
     if (cards.current) cards.current.visible = !inside;
-    for (const { show } of parts) show?.((face) => faceInView(face, camera.position));
+    // Standing in the front doorway and looking in, the front wall is all round the picture but never in it.
+    const { x, z } = camera.position, look = camera.matrixWorld.elements;
+    const inward = porchBehind(z, look[10], look[9]), doorway = inward && Math.abs(x) < .9;
+    for (const { show } of parts) show?.((face) => !(doorway && face === "front") && !(inward && face === "porch") && faceInView(face, camera.position));
   });
   return <>
     <group>{parts.map(({ k, geometry }) => (

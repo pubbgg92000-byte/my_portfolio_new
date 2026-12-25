@@ -323,15 +323,20 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
   return B.build();
 }
 
-export type Face = "front" | "back" | "west" | "east" | "terrace";
+export type Face = "front" | "back" | "west" | "east" | "terrace" | "porch";
 const EDGE = { front: -7, back: -49.6, west: -47.6, east: 47.6 };
 /** How far a point stands out beyond each side of the house, in metres (negative is inside). */
 const beyond = (face: Wall, x: number, z: number) => face === "front" ? z - EDGE.front : face === "back" ? EDGE.back - z : face === "west" ? EDGE.west - x : x - EDGE.east;
 const FACES = ["front", "back", "west", "east"] as const;
 type Wall = (typeof FACES)[number];
 
+/** Everything that stands wholly in front of the house: portico, steps, gate and pavilion. */
+export const PORCH_LINE = -5.5;
+/** Nothing of the porch can be in the picture of somebody behind that line who looks into the house (`back` and `up` point away from the view). */
+export const porchBehind = (z: number, back: number, up: number) => z < PORCH_LINE && back > .85 && Math.abs(up) < .3;
 /** True when that side of the house can be seen. High viewpoints see every side; indoors, window frames show from within. */
 export const faceInView = (face: Face, at: { x: number; y: number; z: number }) => {
+  if (face === "porch") return true;
   // The rail behind the house stands clear of it, so it is hidden only from squarely in front.
   if (face === "terrace") return at.y > 12 || at.z < 0 || Math.abs(at.x) > 40;
   const inside = FACES.every((f) => beyond(f, at.x, at.z) < 0);
@@ -346,7 +351,7 @@ export const faceInView = (face: Face, at: { x: number; y: number; z: number }) 
 export function sortByFace(geometry: BufferGeometry, count = Infinity) {
   const at = geometry.attributes.position, source = geometry.index, total = source ? source.count : at.count;
   const corner = (i: number) => (source ? source.getX(i) : i);
-  const lists = new Map<Face | null, number[]>([[null, []], ["terrace", []], ...FACES.map((f) => [f, []] as [Face, number[]])]);
+  const lists = new Map<Face | null, number[]>([[null, []], ["terrace", []], ["porch", []], ...FACES.map((f) => [f, []] as [Face, number[]])]);
   for (let i = 0; i < total; i += 3) {
     const tri = [corner(i), corner(i + 1), corner(i + 2)];
     let best: Face | null = null, close = .9;
@@ -361,6 +366,7 @@ export function sortByFace(geometry: BufferGeometry, count = Infinity) {
       }
       if (small && Math.max(...z) < -53.5 && Math.max(...y) < FLOOR_BASE + 1.3) best = "terrace";
     }
+    if (!best && tri.every((k) => at.getZ(k) > PORCH_LINE)) best = "porch";
     lists.get(best)!.push(...tri);
   }
   const sides = [...lists].map(([face, list]) => ({ face, corners: new Uint32Array(list) }));

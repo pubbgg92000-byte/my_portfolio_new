@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { BoxGeometry, type BufferGeometry, PerspectiveCamera } from "three";
+import { BoxGeometry, type BufferGeometry, PerspectiveCamera, Vector3 } from "three";
 import { createPatch } from "../components/world/env-grass";
-import { buildExterior, type Face, faceInView, sortByFace } from "../components/world/mansion-exterior-geo";
+import { buildExterior, type Face, faceInView, porchBehind, sortByFace } from "../components/world/mansion-exterior-geo";
+import { through } from "../components/world/outdoors";
 import { createCone } from "../components/world/view-cone";
 
 test.beforeEach(({}, info) => test.skip(info.project.name === "mobile", "Logic only"));
@@ -29,10 +30,37 @@ test("nothing outside the house is hidden with a side", () => {
   // A fence panel in line with the west wall, but far in front of it.
   const wall = new BoxGeometry(.2, 4, 4).translate(-47.6, 2, -25), fence = new BoxGeometry(.2, 2, 4).translate(-47.6, 1, 66);
   const both = mergeGeometries([wall, fence])!, show = sortByFace(both, wall.index!.count);
-  show(() => false);
+  show((f: Face) => f === "porch");
   expect(drawn(both)).toBe(12);
-  show((f: Face) => f === "west");
+  show((f: Face) => f === "west" || f === "porch");
   expect(drawn(both)).toBe(24);
+});
+
+test("the porch is skipped only when none of it can be in the picture", () => {
+  const { stone } = buildExterior(), show = sortByFace(stone), all = stone.attributes.position, spot = new Vector3();
+  show(() => false);
+  const always = stone.drawRange.count; // these come first, with no side of their own
+  show((f) => f === "porch");
+  const corners = [...new Set([...stone.index!.array].slice(always, stone.drawRange.count))];
+  expect(corners.length).toBeGreaterThan(1000);
+  let skipped = 0;
+  for (const aspect of [16 / 9, 390 / 844]) for (const z of [-5.6, -9, -20]) for (const yaw of [-.5, -.2, 0, .3, .5, 1.2, 3]) for (const pitch of [-.28, 0, .28]) {
+    const camera = new PerspectiveCamera(60, aspect, .1, 1000);
+    camera.position.set(0, 3.9, z); camera.rotation.set(pitch, yaw, 0, "YXZ"); camera.updateMatrixWorld();
+    const e = camera.matrixWorld.elements;
+    if (!porchBehind(z, e[10], e[9])) continue;
+    skipped++;
+    expect(corners.some((i) => { spot.fromBufferAttribute(all, i).applyMatrix4(camera.matrixWorldInverse); return spot.z < -.1 && Math.abs(spot.x / spot.z) < Math.tan(Math.PI / 6) * aspect && Math.abs(spot.y / spot.z) < Math.tan(Math.PI / 6); }), `${z} ${yaw} ${pitch}`).toBe(false);
+  }
+  expect(skipped).toBeGreaterThan(20);
+});
+
+test("the garden shows through the house only where two doorways line up", () => {
+  const sees = (x: number, z: number, tx: number, tz: number) => through(x, z).some((g) => { const d = Math.atan2(tx - x, tz - z) - g.angle; return Math.abs(Math.atan2(Math.sin(d), Math.cos(d))) < g.half; });
+  expect(sees(0, -5.6, 0, -66), "the Skills Garden, straight through").toBe(true);
+  expect(sees(0, 30, 0, -66), "and from the plaza").toBe(true);
+  expect(sees(0, -5.6, 87, -85), "not the lofts behind solid walls").toBe(false);
+  expect(sees(30, 40, 0, -66)).toBe(false);
 });
 
 test("grass is drawn in front of the camera only, and thins evenly", () => {

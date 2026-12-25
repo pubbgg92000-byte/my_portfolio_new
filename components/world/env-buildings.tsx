@@ -2,8 +2,9 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { BoxGeometry, BufferGeometry, CanvasTexture, Color, Float32BufferAttribute, Matrix4, MeshStandardMaterial, SRGBColorSpace, type Mesh } from "three";
+import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SRGBColorSpace, type Mesh } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { CITY, type Part } from "./city-forms";
 import { NOISE, SKY_FN } from "./env-glsl";
 import { envUniforms } from "./env-state";
 import { BUILDINGS } from "./layout";
@@ -29,26 +30,44 @@ function signAtlas() {
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-/** One merged mesh for every tower: facade, windows, balconies, shops, roof plant and parapet. */
-function buildGeometry() {
-  const parts: BufferGeometry[] = [];
-  const add = (w: number, h: number, d: number, x: number, y: number, z: number, color: Color, seed: number, kind: number) => {
-    const g = new BoxGeometry(w, h, d); g.applyMatrix4(new Matrix4().makeTranslation(x, y, z));
-    const n = g.getAttribute("position").count;
-    g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n }, () => [color.r, color.g, color.b]).flat(), 3));
-    g.setAttribute("aSeed", new Float32BufferAttribute(new Array(n).fill(seed), 1));
-    g.setAttribute("aKind", new Float32BufferAttribute(new Array(n).fill(kind), 1));
-    parts.push(g);
-  };
-  const r = rng(77);
-  BUILDINGS.forEach((b, i) => {
-    const seed = r(), color = new Color(b.color).multiplyScalar(.95 + r() * .15);
-    add(b.width, b.height, b.depth, b.x, b.height / 2, b.z, color, seed, 0);
-    add(b.width + .6, .8, b.depth + .6, b.x, b.height + .4, b.z, new Color("#8d949a"), seed, 1);
-    // roof plant: air-conditioning units, a stair head and a water tank
-    add(b.width * .28, 2.4, b.depth * .3, b.x + (r() - .5) * b.width * .4, b.height + 2, b.z + (r() - .5) * b.depth * .4, new Color("#a6aaad"), seed, 1);
-    for (let k = 0; k < 4; k++) add(1.6 + r(), 1 + r() * .6, 1.2 + r(), b.x + (r() - .5) * (b.width - 3), b.height + 1.3, b.z + (r() - .5) * (b.depth - 3), new Color("#c5c8c9"), seed, 1);
-    void i;
+const flat = (g: BufferGeometry) => (g.index ? g.toNonIndexed() : g);
+/** A ridge roof over a w by d rectangle, or a cloth that slopes away from the wall; both without the hidden underside. */
+function wedge(points: [number, number, number][], faces: number[][]) {
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(faces.flatMap((f) => [0, 1, 2].slice(0, f.length - 2).flatMap((k) => [f[0], f[k + 1], f[k + 2]])).flatMap((i) => points[i]), 3));
+  g.computeVertexNormals();
+  return g;
+}
+function shapeOf({ shape, w, h, d }: Part): BufferGeometry {
+  if (shape === "tank") return flat(new CylinderGeometry(w / 2, w / 2, h, 10));
+  if (shape === "roof") {
+    const x = w / 2, z = d / 2;
+    return wedge([[-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z], [0, h, -z], [0, h, z]], [[3, 5, 4, 0], [1, 4, 5, 2], [2, 5, 3], [0, 4, 1]]);
+  }
+  if (shape === "awning") {
+    // `w` points away from the wall, so its sign says which way the cloth faces.
+    const x = w / 2, z = d / 2, y = h / 2, p: [number, number, number][] = [[-x, y, -z], [-x, y, z], [x, -y, z], [x, -y, -z], [x, -y - .3, z], [x, -y - .3, -z]];
+    const top = [[0, 1, 2, 3], [3, 2, 4, 5]], all = [...top, ...top.map((f) => [...f].reverse())];
+    return wedge(p, all);
+  }
+  return flat(new BoxGeometry(w, h, d));
+}
+/** One merged mesh for the whole city: walls with windows and shops, and everything on the roofs. */
+function buildGeometry(light: boolean) {
+  const parts: BufferGeometry[] = [], r = rng(77), color = new Color();
+  CITY.forEach(({ dress, parts: list }) => {
+    const seed = r(), tone = .95 + r() * .12;
+    for (const part of list) {
+      // Phones leave out what is only a few pixels wide.
+      if (light && !part.wall && part.shape === "box" && Math.max(Math.abs(part.w), part.h, part.d) < 3) continue;
+      const g = shapeOf(part).translate(part.x, part.y, part.z), n = g.attributes.position.count;
+      g.deleteAttribute("uv"); color.set(part.color).multiplyScalar(part.wall ? tone : 1);
+      g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n }, () => [color.r, color.g, color.b]).flat(), 3));
+      g.setAttribute("aSeed", new Float32BufferAttribute(new Array(n).fill(seed), 1));
+      // 0..3 is the dress of a wall, 9 is plain.
+      g.setAttribute("aKind", new Float32BufferAttribute(new Array(n).fill(part.wall ? dress : 9), 1));
+      parts.push(g);
+    }
   });
   const merged = mergeGeometries(parts, false)!; parts.forEach(p => p.dispose()); return merged;
 }
@@ -58,11 +77,12 @@ function buildSigns() {
   BUILDINGS.forEach((b, i) => {
     if (r() < .25) return;
     const face = b.x > 0 ? -1 : 1, name = Math.floor(r() * NAMES.length);
-    const g = new BoxGeometry(.2, 1.5, 6); // thin sign box facing the island centre
-    g.translate(b.x + face * (b.width / 2 + .12), 4.3, b.z + (r() - .5) * (b.depth - 8));
+    const g = new BoxGeometry(.2, 1.5, 6); // thin sign box facing the island centre, on the longest wall there
+    const wall = CITY[i].parts.filter((p) => p.wall && p.y - p.h / 2 < 1 && Math.abs(p.x + face * p.w / 2 - b.x - face * b.width / 2) < .1).sort((p, q) => q.d - p.d)[0];
+    g.translate(b.x + face * (b.width / 2 + .12), 4.3, wall.z + (r() - .5) * Math.max(0, wall.d - 8));
     const uv = g.getAttribute("uv"), col = name % 2, row = Math.floor(name / 2);
     for (let k = 0; k < uv.count; k++) uv.setXY(k, (col + uv.getX(k)) / 2, 1 - (row + 1 - uv.getY(k)) / 4);
-    parts.push(g); void i;
+    parts.push(g);
   });
   if (!parts.length) return null;
   const merged = mergeGeometries(parts, false)!; parts.forEach(p => p.dispose()); return merged;
@@ -75,10 +95,11 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   glass = 0.; emis = vec3(0.); albedo = base;
   float grime = eFbm(vWPos.xz * .15 + vWPos.y * .05) * .5 + eNoise(vWPos.xz * 1.5 + vWPos.y * .7) * .2;
   albedo *= .86 + grime * .3;
-  if (vKind > .5) { albedo *= .85 + eNoise(vWPos.xz * 3.) * .2; return; }
+  if (vKind > 8.) { albedo *= .85 + eNoise(vWPos.xz * 3.) * .2; return; }
   if (abs(N.y) > .5) { albedo = vec3(.28, .29, .3) * (.8 + grime * .4); return; }
   float along = abs(N.x) > .5 ? vWPos.z : vWPos.x;
-  float cw = 2.8 + fract(seed * 7.3) * 1.2, ch = 3.6;
+  float dress = floor(vKind + .5), glassy = step(.5, dress) * step(dress, 1.5), brick = step(1.5, dress) * step(dress, 2.5), fins = step(2.5, dress);
+  float cw = mix(mix(mix(2.8 + fract(seed * 7.3) * 1.2, 2.1, glassy), 2.5, brick), 1.7, fins), ch = 3.6;
   vec2 cell = vec2((along + seed * 31.) / cw, vWPos.y / ch);
   vec2 fw = fwidth(cell) * 1.2; vec2 f = fract(cell), id = floor(cell);
   float far = smoothstep(.35, .9, max(fw.x, fw.y));
@@ -88,6 +109,13 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   vec3 R = reflect(-V, N);
   vec3 sky = skyColor(R) * (.35 + .65 * fres);
   float hsh = eHash(id + seed * 13.);
+  // Brick courses, gone before they could shimmer.
+  float bricks = brick * (1. - smoothstep(6., 34., length(uCam - vWPos)));
+  if (bricks > .01) {
+    vec2 q = vec2(along / .26, vWPos.y / .09); q.x += .5 * step(.5, fract(q.y * .5));
+    vec2 e = fract(q); float joint = max(step(e.x, .06), step(e.y, .14));
+    albedo *= 1. + bricks * (mix((eHash(floor(q)) - .5) * .3, .35, joint));
+  }
   if (vWPos.y < 4.6) {
     // ground floor: shopfront glass between piers, neon fascia above
     float pier = smoothstep(.02, .06, abs(fract((along + seed * 17.) / 2.4) - .5) - .06 + .05);
@@ -97,16 +125,22 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
     emis += vec3(1., .78, .5) * shop * lit * (.25 + uNight * 1.6) * (.6 + .4 * smoothstep(3.5, .4, vWPos.y));
     float band = aaRect(vec2(0., vWPos.y), vec2(-1., 3.7), vec2(1., 4.45), vec2(1., .05));
     vec3 neon = .5 + .5 * cos(6.2831 * (vec3(0., .33, .67) + fract(seed * 5. + floor(along / 9.) * .37)));
+    neon = mix(neon * .3 + vec3(.1, .09, .07), neon, glassy); // painted boards in the old town, neon by the harbour
     albedo = mix(albedo, neon * .35, band);
     emis += neon * band * (.12 + uNight * 1.4);
     emis += sky * shop * .6;
     return;
   }
-  float win = aaRect(f, vec2(.16, .2), vec2(.84, .8), fw);
-  float inner = aaRect(f, vec2(.2, .24), vec2(.8, .76), fw);
+  vec2 lo = mix(mix(mix(vec2(.16, .2), vec2(.02, .26), glassy), vec2(.27, .2), brick), vec2(.2, .14), fins);
+  vec2 hi = mix(mix(mix(vec2(.84, .8), vec2(.98, .97), glassy), vec2(.73, .82), brick), vec2(.8, .9), fins);
+  float win = aaRect(f, lo, hi, fw);
+  float inner = aaRect(f, lo + vec2(.03, .035), hi - vec2(.03, .035), fw);
+  // Stone lintels over the windows of brick houses; pale uprights between those of the finned ones.
+  albedo = mix(albedo, vec3(.72, .66, .56), brick * aaRect(f, vec2(.22, .82), vec2(.78, .92), fw) * (1. - far));
+  albedo = mix(albedo, min(albedo * 1.3 + .05, vec3(1.)), fins * (1. - aaRect(f, vec2(.13, -1.), vec2(.87, 2.), fw)));
   float slab = aaRect(f, vec2(-1., -.01), vec2(2., .1), fw);
   float sill = aaRect(f, vec2(.12, .12), vec2(.88, .2), fw);
-  albedo = mix(albedo, albedo * 1.1 + .04, sill);
+  albedo = mix(albedo, albedo * 1.1 + .04, sill * (1. - glassy) * (1. - fins));
   albedo = mix(albedo, albedo * .72, slab);
   albedo = mix(albedo, vec3(.04, .055, .07), win);
   glass = inner;
@@ -115,7 +149,7 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   vec3 warm = mix(vec3(1., .72, .4), vec3(.75, .85, 1.), step(.86, fract(hsh * 7.)));
   emis += sky * inner * shade * (.7 + .3 * hsh);
   emis += warm * inner * lit * (.04 + uNight * 1.7) * (.6 + .4 * smoothstep(.2, .7, f.y));
-  float bal = step(.82, eHash(id + 3.3 + seed)) * step(.5, fract(floorNo * .5 + .25));
+  float bal = step(.82, eHash(id + 3.3 + seed)) * step(.5, fract(floorNo * .5 + .25)) * step(dress, .5);
   float rail = aaRect(f, vec2(.05, .1), vec2(.95, .42), fw) * bal;
   float bars = step(.5, fract(f.x * 14.));
   albedo = mix(albedo, albedo * (.55 + .4 * bars), rail * .85);
@@ -145,7 +179,7 @@ function createMaterial() {
 }
 
 export function FacadeBuildings() {
-  const geometry = useMemo(buildGeometry, []);
+  const geometry = useMemo(() => buildGeometry(isPhone()), []);
   const signs = useMemo(buildSigns, []);
   const material = useMemo(createMaterial, []);
   const atlas = useMemo(signAtlas, []);

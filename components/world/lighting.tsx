@@ -9,6 +9,8 @@ import { EnvSky, SkyDome } from "./env-sky";
 import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
 import { computeSky, envState, envUniforms, moonIntensity, sunIntensity } from "./env-state";
 
+/** One element for good: drei bakes again whenever its children change, and the clock renders <Lighting> every second. */
+const ENV_SKY = <EnvSky />;
 /** Half the width of the area around the camera that has cast shadows, in metres. */
 const shadowSize = () => isPhone() ? 20 : 44;
 const shadowMap = () => worldQuality.tier === "high" ? 2048 : 1024;
@@ -77,7 +79,7 @@ export function Lighting({ hour, weather, shadows }: { hour: number; weather: We
       />
       <primitive object={target} />
       <directionalLight ref={fill} intensity={0} color="#aebfff" position={[30, 40, 60]} />
-      <Environment key={envKey} resolution={tier === "low" ? 64 : 128} frames={1} background={false}><EnvSky /></Environment>
+      <Environment key={envKey} resolution={tier === "low" ? 64 : 128} frames={1} background={false}>{ENV_SKY}</Environment>
     </>
   );
 }

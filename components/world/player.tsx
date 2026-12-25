@@ -7,13 +7,16 @@ import { OrbitControls } from "@react-three/drei";
 import { cameraBlocked } from "./camera-walls";
 import { contactShade } from "./contact-shadow";
 import { driveState } from "./drive-state";
+import { type Flight, flightAt, planFlight, restingCamera, type View, viewTrack } from "./fly-in";
 import { giveWay, hero, photo, relax, standSpot, zoomPhoto } from "./hero-actions";
 import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition, SEA_LEVEL } from "./layout";
+import { ROOF } from "./mansion-derive";
 import { movementDelta } from "./motion";
 import { HERO_ID } from "./people-assets";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { type Env, MOVE, castArm, clearPivot, shoulderRoom, damp, dampAngle, newBody, stepBody } from "./people-player";
 import { playerState } from "./player-state";
+import { isPhone } from "./quality";
 
 export type CameraMode = "first" | "third" | "aerial";
 
@@ -66,7 +69,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
   const pitch = useRef(-0.04);
   const pressed = useRef(new Set<string>());
   const jumpQueued = useRef(false);
-  const flight = useRef<{ from: Vector3; to: Vector3; fromYaw: number; toYaw: number; fromPitch: number; toPitch: number; t: number; floor: number } | null>(null);
+  const flight = useRef<{ from: Vector3; to: Vector3; fromYaw: number; toYaw: number; fromPitch: number; toPitch: number; t: number; floor: number; path?: Flight; view?: (t: number) => View; arm?: number } | null>(null);
   const bob = useRef(0);
   const mouseMove = useRef({ forward: 0, strafe: 0 });
   const revision = useRef(bridge.current.inputRevision);
@@ -221,6 +224,16 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       const eye = third ? ARM.pivot : EYE_HEIGHT;
       const from = third ? new Vector3(camera.position.x, camera.position.y, camera.position.z) : new Vector3(b.x, b.y + EYE_HEIGHT, b.z);
       flight.current = { from, to: new Vector3(x, floorY + eye, z), fromYaw: yaw.current, toYaw: yaw.current + turn, fromPitch: pitch.current, toPitch: state.travel.pitch ?? -0.04, t: 0, floor: floorY };
+      // A place further off, out in the open: the camera flies there and comes down behind the visitor, who is already waiting.
+      if (third && !state.reducedMotion && !insideHall(x, z, floorY)) {
+        const outside = !insideHall(b.x, b.z, b.y) && b.y < ROOF.y - 1, far = Math.hypot(from.x - x, from.z - z);
+        const rest = restingCamera(env, { ...ARM, reach: Math.min(r.zoom, ARM.outdoor) }, x, z, floorY, flight.current.toYaw, flight.current.toPitch);
+        const path = floorY < 40 && (far > 35 || !outside) ? planFlight([from.x, from.y, from.z], rest.spot, flight.current.toYaw, outside, isPhone()) : null;
+        if (path) {
+          Object.assign(flight.current, { path, arm: rest.length, view: viewTrack(path, { yaw: camera.rotation.y, pitch: camera.rotation.x }, [x, floorY + ARM.pivot, z], { yaw: flight.current.toYaw, pitch: flight.current.toPitch }) });
+          Object.assign(b, newBody(x, floorY, z, flight.current.toYaw + Math.PI));
+        }
+      }
       state.travel = null; walkTo.current = null; relax(); seated.current = null;
       pressed.current.clear(); jumpQueued.current = false;
       state.move = { forward: 0, strafe: 0, turn: 0 };
@@ -230,6 +243,24 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     let sprint = false;
     if (flight.current) {
       const f = flight.current;
+      if (f.path && f.view) {
+        // Any key for walking, a jump or the stick ends the flight early.
+        const skip = pressed.current.size > 0 || jumpQueued.current || Math.hypot(state.move.forward, state.move.strafe) > .1;
+        jumpQueued.current = false;
+        f.t = skip ? 1 : Math.min(1, f.t + delta / f.path.seconds);
+        const view = f.view(f.t);
+        camera.position.set(...flightAt(f.path, f.t));
+        camera.rotation.set(view.pitch, view.yaw, 0, "YXZ");
+        yaw.current = r.yaw = f.toYaw; pitch.current = r.pitch = f.toPitch;
+        if (avatar.current) {
+          avatar.current.visible = true; avatar.current.position.set(b.x, b.y, b.z); avatar.current.rotation.y = b.heading;
+          Object.assign(control.current, { speed: 0, air: false, sit: false, gesture: "none", look: null, opacity: 1 });
+          if (blob.current) blob.current.visible = false;
+        }
+        playerState.x = b.x; playerState.y = b.y; playerState.z = b.z; playerState.yaw = f.toYaw; playerState.speed = 0;
+        if (f.t >= 1) { flight.current = null; r.snap = true; r.arm = f.arm ?? .8; }
+        return;
+      }
       const indoor = insideHall(f.from.x, f.from.z) || insideHall(f.to.x, f.to.z);
       f.t = state.reducedMotion || indoor ? 1 : Math.min(1, f.t + delta / 1.2);
       const ease = f.t < 0.5 ? 4 * f.t ** 3 : 1 - (-2 * f.t + 2) ** 3 / 2;

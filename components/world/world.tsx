@@ -103,7 +103,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       </Outdoors>
       <Museum onTicket={onTicket} />
       <Guide />
-      <GlbCats />
+      <GlbCats festive={festive} />
       <Player bridge={bridge} mode={cameraMode} />
       <NearbyPrompt />
       {bloom && tier === "high" && <Bloom />}

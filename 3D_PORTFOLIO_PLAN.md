@@ -47,7 +47,7 @@ art ticket, credits, camera, quality, season and weather.
 | Free exploration | Third person by default; **V** switches to first person. The camera sits on a spring arm that shortens before walls. Click the ground to walk there. |
 | Driving | Walk to the car in its bay beside the avenue and press **E** or tap **Drive the car**. Press **C** or the car button to have it drive up to you. A speedometer, exit and sound button appear; touch screens get steering and pedals. |
 | Car rides | Choosing a place outdoors in **Places** or on the map sends the visitor there by car. The map shows the route, and **V** switches to the driver's seat. **Skip the ride** jumps to the end, any driving key takes the wheel, and **Straight there** in Places turns rides off. Rooms and places within 60 m are reached at once. |
-| Map | **M** opens the island map, or the plan of the current floor inside the mansion. Marked places are quick travel. |
+| Map | **M** opens the island map, or the plan of the current floor inside the mansion. Marked places are quick travel: the camera flies there and lands behind the visitor. Any walking key ends the flight. |
 | Directory | [Directory](components/world/directory.tsx) lists all content as HTML. It is what visitors get for `/3d?fallback=1`, reduced motion, missing WebGL, a lost context or a tier-zero device, and it works without JavaScript. |
 | Model collection | Preview downloaded models. Film and game characters are left out. |
 
@@ -227,8 +227,32 @@ Maker Street runs east from the avenue to a small café square. Each experiment 
 - `sea-life.ts` moves the crabs on the wet sand and the fish that leap beside the pier: three draw calls, near the beach only.
 - In the Christmas season `festive-market.tsx` adds three wooden huts with sellers, and `CAROLERS` sing beside the plaza.
   The huts block the way only while they stand there.
+- Pip and Saffron wear Santa hats in the Christmas season, and Saffron waits at the middle hut (`people-cats.tsx`).
 - To add a person: `scripts/blender/people-body.py`, then `scripts/pack-person.mjs`, then an entry in `people-assets.ts`.
 - `/3d?at=x,y,z,yaw,pitch` (development only) pins the camera and puts the visitor just behind it.
+
+## City blocks
+
+`city-forms.ts` gives every lot in `BUILDINGS` a shape (house, slab, stepped, corner, twin or podium) and a dress (rows, glass
+bands, brick or upright fins). West of the ring road is the old town, mostly brick with pitched roofs; east is the harbour side,
+mostly glass. Neighbours differ. Everything is one mesh; the windows, bricks and shop fronts are drawn by the shader in
+`env-buildings.tsx`. The lots, colliders and heights stay in `layout.ts`.
+
+## Flying to a place
+
+`fly-in.ts` plans the flight for quick travel: up from the visitor, over the island, and down behind them at the new place. It
+tries steeper paths until one is clear of the mansion, buildings, towers and exhibits. A visitor who starts indoors sees the
+place from the sky first. Trips indoors, short trips, first person and reduced motion skip the flight.
+`tests/fly-in.spec.ts` checks every pair of outdoor places for collisions and for turning too fast. A new tall building or
+tower outside `BUILDINGS` needs a line in `TALL`.
+
+## What is skipped when nobody can see it
+
+- `outdoors.tsx`: from outside, the garden behind the house shows only where two doorways line up (`through`).
+- `mansion-exterior-geo.ts`: each side of the house, and the `porch` (portico, steps, gate) for a visitor who looks into the house.
+- `model.tsx`: `small` parts, such as eyes, cast no shadow and disappear when they would be a pixel or two wide.
+- `traffic-drive.tsx`: the car's light pools while its lights are off.
+- `lighting.tsx`: the sky reflection is baked per half hour, weather and quality level. Keep `ENV_SKY` constant: a new element there bakes it again every second.
 
 ## Verification and remaining work
 

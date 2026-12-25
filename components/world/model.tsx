@@ -52,12 +52,14 @@ export type ModelName = keyof typeof MODEL_URLS;
 /**
  * Per-model clean-up for downloads that ship extra scenery.
  * drop: material or node names to remove before measuring (e.g. a baked sky dome).
+ * small: tiny parts by material name, with their rough size in metres. They cast no shadow and are skipped when far off.
  * groundY: source-space height that should sit at the model's origin instead of its lowest point.
  * box: known source-space size/centre, for rigs whose measured bounds are unreliable.
  */
-const MODEL_FIXES: Partial<Record<ModelName, { drop?: RegExp; groundY?: number; box?: { size: [number, number, number]; centre: [number, number, number] } }>> = {
+const MODEL_FIXES: Partial<Record<ModelName, { drop?: RegExp; small?: { material: RegExp; size: number }; groundY?: number; box?: { size: [number, number, number]; centre: [number, number, number] } }>> = {
   island: { drop: /skybox/i, groundY: 0.2, box: { size: [61, 11, 61], centre: [0, 0, 0] } },
   museum: { drop: /^material$/, groundY: 0 },
+  "bird-monster": { small: { material: /eye/i, size: .3 } },
   "fountain-sim": { drop: /^hShape$/ },
   // Stray cubes far from the aircraft made it measure three times too long, so it came out small and hung in the air.
   plane: { drop: /^pCube12_/, groundY: -.01 }, // wheels, not the propeller blur that reaches lower
@@ -199,7 +201,9 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
     copy.traverse((child: Object3D) => {
       const mesh = child as Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = shadows;
+      const small = fix?.small && [mesh.material].flat().some((m) => fix.small!.material.test(m.name));
+      mesh.castShadow = shadows && !small;
+      if (small) mesh.userData.size = fix.small!.size;
       mesh.receiveShadow = true;
       for (const m of [mesh.material].flat()) m.forceSinglePass = true; // see-through two-sided parts would draw twice
       mesh.frustumCulled = !("isSkinnedMesh" in mesh);
