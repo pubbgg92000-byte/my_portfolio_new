@@ -27,7 +27,8 @@ import { FLOOR_BASE, PROPS, ROOMS, floorY, propUrl, type PropKey } from "./mansi
 import { Model, toFloat } from "./model";
 import { playerState } from "./player-state";
 import { LiveScreen, VideoScreen } from "./live-screens";
-import { openWorldPanel } from "./places";
+import { clickToOpen, openWorldPanel } from "./places";
+import { WARDROBE } from "./wardrobe";
 import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
 import { useWallNotes, type WallNote } from "./guestbook-store";
 import { useDispose } from "./use-dispose";
@@ -359,7 +360,7 @@ function Props({ ids }: { ids: string[] }) {
   const groups = useMemo(() => {
     const by = new Map<PropKey, Placed[]>();
     for (const p of PLACED) {
-      if (!ids.includes(p.room) || p.m === "bookcase") continue;
+      if (!ids.includes(p.room) || p.m === "bookcase" || p.m === "wardrobe") continue;
       if (tier === "low" && SMALL.includes(p.m)) continue;
       (by.get(p.m) ?? by.set(p.m, []).get(p.m)!).push(p);
     }
@@ -436,6 +437,8 @@ export function Mansion() {
         {stable.length > 0 && <MergedShell ids={stable} />}
         {stable.map((id) => <RoomLabels key={id} id={id} />)}
         {stable.map((id) => <RoomArt key={id} id={id} />)}
+        {/* The wardrobe is drawn with its room; this box only takes the click, so it is never drawn. */}
+        {stable.includes("master") ? <mesh visible={false} position={[WARDROBE.x - .35, WARDROBE.floor + WARDROBE.height / 2, WARDROBE.z]} {...clickToOpen(() => openWorldPanel({ kind: "wardrobe" }))}><boxGeometry args={[.7, WARDROBE.height, WARDROBE.width]} /></mesh> : null}
         <Props ids={stable} />
         <ContactShadows items={shades} />
         <Pedestals ids={stable} />

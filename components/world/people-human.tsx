@@ -7,6 +7,7 @@ import { type AnimationAction, AnimationMixer, type Bone, BoxGeometry, Group, Ma
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ANIMATION_URL, CLIPS, type ClipName, CYCLE, GESTURE_CLIP, HERO_ANIMATION_URL, type HumanGesture, PEOPLE, type PersonId, gait } from "./people-assets";
 import { createFace } from "./people-face";
+import { dressHero } from "./hero-dress";
 import { dressed } from "./people-outfit";
 import { stepLanded, stepsHeard } from "./steps";
 
@@ -70,6 +71,7 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     if (m.isSkinnedMesh) {
       m.frustumCulled = false; m.castShadow = shadows; m.receiveShadow = false;
       if (unique) { m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone(); owned.push(...(Array.isArray(m.material) ? m.material : [m.material])); }
+      if (unique && own) (Array.isArray(m.material) ? m.material : [m.material]).forEach(dressHero);
     }
   });
   let body = null as SkinnedMesh | null;

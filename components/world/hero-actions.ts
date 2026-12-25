@@ -102,7 +102,9 @@ export function act(id: ActionId, at: { x: number; y: number; z: number }) {
 
 /** Photo mode. `me` keeps the avatar in the picture; without it the camera is a zoom lens at eye height. */
 export const LENS = { arm: [1.3, 9], fov: [14, 68] } as const;
-export const photo = { on: false, me: true, arm: 3.2, fov: 50, capture: null as null | (() => Promise<HTMLCanvasElement>) };
+export const photo = { on: false, me: true, arm: 3.2, fov: 50, capture: null as null | (() => Promise<HTMLCanvasElement>),
+  /** The wardrobe is open: he keeps the way he first faced, so that a drag shows his back. `lift` moves him up in the picture (m). */
+  dressing: false, facing: null as number | null, lift: 0 };
 const clamp = (v: number, [lo, hi]: readonly [number, number]) => Math.min(hi, Math.max(lo, v));
 /** Zoom by `steps`: positive is closer. */
 export function zoomPhoto(steps: number) {

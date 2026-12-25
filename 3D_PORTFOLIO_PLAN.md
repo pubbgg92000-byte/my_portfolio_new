@@ -589,6 +589,17 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 - In `townsfolk.ts` a third person may come over to two who are talking (`Chat.invite`, `Joining`). The three-way lines
   are `TRIOS`; the one who joins speaks first.
 
+## The wardrobe
+
+- It stands in the Master Bedroom on the second floor: press **E** in front of it or click it. The same panel opens from
+  **Change clothes** in the actions menu and **Wardrobe** in the main menu. Places lists "Master bedroom & wardrobe".
+- `wardrobe.ts` holds the outfits, the colours of each piece (jacket, trousers, shirt, tie, shoes), the three cloth patterns
+  and the store. The choice is kept in `localStorage` (`world-wardrobe`); anything unknown in there gives the original clothes.
+- `hero-dress.ts` recolours the cloth in the character's own texture in the shader, so other clothes cost no download and no
+  draw call. It applies wherever the visitor's body is drawn: on foot, in the cars, in the boat and in photos.
+- The panel (`wardrobe-panel.tsx`) uses photo mode to hold the character still, facing the camera. A drag shows his back.
+- The furniture itself is `addWardrobe` in `mansion-room-geo.ts`, merged into the room like the bookcases.
+
 ## Head room in the cars
 
 `roofDriver` and `roofPassenger` in `garage.ts` are the heights of the lining inside, and `tests/cars.spec.ts` keeps every

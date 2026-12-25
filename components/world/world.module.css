@@ -644,3 +644,28 @@
 /* The visitor counter sits under the name plate, clear of the compass and the mission card. */
 .visitorSlot { position: absolute; top: 78px; left: 16px; z-index: 6; }
 @media (max-width: 720px) { .visitorSlot { top: 62px; left: 10px; } }
+
+/* The wardrobe: a card beside the character, a sheet under him on phones. */
+.wardrobe { position: absolute; top: 50%; right: 24px; z-index: 16; width: min(376px, calc(100% - 32px)); max-height: calc(100svh - 24px); overflow-y: auto; transform: translateY(-50%); padding: 16px; border-radius: 20px; background: rgba(250, 247, 240, .97); border: 1px solid var(--line); box-shadow: 0 24px 60px rgba(15, 28, 35, .35); color: var(--ink); }
+.wardrobe header, .wardrobe footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.wardrobe h2 { margin: 0; font-size: 20px; }
+.wardrobe h3 { margin: 10px 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.wardrobe button { min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fffdf8; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
+.wardrobe button[aria-pressed="true"], .wardrobe header button { background: var(--ink); color: #fbf6ea; }
+.looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.wardrobe .looks button { display: grid; gap: 6px; text-align: left; font-size: 13px; }
+.looks span { display: flex; overflow: hidden; border-radius: 5px; box-shadow: 0 0 0 1px rgba(127, 127, 127, .45); }
+.looks i { height: 14px; flex: 1; }
+.looks i:first-child { flex: 2.2; }
+.pieces { display: flex; flex-wrap: wrap; gap: 6px; }
+.wardrobe .pieces button { padding: 8px 10px; font-size: 13px; }
+.swatches { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 2px; }
+.wardrobe .swatches button { width: 44px; min-height: 44px; padding: 0; border-radius: 50%; border: 1px solid rgba(23, 35, 43, .3); }
+.wardrobe .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 3px #faf7f0, 0 0 0 6px var(--ink); }
+.wardrobe footer { margin-top: 10px; }
+.wardrobe footer small { color: var(--muted); font-size: 12px; }
+@media (max-aspect-ratio: 1/1) {
+  .wardrobe { top: auto; bottom: 0; left: 0; right: 0; width: 100%; max-height: 50svh; transform: none; border-radius: 20px 20px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  .looks { display: flex; overflow-x: auto; padding: 2px 2px 6px; }
+  .wardrobe .looks button { flex: none; width: 138px; }
+}

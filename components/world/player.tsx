@@ -553,7 +553,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     if (!seated.current && hero.seat?.floor !== undefined) { yaw.current = hero.seat.facing + Math.PI; pitch.current = .06; }
     seated.current = hero.seat;
     if (hero.seat) { b.x = damp(b.x, hero.seat.x, 9, delta); b.z = damp(b.z, hero.seat.z, 9, delta); b.heading = dampAngle(b.heading, hero.seat.facing, 9, delta); b.vx = b.vz = b.speed = 0; }
-    else if (shooting && third) b.heading = dampAngle(b.heading, r.yaw, 7, delta); // face the camera
+    else if (shooting && third) b.heading = dampAngle(b.heading, photo.dressing ? (photo.facing ??= r.yaw) : r.yaw, 7, delta); // face the camera
     const afloat = boat.aboard || swim.on;
     if (boat.aboard) {
       const wheel = MathUtils.clamp(strafe - turn, -1, 1), before = boat.heading;
@@ -586,7 +586,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     if (third) {
       r.yaw = r.snap ? yaw.current : dampAngle(r.yaw, yaw.current, 14, delta);
       r.pitch = r.snap ? pitch.current : damp(r.pitch, pitch.current, 14, delta);
-      const ty = b.y + (shooting ? PHOTO.pivot - (hero.seat ? .3 : 0) : ARM.pivot) + (swim.on ? .75 : 0);
+      const ty = b.y + (shooting ? PHOTO.pivot - (hero.seat ? .3 : 0) - photo.lift : ARM.pivot) + (swim.on ? .75 : 0);
       const [px, pz] = hero.seat || afloat ? [b.x, b.z] : clearPivot(env, b.x, ty, b.z, ARM.radius, b.floor);
       if (r.snap) r.pivot.set(px, ty, pz);
       else r.pivot.set(damp(r.pivot.x, px, 10, delta), damp(r.pivot.y, ty, 10, delta), damp(r.pivot.z, pz, 10, delta));

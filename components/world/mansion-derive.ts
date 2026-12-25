@@ -59,12 +59,13 @@ const NATURAL: Partial<Record<Prop["m"], [number, number, number]>> = {
   cabinet: [2.022, 2.235, .67], plant: [.585, 1.335, .634], plant2: [.701, .84, .65], nightstand: [.568, .7, .424],
 };
 /** Pieces that stop a walker. Everything else is small, hangs, or stands on one of these. */
-export const SOLID_PROPS = new Set<Prop["m"]>(["sofa", "armchair", "chair", "table", "coffee", "ottoman", "shelf", "console", "clock", "bed", "cabinet", "bookcase", "plant", "plant2", "nightstand"]);
+export const SOLID_PROPS = new Set<Prop["m"]>(["sofa", "armchair", "chair", "table", "coffee", "ottoman", "shelf", "console", "clock", "bed", "cabinet", "bookcase", "wardrobe", "plant", "plant2", "nightstand"]);
 /** The floor outline of a placed prop as it is drawn: centre, half across (hw), half deep (hd, towards its front), and the turn. */
 export function propFootprint(p: Pick<Placed, "m" | "x" | "z" | "rotY" | "scale">) {
   const s = p.scale;
   let w: number, d: number, h: number, forward = 0;
   if (p.m === "bookcase") { w = 3 * s; d = .64; h = 5.7; forward = .27; } // addBookcase: the back is at the point and the case stands .6 in front of it
+  else if (p.m === "wardrobe") { w = 3.1 * s; d = .7; h = 2.95; forward = .32; } // addWardrobe: the back is at the point as well
   else {
     const n = NATURAL[p.m];
     if (!n) return null;
@@ -326,7 +327,7 @@ for (const rl of RAILS) {
 /* ------------------------------- props ------------------------------- */
 const FOOT: Partial<Record<Prop["m"], [number, number]>> = {
   sofa: [2.1, 0.95], armchair: [0.95, 0.95], table: [3.5, 1.5], shelf: [1.6, 0.55], console: [1.5, 0.5], clock: [0.7, 0.5], bed: [2.2, 2.6],
-  cabinet: [1.3, 0.6], bookcase: [3, 0.6], plant: [0.7, 0.7], plant2: [0.7, 0.7], nightstand: [0.55, 0.5],
+  cabinet: [1.3, 0.6], bookcase: [3, 0.6], wardrobe: [3.1, 0.7], plant: [0.7, 0.7], plant2: [0.7, 0.7], nightstand: [0.55, 0.5],
 };
 /** Size on the floor (m) of pieces that need no collider, for their contact shadow. */
 const SMALL_FOOT: Partial<Record<Prop["m"], [number, number]>> = { coffee: [1.15, .65], ottoman: [.75, .75], chair: [.5, .5] };

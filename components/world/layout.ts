@@ -1,4 +1,5 @@
 // World layout in metres. North is -z; the visitor spawns south of the museum facing north.
+import { WARDROBE } from "./wardrobe";
 import { COAST_GAP } from "./coast-road";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS } from "./entrance-avenue";
 import { HILL_BOXES, HILL_CAR_POSTS, HILL_POSTS, hillHeight, SUMMIT } from "./hills";
@@ -143,6 +144,7 @@ export const PLACES: Place[] = [
   { id: "apps", label: "Apps gallery", ...frameView("apps", 0), description: "StudioFlow, NexaDesk and SnowDesk" },
   { id: "sky-lounge", label: "Sky lounge", position: [0, -7.4], yaw: 0, floor: floorY(2), upper: true, description: "Top floor, above the portico" },
   { id: "rooftop", label: "Rooftop terrace", position: [0, -9], yaw: Math.PI, floor: ROOF.y, upper: true, description: "The whole city from above the front doors" },
+  { id: "wardrobe", label: "Master bedroom & wardrobe", position: WARDROBE.view, yaw: WARDROBE.yaw, floor: WARDROBE.floor, upper: true, description: "Change what your character wears" },
   { id: "long-gallery", label: "Long gallery", position: [0, -17.5], yaw: 0, floor: floorY(2), upper: true },
   { id: "dock", label: "Arrival dock", position: [0, 270], yaw: 0 },
   { id: "clock", label: "Clock tower · live local time", position: [-8, 47], yaw: -1.244, pitch: .2, description: "Shows your own local time" },

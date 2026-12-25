@@ -1,4 +1,5 @@
 /** Merged interior geometry for one mansion room: floor, ceiling, wall faces, mouldings, door and window frames. */
+import { COLOURS } from "./wardrobe";
 import { Shape, Path, type BufferGeometry } from "three";
 import { Builder } from "./mansion-build";
 import { emptyFurniture, FRAMES, ANCHORS, PEDESTALS, PLACED, RAILS, WALLS, ceilingY, centre, type Rail, type WallSeg } from "./mansion-derive";
@@ -240,6 +241,7 @@ export function buildRoomGeometry(r: Room): RoomGeo {
   }
 
   for (const p of PLACED) if (p.room === r.id && p.m === "bookcase") addBookcase(B, p.x, p.y + y0, p.z, p.rotY, p.scale);
+  for (const p of PLACED) if (p.room === r.id && p.m === "wardrobe") addWardrobe(B, p.x, p.y + y0, p.z, p.rotY);
 
   /* railings of landings and terraces, stair bodies */
   for (const rl of RAILS) if (rl.room === r.id && r.id !== "terrace") addRail(B, rl, y0, trim);
@@ -299,6 +301,33 @@ function addFlight(B: Builder, st: Stair, trim: string) {
   // The high end of a ground-floor flight is open underneath: a plaster wall closes it, and stops a walker there.
   if (st.floor === 0) B.quadAuto("wall", [[x0, sy, zAt(1)], [x1, sy, zAt(1)], [x1, ramp(1), zAt(1)], [x0, ramp(1), zAt(1)]], [0, 0, sgn], "#f6efe0", [[0, 0], [1, 0], [1, 2], [0, 2]]);
   if (st.floor > 0) B.quadAuto("wall", [[x0, ramp(0) - 0.5, zAt(0)], [x1, ramp(0) - 0.5, zAt(0)], [x1, ramp(1) - 0.5, zAt(1)], [x0, ramp(1) - 0.5, zAt(1)]], [0, -1, 0], "#efe6d2");
+}
+
+/** The open wardrobe: suits on two rails, folded shirts and shoes on the shelves between them, drawers below. Merged into the room mesh. */
+function addWardrobe(B: Builder, px: number, y0: number, pz: number, rot: number) {
+  const W = 3, D = .6, H = 2.8, sx = Math.round(Math.sin(rot)), cx = Math.round(Math.cos(rot)), turned = Math.abs(sx) > .7;
+  const bx = (key: string, u: number, y: number, w: number, bw: number, bh: number, bd: number, c: string) =>
+    B.box(key, px + cx * u + sx * w, y0 + y, pz - sx * u + cx * w, turned ? bd : bw, bh, turned ? bw : bd, c);
+  const wood = "#6b4429", dark = "#3f2817", brass = "#c9a45c";
+  bx("wood", 0, H / 2, .1, W, H, .2, dark); // deep enough to hide the pilaster on the wall behind it
+  for (const u of [-W / 2 + .03, -.5, .5, W / 2 - .03]) bx("wood", u, H / 2, D / 2, .06, H, D, wood);
+  for (const y of [.05, .56, H - .03]) bx("wood", 0, y, D / 2, W, .06, D, wood);
+  bx("wood", 0, H + .05, D / 2 + .03, W + .1, .1, D + .06, wood); bx("gold", 0, H + .12, D / 2 + .03, W + .14, .03, D + .1, brass);
+  for (const u of [-1, 0, 1]) { bx("wood", u, .3, D - .03, .92, .44, .04, "#7d5233"); bx("gold", u, .32, D + .005, .22, .025, .03, brass); }
+  // Suits in the colours of the panel, shoulders narrower than the skirt.
+  const suits = COLOURS.jacket.map(([, c]) => c);
+  [-1, 1].forEach((side, s) => {
+    bx("gold", side, 2.42, D / 2, .92, .03, .03, brass);
+    for (let i = 0; i < 6; i++) {
+      const u = side + (i - 2.5) * .145, c = suits[(i + s * 5) % suits.length];
+      bx("gold", u, 2.36, D / 2, .015, .1, .015, brass);
+      bx("trim", u, 2.27, D / 2, .06, .08, .34, c); bx("trim", u, 1.9, D / 2, .085, .66, .42, c); bx("trim", u, 1.27, D / 2, .06, .6, .24, c);
+    }
+  });
+  for (const y of [1.02, 1.46, 1.9, 2.34]) bx("wood", 0, y, D / 2, .94, .035, D, wood);
+  COLOURS.shirt.slice(0, 6).forEach(([, c], i) => { for (let k = 0; k < 3; k++) bx("trim", (i % 3 - 1) * .29, (i < 3 ? 1.94 : 1.5) + k * .055, D / 2 + .04, .24, .05, .34, k === 1 ? "#f1efea" : c); });
+  COLOURS.shoes.slice(0, 3).forEach(([, c], i) => { for (const o of [-.06, .06]) { bx("trim", (i - 1) * .29 + o, 1.07, D / 2 + .08, .09, .06, .28, c); bx("trim", (i - 1) * .29 + o, 1.12, D / 2 - .01, .08, .07, .1, c); } });
+  COLOURS.tie.slice(0, 7).forEach(([, c], i) => bx("trim", (i - 3) * .115, .66, D / 2 + .06, .08, .06, .3, c));
 }
 
 /** Wall-height bookcase full of books: carcass, shelves and many varied spines, all merged into the room mesh. */

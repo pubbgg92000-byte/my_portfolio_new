@@ -86,7 +86,7 @@ export const PROPS = {
   vase: { file: "ceramic_vase_01", h: 0.6 }, brass: { file: "brass_vase_01", h: 0.55 }, plant: { file: "potted_plant_01", h: 1.5 },
   plant2: { file: "potted_plant_02", h: 1.3 }, bust: { file: "marble_bust_01", h: 0.75 }, clock: { file: "vintage_grandfather_clock_01", h: 2.4 },
   bed: { file: "GothicBed_01", len: 2.6 }, nightstand: { file: "ClassicNightstand_01", h: 0.65 }, ottoman: { file: "Ottoman_01", h: 0.45 },
-  bookcase: { file: "", h: 5.6, proc: true }, cabinet: { file: "vintage_cabinet_01", h: 1.6 }, lamp: { file: "modern_ceiling_lamp_01", h: 0.7, hang: true },
+  bookcase: { file: "", h: 5.6, proc: true }, wardrobe: { file: "", h: 2.9, proc: true }, cabinet: { file: "vintage_cabinet_01", h: 1.6 }, lamp: { file: "modern_ceiling_lamp_01", h: 0.7, hang: true },
 } as const;
 export type PropKey = keyof typeof PROPS;
 /** Furniture light enough in the first place, so phones get the same model as everybody else. */
@@ -260,7 +260,7 @@ export const ROOMS: Room[] = [
     doors: [{ to: "long-gallery", w: 3.6 }, { to: "reading-w", w: 1.6 }, { to: "reading-e", w: 1.6 }], props: [] },
   { id: "master", name: "Master Bedroom", floor: 2, bounds: [-24, -32, -12, -6], theme: "bedroom",
     doors: [{ to: "bedroom-2", at: 4, w: 2.4 }],
-    props: [{ m: "bed", at: [-1, -8], r: 0, s: 1.15 }, { m: "nightstand", at: [-4.6, -11.6] }, { m: "nightstand", at: [2.6, -11.6] }, { m: "sofa", at: [0, 7.4], r: 180 }, { m: "armchair", at: [-3.6, 3], r: 120 }, { m: "plant", at: [4.6, 11.6] }, { m: "chandelier", at: [0, 0] }] },
+    props: [{ m: "bed", at: [-1, -8], r: 0, s: 1.15 }, { m: "nightstand", at: [-4.6, -11.6] }, { m: "nightstand", at: [2.6, -11.6] }, { m: "wardrobe", at: [5.75, 8], r: -90 }, { m: "sofa", at: [0, 7.4], r: 180 }, { m: "armchair", at: [-3.6, 3], r: 120 }, { m: "plant", at: [4.6, 11.6] }, { m: "chandelier", at: [0, 0] }] },
   { id: "reading-w", name: "Reading Room", floor: 2, bounds: [-24, -50, -12, -32], theme: "library",
     doors: [{ to: "empty-w3", w: 2.6 }],
     props: [{ m: "shelf", at: [-3, -8.4], r: 0 }, { m: "shelf", at: [0, -8.4] }, { m: "shelf", at: [3, -8.4] }, { m: "armchair", at: [-2, 2.4], r: 150 }, { m: "armchair", at: [2, 2.4], r: 210 }, { m: "coffee", at: [0, 2.2], s: 0.9 }, { m: "lamp", at: [0, 0] }] },

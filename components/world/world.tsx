@@ -59,6 +59,7 @@ import { Terrain } from "./terrain";
 import { SkyLife, Traffic } from "./traffic";
 import { WorldCursor } from "./cursor";
 import { BOAT_TOGGLE } from "./afloat";
+import { WardrobePanel } from "./wardrobe-panel";
 import { FrameStats, setFrameStats, useFrameStats } from "./frame-stats";
 import { VisitorCounter } from "./visitor-counter";
 import { VisitorSign } from "./visitor-sign";
@@ -329,6 +330,7 @@ export function PortfolioWorld() {
       const next = (event as CustomEvent<WorldPanel>).detail;
       setMenuOpen(false);
       if (next.kind === "guide") { setPanel("places"); return; }
+      if (next.kind === "wardrobe") { setPanel(null); shortcuts.current.openWardrobe(); return; }
       if (next.kind === "directory") { setPanel("directory"); return; }
       if (next.kind === "flight") { setCameraMode((mode) => mode === "aerial" ? "third" : "aerial"); return; }
       setDetail(next); setPanel("detail");
@@ -376,12 +378,16 @@ export function PortfolioWorld() {
     if (!driving) setCameraMode("third");
     setMenuOpen(false); setShooting(true);
   };
+  const [dressing, setDressing] = useState(false);
+  const mayDress = !driving && !flyingNow && !boat.aboard;
+  // Photo mode with the wardrobe instead of the viewfinder: the character stands still and faces the camera.
+  const openWardrobe = () => { if (mayDress) { setDressing(true); openPhoto(); } };
   const refocusCamera = useRef(false);
-  const closePhoto = useCallback(() => { refocusCamera.current = true; setShooting(false); setCameraMode(modeBefore.current); }, []);
+  const closePhoto = useCallback(() => { refocusCamera.current = true; setShooting(false); setDressing(false); setCameraMode(modeBefore.current); }, []);
   // Actions are only worth doing where the visitor can see them.
   const showSelf = () => { if (tourStep === null) setCameraMode((mode) => mode === "first" ? "third" : mode); };
-  const shortcuts = useRef({ openPhoto, showSelf });
-  shortcuts.current = { openPhoto, showSelf };
+  const shortcuts = useRef({ openPhoto, showSelf, openWardrobe });
+  shortcuts.current = { openPhoto, showSelf, openWardrobe };
   useEffect(() => {
     if (shooting || tourStep !== null) return;
     const key = (event: KeyboardEvent) => {
@@ -469,6 +475,7 @@ export function PortfolioWorld() {
           {menuOpen ? (
             <div id="world-menu" className={styles.menu}>
               <button type="button" onClick={() => openPanel("directory")}>Directory</button>
+              {entered && mayDress ? <button type="button" onClick={openWardrobe}>Wardrobe</button> : null}
               <button type="button" onClick={() => openPanel("models")}>Model collection</button>
               <button type="button" onClick={() => openPanel("ticket")}>Art ticket</button>
               <button type="button" onClick={() => openPanel("credits")}>Credits</button>
@@ -561,8 +568,9 @@ export function PortfolioWorld() {
       {entered && panel === null && tourStep === null && tripMode !== "off" ? <TripCard /> : null}
       {entered && panel === null && tourStep === null && tripMode === "off" ? <MissionHud onTravel={travel} onProjects={() => openPanel("directory")} /> : null}
 
-      {entered && panel === null && tourStep === null && !driving && !boat.aboard && !shooting && !menuOpen ? <ActionBar onPhoto={openPhoto} onAct={showSelf} refocus={refocusCamera} /> : null}
-      {entered && shooting && panel === null ? <PhotoMode driving={driving} onClose={closePhoto} /> : null}
+      {entered && panel === null && tourStep === null && !driving && !boat.aboard && !shooting && !menuOpen ? <ActionBar onPhoto={openPhoto} onDress={mayDress ? openWardrobe : null} onAct={showSelf} refocus={refocusCamera} /> : null}
+      {entered && shooting && dressing && panel === null ? <WardrobePanel onClose={closePhoto} /> : null}
+      {entered && shooting && !dressing && panel === null ? <PhotoMode driving={driving} onClose={closePhoto} /> : null}
 
       {entered ? <SecretToast active={panel === null && tourStep === null} /> : null}
       {entered && panel === null && tourStep === null && !shooting ? <AriaCard quiet={menuOpen} /> : null}

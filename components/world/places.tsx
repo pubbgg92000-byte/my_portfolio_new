@@ -9,6 +9,7 @@ import { profile } from "@/content/profile";
 import { merge } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { HILLTOP, SUMMIT } from "./hills";
+import { WARDROBE } from "./wardrobe";
 import { CONTACT_BOOTH, JOURNEY, LIGHTHOUSE, PROJECT_SLOTS, projectSpot, SHOPS, shopSpot, SKILLS } from "./layout";
 import { FRAMES, PEDESTALS } from "./mansion-derive";
 import { GUIDES } from "./mansion-guide";
@@ -26,6 +27,8 @@ export type WorldPanel =
   | { kind: "object"; object: ObjectKey }
   | { kind: "contact" }
   | { kind: "guestbook" }
+  /** Opens the wardrobe beside the character instead of a details panel. */
+  | { kind: "wardrobe" }
   /** A floor guide: opens the places list instead of a details panel. */
   | { kind: "guide" }
   /** The list of all projects and experiments. */
@@ -65,6 +68,7 @@ export const INTERACTABLES: { /** Offered in this room only, so never through a 
   ...JOURNEY.stops.map((x, i) => ({ floor: 0, x, z: JOURNEY.z + 3, label: `Read ${profile.journey[i].period}: ${profile.journey[i].title}`, panel: { kind: "journey" as const, index: i } })),
   { floor: SUMMIT.y, x: HILLTOP.telescope.x, z: HILLTOP.telescope.z, reach: 3.2, label: "See all the work on the island", panel: { kind: "directory" } },
   ...AIRCRAFT.map(({ x, z, reach }) => ({ floor: 0, x, z, reach, label: "See the island from the air", panel: { kind: "flight" as const } })),
+  { floor: WARDROBE.floor, room: "master", x: WARDROBE.view[0], z: WARDROBE.view[1], reach: 2, label: "Change clothes", panel: { kind: "wardrobe" } },
   { floor: 0.4, x: CONTACT_BOOTH.x, z: CONTACT_BOOTH.z - 5, label: "Contact Arvind", panel: { kind: "contact" } },
   ...GUIDES.map((f) => ({ floor: floorY(f.floor), x: f.view[0], z: f.view[1], reach: 3, label: "Choose a room to visit", panel: { kind: "guide" as const } })),
   // Mansion exhibits: the prompt point is the viewing spot in front of each work, derived from the room registry.

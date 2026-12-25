@@ -66,7 +66,7 @@ export function doAction(id: ActionId) {
 }
 
 /** Round buttons beside the map: car, actions and camera. */
-export function ActionBar({ onPhoto, onAct, refocus }: { onPhoto: () => void; onAct: () => void; /** Set when photo mode closes, so the keyboard returns to the camera button. */ refocus: RefObject<boolean> }) {
+export function ActionBar({ onPhoto, onDress, onAct, refocus }: { onPhoto: () => void; /** Null where one cannot change, in the air. */ onDress: (() => void) | null; onAct: () => void; /** Set when photo mode closes, so the keyboard returns to the camera button. */ refocus: RefObject<boolean> }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null), camera = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (refocus.current) { refocus.current = false; camera.current?.focus({ preventScroll: true }); } }, [refocus]);
@@ -84,6 +84,7 @@ export function ActionBar({ onPhoto, onAct, refocus }: { onPhoto: () => void; on
       {open ? (
         <ul id="hero-actions" className={styles.actionList} aria-label="Actions">
           {ACTIONS.map((a) => <li key={a.id}><button type="button" aria-disabled={a.id === "sit" && !near || undefined} onClick={() => run(a.id)}>{a.label}<kbd>{a.hint}</kbd></button></li>)}
+          {onDress ? <li><button type="button" onClick={onDress}>Change clothes</button></li> : null}
         </ul>
       ) : null}
       <button type="button" aria-label="Actions: wave, sit and more" title="Actions (1 to 6)" aria-expanded={open} aria-controls="hero-actions" onClick={() => setOpen(!open)}><Icon d={SMILE} /></button>
