@@ -93,8 +93,8 @@ export type Spot = { x: number; z: number; heading: number };
 /** Three circles cover a parked car: nose, middle and tail, so that nothing walks or drives through the ends. */
 export const carCircles = (c: Spot, radius = 1.05) => [1.45, 0, -1.45].map((o) => ({ x: c.x + Math.sin(c.heading) * o, z: c.z + Math.cos(c.heading) * o, radius }));
 
-/** The driveway: from the end of the row south along the lawn's edge, round the plaza and into the avenue's lane (2.4 m east of its middle). */
-const TRUNK: [number, number][] = [[34, 17], [34, 24], [34, 32], [34, 47], [33.5, 51.5], [26, 54], [18, 54.2], [10.5, 54.2], [5.2, 55.2], [2.4, 58.5], [2.4, 62], [2.4, 65]];
+/** The driveway: from the end of the row south along the lawn's edge, between the market huts and the clock tower (37 m east, a car's width and more clear of both), round the plaza and into the avenue's lane (2.4 m east of its middle). */
+const TRUNK: [number, number][] = [[37, 17], [37, 24], [37, 34], [35.6, 41], [34, 47], [33.5, 51.5], [26, 54], [18, 54.2], [10.5, 54.2], [5.2, 55.2], [2.4, 58.5], [2.4, 62], [2.4, 65]];
 /** The way out of one bay, one metre apart, ending in the avenue lane. */
 export function drivewayFrom(c: Spot): [number, number][] {
   const lead: [number, number][] = [[c.x, c.z], [c.x, c.z + 4.6]];

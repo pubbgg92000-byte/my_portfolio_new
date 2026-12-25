@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { blocksEntrance, boardingPoints, carCircles, CAR_SPECS, drivewayFrom, headroom, HOME_CAR, MODEL_URLS, OPEN_CARS, PORCH_CARS, SIT_HIP, specOf } from "../components/world/garage";
 import { bayAt, HILL_STOPS, HOME, newPilot, pilot, porchBay, remaining, routeFor, stopsFor, type Stop } from "../components/world/car-route";
-import { CIRCLE_OBSTACLES, LOGGIA, PORTICO, resolvePosition, STEPS } from "../components/world/layout";
+import { CIRCLE_OBSTACLES, LOGGIA, MARKET_WALLS, PORTICO, resolvePosition, STEPS } from "../components/world/layout";
 import { HILL_PARKING, HILL_ROAD, HILL_TURN, padCut } from "../components/world/hill-road";
 import { exitBeside, MAX_GRADE, newBody, STEP, stepDrive, worldFromLayout, type World } from "../components/world/traffic-drive-physics";
 import { buildLuxury } from "../components/world/traffic-vehicles";
@@ -126,8 +126,15 @@ test("the four cars stand apart, clear of the steps, doors and columns, with roo
 
 test("the driveway keeps off the plaza and every car drives out of its bay to the ring road without touching anything", () => {
   const stop = stopsFor("beach")[0];
+  // The Christmas market huts are colliders while they are drawn (in season): drive with them in, and take them out afterwards.
+  const huts = MARKET_WALLS.map((w) => ({ ...w }));
+  CIRCLE_OBSTACLES.push(...huts);
+  try {
   for (const bay of PORCH_CARS) {
     for (const [x, z] of drivewayFrom(bay)) {
+      // A car's half-width and 0.6 m more clear of every hut and of the clock tower's box (42, 30, 6.4 by 6.4).
+      for (const h of huts) expect(Math.hypot(x - h.x, z - h.z), `hut at ${h.x.toFixed(1)},${h.z.toFixed(1)} from ${x.toFixed(1)},${z.toFixed(1)}`).toBeGreaterThan(h.radius + .95 + .6);
+      if (z > 20) expect(Math.max(38.8 - x, x - 45.2, 26.8 - z, z - 33.2), `clock tower from ${x.toFixed(1)},${z.toFixed(1)}`).toBeGreaterThan(.95 + .6);
       if (x > 12) expect(Math.hypot(x, z - 30), "plaza").toBeGreaterThan(27); // the last metres are the avenue carriageway itself
       expect(Math.abs(x) <= 30 && z >= 6 && z <= 22, `forecourt crowd at ${x},${z}`).toBe(false);
     }
@@ -150,6 +157,7 @@ test("the driveway keeps off the plaza and every car drives out of its bay to th
       expect(remaining(p)).toBeLessThan(2);
     } finally { for (const o of others) CIRCLE_OBSTACLES.splice(CIRCLE_OBSTACLES.indexOf(o), 1); }
   }
+  } finally { for (const o of huts) CIRCLE_OBSTACLES.splice(CIRCLE_OBSTACLES.indexOf(o), 1); }
 });
 
 test("getting out puts the visitor on clear ground beside the driver's door", () => {
