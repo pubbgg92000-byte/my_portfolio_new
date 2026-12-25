@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import type { BufferGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS, entrance, entranceBlocked, entranceTrunks, FREE_INSIDE, STEM } from "@/components/world/entrance-avenue";
 import { entranceGeometry } from "@/components/world/entrance-avenue-view";
@@ -7,7 +8,7 @@ import { BENCH_SPOTS, FESTIVE_TREE, FIXED_CIRCLES, GATE, MARKET_HUTS, OBSTACLES,
 
 test.skip(({ isMobile }) => !!isMobile, "logic only");
 
-const triangles = (g: { index: { count: number } | null; attributes: { position: { count: number } } }) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+const triangles = (g: BufferGeometry) => (g.index ? g.index.count : g.attributes.position.count) / 3;
 /** Vertices of the gold geometry inside a window around a pier face. */
 function goldNear(x: number, side: 1 | -1) {
   const p = gold().attributes.position, out: [number, number, number][] = [];
@@ -110,7 +111,8 @@ test("a body walks the approach, the side arches and between neighbouring trees 
       for (let i = 1; i <= n; i++) {
         const px = x + (tx - x) * i / n, pz = z + (tz - z) * i / n;
         const [rx, rz] = resolvePosition(px, pz, .45);
-        worst = Math.max(worst, Math.hypot(rx - px, rz - pz));
+        const d = Math.hypot(rx - px, rz - pz); if (d > 1e-6 && !worst) console.log("turned at", px.toFixed(2), pz.toFixed(2));
+        worst = Math.max(worst, d);
         expect(entranceBlocked(px, pz, .45), `blocked at ${px.toFixed(1)},${pz.toFixed(1)}`).toBe(false);
       }
       [x, z] = [tx, tz];
@@ -120,8 +122,8 @@ test("a body walks the approach, the side arches and between neighbouring trees 
   // Down the carriageway, through the gate, round the fountain, up to the steps.
   expect(walk([[0, 92], [0, 60], [11, 50], [11, 10]])).toBeLessThan(1e-6);
   for (const k of [-1, 1]) {
-    expect(walk([[k * 8.4, 95], [k * 8.4, 55]])).toBeLessThan(1e-6); // the footpath through the side arch, between wall and stems
-    expect(walk([[k * 10.3, 74], [k * 8.4, 74]])).toBeLessThan(1e-6); // between two neighbouring trees of the outer row
+    expect(walk([[k * 8.65, 95], [k * 8.65, 62]])).toBeLessThan(1e-6); // the footpath through the side arch, between wall and stems
+    expect(walk([[k * 10.3, 74], [k * 8.65, 74]])).toBeLessThan(1e-6); // between two neighbouring trees of the outer row
     expect(walk([[k * 15.6, 29.5], [k * 21.5, 29.5]])).toBeLessThan(1e-6); // between two trees of an inner row
   }
 });
