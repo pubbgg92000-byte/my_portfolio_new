@@ -143,6 +143,8 @@ export function Guide({ entered }: { entered: boolean }) {
     const group = body.current;
     if (!group) return;
     const c = control.current;
+    // Her mouth goes with what she says; on the tour with her hands.
+    c.speaking = touringRef.current ? undefined : ariaVoice.speaking();
     if (!touringRef.current) { alone(group, c, camera, delta); return; }
     const [x, z] = position.current;
     const next = route.current[0];

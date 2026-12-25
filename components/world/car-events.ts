@@ -11,6 +11,8 @@ export const CAR_HORN_EVENT = "world:car-horn";
 export const CAR_BUMP_EVENT = "world:car-bump";
 /** The motor is switched on or off: `detail: CarEventDetail & { on: boolean; electric: boolean }`. */
 export const CAR_POWER_EVENT = "world:car-power";
+/** Not a car: a front door of the mansion starts to open or shut, `{ x, z, open }`. */
+export const HOUSE_DOOR_EVENT = "world:house-door";
 export function carEvent<T extends object>(name: string, detail: CarEventDetail & T) {
   if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(name, { detail }));
 }

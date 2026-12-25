@@ -112,7 +112,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
   /** Storey the visitor is on, or null outdoors. */
   const [storey, setStorey] = useState<number | null>(null);
   const here = useRoom()?.id;
-  const marker = useRef<SVGGElement>(null), goal = useRef<SVGCircleElement>(null), way = useRef<SVGPolylineElement>(null);
+  const marker = useRef<SVGGElement>(null), goal = useRef<SVGCircleElement>(null), host = useRef<SVGCircleElement>(null), way = useRef<SVGPolylineElement>(null);
   const size = storey === null ? 1 : PLAN.halfX / ISLAND.halfX;
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -123,6 +123,10 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         goal.current.style.display = target ? "" : "none";
         if (target) { goal.current.setAttribute("cx", String(at(target.x))); goal.current.setAttribute("cy", String(at(target.z))); }
       }
+      // ARIA, when she is on the plan that is shown and not right beside the visitor.
+      const near = Math.hypot(aria.x - viewer.x, aria.z - viewer.z) < 4, away = Math.abs(aria.y - playerState.y) > 2.5;
+      host.current?.setAttribute("cx", String(at(aria.x))); host.current?.setAttribute("cy", String(at(aria.z)));
+      if (host.current) host.current.style.display = near || away ? "none" : "";
       if (way.current) {
         let line = "";
         if (route) for (let i = Math.round(tripProgress.at); i < route.n; i += 4) line += `${at(route.x[i]).toFixed(1)},${at(route.z[i]).toFixed(1)} `;
@@ -176,6 +180,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         {rooms.map(({ id, bounds: [x0, z0, x1, z1] }) => <rect key={id} x={at(x0)} y={at(z0)} width={at(x1 - x0)} height={at(z1 - z0)} fill={id === here ? "#f2cf85" : "#fffaf0"} stroke="#a88a4e" strokeWidth={at(.35)} />)}
         <polyline ref={way} fill="none" stroke="#2f6df0" strokeWidth={2.6 * size} strokeLinecap="round" strokeLinejoin="round" />
         <circle ref={goal} r={5.5 * size} fill="#ffc247" stroke="#17232b" strokeWidth={1.4 * size} />
+        <circle ref={host} r={3.6 * size} fill="#1f8a7d" stroke="#fff" strokeWidth={1.2 * size} />
         <g ref={marker}><path d="M0 -8 L5.5 6 L0 3 L-5.5 6 Z" fill="#c4492f" stroke="#fff" strokeWidth="1.2" /></g>
       </svg>
       {large && storey !== null ? <strong className={styles.mapTitle}>{FLOOR_NAMES[storey]}</strong> : null}

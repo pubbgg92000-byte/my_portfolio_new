@@ -45,6 +45,9 @@ export function admitVoice(voices: Voice[], voice: Voice, now: number, max: numb
 /** How loud something reaches the listener at distance `d`, for ranking (the same fall-off the panners use). */
 export const reach = (loudness: number, d: number, ref = 2, rolloff = 1.4) => loudness * ref / (ref + rolloff * Math.max(0, d - ref));
 
+/** How much higher (or lower) something sounds that comes closer (or leaves) at `closing` m/s. Kept within a tone or so. */
+export const doppler = (closing: number) => Math.max(.88, Math.min(1.14, 343 / (343 - Math.max(-60, Math.min(60, closing)) * 1.6)));
+
 /* ------------------------------ the motor ---------------------------- */
 const speedOf = (speed: number) => Math.abs(speed);
 /** Engine pitch (Hz): rises steadily with speed, a little more under the pedal. */

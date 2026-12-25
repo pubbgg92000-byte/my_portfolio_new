@@ -74,6 +74,24 @@ export function createSynth(context: AudioContext, out: AudioNode) {
       if (at) window.setTimeout(stop, 700);
       return stop;
     },
+    /** A tall door of wood and glass: a breath of air as it swings, and a soft heavy thud when it shuts. */
+    houseDoor(open: boolean, at: { x: number; z: number }) {
+      const now = context.currentTime, to = placed(at.x, 1.5, at.z, 4), filter = context.createBiquadFilter(), gain = context.createGain();
+      filter.type = "bandpass"; filter.Q.value = .8; filter.frequency.setValueAtTime(260, now); filter.frequency.linearRampToValueAtTime(open ? 620 : 200, now + .7);
+      gain.gain.setValueAtTime(0, now); gain.gain.linearRampToValueAtTime(.14, now + .2); gain.gain.linearRampToValueAtTime(0, now + .8);
+      burst(filter, now, .9); filter.connect(gain).connect(to);
+      if (open) knock(to, now, 210, .05, .12); else knock(to, now + .75, 78, .2, .5);
+      const stop = () => to.disconnect();
+      window.setTimeout(stop, 1400);
+      return stop;
+    },
+    /** Falling water, all the time from one place; `set` fades it with where the listener is. */
+    fountain(x: number, z: number) {
+      const to = placed(x, 1.5, z, 7), gain = context.createGain(), low = context.createBiquadFilter(), high = context.createBiquadFilter(), source = context.createBufferSource();
+      low.type = "lowpass"; low.frequency.value = 3400; high.type = "highpass"; high.frequency.value = 420; gain.gain.value = 0;
+      source.buffer = noise; source.loop = true; source.connect(high).connect(low).connect(gain).connect(to); source.start();
+      return { set(level: number) { gain.gain.setTargetAtTime(level, context.currentTime, .4); }, stop() { try { source.stop(); } catch { /* already stopped */ } to.disconnect(); } };
+    },
     /** A thud on a kerb or a crash; `strength` is 0 to 1. */
     bump(strength: number, at: { x: number; z: number } | null) {
       const now = context.currentTime, to = at ? placed(at.x, .5, at.z, 3) : out, s = Math.min(1, Math.max(.05, strength));

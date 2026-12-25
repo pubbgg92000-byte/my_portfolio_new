@@ -4,6 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { type BufferGeometry, ExtrudeGeometry, type InstancedMesh, Matrix4, Shape, ShapeGeometry, Sphere, Vector2, Vector3 } from "three";
 import { Builder } from "./mansion-build";
+import { HOUSE_DOOR_EVENT } from "./car-events";
 import { FRONT_DOORS } from "./mansion-derive";
 import { getMansionMaterials } from "./mansion-materials";
 import { playerState } from "./player-state";
@@ -57,7 +58,9 @@ export function EntranceDoors() {
     const meshes = [frame.current, glass.current];
     FRONT_DOORS.forEach((d, i) => {
       const s = swing.current[i], far = Math.hypot(playerState.x - d.x, playerState.z - d.z);
+      const was = s.open;
       s.open = far < (s.open ? CLOSE_AT : OPEN_AT);
+      if (was !== s.open) window.dispatchEvent(new CustomEvent(HOUSE_DOOR_EVENT, { detail: { x: d.x, z: d.z, open: s.open } }));
       s.at += ((s.open ? 1 : 0) - s.at) * (1 - Math.exp(-5 * Math.min(delta, .1)));
       for (const side of [0, 1]) {
         TURN.makeRotationY(side ? Math.PI - s.at * SWING : s.at * SWING).setPosition(d.x + (side ? d.hinge : -d.hinge), d.y, d.z);

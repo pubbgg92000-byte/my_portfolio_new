@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { BEACH_RADIUS, PIER, PLAZA } from "@/components/world/layout";
 import { TRAIL } from "@/components/world/hills";
 import { floorY, ROOMS } from "@/components/world/mansion-rooms";
-import { admitVoice, enginePitch, rumbleLevel, squealLevel, stride, whineLevel, type Voice } from "@/components/world/sound-mix";
+import { admitVoice, enginePitch, rumbleLevel, squealLevel, stride, whineLevel, type Voice, doppler } from "@/components/world/sound-mix";
 import { createSoundStore, DEFAULT_VOLUME, parseSetting, SOUND_KEY } from "@/components/world/sound-store";
 import { surfaceAt, type Surface } from "@/components/world/sound-surface";
 
@@ -114,4 +114,10 @@ test("mute and volume are kept, and bad stored data gives the defaults", () => {
   const broken = createSoundStore(() => ({ getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } }));
   expect(() => { broken.load(); broken.setOn(true); }).not.toThrow();
   expect(createSoundStore(() => null).load().on).toBe(false);
+});
+
+test("a car coming closer sounds a little higher, one leaving a little lower, and never more than a tone or so", () => {
+  expect(doppler(0)).toBe(1);
+  expect(doppler(15)).toBeGreaterThan(1.03); expect(doppler(-15)).toBeLessThan(.97);
+  for (const v of [-500, -40, 40, 500]) { expect(doppler(v)).toBeGreaterThanOrEqual(.88); expect(doppler(v)).toBeLessThanOrEqual(1.14); }
 });

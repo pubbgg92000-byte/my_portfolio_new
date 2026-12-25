@@ -8,11 +8,12 @@ import { driveState } from "./drive-state";
 import { envState } from "./env-state";
 import { insideHall, ISLAND_RADIUS } from "./layout";
 import { playerState } from "./player-state";
-import { type Toast, TOAST_EVENT } from "./secrets";
+import { type Toast, toast, TOAST_EVENT } from "./secrets";
 import { createSoundStore, DEFAULT_VOLUME } from "./sound-store";
 import { startWorldSound } from "./sound-world";
 
 export const soundStore = createSoundStore(() => (typeof localStorage === "undefined" ? null : localStorage));
+const HINT_KEY = "world-sound-hint";
 const OFF = { on: false, volume: DEFAULT_VOLUME };
 
 export const setSound = (value: boolean) => soundStore.setOn(value);
@@ -40,6 +41,15 @@ export function Ambience({ active }: { active: boolean }) {
   const audio = useRef<AudioContext | null>(null);
   // Restore an earlier choice; browsers keep audio silent until the first click or key anyway.
   useEffect(() => { soundStore.load(); }, []);
+  // Said once on a device, a while after the first visit has begun: there is sound, and it is off.
+  useEffect(() => {
+    if (!active || soundStore.get().on) return;
+    const timer = window.setTimeout(() => {
+      try { if (soundStore.get().on || localStorage.getItem(HINT_KEY)) return; localStorage.setItem(HINT_KEY, "1"); } catch { return; }
+      toast({ title: "The island has sound", text: matchMedia("(pointer: coarse)").matches ? "It is off. Turn it on in the menu." : "It is off. Press N to turn it on." });
+    }, 20_000);
+    return () => window.clearTimeout(timer);
+  }, [active]);
   // N mutes and unmutes, unless the visitor is typing.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
