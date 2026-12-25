@@ -20,7 +20,7 @@ import { isPhone } from "./quality";
 import { BANYAN, findAt, FINDS, HOUSES, inQuarter, QUARTER, ROOM_H, SIGNS } from "./quarter";
 import { ATLAS, buildQuarter, DIALS, type QuarterParts, SCREENS } from "./quarter-build";
 import { toast } from "./secrets";
-import { bodyFont, displayFont } from "./textures";
+import { displayFont } from "./textures";
 import { useDispose } from "./use-dispose";
 import { createCone } from "./view-cone";
 

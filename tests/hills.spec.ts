@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { BOULDERS, GRID, hillHeight, hillSlope, HILLTOP, LANTERNS, PINES, SUMMIT, TRAIL, trailAt } from "../components/world/hills";
+import { BOULDERS, GRID, hillHeight, hillSlope, LANTERNS, PINES, SUMMIT, TRAIL, trailAt } from "../components/world/hills";
 import { AVENUE, groundHeight, PAVEMENT_HEIGHT, pavementGaps, PLACES, resolvePosition, ringDistance, RING } from "../components/world/layout";
 import { newBody, stepBody } from "../components/world/people-player";
 import { stopsFor } from "../components/world/car-route";
