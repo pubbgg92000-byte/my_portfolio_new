@@ -5,6 +5,7 @@ import { useMemo, useRef } from "react";
 import type { Group } from "three";
 import { jumpWatch } from "./fly-in";
 import { Mansion } from "./mansion";
+import { SIGNPOSTS } from "./layout";
 import { ROOF, TOWERS } from "./mansion-derive";
 import { hiddenByTown } from "./quarter";
 import { Outdoors } from "./outdoors";
@@ -49,7 +50,7 @@ export function Museum({ onTicket }: { onTicket: () => void }) {
   });
   return (
     <group>
-      <group ref={signs}>{[230, 121].map(z => <group key={z} position={[11.5,0,z]} rotation-y={-.28}>
+      <group ref={signs}>{SIGNPOSTS.map(z => <group key={z} position={[11.5,0,z]} rotation-y={-.28}>
         <mesh position-y={1.35}><boxGeometry args={[.16,2.7,.16]} /><meshStandardMaterial color="#bb8945" /></mesh>
         <mesh position-y={2.7}><boxGeometry args={[4.8,1.5,.15]} /><meshBasicMaterial map={directions} /></mesh>
       </group>)}</group>

@@ -21,7 +21,7 @@ test("the ground under a foot is named right at twenty places", () => {
     ["avenue pavement", 8.6, .2, 150, "concrete"],
     ["ring road east", 120, 0, 0, "asphalt"],
     ["ring road north", 0, 0, -112, "asphalt"],
-    ["ring road pavement", 120 + 7.5, .2, 0, "concrete"],
+    ["ring road pavement", 120 + 9.5, .2, 0, "concrete"],
     ["beach", 0, 0, -250, "sand"],
     ["beach east", BEACH_RADIUS - 6, 0, 0, "sand"],
     ["pier", PIER.x, .4, PIER.from + 20, "wood"],

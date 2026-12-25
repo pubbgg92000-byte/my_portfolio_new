@@ -1,4 +1,5 @@
 // World layout in metres. North is -z; the visitor spawns south of the museum facing north.
+import { COAST_GAP } from "./coast-road";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS } from "./entrance-avenue";
 import { HILL_BOXES, HILL_CAR_POSTS, HILL_POSTS, hillHeight, SUMMIT } from "./hills";
 import { CatmullRomCurve3, Vector3 } from "three";
@@ -16,8 +17,12 @@ export const PLAZA = { x: 0, z: 30, radius: 30 } as const;
 export const POND = { x: -78, z: -24, radius: 18 } as const;
 export const PIER = { x: 0, width: 6, from: 236, to: 300 } as const;
 
-export const RING = { halfWidth: 120, halfDepth: 112, corner: 24, roadWidth: 12 } as const;
+export const RING = { halfWidth: 120, halfDepth: 112, corner: 24, roadWidth: 16 } as const;
+/** Lane markings of the ring road, from its middle: two lanes each way, split at `split`. Traffic and the autopilot keep to the outer one. */
+export const RING_LANES = { outer: 5.75, split: 4.2 } as const;
 export const AVENUE = { x: 0, width: 10, from: 60, to: 238 } as const;
+/** The avenue's zebra crossing and its two stop lines, just north of the ring road. Everything about the crossing reads it from here. */
+export const CROSSING = { z: 97.8, depth: 3.4, stopNorth: 95.3, stopSouth: 100.4, /** |x| of the signal poles, on the pavement. */ poles: 7.6 } as const;
 
 /** Project Avenue displays, alternating sides of the avenue (avoids the ring-road crossing at z≈112). */
 export const PROJECT_SLOTS = [78, 92, 132, 146, 160, 174, 188].map((z, i) => ({ x: i % 2 ? 17 : -17, z }));
@@ -251,10 +256,12 @@ export const GATE = { z: 65, piers: [-13, -6.6, 6.6, 13], fenceTo: 36 } as const
 
 /** Water: a body wades the pond's shallows and is stopped where its deep middle begins, as the sea stops waders at WADE_RADIUS. */
 export const POND_DEEP = { x: POND.x, z: POND.z, radius: POND.radius - 6 } as const;
+/** z of the street lamps on both sides of the avenue: none in the junction or where the coast road crosses. */
+export const AVENUE_LAMPS = [66, 86, 126, 146, 166, 186, 206] as const;
 /** Pole of a street lamp: the housing is wider but out of reach. */
 const POLE = .13;
-/** Crossing signals at the zebra (env-roads AvenueSignals): z of the poles, at x = +-6.1. */
-const SIGNAL_POLES = [98.1, 105.6].flatMap((z) => [-6.1, 6.1].map((x) => ({ x, z })));
+/** Crossing signals at the zebra (env-roads AvenueSignals): z of the poles. */
+export const SIGNAL_POLES = [CROSSING.stopNorth - 1.2, CROSSING.stopSouth + 1.2].flatMap((z) => [-CROSSING.poles, CROSSING.poles].map((x) => ({ x, z })));
 /** Circles that fill a rotated rectangle's outline, for things a box would fatten at the corners (a bench, a kiosk, a display base). */
 function outline(x: number, z: number, width: number, depth: number, rotation: number, radius: number) {
   const c = Math.cos(rotation), s = Math.sin(rotation), out: { x: number; z: number; radius: number }[] = [];
@@ -266,11 +273,13 @@ function outline(x: number, z: number, width: number, depth: number, rotation: n
   return out;
 }
 
+/** z of the two signposts beside the avenue, at x 11.5. */
+export const SIGNPOSTS = [219, 124.6] as const;
 export const OBSTACLES: Box[] = [
   ...QUARTER_BOXES,
   ...HILL_BOXES, // the observatory deck's rails and benches (observatory.ts)
   ...ENTRANCE_HEDGES, // the clipped hedges behind the estate fence (entrance-avenue.ts)
-  ...[230,121].map(z=>box(11.5,z,.25,.25)), // signposts (museum.tsx)
+  ...SIGNPOSTS.map(z=>box(11.5,z,.25,.25)), // signposts (museum.tsx)
   box(42, 30, 6.4, 6.4), // clock tower
   ...SHOPS.map((s) => box(s.x, s.z + (s.rotation ? 1 : -1) * SHOP.depth / 2, SHOP.width + .4, SHOP.depth + .4)),
   box(CAFE_KIOSK.x, CAFE_KIOSK.z, CAFE_KIOSK.depth, CAFE_KIOSK.width),
@@ -317,7 +326,7 @@ export const FIXED_CIRCLES: readonly { x: number; z: number; radius: number }[] 
     const x = side * (18 + i * 12), z = 240 - i * 4, turn = .25 * side;
     return [...outline(x - Math.sin(turn) * .2, z - Math.cos(turn) * .2, 1.2, 2.8, turn, .6), { x: x + 2, z, radius: .12 }];
   })),
-  ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [19, 232]].map(([x, z]) => ({ x, z, radius: .4 })), // trunks (the trees add their own at their size; the one at -16, 215 stands in the quarter's clearing and is never drawn)
+  ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [20, 235]].map(([x, z]) => ({ x, z, radius: .4 })), // trunks (the trees add their own at their size; the one at -16, 215 stands in the quarter's clearing and is never drawn)
   POND_DEEP,
   // The fountain basin (fountain.tsx: base radius 7.6), the lighthouse's base (places.tsx: radius 5.4 and .8 high) and the ticket pavilion.
   { x: PLAZA.x, z: PLAZA.z, radius: 7.8 }, { x: LIGHTHOUSE.x, z: LIGHTHOUSE.z, radius: 5.5 },
@@ -327,7 +336,7 @@ export const FIXED_CIRCLES: readonly { x: number; z: number; radius: number }[] 
   // Park benches: 1.8 x .8, the long side across the way a sitter faces.
   ...BENCH_SPOTS.flatMap((b) => outline(b.x, b.z, 1.8, .8, b.facing, .42)),
   // Lamp posts: along the avenue (env-lamps StreetLamps), round the plaza, in the ring-road median, and the crossing signals.
-  ...Array.from({ length: 8 }, (_, i) => [-7.5, 7.5].map((x) => ({ x, z: 66 + i * 20, radius: POLE }))).flat(),
+  ...AVENUE_LAMPS.flatMap((z) => [-7.5, 7.5].map((x) => ({ x, z, radius: POLE }))),
   ...Array.from({ length: 10 }, (_, i) => ({ x: PLAZA.x + Math.cos(i / 10 * Math.PI * 2) * 29, z: PLAZA.z + Math.sin(i / 10 * Math.PI * 2) * 29, radius: POLE })),
   ...ringCurve(0).getSpacedPoints(360).slice(0, 360).flatMap((p, i) => i % 12 !== 0 || (Math.abs(p.x) < AVENUE.width / 2 + 6 && p.z > 0) ? [] : [{ x: p.x, z: p.z, radius: POLE }]),
   ...SIGNAL_POLES.map((p) => ({ ...p, radius: .1 })),
@@ -369,11 +378,14 @@ export function resolvePosition(x: number, z: number, radius = 0.45, previous: n
   return [x, z];
 }
 
-/** Low stone walls with a hedge on top, both sides of the avenue (drawn in env-roads). The zebra crossing, ring junction and Maker Street stay open. */
+/** Low stone walls with a hedge on top, both sides of the avenue (drawn in env-roads). The zebra crossing, ring junction, Maker Street and the coast road stay open. */
 export const AVENUE_WALL = {
   x: AVENUE.width / 2 + 2.35, width: 0.5,
   /** [side, from, to]: side -1 is west. */
-  stretches: [[-1, AVENUE.from, 97], [-1, 120, QUARTER.street.z - 4.6], [-1, QUARTER.street.z + 4.6, AVENUE.to], [1, AVENUE.from, 97], [1, 120, MAKER_STREET.z - 5.4], [1, MAKER_STREET.z + 5.4, AVENUE.to]],
+  stretches: [
+    [-1, AVENUE.from, 93.2], [-1, 123, QUARTER.street.z - 4.6], [-1, QUARTER.street.z + 4.6, COAST_GAP.from], [-1, COAST_GAP.to, AVENUE.to],
+    [1, AVENUE.from, 93.2], [1, 123, MAKER_STREET.z - 5.4], [1, MAKER_STREET.z + 5.4, COAST_GAP.from], [1, COAST_GAP.to, AVENUE.to],
+  ],
 } as const;
 /** The avenue's hedge wall and the pier rails stop a visitor too: both are drawn in full, and nobody can step through them. */
 export const WALKER_BARRIERS: Box[] = [
@@ -415,8 +427,8 @@ export function ringDistance(x: number, z: number) {
 /** `resolvePosition` for a car, which is also stopped by walls, steps, posts, rails and the planted median. */
 export function resolveCar(x: number, z: number, radius: number): [number, number] {
   [x, z] = resolvePosition(x, z, radius);
-  // Visitors may wade, cars stay on dry sand.
-  const out = Math.hypot(x, z), dry = BEACH_RADIUS - 6;
+  // Visitors may wade, cars stay on dry sand and on the coast road, whose outer edge is 259 m out in the north.
+  const out = Math.hypot(x, z), dry = BEACH_RADIUS - 2.6;
   if (out > dry && !(Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 4 && z < PIER.to)) { x *= dry / out; z *= dry / out; }
   for (const o of CAR_BOXES) {
     const left = x - (o.minX - radius), right = o.maxX + radius - x, back = z - (o.minZ - radius), front = o.maxZ + radius - z;

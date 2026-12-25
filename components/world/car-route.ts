@@ -2,7 +2,7 @@
 // Every road is a loop that starts and ends at the junction of the avenue and the ring road, and
 // traffic keeps left. A route is the rest of the current road, then whole roads, then the stop.
 // No road goes through the estate gate: the plaza behind it belongs to people, so the way north turns round outside.
-import { AVENUE, insideHall, MAKER_STREET, pavementGaps, PLACES, RING, resolveCar, ringCurve } from "./layout";
+import { AVENUE, CROSSING, insideHall, MAKER_STREET, pavementGaps, PLACES, RING, RING_LANES, resolveCar, ringCurve } from "./layout";
 import { drivewayFrom, PORCH_CARS } from "./garage";
 import { HILL_PARKING, HILL_ROAD, HILL_ROAD_WIDTH, hillRoadAt, padCut, type RoadPoint } from "./hill-road";
 import { CAR, type DriveBody, type DriveInputLike } from "./traffic-drive-physics";
@@ -50,7 +50,7 @@ const headings = (points: Pt[]) => points.map((_, i) => {
   return Math.atan2(b[0] - a[0], b[1] - a[1]);
 });
 
-const LANE = 2.4, RING_LANE = 3, CLEAR = 14, SOUTH = 124, NORTH = 100;
+const LANE = 2.4, RING_LANE = RING_LANES.outer, CLEAR = 14, SOUTH = 126, NORTH = 100;
 /** Where the avenue turns round, just short of the pier rails. */
 const TURN = 222;
 /**
@@ -83,8 +83,8 @@ const road = (id: Road["id"], points: Pt[], from: End, to: End, speed: number, b
   return { id, x: p.map((q) => q[0]), z: p.map((q) => q[1]), heading: headings(p), n: p.length, from, to, speed, bay };
 };
 export const ROADS: Road[] = [
-  road("ring-out", ringLane(RING_LANE, false), "W", "E", 16, 4.4),
-  road("ring-in", ringLane(-RING_LANE, true), "E", "W", 16, 4.4),
+  road("ring-out", ringLane(RING_LANE, false), "W", "E", 16, 3.65),
+  road("ring-in", ringLane(-RING_LANE, true), "E", "W", 16, 3.65),
   road("avenue", avenueLoop(), "S", "S", 13, 3.65),
   road("gate", gateLoop(), "N", "N", 10, 3.65),
 ];
@@ -321,7 +321,7 @@ export function finishRoute(shifted: Pt[], speeds: number[], back?: boolean[]): 
   return { x: shifted.map((p) => p[0]), z: shifted.map((p) => p[1]), n: shifted.length, limit, lines, ...(back?.some(Boolean) ? { back: back.slice(0, last) } : {}) };
 }
 /** Stop lines of the avenue crossing, as drawn by env-roads (ZEBRA). */
-const STOP_SOUTH = 104.4, STOP_NORTH = 99.3;
+const { stopSouth: STOP_SOUTH, stopNorth: STOP_NORTH } = CROSSING;
 
 export type Pilot = { route: Route; at: number; stuck: number; ghost: number };
 export const newPilot = (route: Route): Pilot => ({ route, at: 0, stuck: 0, ghost: 0 });

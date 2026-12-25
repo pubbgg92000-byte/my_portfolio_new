@@ -75,10 +75,10 @@ test("people who stay put have room and stand on the ground", () => {
 });
 
 test("feet meet the raised pavement along the ring road, and its gaps", () => {
-  expect(groundHeight(36, 119.3)).toBe(PAVEMENT_HEIGHT);
-  expect(groundHeight(36, 104.6)).toBe(PAVEMENT_HEIGHT);
+  expect(groundHeight(36, 121.3)).toBe(PAVEMENT_HEIGHT);
+  expect(groundHeight(36, 102.6)).toBe(PAVEMENT_HEIGHT);
   expect(groundHeight(36, 112)).toBe(0);
-  expect(groundHeight(0, 119.3)).toBe(0);
+  expect(groundHeight(0, 121.3)).toBe(0);
 });
 
 test("nobody walks through a parked car, and a visitor in flight stops nobody", () => {

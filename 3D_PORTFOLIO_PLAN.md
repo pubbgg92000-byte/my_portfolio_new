@@ -271,6 +271,8 @@ An old town west of Project Avenue: one street, narrow alleys, two courtyards, a
 - `roomsFromOutside` and `Near` measure distance with height, so a camera high above the house loads no rooms.
 - `mansion-sight.ts`: rooms you can see from where the camera stands, through the doorways between. `mansion.tsx` draws only those rooms, and skips furniture, pictures, displays, labels and people behind a wall.
 - `model.tsx`: `MODEL_FIXES.far` swaps the helicopter and the plane for a one-mesh copy with baked colours at a distance.
+  `MODEL_FIXES.spin` names a node that turns, the plane's propeller. It is taken out before the merge and stays one mesh of
+  its own near and far, and `<Model spin>` sets its speed. The plane on show stands still for visitors who ask for less motion.
 - `mansion-rooms.ts`: phones load `*-lite-v1.glb` furniture, with under half the triangles.
 - `flying.pace` in `fly-in.ts`: halfway through a flight, things are skipped at about twice the usual size.
 - `porch-cars.tsx`: the row of cars is a batch, which `Outdoors` can only hide all together, so each car asks
@@ -334,6 +336,11 @@ autopilot as plain functions. `car-trip.ts` holds the current ride, and
 
 - Each road is a loop that starts and ends at the junction of the avenue and the
   ring road. Traffic keeps left, and no route needs a U-turn between them.
+- The ring road is 16 m wide with four lanes (`RING` and `RING_LANES` in `layout.ts`). `CROSSING` is the one source for the
+  zebra, its stop lines and its signal poles.
+- `coast-road.ts` is the loop round the island. The layout, the hills, the grass shader, the trees, the map and the car all
+  read the same line, so move the road there and nowhere else. Then run `npm run navmesh` and `tests/coast-road.spec.ts`.
+  Only the visitor drives on it; ambient traffic keeps to the ring and the avenue.
 - No road goes through the estate gate. The way north ends in a turning circle
   outside it, on the carriageway. The mansion and the plaza are served by the
   visitor's bay there (`HOME`); a second car takes the place behind it (`SPARE`).

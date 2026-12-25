@@ -98,8 +98,8 @@ test("a car driven straight at somebody misses: they step aside in time and then
 
 test("the walker looks before the carriageway and waits for a car, but not for long", () => {
   // The ring road's north–south arm, away from any marked crossing.
-  const { w, sense, step } = lone(60, 103.2);
-  const goal = nav.nearest([60, 0, 121], 2)!;
+  const { w, sense, step } = lone(60, 101.2);
+  const goal = nav.nearest([60, 0, 123], 2)!;
   expect(w.goTo(nav, goal)).toBe(true);
   const cars = car(15, 109, 1, 0, 10);
   let held = 0, onto = 0;
@@ -116,7 +116,7 @@ test("the walker looks before the carriageway and waits for a car, but not for l
   expect(onto).toBeGreaterThan(0);
   expect(Math.hypot(w.position.x - goal[0], w.position.z - goal[2])).toBeLessThan(2);
   // A car that never comes to an end: they wait, then go anyway.
-  const again = lone(60, 103.2);
+  const again = lone(60, 101.2);
   again.w.goTo(nav, goal);
   const steady = car(44, 109, 1, 0, 6);
   let waited = 0, crossed = false;

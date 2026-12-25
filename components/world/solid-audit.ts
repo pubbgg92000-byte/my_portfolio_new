@@ -12,7 +12,7 @@ import { HILL_ROAD } from "./hill-road";
 import { DECK, DECK_RAILS, OBSERVATORY, OBSERVATORY_BOXES, OBSERVATORY_DOOR } from "./observatory";
 import { VISITOR_SIGN } from "./visitor-count";
 import {
-  AVENUE, AVENUE_WALL, BENCH_SPOTS, CAFE_KIOSK, CAFE_TABLES, CONTACT_BOOTH, FESTIVE_TREE, GATE, insideHall, JOURNEY, LIGHTHOUSE, LOGGIA, MAKER_STREET, MAKER_LAMPS,
+  AVENUE, AVENUE_LAMPS, AVENUE_WALL, BENCH_SPOTS, CAFE_KIOSK, CAFE_TABLES, CONTACT_BOOTH, FESTIVE_TREE, GATE, SIGNAL_POLES, SIGNPOSTS, insideHall, JOURNEY, LIGHTHOUSE, LOGGIA, MAKER_STREET, MAKER_LAMPS,
   PIER, PLACES, PLANTERS, PLAZA, PLAZA_LAMPS, PLINTH, PORTICO, POND, PROJECT_SLOTS, projectSpot, RING, ringCurve, SHOP, SHOPS, shopSpot, SKILLS, STEPS, WADE_RADIUS,
   BUILDINGS,
 } from "./layout";
@@ -109,9 +109,9 @@ function trees(): Solid[] {
 const POLE = .13;
 function lamps(): Solid[] {
   const avenue = [] as [number, number][];
-  for (let z = 66; z < 230; z += 20) avenue.push([-7.5, z], [7.5, z]);
+  for (const z of AVENUE_LAMPS) avenue.push([-7.5, z], [7.5, z]);
   const median = ringCurve(0).getSpacedPoints(360).slice(0, 360).flatMap((p, i) => i % 12 !== 0 || (Math.abs(p.x) < AVENUE.width / 2 + 6 && p.z > 0) ? [] : [[p.x, p.z] as [number, number]]);
-  const signals = [98.1, 105.6].flatMap((z) => [-6.1, 6.1].map((x) => [x, z] as [number, number]));
+  const signals = SIGNAL_POLES.map(({ x, z }) => [x, z] as [number, number]);
   return [
     ...avenue.map(([x, z], i) => one(`avenue-lamp-${i}`, "lamp post", disc(x, z, POLE))),
     ...PLAZA_LAMPS.map((l, i) => one(`plaza-lamp-${i}`, "lamp post", disc(l.x, l.z, POLE))),
@@ -179,7 +179,7 @@ export const SOLID_SOURCES: Record<string, () => Solid[]> = {
   ],
   // terrain.tsx Pier: rails .1 wide on both sides of the deck, from the end of the avenue (z 238) to the end of the pier (z 300).
   "pier rails": () => [-1, 1].map((k) => one(`pier-rail-${k}`, "wall or fence", box(k * (PIER.width / 2 - .1), (AVENUE.to + PIER.to) / 2, .1, PIER.to - AVENUE.to))),
-  "signposts": () => [230, 121].map((z, i) => one(`signpost-${i}`, "sign", box(11.5, z, .25, .25))),
+  "signposts": () => SIGNPOSTS.map((z, i) => one(`signpost-${i}`, "sign", box(11.5, z, .25, .25))),
   // The low hedge wall along the avenue is .5 wide and .88 high: a visitor cannot walk through it (no jump clears it).
   "avenue wall": () => AVENUE_WALL.stretches.map(([side, from, to], i) => one(`avenue-wall-${i}`, "wall or fence", box(side * AVENUE_WALL.x, (from + to) / 2, AVENUE_WALL.width, to - from))),
   // quarter.ts: houses (their ground blocks) and fittings; the rooms' walls are the same blocks, with doorways left open.

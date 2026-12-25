@@ -7,6 +7,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Season } from "./climate";
 import { NOISE } from "./env-glsl";
 import { envUniforms } from "./env-state";
+import { COAST, COAST_GLSL } from "./coast-road";
 import { ISLAND_RADIUS, LANDMARKS, PLAZA, POND, RING } from "./layout";
 import { useDispose } from "./use-dispose";
 import { useFrame } from "@react-three/fiber";
@@ -45,6 +46,7 @@ function tuftGeometry(w: number, h: number): BufferGeometry {
 
 const MASK = /* glsl */ `
 float ringSdf(vec2 p){ vec2 q = abs(p) - vec2(${RING.halfWidth}. - ${RING.corner}., ${RING.halfDepth}. - ${RING.corner}.); return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - ${RING.corner}.; }
+${COAST_GLSL}
 /* 0 = no vegetation here, 1 = full, with a bias towards the verges of roads. */
 float growMask(vec2 p){
   float rs = abs(ringSdf(p));
@@ -52,7 +54,7 @@ float growMask(vec2 p){
   if (abs(p.x) < 56. && p.y > -58. && p.y < 18.) return 0.;
   if (length(p - vec2(${PLAZA.x}., ${PLAZA.z}.)) < ${(PLAZA.radius + 3.5).toFixed(1)}) return 0.;
   if (abs(p.x) < 11.5 && p.y > 53.) return 0.;
-  if (length(p) > ${ISLAND_RADIUS - 5}.) return 0.;
+  if (length(p) > ${ISLAND_RADIUS - 5}. || abs(length(p) - coastRadius(p)) < ${(COAST.width / 2 + .5).toFixed(2)}) return 0.;
   if (length(p - vec2(${POND.x}., ${POND.z}.)) < ${POND.radius + 2}.) return 0.;
   if (p.y > 225. && abs(p.x) < 8.) return 0.;
   if (abs(p.x - ${(LANDMARKS.store.x + 1.8).toFixed(1)}) < 17. && abs(p.y - ${LANDMARKS.store.z.toFixed(1)}) < 23.4) return 0.; // market hall and its paving

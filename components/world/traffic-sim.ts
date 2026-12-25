@@ -23,6 +23,7 @@
 
 import { BAYS, HOME, planRoute, ROADS, type Stop } from "./car-route";
 import { CAR_HORN_EVENT, carEvent } from "./car-events";
+import { CROSSING } from "./layout";
 
 export type Lane = {
   length: number;
@@ -382,13 +383,13 @@ const NEVER = 1e5;
 export type Crossing = { x: number; z: number; dx: number; dz: number; half: number; depth: number };
 /** The zebra on the avenue, north of the ring road, as drawn by env-roads (ZEBRA). Ambient cars never reach it, but the plan covers it. */
 export const ZEBRA_CROSSINGS: Crossing[] = [
-  { x: 0, z: 99.3, dx: 0, dz: 1, half: 5, depth: 5.1 },
-  { x: 0, z: 104.4, dx: 0, dz: -1, half: 5, depth: 5.1 },
+  { x: 0, z: CROSSING.stopNorth, dx: 0, dz: 1, half: 5, depth: 5.1 },
+  { x: 0, z: CROSSING.stopSouth, dx: 0, dz: -1, half: 5, depth: 5.1 },
 ];
 /** Where ambient cars must never be: the plaza and fountain drive, the avenue to the mansion, and the forecourt in front of the steps. */
-export const keepOut = (x: number, z: number) => Math.hypot(x, z - 30) < 33 || (Math.abs(x) < 11 && z > -12 && z < 104) || (Math.abs(x) < 20 && z > -12 && z < 12);
+export const keepOut = (x: number, z: number) => Math.hypot(x, z - 30) < 33 || (Math.abs(x) < 11 && z > -12 && z < 102) || (Math.abs(x) < 20 && z > -12 && z < 12);
 /** The junction of the avenue and the ring road, where cars take turns. */
-export const inJunction = (x: number, z: number) => Math.abs(x) < 13.6 && z > 104 && z < 131;
+export const inJunction = (x: number, z: number) => Math.abs(x) < 13.6 && z > 102 && z < 131;
 
 type Pt = { x: number; z: number };
 export type Person = { x: number; z: number; floor?: number };

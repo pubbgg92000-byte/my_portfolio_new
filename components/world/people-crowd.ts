@@ -1,6 +1,6 @@
 // Pure crowd behaviour for the visitors: where they may stand, where they go and what they do there.
 // No three.js and no React, so tests/people.spec.ts can simulate ten minutes in a few seconds.
-import { AVENUE, BENCH_SPOTS, MAKER_STREET, PLAZA, PLINTH, PROJECT_SLOTS, RING, resolvePosition, SHOPS, shopSpot, STEPS } from "./layout";
+import { AVENUE, BENCH_SPOTS, CROSSING, MAKER_STREET, PLAZA, PLINTH, PROJECT_SLOTS, RING, resolvePosition, SHOPS, shopSpot, STEPS } from "./layout";
 import { arrival, FAST, glanceUp } from "./people-cars";
 import { OUTFITS, VISITOR_IDS, type HumanGesture, type Look, type PersonId } from "./people-assets";
 
@@ -14,7 +14,7 @@ export const CORRIDOR = 2.5;
 /** Rooms are narrower than the plaza, so people there may stand closer to the shot, but never in it. */
 export const INDOOR_CORRIDOR = 1;
 /** The avenue crossing (see env-roads): visitors cross the carriageway only here. */
-export const ZEBRA = { x: 0, z: 101.8, halfWidth: 5, depth: 3.4 } as const;
+export const ZEBRA = { x: 0, z: CROSSING.z, halfWidth: 5, depth: CROSSING.depth } as const;
 /** Pavement edges along the avenue: between the kerb (x 7.2) and the street benches (x 11.4). */
 export const PAVEMENT = { from: 7.3, to: 10.8, center: 9 } as const;
 /** Visitors keep this far from a car (stop or step aside), and never closer than the car's own radius. */
@@ -84,7 +84,7 @@ const PLAZA_SITE: Site = {
   nodes: [
     ...ring(PLAZA.x, PLAZA.z, 14, 12), ...ring(PLAZA.x, PLAZA.z, 21, 16, .2),
     ...[-24, -16, -8, 0, 8, 16, 24].flatMap((x): Pt[] => [[x, 11], [x, 18]]),
-    ...[58, 64, 70, 76, 82, 88, 94, 100, ZEBRA.z].flatMap((z): Pt[] => [[-PAVEMENT.center, z], [PAVEMENT.center, z]]),
+    ...[58, 64, 70, 76, 82, 88, ZEBRA.z].flatMap((z): Pt[] => [[-PAVEMENT.center, z], [PAVEMENT.center, z]]),
     [-3, ZEBRA.z], [0, ZEBRA.z], [3, ZEBRA.z],
   ],
   // Spread starts across the plaza, the avenue and the museum front.

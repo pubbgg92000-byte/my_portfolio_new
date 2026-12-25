@@ -31,7 +31,7 @@ const inside = ([x0, z0, x1, z1]: Box) => (x: number, z: number) => x > x0 && x 
 /** Dry sand and the first ankle-deep metres, on one side of the pier. */
 const sand = (side: number) => (x: number, z: number) => { const r = Math.hypot(x, z); return x * side > 14.5 && x * side < 72 && r > 240 && r < 259.5; };
 const shore = (side: number) => [17, 27, 38, 50, 62].map((x) => { const z = Math.sqrt(258 ** 2 - x * x); return [side * x, z, side * x * 1.4, .4, z * 1.4]; });
-const CITY: Box = [22, RING.halfDepth + 6.3, 106, 134], MARKET: Box = [-147, -30, -130, 14], PARK: Box = [-98, 6, -44, 27];
+const CITY: Box = [22, RING.halfDepth + 8.3, 106, 134], MARKET: Box = [-147, -30, -130, 14], PARK: Box = [-98, 6, -44, 27];
 
 const OLD_TOWN: Box = [-111, 163, -24, 181];
 /** The middle of Lantern Street and round the banyan. */

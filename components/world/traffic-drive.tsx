@@ -16,7 +16,7 @@ import {
   AdditiveBlending, type BufferGeometry, CanvasTexture, Color, Euler, type Group, InstancedMesh, Matrix4, MeshBasicMaterial, type MeshStandardMaterial, PlaneGeometry,
   type Object3D, type PerspectiveCamera, Quaternion, Sphere, SRGBColorSpace, Vector3,
 } from "three";
-import { insideHall, PIER, PLACES, resolvePosition, ringDistance } from "./layout";
+import { insideHall, PIER, PLACES, resolvePosition, RING, ringDistance } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { playerState } from "./player-state";
 import { envState, signal } from "./env-state";
@@ -30,6 +30,7 @@ import type { TrafficSim } from "./traffic-sim";
 import { type Ahead, bayAt, freeStop, HILL_STOPS, HOME, kerbNear, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
 import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, type Trip } from "./car-trip";
 import { glowing } from "./glow";
+import { COAST, onCoastRoad } from "./coast-road";
 import { hillHeight } from "./hills";
 import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
 import { blocksEntrance, boardingPoints, type CarSpec, fleet, freeRowPlace, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
@@ -57,11 +58,12 @@ function surfaceY(x: number, z: number) {
   const hill = hillRoadAt(x, z);
   if (hill.d < HILL_ROAD_WIDTH / 2 + .4) return hill.y;
   if (z > 230 && ax < PIER.width / 2) return 0.4;
+  if (ax >= 5 && onCoastRoad(x, z)) return COAST.y;
   if (z > 58 && z < 240 && ax < 8.8) return ax < 5.0 ? 0.1 : 0.24;
   const sdf = Math.abs(ringDistance(x, z));
   if (sdf < 0.95) return 0.3; // raised median
-  if (sdf < 6) return 0.1;
-  if (sdf < 8.8) return 0.24;
+  if (sdf < RING.roadWidth / 2) return 0.1;
+  if (sdf < RING.roadWidth / 2 + 2.8) return 0.24;
   if (Math.hypot(x, z - 30) < 30) return 0.07;
   return 0.02 + hillHeight(x, z);
 }

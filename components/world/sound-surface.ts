@@ -1,4 +1,5 @@
 // What a foot lands on, from where it lands. Plain TypeScript: no audio here, so it can be tested without a browser.
+import { onCoastRoad } from "./coast-road";
 import { onRoad } from "./people-crowd";
 import { AVENUE, BEACH_RADIUS, groundHeight, insideHall, ISLAND_RADIUS, MAKER_STREET, PAVEMENT_HEIGHT, PIER, PLAZA, PLINTH, RING, ringDistance } from "./layout";
 import { HILLS, TRAIL_WIDTH, trailAt } from "./hills";
@@ -34,6 +35,7 @@ export function surfaceAt(x: number, y: number, z: number): Surface {
   // Maker Street and its café square are cobbled; the avenue's and the ring road's pavements are concrete.
   if (Math.abs(z - MAKER_STREET.z) < MAKER_STREET.halfWidth + 1.5 && x > MAKER_STREET.from - 2 && x < MAKER_STREET.to) return "stone";
   if (Math.hypot(x - MAKER_STREET.square.x, z - MAKER_STREET.square.z) < MAKER_STREET.square.radius) return "stone";
+  if (onCoastRoad(x, z)) return "concrete";
   if (z >= AVENUE.from && z <= AVENUE.to && Math.abs(x) < AVENUE.width / 2 + 6) return "concrete";
   if (Math.abs(ringDistance(x, z)) < RING.roadWidth / 2 + 2.7 && groundHeight(x, z, 0) >= PAVEMENT_HEIGHT - .01) return "concrete";
   return "grass";

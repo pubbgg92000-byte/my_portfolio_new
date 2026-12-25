@@ -52,7 +52,8 @@ function shape(x: number, z: number) {
   if (pad.d < 12) { const bank = (3 + Math.min(5, Math.abs(pad.y - h) * .6)) * (.2 + .8 * ease(SUMMIT.flat - 4, SUMMIT.flat + 4, top)); if (pad.d < bank) h += (pad.y - h) * (1 - ease(0, bank, pad.d)); }
   const cut = roadCut(x, z);
   if (cut.d < 28) { const bank = (4 + Math.min(22, Math.abs(cut.y - h) * 3)) * (.2 + .8 * ease(SUMMIT.flat - 4, SUMMIT.flat + 4, top)); if (cut.d < bank) h += (cut.y - h) * (1 - ease(0, bank, cut.d)); }
-  return h;
+  // The coast road runs along the foot of the hills on level sand.
+  return h * ease(253, 248, Math.hypot(x, z));
 }
 
 /** Heights on a grid. The mesh draws these points, and hillHeight reads the same triangles. */
@@ -69,7 +70,7 @@ export function hillHeight(x: number, z: number) {
   const u = (x - HILLS.minX) / HILLS.cell, v = (z - HILLS.minZ) / HILLS.cell, i = Math.min(GRID.nx - 2, Math.floor(u)), j = Math.min(GRID.nz - 2, Math.floor(v)), a = u - i, b = v - j;
   const at = (p: number, q: number) => GRID.y[(j + q) * GRID.nx + i + p];
   // Each square is two triangles, split from its (1, 0) corner to its (0, 1) corner.
-  return a + b < 1 ? at(0, 0) + (at(1, 0) - at(0, 0)) * a + (at(0, 1) - at(0, 0)) * b : at(1, 1) + (at(0, 1) - at(1, 1)) * (1 - a) + (at(1, 0) - at(1, 1)) * (1 - b);
+  return Math.max(0, a + b < 1 ? at(0, 0) + (at(1, 0) - at(0, 0)) * a + (at(0, 1) - at(0, 0)) * b : at(1, 1) + (at(0, 1) - at(1, 1)) * (1 - a) + (at(1, 0) - at(1, 1)) * (1 - b));
 }
 /** Steepness: metres up per metre along. */
 export const hillSlope = (x: number, z: number) => Math.hypot(hillHeight(x + 1, z) - hillHeight(x - 1, z), hillHeight(x, z + 1) - hillHeight(x, z - 1)) / 2;

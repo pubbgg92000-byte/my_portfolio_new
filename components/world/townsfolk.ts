@@ -2,7 +2,7 @@
 // goals to weigh (Think), eyes (Vision) and a memory; the navmesh takes them anywhere on the island. No three.js, no React.
 import { CellSpacePartitioning, CompositeGoal, EntityManager, GameEntity, Goal, GoalEvaluator, MemorySystem, Think, Vision } from "yuka";
 import { exhibitNear, gist, GUIDED } from "./aria-talk";
-import { CAFE_KIOSK, groundHeight, insideHall, MAKER_STREET, POND } from "./layout";
+import { CAFE_KIOSK, CROSSING, groundHeight, insideHall, MAKER_STREET, POND } from "./layout";
 import { PAVILION } from "./gate-place";
 import { floorY } from "./mansion-rooms";
 import type { Nav, Pt3 } from "./nav";
@@ -498,7 +498,7 @@ export class Town {
       if (d > 25 || p.indoors || p.position.y > 2.5) continue;
       s.glanceAt.x = x; s.glanceAt.y = 1.3; s.glanceAt.z = z; s.glanceUntil = this.time + 1.4 + this.gaze();
       const front = h !== null && dx * fx + dz * fz > 0 && Math.abs(dx * fz - dz * fx) < 4;
-      if (front && d < 8 && s.mode === "none" && !p.sitting && !p.indoors && (onRoad(p.position.x, p.position.z) || Math.abs(p.position.z - 101.8) < 2) && !s.force) {
+      if (front && d < 8 && s.mode === "none" && !p.sitting && !p.indoors && (onRoad(p.position.x, p.position.z) || Math.abs(p.position.z - CROSSING.z) < 2) && !s.force) {
         s.force = { x: x - fx * 2, z: z - fz * 2, radius: 1.3, speed: 6, vx: fx * 6, vz: fz * 6 };
       }
     }

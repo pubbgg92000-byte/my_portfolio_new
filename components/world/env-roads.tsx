@@ -2,12 +2,13 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { type BufferAttribute, type BufferGeometry, Color, Float32BufferAttribute, type Group, type InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry } from "three";
+import { type BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, type Group, type InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry } from "three";
 import { boxAt, cylAt, merge, ribbon, ringPoints } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { signal } from "./env-state";
 import { bayAt, KERB_BAYS } from "./car-route";
-import { AVENUE, AVENUE_WALL, MAKER_STREET, MEDIAN, RING } from "./layout";
+import { COAST, COAST_GAP, coastLine } from "./coast-road";
+import { AVENUE, AVENUE_WALL, CROSSING, MAKER_STREET, MEDIAN, RING, RING_LANES } from "./layout";
 import { QUARTER } from "./quarter";
 import type { Season } from "./climate";
 import { TreeField, type TreeSpot } from "./env-trees";
@@ -16,7 +17,7 @@ import { useDispose } from "./use-dispose";
 const ROAD_Y = .1;
 const nearAvenue = (pad: number) => (x: number, z: number) => Math.abs(x) < AVENUE.width / 2 + pad && z > 0;
 /** Z of the zebra crossing and its stop lines on the avenue, just north of the ring road. */
-export const ZEBRA = { z: 101.8, depth: 3.4, stopNorth: 99.3, stopSouth: 104.4 } as const;
+export const ZEBRA = CROSSING;
 
 function useMarkMaterial(color: string, emissive: number) {
   const m = useMemo(() => new MeshStandardMaterial({ color, roughness: .55, emissive: color, emissiveIntensity: emissive, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), [color, emissive]);
@@ -26,7 +27,7 @@ function useMarkMaterial(color: string, emissive: number) {
 
 function avenueMarks() {
   const dashes = [];
-  const stretches: [number, number][] = [[AVENUE.from + 2, ZEBRA.stopNorth - 2], [RING.halfDepth + RING.roadWidth / 2 + 2, AVENUE.to - 4]];
+  const stretches: [number, number][] = [[AVENUE.from + 2, ZEBRA.stopNorth - 2], [RING.halfDepth + RING.roadWidth / 2 + 2, COAST_GAP.from], [COAST_GAP.to, AVENUE.to - 1]];
   for (const [from, to] of stretches) for (let z = from; z < to; z += 6) dashes.push(boxAt(.14, .01, 3, 0, ROAD_Y + .012, z + 1.5));
   const edges = stretches.flatMap(([from, to]) => [-1, 1].map(s => boxAt(.18, .01, to - from, s * (AVENUE.width / 2 - .5), ROAD_Y + .012, (from + to) / 2)));
   const zebra = Array.from({ length: 11 }, (_, i) => boxAt(.55, .01, ZEBRA.depth, -4.4 + i * .88, ROAD_Y + .012, ZEBRA.z));
@@ -36,7 +37,7 @@ function avenueMarks() {
 function avenueKerbs() {
   const parts = [];
   const north = [AVENUE.from, RING.halfDepth - RING.roadWidth / 2 - 2], start = RING.halfDepth + RING.roadWidth / 2 + 2;
-  for (const [side, from, to] of [[-1, ...north], [1, ...north], [-1, start, QUARTER.street.z - 4], [-1, QUARTER.street.z + 4, AVENUE.to], [1, start, MAKER_STREET.z - 5], [1, MAKER_STREET.z + 5, AVENUE.to]]) {
+  for (const [side, from, to] of [[-1, ...north], [1, ...north], [-1, start, QUARTER.street.z - 4], [-1, QUARTER.street.z + 4, COAST_GAP.from], [1, start, MAKER_STREET.z - 5], [1, MAKER_STREET.z + 5, COAST_GAP.from], [-1, COAST_GAP.to, AVENUE.to], [1, COAST_GAP.to, AVENUE.to]]) {
     // The kerb stops at each parking bay and goes on behind it.
     const cuts = KERB_BAYS.filter((b) => Math.abs(b.x) < 10 && Math.sign(b.x) === side && b.z > from && b.z < to).sort((a, b) => a.z - b.z);
     let at = from;
@@ -67,7 +68,7 @@ const bayEnds = () => KERB_BAYS.filter((b) => Math.abs(b.x) > 10 || b.z < 0).fla
 /** Footpaths behind the avenue walls, where people walk past the project boards. */
 function footpaths() {
   const ring = RING.halfDepth, clear = RING.roadWidth / 2 + 2.6;
-  return merge(([[-1, 55, ring - clear], [1, 55, ring - clear], [-1, ring + clear, QUARTER.street.z - 4], [-1, QUARTER.street.z + 4, 236], [1, ring + clear, MAKER_STREET.z - 6.1], [1, MAKER_STREET.z + 6.1, 236]] as const)
+  return merge(([[-1, 55, ring - clear], [1, 55, ring - clear], [-1, ring + clear, QUARTER.street.z - 4], [-1, QUARTER.street.z + 4, COAST_GAP.from], [1, ring + clear, MAKER_STREET.z - 6.1], [1, MAKER_STREET.z + 6.1, COAST_GAP.from]] as const)
     .map(([side, from, to]) => new PlaneGeometry(3.7, to - from).rotateX(-Math.PI / 2).translate(side * 9.45, .05, (from + to) / 2)));
 }
 function avenueWalls() {
@@ -75,6 +76,22 @@ function avenueWalls() {
   for (const [side, from, to] of AVENUE_WALL.stretches) parts.push(boxAt(AVENUE_WALL.width, .88, to - from, side * AVENUE_WALL.x, .34, (from + to) / 2));
   return merge(parts);
 }
+
+/** A flat strip along the coast road, `offset` metres outwards from its middle. The avenue lies on top of it where they cross. */
+function coastStrip(offset: number, width: number, y: number, dash = false) {
+  const a = coastLine(dash ? 1.5 : 2, offset - width / 2), b = coastLine(dash ? 1.5 : 2, offset + width / 2), n = a.length, pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    if (dash && i % 2 || y > COAST.y && Math.abs(a[i][0]) < AVENUE.width / 2 + 3 && a[i][1] > 0) continue;
+    const at = pos.length / 3;
+    for (const [x, z] of [a[i], b[i], b[j], a[j]]) { pos.push(x, y, z); uv.push(x * .1, z * .1); nor.push(0, 1, 0); }
+    idx.push(at, at + 1, at + 2, at, at + 2, at + 3);
+  }
+  const g = new BufferGeometry();
+  g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new Float32BufferAttribute(uv, 2)); g.setIndex(idx);
+  return g;
+}
+const coastMarks = () => [coastStrip(0, .14, COAST.y + .012, true), ...[-1, 1].map((s) => coastStrip(s * (COAST.width / 2 - .3), .14, COAST.y + .012))];
 
 export function Roads({ season }: { season: Season }) {
   const asphalt = useWorldMaterial("asphalt_02", { scale: .3, detile: true, wet: .95, patches: .22, vary: .22, normalScale: 1.1, gain: 1.25, color: "#c9ccd0" });
@@ -87,16 +104,16 @@ export function Roads({ season }: { season: Season }) {
     const cut = (x: number, z: number) => gapWide(x, z) || !!bayAt(x, z, 1.3);
     return {
       // One mesh per surface: every extra mesh is an extra draw call from almost anywhere outdoors.
-      asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0), new PlaneGeometry(AVENUE.width, AVENUE.to - AVENUE.from).rotateX(-Math.PI / 2).translate(AVENUE.x, ROAD_Y, (AVENUE.from + AVENUE.to) / 2), ...bayFloors()]),
+      asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0), new PlaneGeometry(AVENUE.width, AVENUE.to - AVENUE.from).rotateX(-Math.PI / 2).translate(AVENUE.x, ROAD_Y, (AVENUE.from + AVENUE.to) / 2), coastStrip(0, COAST.width, COAST.y), ...bayFloors()]),
       stone: merge([ribbon(0, MEDIAN.half * 2, ROAD_Y, .3, { skip: gap }), avenueWalls()]),
       paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { skip: cut, at: RING.roadWidth / 2 + 1.35 }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { skip: cut, at: -RING.roadWidth / 2 - 1.35 }), ...bayEnds(), avenueKerbs(), footpaths()]),
-      white: merge([avenueMarks(), ...bayMarks(), ribbon(3.4, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-3.4, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: gap }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: gap })]),
+      white: merge([avenueMarks(), ...coastMarks(), ...bayMarks(), ribbon(RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: gap }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: gap })]),
       medianLines: merge([ribbon(.95, .12, ROAD_Y + .012, 0, { skip: gap }), ribbon(-.95, .12, ROAD_Y + .012, 0, { skip: gap })]),
     };
   }, []);
   useDispose(() => Object.values(g).forEach(x => x.dispose()), [g]);
 
-  const manholes = useMemo(() => [[-4, 150], [3.9, 212], [-3.8, 120.5], [-1.4, 78], [30, 112 + 3.2], [-52, 112 - 3.4], [120 - 3.3, -20], [-120 + 3.3, 40], [60, -112 + 3.3], [-80, -112 - 3.2]], []);
+  const manholes = useMemo(() => [[-4, 150], [3.9, 212], [-3.8, 126.5], [-1.4, 78], [30, 112 + 5.6], [-52, 112 - 5.6], [120 - 5.6, -20], [-120 + 5.6, 40], [60, -112 + 5.6], [-80, -112 - 5.6]], []);
   const holes = useRef<InstancedMesh>(null);
   useLayoutEffect(() => {
     const d = new Object3D();
@@ -109,7 +126,7 @@ export function Roads({ season }: { season: Season }) {
     const spots: TreeSpot[] = [];
     const pts = ringPointsForPlanting();
     for (const p of pts) spots.push({ x: p.x, z: p.z, s: .62, kind: "shrub", sx: 1.5, rot: Math.atan2(p.tx, p.tz) + Math.PI / 2, y: ROAD_Y + .3 });
-    for (const side of [-1, 1]) for (const [from, to] of [[AVENUE.from + 2, ZEBRA.stopNorth - 5], [RING.halfDepth + RING.roadWidth / 2 + 4, AVENUE.to - 3]]) {
+    for (const side of [-1, 1]) for (const [from, to] of [[AVENUE.from + 2, ZEBRA.stopNorth - 5], [RING.halfDepth + RING.roadWidth / 2 + 4, COAST_GAP.from - 1.5]]) {
       for (let z = from; z < to; z += 2.6) if (Math.abs(z - (side < 0 ? QUARTER.street.z : MAKER_STREET.z)) > (side < 0 ? 5.6 : 6.4)) spots.push({ x: side * (AVENUE.width / 2 + 2.35), z, s: .7, kind: "shrub", sx: 1.7, rot: Math.PI / 2, y: .78 });
     }
     return spots;
@@ -145,7 +162,7 @@ function AvenueSignals() {
   const { poles, lights, ranges } = useMemo(() => {
     const poles: BufferGeometry[] = [], sets: Record<LampName, BufferGeometry[]> = { red: [], amber: [], green: [], pedR: [], pedG: [] };
     for (const [z, face] of [[ZEBRA.stopNorth - 1.2, -1], [ZEBRA.stopSouth + 1.2, 1]] as const) for (const side of [-1, 1]) {
-      const x = side * 6.1;
+      const x = side * CROSSING.poles;
       poles.push(cylAt(.07, .09, 3.6, x, 1.8, z, 8), boxAt(.42, 1.15, .32, x, 3.55, z), boxAt(.24, .56, .38, x, 2.5, z));
       const dz = z + face * .2;
       for (const [name, y] of [["red", 3.9], ["amber", 3.55], ["green", 3.2]] as const) { const d = cylAt(.12, .12, .05, 0, 0, 0, 14); d.rotateX(Math.PI / 2); d.translate(x, y, dz); sets[name].push(d); }

@@ -6,7 +6,7 @@ import { AdditiveBlending, CanvasTexture, Color, type BufferGeometry, type Insta
 import { glowing } from "./glow";
 import { boxAt, cylAt, merge, ringPoints } from "./env-geom";
 import { envUniforms } from "./env-state";
-import { AVENUE, MAKER_LAMPS, PLAZA_LAMPS, RING } from "./layout";
+import { AVENUE, AVENUE_LAMPS, MAKER_LAMPS, PLAZA_LAMPS, RING } from "./layout";
 import { QUARTER_LAMPS } from "./quarter";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
@@ -73,7 +73,7 @@ function LampSet({ lamps, double }: { lamps: Lamp[]; double: boolean }) {
 export function StreetLamps() {
   const single = useMemo(() => {
     const list: Lamp[] = [];
-    for (let z = 66; z < 230; z += 20) { list.push({ x: -7.5, z, yaw: 0 }); list.push({ x: 7.5, z, yaw: Math.PI }); }
+    for (const z of AVENUE_LAMPS) { list.push({ x: -7.5, z, yaw: 0 }); list.push({ x: 7.5, z, yaw: Math.PI }); }
     for (const { x, z, angle: a } of PLAZA_LAMPS) list.push({ x, z, yaw: Math.atan2(-Math.sin(a), Math.cos(a)) + Math.PI });
     for (const { x, z, north } of [...MAKER_LAMPS, ...QUARTER_LAMPS]) list.push({ x, z, yaw: north ? -Math.PI / 2 : Math.PI / 2 });
     return list;

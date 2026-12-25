@@ -1,4 +1,5 @@
 import type { TreeSpot } from "./env-trees";
+import { onCoastRoad } from "./coast-road";
 import { hillFree, hillHeight, PINES } from "./hills";
 import { ISLAND_RADIUS, OBSTACLES, POND, PROJECT_SLOTS, RING, random } from "./layout";
 import { LOUNGERS, OUTINGS, OUTSIDE_SITES, POSED_SITES } from "./people-outside";
@@ -31,8 +32,8 @@ export function treeSpots(phone: boolean): TreeSpot[] {
   const list: TreeSpot[] = [];
   const tryAdd = (x: number, z: number, kind?: TreeSpot["kind"]) => {
     const d = Math.hypot(x, z);
-    if (d > ISLAND_RADIUS - 6) return;
-    const onRing = Math.abs(Math.abs(x) - RING.halfWidth) < 10 && Math.abs(z) < RING.halfDepth + 10 || Math.abs(Math.abs(z) - RING.halfDepth) < 10 && Math.abs(x) < RING.halfWidth + 10;
+    if (d > ISLAND_RADIUS - 6 || onCoastRoad(x, z, 2.2)) return;
+    const onRing = Math.abs(Math.abs(x) - RING.halfWidth) < 12 && Math.abs(z) < RING.halfDepth + 10 || Math.abs(Math.abs(z) - RING.halfDepth) < 12 && Math.abs(x) < RING.halfWidth + 10;
     const blocked = onRing || Math.abs(x) < 56 && z > -58 && z < 64 || Math.abs(x) < 10 && z > 55 || Math.abs(x) > 136 && Math.abs(z) < 118 || Math.hypot(x - POND.x, z - POND.z) < POND.radius + 3 || Math.hypot(x - 62, z + 22) < 18
       || Math.abs(x) > 10 && Math.abs(x) < 25 && z > 66 && z < 200 // Project Avenue
       || Math.hypot(x - 0, z + 66) < 24 // Skills Garden
@@ -52,7 +53,7 @@ export function treeSpots(phone: boolean): TreeSpot[] {
   const benches = [72, 88, 138, 160, 182, 204, 244];
   for (let z = 130; z < 228; z += 12) for (const side of [-1, 1]) if (Math.abs(z - RING.halfDepth) > 12 && !benches.some(b => Math.abs(b - z) < 3.5)) list.push({ x: side * 11.5, z, kind: "oak", s: .78 + next() * .2 });
   // Plaza and park accents (previously the bare tree model).
-  [[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].forEach(([x, z], i) => list.push({ x, z, kind: "oak", s: 1.1 + (i % 2) * .15 }));
+  [[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [20, 235]].forEach(([x, z], i) => list.push({ x, z, kind: "oak", s: 1.1 + (i % 2) * .15 }));
   // Pines on the hills. Phones draw every other one.
   PINES.forEach(({ x, z, size }, i) => { if (!phone || i % 2) list.push({ x, z, kind: "pine", s: size }); });
   // Palms along the beach.
@@ -61,5 +62,5 @@ export function treeSpots(phone: boolean): TreeSpot[] {
     if (Math.abs(x) < 12 && z > 200 || Math.abs(x) > 110 && Math.abs(z) < 30) continue;
     list.push({ x, z, kind: "palm", s: .85 + next() * .5 });
   }
-  return list.filter((t) => !inClearing(t) && !inTheWay(t) && (hillHeight(t.x, t.z) < .05 || t.kind === "pine" && hillFree(t.x, t.z, 1.4))).map((t) => ({ ...t, y: hillHeight(t.x, t.z) - (t.z < -125 ? .15 : 0) }));
+  return list.filter((t) => !inClearing(t) && !inTheWay(t) && !onCoastRoad(t.x, t.z, 2.2) && (hillHeight(t.x, t.z) < .05 || t.kind === "pine" && hillFree(t.x, t.z, 1.4))).map((t) => ({ ...t, y: hillHeight(t.x, t.z) - (t.z < -125 ? .15 : 0) }));
 }

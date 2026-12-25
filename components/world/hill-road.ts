@@ -25,7 +25,7 @@ export function wild(x: number, z: number) {
   const folds = Math.sin(x * .13 + Math.sin(z * .07) * 1.7) * .55 + Math.sin(z * .19 + x * .05) * .35 + Math.sin(x * .31 - z * .27) * .18;
   h += folds * Math.min(1, h / 9) * 2.1;
   // Down to the road in the south and to the beach in the north.
-  return Math.max(0, h) * ease(-125, -141, z) * ease(256, 226, Math.hypot(x, z));
+  return Math.max(0, h) * ease(-125, -141, z) * ease(244, 226, Math.hypot(x, z));
 }
 
 /** Kerb to kerb (m). */
@@ -35,7 +35,7 @@ export const HILL_ROAD_LEVEL = 4.6;
 /** Reflector posts stand on the shoulder this far from the middle (m). */
 export const HILL_POST_OFFSET = 4.8;
 /** Where the road leaves the ring road: just past the pavement's edge, at ground level. */
-const JUNCTION = { x: -9, z: -122 };
+const JUNCTION = { x: -9, z: -124.2 };
 /** Bays are this big (m) and the car park's loop lies this far from the summit (m). */
 /** The steepest the road may climb: 11 % along its middle (the chords between its points are a little shorter). */
 const MOST = .112;
@@ -101,7 +101,7 @@ const built = (() => {
   const stop = { x: SUMMIT.x + Math.cos(aStop) * LOOP, z: SUMMIT.z + Math.sin(aStop) * LOOP };
   // From the ring road: north, then a curve on to the climb.
   const at = raw[join], before = raw[join - 1], after = raw[join + 1], hx = after.x - before.x, hz = after.z - before.z, hl = Math.hypot(hx, hz);
-  const j = { x: at.x + 18, z: JUNCTION.z }, pull = 16, bez: P[] = [];
+  const j = { x: at.x + 18, z: JUNCTION.z }, pull = 14, bez: P[] = [];
   const c1 = { x: j.x, z: j.z - pull }, c2 = { x: at.x - hx / hl * pull, z: at.z - hz / hl * pull };
   for (let i = 0; i <= 40; i++) { const t = i / 40, u = 1 - t; bez.push({ x: u ** 3 * j.x + 3 * u * u * t * c1.x + 3 * u * t * t * c2.x + t ** 3 * at.x, z: u ** 3 * j.z + 3 * u * u * t * c1.z + 3 * u * t * t * c2.z + t ** 3 * at.z }); }
   // Two extra points back along the ring road keep the junction straight while the rest is smoothed.

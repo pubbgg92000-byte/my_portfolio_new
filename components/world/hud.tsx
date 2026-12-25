@@ -7,6 +7,7 @@ import { FLOOR_NAMES, type Whereabouts, whereabouts } from "./mansion-guide";
 import { floorY, STOREY } from "./mansion-rooms";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, useTrip } from "./car-trip";
+import { COAST, coastLine } from "./coast-road";
 import { HILLTOPS, SUMMIT, TRAIL } from "./hills";
 import { draws } from "./draw-budget";
 import { aria, waypoint } from "./mission";
@@ -68,6 +69,7 @@ export function Joystick({ bridge }: { bridge: RefObject<PlayerBridge> }) {
 
 const SCALE = 100 / (ISLAND_RADIUS + 70);
 const at = (value: number) => value * SCALE;
+const COAST_LINE = coastLine(4).map(([x, z]) => `${at(x).toFixed(1)},${at(z).toFixed(1)}`).join(" ");
 /** Map windows in world metres: the island, or one storey of the mansion. */
 const ISLAND = { x: 0, z: 0, halfX: ISLAND_RADIUS + 70, halfZ: ISLAND_RADIUS + 70 };
 const PLAN = { x: 0, z: (HALL.minZ + HALL.maxZ) / 2, halfX: 52, halfZ: 27 };
@@ -170,6 +172,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         {[SUMMIT, ...HILLTOPS].map((hill, i) => <circle key={i} cx={at(hill.x)} cy={at(hill.z)} r={at(i ? 34 : 46)} fill="#8fae72" />)}
         <polyline points={TRAIL.filter((_, i) => i % 6 === 0).map((p) => `${at(p.x).toFixed(1)},${at(p.z).toFixed(1)}`).join(" ")} fill="none" stroke="#e9dcc0" strokeWidth={at(4)} strokeLinecap="round" />
         <circle cx={at(POND.x)} cy={at(POND.z)} r={at(POND.radius)} fill="#5fa9bd" />
+        <polygon points={COAST_LINE} fill="none" stroke="#5a6268" strokeWidth={at(COAST.width)} />
         <rect x={at(-RING.halfWidth)} y={at(-RING.halfDepth)} width={at(RING.halfWidth * 2)} height={at(RING.halfDepth * 2)} rx={at(RING.corner)} fill="none" stroke="#5a6268" strokeWidth={at(RING.roadWidth)} />
         <line x1="0" x2="0" y1={at(AVENUE.from)} y2={at(AVENUE.to)} stroke="#5a6268" strokeWidth={at(AVENUE.width)} />
         <line x1={at(MAKER_STREET.from)} x2={at(MAKER_STREET.square.x)} y1={at(MAKER_STREET.z)} y2={at(MAKER_STREET.z)} stroke="#e9dcc0" strokeWidth={at(MAKER_STREET.halfWidth * 2)} strokeLinecap="round" />
