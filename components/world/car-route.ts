@@ -2,6 +2,8 @@
 // Every road is a loop that starts and ends at the junction of the avenue and the ring road, and
 // traffic keeps left. A route is the rest of the current road, then whole roads, then the stop.
 import { AVENUE, insideHall, MAKER_STREET, pavementGaps, PLACES, PLAZA, RING, resolveCar, ringCurve } from "./layout";
+import { drivewayFrom, PORCH_CARS } from "./garage";
+import { HILL_PARKING, HILL_ROAD, HILL_ROAD_WIDTH, hillRoadAt, type RoadPoint } from "./hill-road";
 import { CAR, type DriveBody, type DriveInputLike } from "./traffic-drive-physics";
 
 type Pt = [number, number];
@@ -167,11 +169,11 @@ export function bayAt(x: number, z: number, reach = 0) {
 }
 pavementGaps.push((x, z) => !!bayAt(x, z, 1.3));
 /** Where the car may stop for a place, nearest first. */
-export const stopsFor = (id: string): readonly Stop[] => byPlace.get(id) ?? [FRONT];
+export const stopsFor = (id: string): readonly Stop[] => (id === "observatory" && HILL_STOPS.length ? HILL_STOPS : byPlace.get(id)) ?? [FRONT];
 /** The best stop for a place from here: the drive counts by the metre, the walk at the end ten times as much. */
 export function routeTo(id: string, from: { x: number; z: number; heading: number }) {
   const place = PLACES.find((p) => p.id === id);
-  return stopsFor(id).map((stop) => ({ stop, route: planRoute(from, stop) }))
+  return stopsFor(id).map((stop) => ({ stop, route: routeFor(from, stop) }))
     .reduce((a, b) => {
       const cost = ({ stop, route }: typeof a) => route.n + (place ? 10 * Math.hypot(stop.x - place.position[0], stop.z - place.position[1]) : 0);
       return cost(b) < cost(a) ? b : a;
@@ -200,10 +202,16 @@ function join(x: number, z: number, heading: number) {
   return best;
 }
 /** Whether the car stands close enough to a lane to drive off by itself. */
-export const onRoad = (b: { x: number; z: number; heading: number }) => join(b.x, b.z, b.heading).d < 6;
+export const onRoad = (b: { x: number; z: number; heading: number }) => join(b.x, b.z, b.heading).d < 6 || hillRoadAt(b.x, b.z).d < HILL_ROAD_WIDTH / 2 + 3;
 
 /** Drive from where the car stands to a stop, by the shortest way that needs no U-turn. */
 export function planRoute(from: { x: number; z: number; heading: number }, stop: Stop): Route {
+  const { points, speeds } = planPoints(from, stop);
+  return finishRoute(points, speeds);
+}
+type Leg = { points: Pt[]; speeds: number[] };
+/** The way along the roads, with the pull out of the bay at one end and into the next at the other. */
+function planPoints(from: { x: number; z: number; heading: number }, stop: Stop): Leg {
   const start = join(from.x, from.z, from.heading);
   // Shortest list of roads after the current one. Roads never lead straight back into themselves from the same side.
   type Way = { roads: number[]; length: number };
@@ -236,6 +244,11 @@ export function planRoute(from: { x: number; z: number; heading: number }, stop:
     const side = off * ease(1 - i / PULL) + stop.side * ease(1 - (last - i - 2) / PULL);
     return [x + Math.cos(h[i]) * side, z - Math.sin(h[i]) * side];
   });
+  return { points: shifted, speeds };
+}
+/** Speeds for the bends and the stop at the end, and where the crossing's stop lines are. */
+export function finishRoute(shifted: Pt[], speeds: number[]): Route {
+  const last = shifted.length - 1;
   const limit = [...speeds], turn = headings(shifted);
   for (let i = 0; i <= last; i++) {
     const bend = Math.abs(wrap(turn[Math.min(last, i + 3)] - turn[Math.max(0, i - 3)])) / 6;
@@ -313,4 +326,65 @@ export function pilot(p: Pilot, b: DriveBody, dt: number, ahead: readonly Ahead[
     throttle: want < .15 && v < 1 ? (v > .1 ? -.3 : 0) : clamp(error > 0 ? .12 + error * .45 : error * .28, -1, .85),
     handbrake: false,
   };
+}
+
+// ---- Out of the row in front of the mansion, and up the hill ------------------------------------------------------------------
+type Spot = { x: number; z: number; heading: number };
+/** The bay of the row the car stands in, or null elsewhere. */
+export const porchBay = (b: Spot) => PORCH_CARS.find((c) => Math.hypot(c.x - b.x, c.z - b.z) < 2.2 && Math.abs(wrap(c.heading - b.heading)) < .6) ?? null;
+
+/** The road up the hill, one metre apart. Empty until the hill is built. */
+const hillPoints = (road: readonly RoadPoint[]): Pt[] => (road.length > 1 ? resample(road.map((p): Pt => [p.x, p.z])) : []);
+/** The bays at the top as stops (`road` -1: no road of the ring system leads to them). */
+export const HILL_STOPS: Stop[] = HILL_PARKING.map((b) => ({ road: -1, i: 0, side: 0, x: b.x, z: b.z, heading: b.heading }));
+const isHill = (stop: Stop) => stop.road < 0;
+
+/** Where the hill road leaves the ring: the nearest point of either lane to its foot. */
+function junction(foot: Pt): Stop {
+  let best = { road: 0, i: 0, d: Infinity };
+  for (let road = 0; road < 2; road++) for (let i = 0; i < ROADS[road].n; i++) {
+    const d = Math.hypot(ROADS[road].x[i] - foot[0], ROADS[road].z[i] - foot[1]);
+    if (d < best.d) best = { road, i, d };
+  }
+  return stopAt(best.road, best.i, 0);
+}
+const toward = (a: Pt, b: Pt, speed: number): Leg => {
+  const points = resample([a, b]);
+  return { points, speeds: points.map(() => speed) };
+};
+/** From the ring to the bay: along the hill road, then a few metres straight into the bay. */
+function climb(foot: Stop, stop: Stop, road: Pt[]): Leg {
+  const bayLead: Pt = [stop.x - Math.sin(stop.heading) * 4, stop.z - Math.cos(stop.heading) * 4];
+  const legs = [toward([foot.x, foot.z], road[0], 7), { points: road, speeds: road.map(() => 6) }, toward(road[road.length - 1], bayLead, 4), toward(bayLead, [stop.x, stop.z], 2.5)];
+  return { points: legs.flatMap((l, k) => (k ? l.points.slice(1) : l.points)), speeds: legs.flatMap((l, k) => (k ? l.speeds.slice(1) : l.speeds)) };
+}
+
+/**
+ * The route to a stop from anywhere: from a bay in the row in front of the mansion the car first takes the driveway, from the top of
+ * the hill it first comes down the hill road; the stop may be a bay up the hill, which the way leads to through the ring road.
+ */
+export function routeFor(from: Spot, stop: Stop): Route {
+  const road = hillPoints(HILL_ROAD);
+  let start = from, before: Leg | null = null;
+  const bay = porchBay(from);
+  if (bay) {
+    const way = drivewayFrom(bay);
+    for (let z = 65; z <= 70; z++) way.push([2.4, z]);
+    before = { points: way, speeds: way.map(() => 5) };
+    start = { x: 2.4, z: 70, heading: 0 };
+  } else if (road.length && hillRoadAt(from.x, from.z).d < HILL_ROAD_WIDTH / 2 + 3 && Math.hypot(from.x - road[0][0], from.z - road[0][1]) > 8) {
+    let near = 0;
+    road.forEach((p, i) => { if (Math.hypot(p[0] - from.x, p[1] - from.z) < Math.hypot(road[near][0] - from.x, road[near][1] - from.z)) near = i; });
+    const down = road.slice(0, near + 1).reverse(), foot = junction(road[0]);
+    const lead = toward(down[down.length - 1], [foot.x, foot.z], 7);
+    before = { points: [...down, ...lead.points.slice(1)], speeds: [...down.map(() => 6), ...lead.speeds.slice(1)] };
+    start = { x: foot.x, z: foot.z, heading: foot.heading };
+  }
+  let main: Leg;
+  if (isHill(stop) && road.length) {
+    const foot = junction(road[0]), first = planPoints(start, foot), up = climb(foot, stop, road);
+    main = { points: [...first.points, ...up.points.slice(1)], speeds: [...first.speeds, ...up.speeds.slice(1)] };
+  } else main = planPoints(start, stop);
+  if (!before) return finishRoute(main.points, main.speeds);
+  return finishRoute([...before.points, ...main.points.slice(1)], [...before.speeds, ...main.speeds.slice(1)]);
 }
