@@ -16,8 +16,11 @@ export type Entrance = { trees: EntranceTree[]; screens: EntranceScreen[]; hedge
 
 /** Stem radius, crown half width, and where the pleached head starts and ends. */
 export const STEM = { radius: .22, crown: .85, from: 2.2, to: 4.6 } as const;
-/** Height of the hedge behind the fence, and its depth. */
-export const HEDGE = { height: 1.5, depth: .9, from: 14.3, to: 35.5, z: 64.1 } as const;
+/**
+ * Height of the hedge behind the fence, and its depth. It grows right up to the railings (z 64.85): a gap narrower
+ * than a body between two colliders is a place where a body pushed out of one lands in the other and stays.
+ */
+export const HEDGE = { height: 1.5, depth: 1.2, from: 14.3, to: 35.5, z: 64.25 } as const;
 /** The last 12 m inside the gate stay free of trees. */
 export const FREE_INSIDE = { minZ: 53, maxZ: 65, halfWidth: 30 } as const;
 

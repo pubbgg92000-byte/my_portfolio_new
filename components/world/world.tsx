@@ -22,6 +22,8 @@ import { Shades } from "./people";
 import { IndoorPeople } from "./people-indoor-view";
 import { Townsfolk } from "./townsfolk-view";
 import { AriaCard } from "./aria-card";
+import { EntranceAvenue } from "./entrance-avenue-view";
+import { Near } from "./model";
 import { setHillNotes } from "./aria-ride";
 import { OBSERVATORY_NOTES } from "./observatory";
 import { driveState } from "./drive-state";
@@ -111,6 +113,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
         <Climate time={time} season={season} weather={weather} wind={wind} />
         <Festive on={festive} />
         {festive ? <><Carolers /><ChristmasMarket /></> : null}
+        <Near x={0} z={55} radius={130}><EntranceAvenue /></Near>
       </Outdoors>
       <Museum onTicket={onTicket} />
       <Guide entered={entered} />

@@ -1,4 +1,5 @@
 // World layout in metres. North is -z; the visitor spawns south of the museum facing north.
+import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS } from "./entrance-avenue";
 import { HILL_BOXES, HILL_CAR_POSTS, HILL_POSTS, hillHeight, SUMMIT } from "./hills";
 import { CatmullRomCurve3, Vector3 } from "three";
 
@@ -268,6 +269,7 @@ function outline(x: number, z: number, width: number, depth: number, rotation: n
 export const OBSTACLES: Box[] = [
   ...QUARTER_BOXES,
   ...HILL_BOXES, // the observatory deck's rails and benches (observatory.ts)
+  ...ENTRANCE_HEDGES, // the clipped hedges behind the estate fence (entrance-avenue.ts)
   ...[230,121].map(z=>box(11.5,z,.25,.25)), // signposts (museum.tsx)
   box(42, 30, 6.4, 6.4), // clock tower
   ...SHOPS.map((s) => box(s.x, s.z + (s.rotation ? 1 : -1) * SHOP.depth / 2, SHOP.width + .4, SHOP.depth + .4)),
@@ -309,6 +311,7 @@ export const ALL_GROUND_OBSTACLES: Box[] = [...OBSTACLES, ...COLLIDERS[0]];
 export const FIXED_CIRCLES: readonly { x: number; z: number; radius: number }[] = [
   { x: BANYAN.x, z: BANYAN.z, radius: BANYAN.seat }, FESTIVE_TREE, ...PLANTERS, ...HILL_POSTS,
   { x: 14.5, z: 60.5, radius: .6 }, // the welcome sign inside the gate (visitor-count.ts VISITOR_SIGN, which imports this file)
+  ...ENTRANCE_TRUNKS, // the pleached limes of the approach, outside and inside the gate (entrance-avenue.ts)
   // Beach loungers (terrain.tsx BeachFurniture): a seat 1.2 x 2.4 turned a quarter of a radian, its backrest reaching .4 behind it, and a parasol pole 2 m off.
   ...[-1, 1].flatMap((side) => [0, 1, 2].flatMap((i) => {
     const x = side * (18 + i * 12), z = 240 - i * 4, turn = .25 * side;

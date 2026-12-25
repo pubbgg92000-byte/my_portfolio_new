@@ -6,6 +6,7 @@
  * SOLID_SOURCES or FREE_SOURCES: the entrance trees, the porch cars, the observatory.
  */
 import { CITY } from "./city-forms";
+import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS, STEM } from "./entrance-avenue";
 import { SEATS, standSpot } from "./hero-actions";
 import { HILL_ROAD } from "./hill-road";
 import { DECK, OBSERVATORY, OBSERVATORY_BOXES, OBSERVATORY_DOOR } from "./observatory";
@@ -205,6 +206,12 @@ export const SOLID_SOURCES: Record<string, () => Solid[]> = {
       ...Array.from({ length: 36 }, (_, k) => { const a = door.a + jamb + (k + .5) * step; return one(`drum-${k}`, "building", box(x + Math.sin(a) * mid, z + Math.cos(a) * mid, step * mid, radius - inner, a)); }),
     ];
   },
+  // entrance-avenue-view.tsx: fourteen pleached limes with stems .22 in radius (their screens begin 2.2 m up, so one walks
+  // under them), and a clipped hedge .9 deep behind the estate fence on both sides.
+  "royal entrance": () => [
+    ...ENTRANCE_TRUNKS.map((t, i) => one(`lime-${i}`, "tree trunk", disc(t.x, t.z, STEM.radius))),
+    ...ENTRANCE_HEDGES.map((b, i) => one(`entrance-hedge-${i}`, "hedge", box((b.minX + b.maxX) / 2, (b.minZ + b.maxZ) / 2, b.maxX - b.minX, b.maxZ - b.minZ))),
+  ],
   // visitor-sign.tsx: the welcome sign inside the gate, a board on two posts.
   "welcome sign": () => [one("welcome-sign", "sign", disc(VISITOR_SIGN.x, VISITOR_SIGN.z, VISITOR_SIGN.radius))],
   // The models: the size of these is in the GLB, which a pure test cannot open. They are checked to be solid, not for their size.

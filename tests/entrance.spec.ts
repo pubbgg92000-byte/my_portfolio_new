@@ -80,7 +80,8 @@ test("no stem or hedge breaks the rules, with and without a clear box", () => {
       expect(z > 8.4 || z < 2, `${at} on the steps`).toBe(true);
       expect(Math.abs(x) < FREE_INSIDE.halfWidth && z > FREE_INSIDE.minZ && z < FREE_INSIDE.maxZ, `${at} in the free 12 m`).toBe(false);
       for (const o of OBSTACLES) expect(boxDistance(o, x, z), `${at} near an obstacle`).toBeGreaterThanOrEqual(1.5);
-      for (const c of FIXED_CIRCLES) expect(Math.hypot(x - c.x, z - c.z) - c.radius, `${at} near a circle`).toBeGreaterThanOrEqual(1.5);
+      // The stems themselves are in the shared list (layout.ts takes them from ENTRANCE_TRUNKS): every other circle keeps its distance.
+      for (const c of FIXED_CIRCLES) if (!ENTRANCE_TRUNKS.some((t) => t.x === c.x && t.z === c.z)) expect(Math.hypot(x - c.x, z - c.z) - c.radius, `${at} near a circle`).toBeGreaterThanOrEqual(1.5);
       const keep: [number, number][] = [[PAVILION.at[0], PAVILION.at[2]], [FESTIVE_TREE.x, FESTIVE_TREE.z], ...PLANTERS.map((p): [number, number] => [p.x, p.z]), ...PLAZA_LAMPS.map((p): [number, number] => [p.x, p.z]), ...BENCH_SPOTS.map((p): [number, number] => [p.x, p.z]), ...MARKET_HUTS.map((p): [number, number] => [p.x, p.z])];
       for (const [kx, kz] of keep) expect(Math.hypot(x - kx, z - kz), `${at} near ${kx},${kz}`).toBeGreaterThanOrEqual(4.5);
       for (const b of clear) expect(x + STEM.crown > b.minX && x - STEM.crown < b.maxX && z + STEM.crown > b.minZ && z - STEM.crown < b.maxZ, `${at} inside a clear box`).toBe(false);

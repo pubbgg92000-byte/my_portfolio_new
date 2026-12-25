@@ -47,9 +47,10 @@ export function treeSpots(phone: boolean): TreeSpot[] {
   };
   for (let i = 0; i < 300; i++) tryAdd((next() - 0.5) * 2 * ISLAND_RADIUS, (next() - 0.5) * 2 * ISLAND_RADIUS);
   for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; tryAdd(POND.x + Math.cos(a) * (POND.radius + 7 + next() * 6), POND.z + Math.sin(a) * (POND.radius + 7 + next() * 6), "oak"); }
-  // Avenue trees stand behind the hedge wall (|x| >= 10), never on the roadway.
+  // Avenue trees stand behind the hedge wall (|x| >= 10), never on the roadway. They begin south of the ring road: the
+  // approach to the gate has the pleached limes of the royal entrance instead (entrance-avenue.ts).
   const benches = [72, 88, 138, 160, 182, 204, 244];
-  for (let z = 70; z < 228; z += 12) for (const side of [-1, 1]) if (Math.abs(z - RING.halfDepth) > 12 && !benches.some(b => Math.abs(b - z) < 3.5)) list.push({ x: side * 11.5, z, kind: "oak", s: .78 + next() * .2 });
+  for (let z = 130; z < 228; z += 12) for (const side of [-1, 1]) if (Math.abs(z - RING.halfDepth) > 12 && !benches.some(b => Math.abs(b - z) < 3.5)) list.push({ x: side * 11.5, z, kind: "oak", s: .78 + next() * .2 });
   // Plaza and park accents (previously the bare tree model).
   [[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [-16, 215], [19, 232]].forEach(([x, z], i) => list.push({ x, z, kind: "oak", s: 1.1 + (i % 2) * .15 }));
   // Pines on the hills. Phones draw every other one.
