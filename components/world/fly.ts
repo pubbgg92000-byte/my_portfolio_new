@@ -74,7 +74,8 @@ const p = new Vector3(), before = new Vector3();
  * and never inside the mansion's rooms.
  */
 export function stepFly(s: FlyState, input: FlyInput, dt: number) {
-  const n = Math.max(1, Math.ceil(dt / FLY.step)), h = dt / n;
+  // The wheel can push faster than the keys fly: then in finer steps, each shorter than the camera's ball, so nothing is passed through.
+  const n = Math.max(1, Math.ceil(dt / FLY.step), Math.ceil(dt * Math.hypot(s.vx, s.vy, s.vz) / (FLY.radius * .9))), h = dt / n;
   for (let i = 0; i < n; i++) substep(s, input, h);
 }
 

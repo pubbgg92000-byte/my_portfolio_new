@@ -78,7 +78,8 @@ behind it, so a change shows at once. The line at the bottom of the screen names
 | **Shift** / **Space** | Run / jump outdoors | – / drift |
 | **1** to **6** | Wave, clap, cheer, look around, check phone, sit on a nearby bench or theatre seat | – |
 | **P** | Photo mode | Photo mode |
-| Drag, scroll | Look, zoom | Look around |
+| Drag | Look | Look around |
+| Scroll | Towards the point under the cursor, or back from it | – |
 | **E** | Open the nearby exhibit or enter the car | Get out when slow |
 | In the sea | **W A S D** swim, **Shift** faster; swim at the pier's ladder to climb it | – |
 | In the motorboat | **W** / **S** throttle and reverse, **A** / **D** steer, **E** out when slow | – |
@@ -686,11 +687,11 @@ foot. `F` or the Fly button switches (`fly-hud.tsx`); the footer line shows the 
 | `W A S D`, arrows | along the view and sideways |
 | `Space`, `Shift` | up, down (two round buttons on phones) |
 | drag | look; the pointer is never locked |
-| wheel | a push along the view |
+| wheel | a push towards the point under the cursor, or back from it (`zoom-point.ts`) |
 
 - `fly.ts` holds the motion, without React. Speed follows the keys with an exact first-order lag, so it never overshoots
   and feels the same at 30 and 144 frames a second. Top speed is 18 m/s and falls to 6 m/s near the ground.
-- Every sub-step (at most 1/45 s) ends with `pushOut(position, 0.6)` from `solid-bvh.ts`: a `three-mesh-bvh` tree of the
+- Every sub-step (at most 1/45 s, shorter when fast, so that none is longer than the camera's own radius) ends with `pushOut(position, 0.6)` from `solid-bvh.ts`: a `three-mesh-bvh` tree of the
   buildings, trees and posts keeps the camera out of them. It also stays 1.2 m above the sea, under a soft ceiling at
   120 m and inside a soft wall off shore.
 - Flight cannot enter the mansion, so rooms never load from the air. To go in, land and walk.

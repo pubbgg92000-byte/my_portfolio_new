@@ -21,6 +21,7 @@ import { Human, type HumanControl, newControl } from "./people-human";
 import { type Env, MOVE, castArm, clearPivot, shoulderRoom, damp, dampAngle, newBody, stepBody } from "./people-player";
 import { playerState } from "./player-state";
 import { isPhone } from "./quality";
+import { pointAhead, ZOOM, zoomPush, zoomStep, zoomTurn } from "./zoom-point";
 
 export type CameraMode = "first" | "third" | "aerial";
 
@@ -74,7 +75,6 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
   const fly = useRef(newFly(start.position[0] - Math.sin(start.yaw) * FLY.ahead, groundHeight(start.position[0], start.position[1], 0) + FLY.hover, start.position[1] - Math.cos(start.yaw) * FLY.ahead));
   const glide = useRef<Glide | null>(null);
   const ask = useRef<MoveRequest | null>(null);
-  const kick = useRef(0);
   const yaw = useRef(start.yaw);
   const pitch = useRef(moveMode.current === "fly" ? -.12 : -0.04);
   const pressed = useRef(new Set<string>());
@@ -143,14 +143,21 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       }
       last = [event.clientX, event.clientY];
     };
+    /** Points `ray` from the camera through the cursor. */
+    const aim = (event: MouseEvent) => {
+      const rect = element.getBoundingClientRect();
+      ndc.set((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
+      ray.setFromCamera(ndc, camera);
+      return ray.ray;
+    };
+    // The point the wheel is going to, kept while the cursor rests: the view turns under it, and the same pixel would soon mean another point.
+    const goal = { x: 0, y: 0, at: -1e9, point: new Vector3() };
     const pointerUp = (event: PointerEvent) => {
       const wasClick = dragging && travelled < 6 && performance.now() - downAt < 350;
       dragging = false;
       if (!wasClick || photo.on || mode !== "third" || moveMode.current === "fly" || !bridge.current.enabled || driveState.active || event.target !== element) return;
       // Click open ground to walk there.
-      const rect = element.getBoundingClientRect();
-      ndc.set((event.clientX - rect.left) / rect.width * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
-      ray.setFromCamera(ndc, camera);
+      aim(event);
       ground.constant = -body.current.y;
       if (ray.ray.intersectPlane(ground, hit) && Math.hypot(hit.x - body.current.x, hit.z - body.current.z) < 90 && Math.hypot(hit.x - body.current.x, hit.z - body.current.z) > 1) {
         walkTo.current = { x: hit.x, z: hit.z, stuck: 0 };
@@ -161,11 +168,38 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       event.preventDefault();
       const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? element.clientHeight : 1;
       if (photo.on) { zoomPhoto(-MathUtils.clamp(event.deltaY * unit, -120, 120) * .008); return; }
-      // Flying, the wheel gives a push along the view that eases off again.
-      if (moveMode.current === "fly") { kick.current = MathUtils.clamp(kick.current - MathUtils.clamp(event.deltaY * unit * .02, -6, 6), -9, 9); return; }
-      if (mode === "third") { rig.current.zoom = MathUtils.clamp(rig.current.zoom + MathUtils.clamp(event.deltaY * unit, -120, 120) * .006, ARM.min, ARM.max); return; }
-      mouseMove.current.forward -= MathUtils.clamp(event.deltaY * unit * .012, -3, 3);
-      mouseMove.current.forward = MathUtils.clamp(mouseMove.current.forward, -6, 6);
+      const clicks = -MathUtils.clamp(event.deltaY * unit / ZOOM.click, -3, 3), b = body.current;
+      if (!clicks) return;
+      // Flying, the wheel pushes towards the point under the cursor, or back from it, and eases off again.
+      if (moveMode.current === "fly") {
+        if (flight.current || glide.current) return;
+        const { origin, direction } = aim(event);
+        zoomPush(fly.current, direction, pointAhead(origin, direction), clicks);
+        return;
+      }
+      const inside = insideHall(b.x, b.z, b.y), wall = inside ? (x: number, y: number, z: number) => cameraBlocked(x, y, z, .05, b.floor) : undefined;
+      if (mode === "third") {
+        const r = rig.current, from = r.zoom;
+        r.zoom = MathUtils.clamp(from - MathUtils.clamp(clicks, -1.2, 1.2) * .6, ARM.min, ARM.max);
+        if (r.zoom >= from) return;
+        // Closer, and turning to the point under the cursor on the way.
+        const now = performance.now();
+        if (now - goal.at > 900 || Math.hypot(event.clientX - goal.x, event.clientY - goal.y) > 6) {
+          const { origin, direction } = aim(event);
+          goal.point.copy(origin).addScaledVector(direction, pointAhead(origin, direction, wall) ?? ZOOM.reach);
+          goal.x = event.clientX; goal.y = event.clientY;
+        }
+        goal.at = now; lookedAt.current = now / 1000;
+        const view = zoomTurn({ yaw: yaw.current, pitch: pitch.current }, { x: b.x, y: b.y + ARM.pivot, z: b.z }, goal.point, from, r.zoom, ARM.min);
+        yaw.current = view.yaw; pitch.current = MathUtils.clamp(view.pitch, ARM.pitchLo, ARM.pitchHi);
+        return;
+      }
+      // First person: a few steps along the ground towards the point, and not through it.
+      const { origin, direction } = aim(event), ahead = pointAhead(origin, direction, wall), m = mouseMove.current;
+      const step = zoomStep(direction, yaw.current, clicks * 1.2);
+      m.forward += step.forward; m.strafe += step.strafe;
+      const most = clicks > 0 && ahead !== null ? MathUtils.clamp(ahead * Math.hypot(direction.x, direction.z) - .6, 0, 6) : 6, length = Math.hypot(m.forward, m.strafe);
+      if (length > most) { m.forward *= most / length; m.strafe *= most / length; }
     };
     const context = (event: MouseEvent) => { if (bridge.current.enabled) event.preventDefault(); };
     window.addEventListener("keydown", down);
@@ -245,7 +279,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       if (boat.aboard || swim.on || boat.near) leaveWater();
       // Getting into a car ends the flight; after getting out the visitor walks.
       if (moveMode.current === "fly" || glide.current) { glide.current = null; setMove("walk", false); }
-      ask.current = null; kick.current = 0; playerState.fly = false;
+      ask.current = null; playerState.fly = false;
       // The car owns the camera: no walking, no input, no camera work. The traffic code writes playerState.
       pressed.current.clear(); jumpQueued.current = false; mouseMove.current = { forward: 0, strafe: 0 }; flight.current = null; walkTo.current = null;
       bridge.current.move = { forward: 0, strafe: 0, turn: 0 };
@@ -281,7 +315,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       pressed.current.clear(); jumpQueued.current = false;
       state.move = { forward: 0, strafe: 0, turn: 0 };
       mouseMove.current = { forward: 0, strafe: 0 };
-      state.lift = 0; kick.current = 0;
+      state.lift = 0;
       // Paused (the welcome card, a panel): the view stays where flight left it.
       if (moveMode.current === "fly" && !flight.current && !glide.current && !state.travel) flyPose(camera as PerspectiveCamera, pitch.current);
       return;
@@ -342,7 +376,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         glide.current = null;
         if (g.land) {
           Object.assign(b, newBody(g.to.x, g.to.y - EYE_HEIGHT, g.to.z, yaw.current + Math.PI));
-          pitch.current = MathUtils.clamp(pitch.current, -.6, .5); r.snap = true; r.arm = .8; kick.current = 0;
+          pitch.current = MathUtils.clamp(pitch.current, -.6, .5); r.snap = true; r.arm = .8;
         } else fly.current = newFly(g.to.x, g.to.y, g.to.z);
       }
       return;
@@ -360,7 +394,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         const path = far > 35 && !state.reducedMotion ? planFlight([from.x, from.y, from.z], v.spot, toYaw, true, isPhone()) : null;
         flight.current = { from, to, fromYaw: yaw.current, toYaw, fromPitch: pitch.current, toPitch, t: state.reducedMotion ? 1 : 0, floor: floorY, hover: true, path: path ?? undefined, view: path ? viewTrack(path, { yaw: camera.rotation.y, pitch: camera.rotation.x }, [x, floorY + 1.5, z], { yaw: toYaw, pitch: toPitch }) : undefined };
         state.travel = null; walkTo.current = null;
-        pressed.current.clear(); jumpQueued.current = false; kick.current = 0;
+        pressed.current.clear(); jumpQueued.current = false;
         state.move = { forward: 0, strafe: 0, turn: 0 };
         mouseMove.current = { forward: 0, strafe: 0 };
       }
@@ -456,14 +490,9 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       if (keys.has("ShiftLeft") || keys.has("ShiftRight")) lift -= 1;
       jumpQueued.current = false; hero.jump = false;
       // A photo is taken from where the camera hangs.
-      if (shooting) { forward = strafe = turn = lift = 0; kick.current = 0; }
+      if (shooting) { forward = strafe = turn = lift = 0; }
       yaw.current += turn * delta * 1.8;
       pitch.current = MathUtils.clamp(pitch.current, -1.4, 1.4);
-      if (kick.current) {
-        const cp = Math.cos(pitch.current);
-        f.vx -= Math.sin(yaw.current) * cp * kick.current; f.vy += Math.sin(pitch.current) * kick.current; f.vz -= Math.cos(yaw.current) * cp * kick.current;
-        kick.current = 0;
-      }
       stepFly(f, { forward: MathUtils.clamp(forward, -1, 1), strafe: MathUtils.clamp(strafe, -1, 1), lift: MathUtils.clamp(lift, -1, 1), yaw: yaw.current, pitch: pitch.current }, delta);
       flyPose(camera as PerspectiveCamera, pitch.current);
       const cam = camera as PerspectiveCamera, lens = shooting ? photo.fov : r.baseFov;
@@ -640,7 +669,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
   });
 
   return <>
-    {mode === "aerial" && <OrbitControls makeDefault enabled={bridge.current.enabled} target={[0, 0, 0]} minDistance={30} maxDistance={650} maxPolarAngle={Math.PI / 2 - .05} />}
+    {mode === "aerial" && <OrbitControls makeDefault zoomToCursor enabled={bridge.current.enabled} target={[0, 0, 0]} minDistance={30} maxDistance={650} maxPolarAngle={Math.PI / 2 - .05} />}
     <group ref={avatar} visible={false}>
       {mode === "third" && <Suspense fallback={null}><Human person={HERO_ID} control={control} unique shadows hero /><Swimmer body={avatar} /></Suspense>}
       <mesh ref={blob} geometry={shade.geometry} material={shade.material} visible={false} scale={[.85, 1, .85]} dispose={null} />

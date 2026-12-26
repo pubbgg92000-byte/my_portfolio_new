@@ -5,10 +5,10 @@ export type Control = [keys: string, does: string];
 
 export const CONTROLS: { id: MoveKind | "always" | "touch"; title: string; rows: Control[] }[] = [
   { id: "walk", title: "On foot", rows: [["W A S D", "Walk"], ["Shift", "Run"], ["Space", "Jump outdoors"], ["F", "Take off"], ["E", "Open, enter the car or the boat"], ["1 – 6", "Wave, clap, sit and more"]] },
-  { id: "fly", title: "Flying", rows: [["W A S D", "Fly"], ["Space", "Up"], ["Shift", "Down"], ["Wheel", "Push forward"], ["F", "Land"]] },
+  { id: "fly", title: "Flying", rows: [["W A S D", "Fly"], ["Space", "Up"], ["Shift", "Down"], ["Wheel", "Go to the cursor, or back"], ["F", "Land"]] },
   { id: "drive", title: "In the car", rows: [["W S", "Gas and brake"], ["A D", "Steer"], ["Space", "Drift"], ["Z X", "Indicators"], ["H", "Horn"], ["E", "Get out"]] },
   { id: "boat", title: "In the motorboat", rows: [["W S", "Throttle and reverse"], ["A D", "Steer"], ["E", "Get out when slow"]] },
-  { id: "always", title: "Anywhere", rows: [["Drag", "Look around"], ["V", "First or third person"], ["C", "Call the car"], ["G", "Call ARIA or walk alone"], ["M", "Map"], ["N", "Sound"], ["P", "Photo"], ["K", "Settings"], ["Esc", "Close"]] },
+  { id: "always", title: "Anywhere", rows: [["Drag", "Look around"], ["Wheel", "Zoom to the cursor"], ["V", "First or third person"], ["C", "Call the car"], ["G", "Call ARIA or walk alone"], ["M", "Map"], ["N", "Sound"], ["P", "Photo"], ["K", "Settings"], ["Esc", "Close"]] },
 ];
 
 export const TOUCH: Control[] = [["Joystick", "Walk or fly"], ["Drag", "Look around"], ["Tap the ground", "Walk there"], ["Round buttons", "Car, actions, photo"], ["Pads and pedals", "Steer, gas, brake, drift"]];
