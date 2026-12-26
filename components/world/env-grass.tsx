@@ -33,8 +33,11 @@ function flowerTexture() {
     const x = 12 + r() * 104, top = 18 + r() * 50;
     g.strokeStyle = "rgb(80,130,60)"; g.lineWidth = 2; g.beginPath(); g.moveTo(x, 128); g.quadraticCurveTo(x + (r() - .5) * 14, 90, x, top); g.stroke();
     g.fillStyle = "rgb(95,150,70)"; g.beginPath(); g.ellipse(x + 6, 100 - r() * 14, 9, 3, -.5, 0, Math.PI * 2); g.fill();
-    g.fillStyle = "rgb(255,255,255)"; for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; g.beginPath(); g.arc(x + Math.cos(a) * 5, top + Math.sin(a) * 5, 4.4, 0, Math.PI * 2); g.fill(); }
-    g.fillStyle = "rgb(250,230,120)"; g.beginPath(); g.arc(x, top, 3, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "rgb(255,255,255)"; for (let k = 0; k < 8; k++) {
+      const a = k * Math.PI / 4 + i;
+      g.beginPath(); g.ellipse(x + Math.cos(a) * 5, top + Math.sin(a) * 4, 5, 2.3, a, 0, Math.PI * 2); g.fill();
+    }
+    g.fillStyle = "#ffb337"; g.beginPath(); g.arc(x, top, 3, 0, Math.PI * 2); g.fill();
   }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
@@ -122,7 +125,14 @@ function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
         // keep is 0 where nothing may grow. The hash below can be exactly 0, hence the small offset on it.
         float keep = growMask(w);
         float dens = h1(cell + id);
-        ${kind === "flower" ? "keep *= smoothstep(.62, .72, eNoise(w * .09 + 4.)) * 1.2; keep *= step(h1(cell + 8.), .7);" : "keep *= step(dens, .9);"}
+        ${kind === "flower" ? `
+          // Drifts follow the banks and plaza rim, always inside growMask.
+          float patchTone = eNoise(w * .09 + 4.);
+          float bank = abs(length(w - vec2(${POND.x}., ${POND.z}.)) - ${POND.radius + 4}.);
+          float rim = abs(length(w - vec2(${PLAZA.x}., ${PLAZA.z}.)) - ${PLAZA.radius + 5}.);
+          float bed = 1. - smoothstep(.65, 1.9, min(bank, rim) + .65 - patchTone);
+          keep *= max(bed * 1.75, smoothstep(.56, .72, patchTone) * step(h1(cell + 8.), .7) * 1.2);
+        ` : "keep *= step(dens, .9);"}
         float fade = 1. - smoothstep(uRadius * .72, uRadius, dist);
         float sc = (${kind === "flower" ? ".7 + h1(id + 9.) * .5" : ".6 + h1(id + 9.) * .9"}) * fade * step(h1(id + 13.) + .002, keep) * uSeasonGrow * (1. - uSnow * .9);
         float a = h1(id + 5.) * 6.2831;
@@ -132,7 +142,7 @@ function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
         p.x += (sin(ph) * .11 + sin(uTime * 3.1 + id) * .03) * bend * (.5 + uWind * .7);
         p.z += cos(ph * .8) * .08 * bend * (.5 + uWind * .7);
         vec3 world = vec3(w.x, 0., w.y) + p * sc;
-        vW = world; vUv = uv; vShade = h1(id + 21.);
+        vW = world; vUv = uv; vShade = ${kind === "flower" ? "fract(patchTone * 2. + .12 * h1(id + 21.))" : "h1(id + 21.)"};
         vec4 mvPosition = viewMatrix * vec4(world, 1.);
         gl_Position = projectionMatrix * mvPosition;
         #include <fog_vertex>
@@ -144,11 +154,17 @@ function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
         vec4 t = texture2D(uMap, vUv);
         if (t.a < .45) discard;
         vec3 c = t.rgb;
-        ${kind === "flower" ? "float bloom = step(.9, min(t.r, t.b)); float pk = floor(vShade * 4.); vec3 pal = pk < 1. ? vec3(1., .82, .2) : pk < 2. ? vec3(.97, .95, .92) : pk < 3. ? vec3(.95, .42, .64) : vec3(.56, .48, .9); c = mix(c, c * pal * 1.5, bloom);" : "c *= uBlade * (.8 + .4 * vShade);"}
+        ${kind === "flower" ? `
+          float bloom = smoothstep(.32, .85, min(t.r, t.b));
+          vec3 pal = vShade < .25 ? vec3(1., .56, .08) : vShade < .5 ? vec3(1., .94, .79)
+            : vShade < .75 ? vec3(.98, .21, .34) : vec3(.48, .32, .94);
+          c = mix(c, c * pal * 1.4, bloom);
+        ` : "c *= uBlade * (.8 + .4 * vShade);"}
         c = mix(c, vec3(.85, .9, .93), uSnow * .5);
         c *= 1. - uWet * .2;
         // The lawn is lit by the moon as well; without its share the tufts turn black at night.
         vec3 light = uAmbient * (1.15 + uNight * 1.1) + uSunColor * uSunI * .5 * (.55 + .45 * vUv.y);
+        ${kind === "flower" ? "light += vec3(.19, .16, .14) * bloom * uNight;" : ""}
         gl_FragColor = vec4(c * light, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -17,16 +17,34 @@ export type TreeSpot = { x: number; z: number; s: number; kind: TreeKind; rot?: 
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // ---------- procedural textures (canvas, so there is nothing to download) ----------
-function leafTexture() {
+function leafTexture(flowering = false) {
   const c = document.createElement("canvas"); c.width = c.height = 256;
   const g = c.getContext("2d")!; const r = rng(5);
   for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 130; i++) {
-    const x = 36 + r() * 184, y = 36 + r() * 184, a = r() * Math.PI, len = 10 + r() * 11, w = 3.2 + r() * 3;
+    // Feather the card edges and orient the outer leaves along the spray.
+    const theta = r() * Math.PI * 2, radius = Math.sqrt(r()) * (87 + 8 * Math.sin(theta * 5));
+    const x = 128 + Math.cos(theta) * radius, y = 128 + Math.sin(theta) * radius;
+    const a = theta + (r() - .5) * 1.9, len = 10 + r() * 11, w = 4 + r() * 3;
     const shade = [125, 180, 238][pass] + r() * 25;
     g.save(); g.translate(x, y); g.rotate(a);
     g.fillStyle = `rgb(${shade * .86},${shade},${shade * .6})`; g.strokeStyle = "rgba(40,70,25,.28)"; g.lineWidth = .8;
     g.beginPath(); g.moveTo(-len, 0); g.quadraticCurveTo(0, -w * 1.5, len, 0); g.quadraticCurveTo(0, w * 1.5, -len, 0); g.fill(); g.stroke();
+    g.strokeStyle = "rgba(255,248,170,.36)";
+    g.beginPath(); g.moveTo(-len, 0); g.lineTo(len * .65, 0); g.stroke();
     g.restore();
+  }
+  // Blue marks petals for seasonal tinting in the existing foliage pass.
+  if (flowering) for (const [cx, cy] of [[85, 94], [166, 142]]) {
+    for (let j = 0; j < 5; j++) {
+      const x = cx + Math.cos(j * 2.4) * j * 5, y = cy + Math.sin(j * 2.4) * j * 5;
+      g.fillStyle = "#cb84ff";
+      for (let k = 0; k < 5; k++) {
+        const a = k * Math.PI * .4 + j;
+        g.beginPath(); g.ellipse(x + Math.cos(a) * 5, y + Math.sin(a) * 5, 5, 3.6, a, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = "#ffda57";
+      g.beginPath(); g.arc(x, y, 3, 0, Math.PI * 2); g.fill();
+    }
   }
   g.fillStyle = "#fff"; g.fillRect(0, 228, 28, 28); // opaque patch: trunk vertices sample this so shadows keep the trunk
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true; return t;
@@ -104,7 +122,9 @@ export function buildTree(kind: TreeKind, seed = 1): TreeGeometry {
     }
     ends.forEach((e, k) => { const n = k === 0 ? 14 : 10; for (let i = 0; i < n; i++) {
       const [u, v] = randomFrame(r, .8); const c = e.clone().add(V((r() - .5) * 1.9, (r() - .2) * 1.5, (r() - .5) * 1.9));
-      const sz = 1.25 + r() * .55; leaves.card(c, u, v, sz, sz, centre, r());
+      // Bridge each limb to the crown, leaving smaller sprays at the tips.
+      if (k && i < 3) c.lerp(centre, .46);
+      const sz = 1.52 + r() * .66; leaves.card(c, u, v, sz, sz, centre, r());
     } });
   } else if (kind === "pine") {
     trunk.tube([V(0, 0, 0), V(.05, 2.5, 0), V(0, 6.8, .05)], .24, .03, 6);
@@ -140,7 +160,7 @@ export function buildTree(kind: TreeKind, seed = 1): TreeGeometry {
     const centre = V(0, .35, 0);
     for (let i = 0; i < 30; i++) {
       const [u, v] = randomFrame(r, .6); const c = V((r() - .5) * 1.2, .15 + r() * .75, (r() - .5) * .8);
-      const sz = .42 + r() * .22; leaves.card(c, u, v, sz, sz, centre.clone().add(V(c.x * .3, 0, 0)), r());
+      const sz = .53 + r() * .23; leaves.card(c, u, v, sz, sz, centre.clone().add(V(c.x * .3, 0, 0)), r());
     }
     trunk.tube([V(0, 0, 0), V(0, .3, 0)], .03, .03, 4);
   }
@@ -157,7 +177,7 @@ const WIND_VERT = `
   transformed.z += (cos(ph * .8 + position.x * .3) * .035 + sin(uTime * 3.1 + aRand * 17.) * .02) * hh * (.4 + uWind * .6) * uLeafWind;
   transformed.y += sin(uTime * 3.3 + aRand * 29.) * .02 * uLeafWind;`;
 
-export function createLeafMaterial(map: CanvasTexture, opts: { sway: number; leafWind: number }) {
+export function createLeafMaterial(map: CanvasTexture, opts: { sway: number; leafWind: number; shrub?: boolean }) {
   const mat = new MeshStandardMaterial({ map, alphaTest: .3, alphaToCoverage: true, side: DoubleSide, roughness: .85, metalness: 0 });
   const amount = { value: 1 };
   mat.userData.leafAmount = amount;
@@ -166,16 +186,25 @@ export function createLeafMaterial(map: CanvasTexture, opts: { sway: number; lea
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aRand; varying float vRand; varying vec3 vObj; uniform float uTime, uWind, uSway, uLeafWind;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>\nvRand = aRand; vObj = position;\n${WIND_VERT}`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vRand; varying vec3 vObj; uniform float uLeaf, uSunI, uNight; uniform vec3 uSunColor;")
-      .replace("#include <map_fragment>", `#include <map_fragment>\nif (vRand > uLeaf) discard;`)
+      .replace("#include <map_fragment>", `#include <map_fragment>\nif (vRand > uLeaf) discard;
+        float flowerMask = smoothstep(.08, .45, diffuseColor.b - diffuseColor.g);
+        float petals = flowerMask * step(.85, uLeaf);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55,.75,.32), flowerMask);`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         float isBark = step(vRand, -.5);
         vec3 bark = vec3(.36, .28, .2) * (.7 + .55 * fract(sin(dot(floor(vec2((vObj.x + vObj.z) * 38., vObj.y * 4.)), vec2(12.9898, 78.233))) * 43758.5453));
-        diffuseColor.rgb = mix(diffuseColor.rgb * (.8 + .35 * vRand), bark, isBark);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb * (.8 + .35 * vRand), bark, isBark);
+        // Shaded lower boughs and sunlit tips. Shrubs use a shorter height ramp.
+        float crown = smoothstep(.1, ${opts.shrub ? "1." : "6."}, vObj.y);
+        diffuseColor.rgb *= mix(vec3(.58,.7,.73), vec3(1.18,1.1,.95), crown) * (1. - isBark) + vec3(isBark);
+        vec3 blossom = mix(vec3(.94,.16,.21), vec3(1.,.84,.61), smoothstep(.25,.8,vRand));
+        diffuseColor.rgb = mix(diffuseColor.rgb, blossom, petals);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        totalEmissiveRadiance += petals * blossom * uNight * .32;
         totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1.), vec3(.75, .85, 1.), uNight) * ((.07 + uSunI * .035) * (1. - isBark) + uNight * (.22 + .12 * isBark));`)
       .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
   };
-  mat.customProgramCacheKey = () => `leaf${opts.sway}${opts.leafWind}`;
+  mat.customProgramCacheKey = () => `leaf${opts.sway}${opts.leafWind}${!!opts.shrub}`;
   return mat;
 }
 
@@ -189,14 +218,14 @@ type Props = { spots: TreeSpot[]; season: Season; shadows?: boolean };
 /** Instanced natural trees (alpha-tested leaf cards on procedural branches) with wind in the vertex shader. */
 export function TreeField({ spots, season, shadows = true }: Props) {
   const assets = useMemo(() => {
-    const leafMap = leafTexture(), frondMap = frondTexture();
+    const leafMap = leafTexture(), shrubMap = leafTexture(true), frondMap = frondTexture();
     const geo = { oak: [buildTree("oak", 1), buildTree("oak", 2)], pine: [buildTree("pine", 1)], palm: [buildTree("palm", 1)], shrub: [buildTree("shrub", 1)] };
-    const mats = { oak: createLeafMaterial(leafMap, { sway: .16, leafWind: 1 }), pine: createLeafMaterial(leafMap, { sway: .06, leafWind: .5 }), palm: createLeafMaterial(frondMap, { sway: .5, leafWind: 1.6 }), shrub: createLeafMaterial(leafMap, { sway: .5, leafWind: .8 }) };
-    return { leafMap, frondMap, geo, mats };
+    const mats = { oak: createLeafMaterial(leafMap, { sway: .16, leafWind: 1 }), pine: createLeafMaterial(leafMap, { sway: .06, leafWind: .5 }), palm: createLeafMaterial(frondMap, { sway: .5, leafWind: 1.6 }), shrub: createLeafMaterial(shrubMap, { shrub: true, sway: .5, leafWind: .8 }) };
+    return { leafMap, shrubMap, frondMap, geo, mats };
   }, []);
   useDispose(() => {
-    const { leafMap, frondMap, geo, mats } = assets;
-    [leafMap, frondMap].forEach(t => t.dispose()); Object.values(mats).forEach(m => m.dispose());
+    const { leafMap, shrubMap, frondMap, geo, mats } = assets;
+    [leafMap, shrubMap, frondMap].forEach(t => t.dispose()); Object.values(mats).forEach(m => m.dispose());
     Object.values(geo).flat().forEach(g => g.all.dispose());
   }, [assets]);
   // One batch per tree shape. Trees out of view are skipped one by one in TreeGroup, so there is no need to split the island.
