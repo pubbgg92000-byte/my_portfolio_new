@@ -1,13 +1,14 @@
 // World layout in metres. North is -z; the visitor spawns south of the museum facing north.
 import { WARDROBE } from "./wardrobe";
-import { COAST_GAP } from "./coast-road";
+import { COAST, COAST_GAP, onCoastRoad } from "./coast-road";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS } from "./entrance-avenue";
+import { HILL_ROAD, HILL_ROAD_WIDTH } from "./hill-road";
 import { HILL_BOXES, HILL_CAR_POSTS, HILL_POSTS, hillHeight, SUMMIT } from "./hills";
 import { CatmullRomCurve3, Vector3 } from "three";
 
 import { COLLIDERS, FRAMES, MANSION_OUTLINE, ROOF, floorsAt, rampHeight } from "./mansion-derive";
 import { FLOOR_BASE, STAIRS, STOREY, floorY } from "./mansion-rooms";
-import { BANYAN, QUARTER, QUARTER_BOXES, QUARTER_LAMPS } from "./quarter";
+import { BANYAN, HOUSES, QUARTER, QUARTER_BOXES, QUARTER_LAMPS } from "./quarter";
 
 export const ISLAND_RADIUS = 236;
 export const BEACH_RADIUS = 262;
@@ -85,18 +86,63 @@ export const beachHeight = (r: number) => 0 - Math.max(0, r - 257) * .032 - Math
 
 /** Raised pavement on both sides of the ring road (drawn in env-roads.tsx), with gaps at the avenue and the parking bays. */
 export const PAVEMENT_HEIGHT = .22;
+/** Tops of what env-roads.tsx, terrain.tsx, maker-street.tsx and quarter-view.tsx lay on the lawn (m). Feet and wheels stand on these. */
+export const SURFACE = { road: .1, kerb: .4, footpath: .05, plaza: .06, forecourt: .05, street: .055, square: .05, quarter: .07, helipad: .07, sand: .04 } as const;
+/** The floors of the open houses in the Lantern Quarter (quarter-build.ts). */
+const QUARTER_FLOORS = HOUSES.flatMap((h) => (h.room ? [h.room] : []));
 /** Filled by car-route.ts: whether a point is in a parking bay, where the pavement is cut. */
-export const pavementGaps: ((x: number, z: number) => boolean)[] = [];
-function pavement(x: number, z: number) {
-  const d = Math.abs(ringDistance(x, z));
-  if (d < RING.roadWidth / 2 || d > RING.roadWidth / 2 + 2.7) return 0;
-  return (z > 0 && Math.abs(x) < AVENUE.width / 2 + 1.5) || pavementGaps.some((gap) => gap(x, z)) ? 0 : PAVEMENT_HEIGHT;
+export const pavementGaps: ((x: number, z: number) => boolean)[] = [(x, z) => hillMouth(x, z)];
+/** Where the hill road leaves the ring: the pavement is cut there, and asphalt runs from the ring down to the start of the road. */
+export function hillMouth(x: number, z: number) {
+  const foot = HILL_ROAD[0];
+  return !!foot && z < 0 && z > foot.z - 1 && z < 4 - RING.halfDepth && Math.abs(x - foot.x) < HILL_ROAD_WIDTH / 2 + .8;
+}
+/** Inside a parking bay itself: asphalt, level with the road. Filled by car-route.ts. */
+export const parkingBays: ((x: number, z: number) => boolean)[] = [];
+/** The ring road with its divider and pavements, or 0 beside it. */
+function ringSurface(x: number, z: number) {
+  if (Math.abs(Math.abs(x) - RING.halfWidth) > 13 && Math.abs(Math.abs(z) - RING.halfDepth) > 13) return 0;
+  const side = ringDistance(x, z), d = Math.abs(side);
+  if (d < MEDIAN.half && !medianOpen(x, z)) return SURFACE.kerb;
+  if (d < RING.roadWidth / 2) return SURFACE.road;
+  if (d < RING.roadWidth / 2 + 2.6 && hillMouth(x, z)) return SURFACE.road * (1 - (d - RING.roadWidth / 2) / 2.6);
+  if (d > RING.roadWidth / 2 + 2.7 || (z > 0 && Math.abs(x) < AVENUE.width / 2 + 1.5) || pavementGaps.some((gap) => gap(x, z))) return 0;
+  return PAVEMENT_HEIGHT;
+}
+/** The avenue with its kerbs and the footpaths behind its walls, or 0 beside it. */
+function avenueSurface(x: number, z: number) {
+  const across = Math.abs(x), ring = RING.halfDepth, half = AVENUE.width / 2;
+  if (across > 11.3 || z < 55 || z > AVENUE.to) return 0;
+  if (across < half) return z > AVENUE.from ? SURFACE.road : 0;
+  const street = x < 0 ? QUARTER.street.z : MAKER_STREET.z, side = x < 0 ? 4 : 5;
+  if (across < half + 2.1) {
+    const kerb = z > AVENUE.from && z < ring - RING.roadWidth / 2 - 2 || z > ring + RING.roadWidth / 2 + 2 && Math.abs(z - street) > side && (z < COAST_GAP.from || z > COAST_GAP.to);
+    return kerb ? SURFACE.kerb : 0;
+  }
+  const clear = RING.roadWidth / 2 + 2.6;
+  return across > 7.6 && (z < ring - clear || z > ring + clear && z < COAST_GAP.from && Math.abs(z - street) > (x < 0 ? 4 : 6.1)) ? SURFACE.footpath : 0;
+}
+/** Height of the paving at a point outdoors, 0 on lawn: roads, kerbs, pavements, squares and paths as they are drawn. */
+export function pavedHeight(x: number, z: number) {
+  if (parkingBays.some((bay) => bay(x, z))) return SURFACE.road;
+  let h = Math.max(avenueSurface(x, z), ringSurface(x, z));
+  if (h >= SURFACE.road) return h;
+  const lay = (top: number, on: boolean) => { if (on && top > h) h = top; };
+  lay(SURFACE.plaza, Math.hypot(x - PLAZA.x, z - PLAZA.z) < PLAZA.radius);
+  lay(SURFACE.forecourt, Math.abs(x) < 40 && z > -4 && z < 16);
+  lay(SURFACE.street, x > MAKER_STREET.from - 3.1 && x < MAKER_STREET.to && Math.abs(z - MAKER_STREET.z) < MAKER_STREET.halfWidth + 1.1);
+  lay(SURFACE.square, Math.hypot(x - MAKER_STREET.square.x, z - MAKER_STREET.square.z) < MAKER_STREET.square.radius);
+  if (z > 120 && x < -20) lay(SURFACE.quarter, QUARTER_FLOORS.some((q) => x > q.minX && x < q.maxX && z > q.minZ && z < q.maxZ));
+  lay(SURFACE.helipad, Math.hypot(x - 73, z - 49) < 7);
+  lay(SURFACE.sand, Math.hypot(x - POND.x, z - POND.z) < POND.radius + 2);
+  if (Math.hypot(x, z) > 170) lay(COAST.y, onCoastRoad(x, z));
+  return h;
 }
 
 export function groundHeight(x: number, z: number, previous: number = FLOOR_BASE) {
   const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 2 && z < PIER.to;
   if (onPier) return 0.4;
-  if (x < PLINTH.minX - STEPS.west.run || x > PLINTH.maxX + 1 || z < PLINTH.minZ - STEPS.back.run || z > PLINTH.maxZ + STEPS.front.run) return hillHeight(x, z) || pavement(x, z) || beachHeight(Math.hypot(x, z));
+  if (x < PLINTH.minX - STEPS.west.run || x > PLINTH.maxX + 1 || z < PLINTH.minZ - STEPS.back.run || z > PLINTH.maxZ + STEPS.front.run) return hillHeight(x, z) || pavedHeight(x, z) || beachHeight(Math.hypot(x, z));
   let ramp: number | null = null;
   for (const st of STAIRS) {
     const h = rampHeight(st, x, z);
@@ -108,7 +154,7 @@ export function groundHeight(x: number, z: number, previous: number = FLOOR_BASE
   if (x <= PLINTH.minX && Math.abs(z - STEPS.west.at) < STEPS.west.half) return FLOOR_BASE * (1 - (PLINTH.minX - x) / STEPS.west.run);
   const surfaces = floorsAt(x, z);
   if (inPlinth(x, z)) surfaces.push(FLOOR_BASE);
-  if (!surfaces.length) return 0;
+  if (!surfaces.length) return pavedHeight(x, z);
   let best = surfaces[0];
   for (const h of surfaces) if (Math.abs(h - previous) < Math.abs(best - previous)) best = h;
   return best;
@@ -198,6 +244,50 @@ export function ringCurve(offset: number) {
     }
   }
   return new CatmullRomCurve3(points, true, "centripetal");
+}
+
+/** Half-width of the planted ring-road median, and |x| where it opens for the avenue junction (z > 0). */
+export const MEDIAN = { half: 0.65, gap: 8 } as const;
+/**
+ * Openings in the median where a car may turn round (painted with an arrow, and marked on the map): one opposite the foot of the hill
+ * road, which is also the way across to it, and one on each side of the island. `half` is half the opening along the road.
+ */
+export const U_TURNS: readonly { id: string; label: string; x: number; z: number; half: number }[] = [
+  { id: "hill", label: "Turn for the hill road", x: -51.4, z: -RING.halfDepth, half: 8 },
+  { id: "east", label: "U-turn, east side", x: RING.halfWidth, z: -14, half: 6.5 },
+  { id: "west", label: "U-turn, west side", x: -RING.halfWidth, z: 22, half: 6.5 },
+];
+/** Whether the median is open at a point of the ring's middle line; `pad` widens the opening (m). */
+export const medianOpen = (x: number, z: number, pad = 0) => (z > 0 && Math.abs(x) < MEDIAN.gap + pad)
+  || U_TURNS.some((u) => Math.abs(x - u.x) < 12 && Math.abs(z - u.z) < 12 && Math.hypot(x - u.x, z - u.z) < u.half + pad);
+/** The divider's lamps keep this far from its openings (m). */
+export const MEDIAN_LAMP = 3;
+
+/** The ring's middle line as it is drawn: the curve bows out by up to a metre between the corners. */
+let middle: { x: number; z: number }[] | null = null;
+const CELL = 4, cells = new Map<number, number[]>(), cellOf = (x: number, z: number) => Math.floor(x / CELL + 500) * 1000 + Math.floor(z / CELL + 500);
+/** The nearest point of the drawn middle line and the signed distance to it (negative inside the ring), for points within 14 m of it. */
+export function ringMiddle(x: number, z: number) {
+  const line = (middle ??= ringCurve(0).getSpacedPoints(360).slice(0, 360).map((p) => ({ x: p.x, z: p.z }))), n = line.length, key = cellOf(x, z);
+  let near = cells.get(key);
+  if (!near) {
+    // The stretches that can be the nearest to some point of this cell.
+    const cx = (Math.floor(x / CELL) + .5) * CELL, cz = (Math.floor(z / CELL) + .5) * CELL, far = line.map((p) => Math.hypot(p.x - cx, p.z - cz)), least = Math.min(...far);
+    cells.set(key, near = far.flatMap((d, i) => (d < least + CELL * 1.5 + 2.6 ? [i, (i + n - 1) % n] : [])).filter((i, k, all) => all.indexOf(i) === k));
+  }
+  let best = { x, z, d: Infinity };
+  for (const i of near) {
+    const a = line[i], b = line[(i + 1) % n], dx = b.x - a.x, dz = b.z - a.z, t = Math.max(0, Math.min(1, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)));
+    const px = a.x + dx * t, pz = a.z + dz * t, d = Math.hypot(x - px, z - pz);
+    if (d < Math.abs(best.d)) best = { x: px, z: pz, d: dx * (z - pz) - dz * (x - px) < 0 ? d : -d };
+  }
+  return best;
+}
+/** Signed distance to the ring-road centre line: negative inside the ring. */
+export function ringDistance(x: number, z: number) {
+  const qx = Math.abs(x) - (RING.halfWidth - RING.corner), qz = Math.abs(z) - (RING.halfDepth - RING.corner);
+  const rough = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - RING.corner;
+  return Math.abs(rough) > 13 ? rough : ringMiddle(x, z).d;
 }
 
 type Building = { x: number; z: number; width: number; depth: number; height: number; color: string };
@@ -354,7 +444,7 @@ export const FIXED_CIRCLES: readonly { x: number; z: number; radius: number }[] 
   // Lamp posts: along the avenue (env-lamps StreetLamps), round the plaza, in the ring-road median, and the crossing signals.
   ...AVENUE_LAMPS.flatMap((z) => [-7.5, 7.5].map((x) => ({ x, z, radius: POLE }))),
   ...Array.from({ length: 10 }, (_, i) => ({ x: PLAZA.x + Math.cos(i / 10 * Math.PI * 2) * 29, z: PLAZA.z + Math.sin(i / 10 * Math.PI * 2) * 29, radius: POLE })),
-  ...ringCurve(0).getSpacedPoints(360).slice(0, 360).flatMap((p, i) => i % 12 !== 0 || (Math.abs(p.x) < AVENUE.width / 2 + 6 && p.z > 0) ? [] : [{ x: p.x, z: p.z, radius: POLE }]),
+  ...ringCurve(0).getSpacedPoints(360).slice(0, 360).flatMap((p, i) => i % 12 !== 0 || medianOpen(p.x, p.z, MEDIAN_LAMP) ? [] : [{ x: p.x, z: p.z, radius: POLE }]),
   ...SIGNAL_POLES.map((p) => ({ ...p, radius: .1 })),
   ...CAFE_TABLES.map(({ x, z }) => ({ x, z, radius: 1.15 })),
   ...[...MAKER_LAMPS, ...QUARTER_LAMPS].map(({ x, z }) => ({ x, z, radius: POLE })),
@@ -363,7 +453,8 @@ export const FIXED_CIRCLES: readonly { x: number; z: number; radius: number }[] 
 export const CIRCLE_OBSTACLES: { x: number; z: number; radius: number }[] = [...FIXED_CIRCLES];
 
 /** Keep the visitor on the island, at most waist-deep in the sea (or on the pier; `reach` lets a swimmer go further) and outside every obstacle, using the colliders of their storey. */
-export function resolvePosition(x: number, z: number, radius = 0.45, previous: number = FLOOR_BASE, reach: number = WADE_RADIUS): [number, number] {
+/** `feet` is the height of somebody in the air: what is lower than that does not stop them. */
+export function resolvePosition(x: number, z: number, radius = 0.45, previous: number = FLOOR_BASE, reach: number = WADE_RADIUS, feet = 0): [number, number] {
   const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 4 && z < PIER.to;
   if (!onPier) {
     const distance = Math.hypot(x, z);
@@ -372,6 +463,7 @@ export function resolvePosition(x: number, z: number, radius = 0.45, previous: n
   }
   const near = x > -53 && x < 53 && z > -58 && z < 6;
   const push = (o: Box) => {
+    if (feet > 0 && (LOW_TOPS.get(o) ?? Infinity) <= feet) return;
     if (x > o.minX - radius && x < o.maxX + radius && z > o.minZ - radius && z < o.maxZ + radius) {
       const pushes = [o.minX - radius - x, o.maxX + radius - x, o.minZ - radius - z, o.maxZ + radius - z];
       const smallest = pushes.reduce((best, value) => (Math.abs(value) < Math.abs(best) ? value : best));
@@ -409,13 +501,39 @@ export const WALKER_BARRIERS: Box[] = [
   // The pier's rails start where the avenue ends, so its last metres stay clear for a car in either lane (terrain.tsx Pier: rails at 2.9 each side).
   ...[-1, 1].map((side) => box(side * (PIER.width / 2 - .1), (AVENUE.to + PIER.to) / 2, .2, PIER.to - AVENUE.to)),
 ];
+/** Things low enough to jump over, with the height the feet have to clear: the avenue's hedge wall and the planters beside its benches. */
+export const LOW_TOPS: ReadonlyMap<Box, number> = new Map<Box, number>([
+  ...WALKER_BARRIERS.slice(0, AVENUE_WALL.stretches.length).map((o): [Box, number] => [o, .95]),
+  ...STREET_FURNITURE.filter((_, i) => i % 2 === 1).map((o): [Box, number] => [o, .95]),
+]);
+/** How near (m) a low thing must be for a jump to go over it. */
+const VAULT_REACH = 1.5;
+/**
+ * The low thing ahead of somebody at (x, z) who faces (dx, dz): the height to clear, the way across it (straight over its narrow side)
+ * and how far it is to the ground behind it. Null when there is none, or no room to land.
+ */
+export function vaultAhead(x: number, z: number, dx: number, dz: number, radius: number): { top: number; dx: number; dz: number; span: number } | null {
+  for (const [o, top] of LOW_TOPS) {
+    const w = o.maxX - o.minX, d = o.maxZ - o.minZ, px = Math.max(o.minX, Math.min(o.maxX, x)), pz = Math.max(o.minZ, Math.min(o.maxZ, z));
+    if (Math.hypot(px - x, pz - z) > radius + VAULT_REACH) continue;
+    const alongX = w <= d, sign = Math.sign(alongX ? (o.minX + o.maxX) / 2 - x : (o.minZ + o.maxZ) / 2 - z) || 1, ax = alongX ? sign : 0, az = alongX ? 0 : sign;
+    // Facing it, and beside its long side.
+    if (ax * dx + az * dz < .45 || (alongX ? z < o.minZ || z > o.maxZ : x < o.minX || x > o.maxX)) continue;
+    const span = (alongX ? (sign > 0 ? o.maxX - x : x - o.minX) : (sign > 0 ? o.maxZ - z : z - o.minZ)) + radius + .08, lx = x + ax * span, lz = z + az * span, [rx, rz] = resolvePosition(lx, lz, radius, 0);
+    if (Math.hypot(rx - lx, rz - lz) < .01) return { top, dx: ax, dz: az, span };
+  }
+  return null;
+}
 /** Ten lamps around the plaza (drawn in env-lamps). */
 export const PLAZA_LAMPS = Array.from({ length: 10 }, (_, i) => {
   const angle = (i / 10) * Math.PI * 2;
   return { x: PLAZA.x + Math.cos(angle) * 29, z: PLAZA.z + Math.sin(angle) * 29, angle };
 });
-/** Half-width of the planted ring-road median, and |x| where it opens for the avenue junction (z > 0). */
-export const MEDIAN = { half: 0.65, gap: 8 } as const;
+/** The rounded ends of the median at every opening. */
+const medianEnds = () => [
+  ...[-1, 1].map((side) => ({ x: side * (MEDIAN.gap + MEDIAN.half), z: RING.halfDepth })),
+  ...U_TURNS.flatMap((u) => [-1, 1].map((side) => (Math.abs(u.x) === RING.halfWidth ? { x: u.x, z: u.z + side * (u.half + MEDIAN.half) } : { x: u.x + side * (u.half + MEDIAN.half), z: u.z }))),
+].map((p) => { const line = ringMiddle(p.x, p.z); return { x: line.x, z: line.z, radius: MEDIAN.half }; });
 
 /** Things only a car must not cross: a visitor may climb the steps and step over the low walls. */
 const CAR_BOXES: Box[] = [
@@ -430,15 +548,9 @@ const CAR_BOXES: Box[] = [
 const CAR_POSTS: { x: number; z: number; radius: number }[] = [
   ...PLAZA_LAMPS.map(({ x, z }) => ({ x, z, radius: 0.15 })),
   ...SIGNAL_POLES.map((p) => ({ ...p, radius: 0.15 })), // crossing signals
-  ...[-1, 1].map((side) => ({ x: side * (MEDIAN.gap + MEDIAN.half), z: RING.halfDepth, radius: MEDIAN.half })), // rounded median ends
+  ...medianEnds(),
   ...HILL_CAR_POSTS, // reflector posts beside the hill road and round the car park at the top (hill-road.ts)
 ];
-
-/** Signed distance to the ring-road centre line: negative inside the ring. */
-export function ringDistance(x: number, z: number) {
-  const qx = Math.abs(x) - (RING.halfWidth - RING.corner), qz = Math.abs(z) - (RING.halfDepth - RING.corner);
-  return Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - RING.corner;
-}
 
 /** `resolvePosition` for a car, which is also stopped by walls, steps, posts, rails and the planted median. */
 export function resolveCar(x: number, z: number, radius: number): [number, number] {
@@ -457,7 +569,7 @@ export function resolveCar(x: number, z: number, radius: number): [number, numbe
     if (distance < c.radius + radius) { const scale = (c.radius + radius) / distance; x = c.x + dx * scale; z = c.z + dz * scale; }
   }
   const d = ringDistance(x, z), reach = MEDIAN.half + radius;
-  if (Math.abs(d) < reach && !(z > 0 && Math.abs(x) < MEDIAN.gap + MEDIAN.half)) {
+  if (Math.abs(d) < reach && !medianOpen(x, z, MEDIAN.half)) {
     const e = 0.01;
     const gx = ringDistance(x + e, z) - ringDistance(x - e, z), gz = ringDistance(x, z + e) - ringDistance(x, z - e);
     const push = ((d < 0 ? -reach : reach) - d) / (Math.hypot(gx, gz) || 1);

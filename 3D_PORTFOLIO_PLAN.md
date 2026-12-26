@@ -75,7 +75,7 @@ behind it, so a change shows at once. The line at the bottom of the screen names
 | Input | On foot | In the car |
 | --- | --- | --- |
 | **W A S D** | Walk, relative to the camera | Gas, brake and steer |
-| **Shift** / **Space** | Run / jump outdoors | – / drift |
+| **Shift** / **Space** | Run / jump outdoors, also over low walls and planters (`LOW_TOPS` in `layout.ts`); phones have a jump button | – / drift |
 | **1** to **6** | Wave, clap, cheer, look around, check phone, sit on a nearby bench or theatre seat | – |
 | **P** | Photo mode | Photo mode |
 | Drag | Look | Look around |
@@ -155,6 +155,8 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
 ### Keeping things on the ground
 
 - People stand at `groundHeight`. Keep visible ground level with it, including the beach.
+- `SURFACE` and `pavedHeight` in `layout.ts` hold the height of every road, kerb, pavement and square as it is drawn. Feet and
+  wheels both read them, so change a height there and rebuild the navmesh.
 - Furniture gets a soft patch from `contact-shadow.tsx`. Small or hanging pieces are left out in `mansion-derive.ts`.
 - If a download hovers, look for stray parts below it, then use `drop` or `groundY` in `MODEL_FIXES` (`model.tsx`).
 
@@ -369,7 +371,10 @@ autopilot as plain functions. `car-trip.ts` holds the current ride, and
 `traffic-drive.tsx` runs it.
 
 - Each road is a loop that starts and ends at the junction of the avenue and the
-  ring road. Traffic keeps left, and no route needs a U-turn between them.
+  ring road. Traffic keeps left.
+- The ring road's divider is open at `U_TURNS` in `layout.ts`: opposite the hill road, and on the east and west sides. A route
+  turns back there only when that saves a real detour (`TURN_COST`), and the same opening leads across to the hill road. The
+  road paint, the lamps, the planting, the colliders and the map all read `medianOpen`. `tests/u-turns.spec.ts` drives them all.
 - The ring road is 16 m wide with four lanes (`RING` and `RING_LANES` in `layout.ts`). `CROSSING` is the one source for the
   zebra, its stop lines and its signal poles.
 - `coast-road.ts` is the loop round the island. The layout, the hills, the grass shader, the trees, the map and the car all
@@ -810,6 +815,8 @@ runs all of it without a browser; a test that swaps in a road of its own must pu
 
 - **No lag behind the seat.** The car writes `ride.seat` after ARIA's frame has run, so it calls `ride.moved()` and
   `guide.tsx` places her again with a time step of zero. Without it she trailed the seat by a frame, 13 cm at 28 km/h.
+- **Her door.** `ride.boarding` tells the car what she is doing. Her door opens only while she stands at it or is half-way
+  through, never for the visitor alone, and a car that drives itself waits until she is in. She gives up after `ARRIVE_BY`.
 - **Sent away.** With `G` she does not get in, and on her way to the car she stops where she is (`drop()` in
   `aria-ride.ts`). Already in her seat she keeps it, says nothing (`RideIo.quiet`) and gets out when the visitor does.
 - **On the tour.** The tour starts by standing her up (`standUp()` in `guide.tsx`): from the seat she gets out beside
@@ -856,7 +863,7 @@ world to them.
 ## The royal entrance
 
 The piers of the estate gate carry a golden **A** (west) and **R** (east) on dark green panels, 1.3 m tall and 4 m up;
-the inner faces are swapped so that both sides read A then R. A gold cartouche sits on the arch over the gate where
+the inner faces are swapped so that both sides read A then R. An emblem with the initials (`GATE_EMBLEM`) and gold leaves sits on the arch over the gate where
 the name used to be (`gate.tsx`). `entrance-avenue.ts` holds the planting as data: pleached limes in two rows outside
 the gate and two inside, clipped screens between neighbouring stems, and a hedge behind the fence on each side.
 `entrance-avenue-view.tsx` draws all of it in three draw calls: the crowns, the stems with their stone rings and iron

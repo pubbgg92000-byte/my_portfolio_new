@@ -42,7 +42,7 @@ test("each inner pier carries one raised gold letter on both faces, read as A th
   }
 });
 
-test("nothing but the ornament sits above the middle of the overthrow, and it has no lettering", () => {
+test("nothing but the ornament sits above the middle of the overthrow, and it is an emblem, not a name", () => {
   const p = gold().attributes.position, { halfWidth, minY, maxY } = GATE_ORNAMENT;
   let n = 0;
   for (let i = 0; i < p.count; i++) {

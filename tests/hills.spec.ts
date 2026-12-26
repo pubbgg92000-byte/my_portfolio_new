@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { BOULDERS, GRID, hillHeight, hillSlope, LANTERNS, PINES, SUMMIT, TRAIL, trailAt } from "../components/world/hills";
-import { AVENUE, groundHeight, PAVEMENT_HEIGHT, pavementGaps, PLACES, resolvePosition, ringDistance, RING } from "../components/world/layout";
+import { AVENUE, groundHeight, pavedHeight, PAVEMENT_HEIGHT, pavementGaps, PLACES, resolvePosition, ringDistance, RING } from "../components/world/layout";
 import { newBody, stepBody } from "../components/world/people-player";
 import { stopsFor } from "../components/world/car-route";
 import { HILL_PARKING } from "../components/world/hill-road";
@@ -19,7 +19,7 @@ test("the hills start clear of the road and stay a sensible height", () => {
     expect(h).toBeLessThan(32);
     if (Math.abs(ringDistance(x, z)) < RING.roadWidth / 2 + 3) expect(h).toBe(0);
     // Beyond the lawn the sand slopes into the sea, except where a hill stands.
-    if (h > 0 || Math.hypot(x, z) < 257) expect(groundHeight(x, z, 0)).toBe(h > 0 ? h : onPavement(x, z) ? PAVEMENT_HEIGHT : 0);
+    if (h > 0 || Math.hypot(x, z) < 257) expect(groundHeight(x, z, 0)).toBe(h > 0 ? h : onPavement(x, z) ? PAVEMENT_HEIGHT : pavedHeight(x, z));
   }
   expect(GRID.y.every(Number.isFinite)).toBe(true);
 });

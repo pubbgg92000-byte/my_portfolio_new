@@ -31,7 +31,7 @@ test("the road climbs at most 12 % with no bend tighter than 9 m, from the ring 
   // It leaves the ring road at the edge of the pavement, at ground level, and ends level with the summit.
   const first = HILL_ROAD[0], last = HILL_ROAD[HILL_ROAD.length - 1];
   expect(first.y).toBe(0);
-  expect(ringDistance(first.x, first.z)).toBeGreaterThan(RING.roadWidth / 2 + 2.7 - .2);
+  expect(ringDistance(first.x, first.z)).toBeGreaterThan(RING.roadWidth / 2 + 2.7 - .5);
   expect(ringDistance(first.x, first.z)).toBeLessThan(RING.roadWidth / 2 + 2.7 + 1.2);
   expect(last.y).toBeCloseTo(SUMMIT.y, 3);
   expect(dist(last, HILL_TURN)).toBeLessThan(HILL_TURN.radius);

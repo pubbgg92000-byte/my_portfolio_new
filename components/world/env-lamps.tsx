@@ -6,7 +6,7 @@ import { AdditiveBlending, CanvasTexture, Color, type BufferGeometry, type Insta
 import { glowing } from "./glow";
 import { boxAt, cylAt, merge, ringPoints } from "./env-geom";
 import { envUniforms } from "./env-state";
-import { AVENUE, AVENUE_LAMPS, MAKER_LAMPS, PLAZA_LAMPS, RING } from "./layout";
+import { AVENUE_LAMPS, MAKER_LAMPS, MEDIAN_LAMP, medianOpen, PLAZA_LAMPS } from "./layout";
 import { QUARTER_LAMPS } from "./quarter";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
@@ -81,10 +81,9 @@ export function StreetLamps() {
   const median = useMemo(() => {
     const out: Lamp[] = [];
     ringPoints().forEach((p, i) => {
-      if (i % 12 !== 0 || (Math.abs(p.x) < AVENUE.width / 2 + 6 && p.z > 0)) return;
+      if (i % 12 !== 0 || medianOpen(p.x, p.z, MEDIAN_LAMP)) return;
       out.push({ x: p.x, z: p.z, yaw: Math.atan2(p.tz, -p.tx) + 0, y: .4 });
     });
-    void RING;
     return out;
   }, []);
   return <><LampSet lamps={single} double={false} /><LampSet lamps={median} double /></>;

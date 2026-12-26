@@ -13,7 +13,7 @@ import { driveState } from "./drive-state";
 import { FLY, type Glide, glideAt, glideSeconds, landingSpot, loadMove, MOVE_EVENT, MOVE_REQUEST, type MoveMode, type MoveRequest, newFly, saveMove, smooth, stepFly, takeOffSpot, vantageSpot } from "./fly";
 import { blockedAt, type Flight, flightAt, flying, planFlight, restingCamera, type View, viewTrack } from "./fly-in";
 import { giveWay, hero, photo, relax, standSpot, zoomPhoto } from "./hero-actions";
-import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition, SEA_LEVEL, SEA_REACH } from "./layout";
+import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition, SEA_LEVEL, SEA_REACH, vaultAhead } from "./layout";
 import { ROOF } from "./mansion-derive";
 import { movementDelta } from "./motion";
 import { HERO_ID } from "./people-assets";
@@ -35,7 +35,7 @@ const KEYS: Record<string, keyof MoveInput | "run" | "jump"> = {
   ShiftLeft: "run", ShiftRight: "run", Space: "jump",
 };
 const SIGN: Record<string, number> = { KeyW: 1, ArrowUp: 1, KeyS: -1, ArrowDown: -1, KeyA: -1, KeyD: 1, ArrowLeft: 1, ArrowRight: -1 };
-const env: Env = { ground: groundHeight, resolve: (x, z, radius, previous) => resolvePosition(x, z, radius, previous, SEA_REACH), indoor: insideHall, blocked: cameraBlocked };
+const env: Env = { ground: groundHeight, resolve: (x, z, radius, previous, _reach, feet) => resolvePosition(x, z, radius, previous, SEA_REACH, feet), vault: vaultAhead, indoor: insideHall, blocked: cameraBlocked };
 /** Someone sitting is inside the bench's collision box, so the camera must look past it. */
 const seatedEnv: Env = { ...env, blocked: (x, y, z, radius, floor) => !(hero.seat && Math.hypot(x - hero.seat.x, z - hero.seat.z) < 2.4) && cameraBlocked(x, y, z, radius, floor) };
 
@@ -603,7 +603,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     if (!hero.seat && !afloat) {
       const [x, z] = giveWay(b.x, b.z, b.y);
       // Outdoors the rooms' own collision does not apply, so it is always checked there.
-      if (b.y < .5) [b.x, b.z] = resolvePosition(x, z, MOVE.outdoor.radius, b.floor, SEA_REACH);
+      if (b.y < .5 || !b.grounded && b.floor < .5) [b.x, b.z] = resolvePosition(x, z, MOVE.outdoor.radius, b.floor, SEA_REACH, b.grounded ? 0 : b.y);
       else if (x !== b.x || z !== b.z) [b.x, b.z] = resolvePosition(x, z, MOVE.indoor.radius, b.floor);
     }
     moving = b.speed > .15 || pending > .01;

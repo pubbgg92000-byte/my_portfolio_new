@@ -1,7 +1,9 @@
 "use client";
 
 import { type RefObject, useEffect, useState } from "react";
+
 import { loadMove, MOVE_EVENT, MOVE_REQUEST, type MoveRequest } from "./fly";
+import { doAction } from "./photo";
 import type { PlayerBridge } from "./player";
 import styles from "./world.module.css";
 
@@ -36,6 +38,15 @@ export function FlyToggle({ fly, note }: { fly: boolean; note: string }) {
         <span>Fly</span><kbd>F</kbd>
       </button>
       <span className={styles.flyNote} role="status" aria-live="polite" data-shown={shown ? "" : undefined}>{shown || note}</span>
+    </div>
+  );
+}
+
+/** Phones: jump, also over a low wall or a planter ahead. The space bar does the same. */
+export function JumpButton() {
+  return (
+    <div className={styles.flyPad}>
+      <button type="button" aria-label="Jump" onClick={() => doAction("jump")}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 17C6 7 16 5 20 13M20 13l.6-5M20 13l-4.8-1.4M3 21h18" /></svg></button>
     </div>
   );
 }

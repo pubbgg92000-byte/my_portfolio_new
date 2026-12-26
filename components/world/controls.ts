@@ -4,7 +4,7 @@ export type MoveKind = "walk" | "fly" | "drive" | "ride" | "boat";
 export type Control = [keys: string, does: string];
 
 export const CONTROLS: { id: MoveKind | "always" | "touch"; title: string; rows: Control[] }[] = [
-  { id: "walk", title: "On foot", rows: [["W A S D", "Walk"], ["Shift", "Run"], ["Space", "Jump outdoors"], ["F", "Take off"], ["E", "Open, enter the car or the boat"], ["1 – 6", "Wave, clap, sit and more"]] },
+  { id: "walk", title: "On foot", rows: [["W A S D", "Walk"], ["Shift", "Run"], ["Space", "Jump outdoors, also over low walls and planters"], ["F", "Take off"], ["E", "Open, enter the car or the boat"], ["1 – 6", "Wave, clap, sit and more"]] },
   { id: "fly", title: "Flying", rows: [["W A S D", "Fly"], ["Space", "Up"], ["Shift", "Down"], ["Wheel", "Go to the cursor, or back"], ["F", "Land"]] },
   { id: "drive", title: "In the car", rows: [["W S", "Gas and brake"], ["A D", "Steer"], ["Space", "Drift"], ["Z X", "Indicators"], ["H", "Horn"], ["E", "Get out"]] },
   { id: "boat", title: "In the motorboat", rows: [["W S", "Throttle and reverse"], ["A D", "Steer"], ["E", "Get out when slow"]] },

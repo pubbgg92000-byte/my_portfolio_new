@@ -17,7 +17,7 @@ import {
   type Object3D, type PerspectiveCamera, Quaternion, Sphere, SRGBColorSpace, Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { insideHall, PIER, PLACES, resolvePosition, RING, ringDistance } from "./layout";
+import { insideHall, pavedHeight, PIER, PLACES, resolvePosition } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { playerState } from "./player-state";
 import { envState, signal } from "./env-state";
@@ -28,10 +28,9 @@ import {
 } from "./traffic-drive-physics";
 import { type BakedVehicle, bakeVehicle, batchShapes, buildLuxury, useDeferredDispose } from "./traffic-vehicles";
 import type { TrafficSim } from "./traffic-sim";
-import { type Ahead, bayAt, freeStop, HILL_STOPS, HOME, kerbNear, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
+import { type Ahead, freeStop, HILL_STOPS, HOME, kerbNear, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
 import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, type Trip } from "./car-trip";
 import { glowing } from "./glow";
-import { COAST, onCoastRoad } from "./coast-road";
 import { hillHeight } from "./hills";
 import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
 import { blocksEntrance, boardingPoints, type CarSpec, fleet, freeRowPlace, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
@@ -50,24 +49,12 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 const angleDiff = (a: number, b: number) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 const smooth = (t: number) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
 
-/**
- * Surface height under the car. Road 0.1; the raised kerb/pavement band beside the avenue and ring
- * (env-roads: curbs are 0.22 high) 0.24; the pier deck 0.4; the plaza paving 0.07; open ground 0.02; the hill road its own height.
- */
+/** Surface height under the car: the hill road's own, the pier deck, or the paving as it is drawn (layout.ts), a hair above open ground. */
 function surfaceY(x: number, z: number) {
-  const ax = Math.abs(x);
-  if (bayAt(x, z)) return 0.1;
   const hill = hillRoadAt(x, z);
   if (hill.d < HILL_ROAD_WIDTH / 2 + .4) return hill.y;
-  if (z > 230 && ax < PIER.width / 2) return 0.4;
-  if (ax >= 5 && onCoastRoad(x, z)) return COAST.y;
-  if (z > 58 && z < 240 && ax < 8.8) return ax < 5.0 ? 0.1 : 0.24;
-  const sdf = Math.abs(ringDistance(x, z));
-  if (sdf < 0.95) return 0.3; // raised median
-  if (sdf < RING.roadWidth / 2) return 0.1;
-  if (sdf < RING.roadWidth / 2 + 2.8) return 0.24;
-  if (Math.hypot(x, z - 30) < 30) return 0.07;
-  return 0.02 + hillHeight(x, z);
+  if (z > 234 && Math.abs(x) < PIER.width / 2) return .4;
+  return Math.max(pavedHeight(x, z), .02 + hillHeight(x, z));
 }
 
 function glowTexture() {
@@ -192,8 +179,6 @@ function makeFittings() {
 
 /** How long the driver's body takes for each part of getting in or out (s). */
 const WALK_SPEED = 2.4, SLIDE = .55, SWING = .35;
-/** The passenger's door stays open this long after the driver's has shut (s), so that a second person can get in. */
-const PASSENGER_OPEN = 1.5;
 
 type Seq = { kind: "in" | "out"; t: number; walk: number; side: 1 | -1; from: [number, number]; onDone: (() => void) | null; woke: boolean };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
@@ -256,8 +241,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0, brake: 0, y: 0.1, tp: 0, tr: 0,
     acc: 0, markAt: 0, markIdx: 0, reduced: false, noTraffic: new Float32Array(sim.cars.length * 6),
     m: new Matrix4(), a: new Matrix4(), b: new Matrix4(), c: new Color(),
-    /** Getting in or out, the doors (driver's, passenger's) now and where they are heading, and the passenger door's countdown. */
-    seq: null as Seq | null, door: [0, 0] as [number, number], doorTo: [0, 0] as [number, number], passenger: -1, motor: false,
+    /** Getting in or out, the doors (driver's, passenger's) now and where they are heading. */
+    seq: null as Seq | null, door: [0, 0] as [number, number], doorTo: [0, 0] as [number, number], motor: false,
     /** A leave that was asked for while the body was still getting in: it gets out as soon as it is seated. `there` is the trip an arrival leaves showing. */
     leaveNext: null as null | { onDone: (() => void) | null; there?: Trip },
     /** A ride that was asked for while the body was still getting out: it starts once the visitor stands on the ground. */
@@ -285,7 +270,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     Object.assign(st.body, newBody(at.x, at.z, at.heading));
     st.y = surfaceY(at.x, at.z); st.camYaw = at.heading; st.ready = false;
     st.pitch = st.pv = st.roll = st.rv = st.heave = st.hv = st.tp = st.tr = 0;
-    st.door = [0, 0]; st.doorTo = [0, 0]; st.passenger = -1;
+    st.door = [0, 0]; st.doorTo = [0, 0];
   };
   const worldPoint = (x: number, y: number, z: number, out: Vector3) => out.set(x, y, z).applyMatrix4(st.world);
   /** Where a point of the car (car space) is in the world. */
@@ -435,7 +420,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     if (!force && Math.abs(st.body.vf) > 3) return;
     const taken = (x: number, z: number) => sim.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 2.5);
     const spot = exitBeside(st.body, -1, worldFromLayout, taken);
-    st.auto = null; trip.clear(); ride.to = null; st.passenger = -1;
+    st.auto = null; trip.clear(); ride.to = null;
     st.keys.clear(); driveInput.throttle = 0; driveInput.steer = 0; driveInput.handbrake = false;
     if (st.motor) { st.motor = false; fire(CAR_POWER_EVENT, { on: false, electric: car().electric }); }
     const local = carLocal(spot.x, spot.z);
@@ -600,7 +585,6 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       const open = st.reduced ? 0 : seq.kind === "in" ? Math.max(0, seq.walk - SWING) : 0;
       const slideAt = open + (st.reduced ? 0 : SWING), slideEnd = slideAt + slide;
       st.doorTo[0] = seq.kind === "in" ? (t >= open && t < slideEnd ? 1 : 0) : (t < slideEnd ? 1 : 0);
-      if (seq.kind === "out") st.doorTo[1] = hasSeat() && t < Math.max(slideEnd, PASSENGER_OPEN) ? 1 : 0;
       if (seq.kind === "in") {
         if (t < slideAt && t < seq.walk) {
           const u = smooth(t / Math.max(.01, seq.walk));
@@ -618,7 +602,6 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
           if (next) { api.current.leave(true, next.onDone); if (next.there) trip.set(next.there); }
           else {
             if (!st.motor) { st.motor = true; fire(CAR_POWER_EVENT, { on: true, electric: spec.electric }); }
-            st.passenger = hasSeat() ? 0 : -1;
           }
         }
       } else {
@@ -628,13 +611,11 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
         local = { x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k), z: lerp(from.z, to.z, k), yaw: seq.side * -(Math.PI / 2) * (1 - u), walking: u > .85, sitting: u < .85 };
         if (u >= 1 && !seq.woke) { seq.woke = true; handOver(); seq.onDone?.(); }
         if (seq.woke) local = null;
-        if (t >= Math.max(slideEnd + SWING, PASSENGER_OPEN + SWING) && st.door[0] < .02 && st.door[1] < .02) st.seq = null;
+        if (t >= slideEnd + SWING && st.door[0] < .02) st.seq = null;
       }
-    } else if (!seq && st.passenger >= 0) {
-      st.passenger += dt;
-      st.doorTo[1] = st.passenger < PASSENGER_OPEN ? 1 : 0;
-      if (st.passenger > PASSENGER_OPEN + SWING + .2) st.passenger = -1;
     }
+    // The passenger's door opens for ARIA, while she gets in or out, and for nobody else.
+    st.doorTo[1] = hasSeat() && ride.boarding === "door" ? 1 : 0;
     // Reduced motion: the doors do not swing.
     for (let k = 0; k < 2; k++) {
       const was = st.door[k] > .02;
@@ -653,7 +634,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const keySteer = (k.has("d") || k.has("arrowright") ? 1 : 0) - (k.has("a") || k.has("arrowleft") ? 1 : 0);
     // The car does not set off by itself while somebody is getting in or out.
     const locked = !!st.seq;
-    const auto = st.auto && !locked ? autopilot(st.auto, dt) : null;
+    const auto = st.auto && !locked && !(active && ride.boarding) ? autopilot(st.auto, dt) : null;
     const input = auto ?? (active && !locked
       ? { throttle: clamp(keyThrottle + driveInput.throttle, -1, 1), steer: clamp(keySteer + driveInput.steer, -1, 1), handbrake: k.has(" ") || driveInput.handbrake }
       : { throttle: 0, steer: 0, handbrake: true });
@@ -811,8 +792,9 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
 
     // Whoever sits beside the visitor.
     const seatP = spec.seatPassenger;
-    ride.on = !!seatP && !!rig && (active || st.door[1] > .01 || (st.seq?.kind === "out"));
-    if (ride.on && seatP) {
+    // Her place is taken while the visitor sits in the car; once they get out she does too, and the seat is followed until she has.
+    ride.on = !!seatP && !!rig && active && st.seq?.kind !== "out";
+    if (seatP && rig && (active || ride.boarding || st.door[1] > .01)) {
       worldPoint(seatP[0], seatP[1], seatP[2], st.w);
       ride.seat.x = st.w.x; ride.seat.y = st.w.y; ride.seat.z = st.w.z; ride.seat.yaw = b.heading;
       ride.seat.pitch = -(st.tp + st.pitch); ride.seat.roll = st.tr + st.roll;

@@ -2,7 +2,10 @@
 // No React and no three.js scene, so tests/people.spec.ts can drive it against the real colliders.
 export type Env = {
   ground: (x: number, z: number, previous: number) => number;
-  resolve: (x: number, z: number, radius: number, previous: number) => [number, number];
+  /** `feet` is given while in the air: the height of the feet, over things lower than that. */
+  resolve: (x: number, z: number, radius: number, previous: number, reach?: number, feet?: number) => [number, number];
+  /** The low wall or planter ahead that a jump can clear (layout.ts vaultAhead). */
+  vault?: (x: number, z: number, dx: number, dz: number, radius: number) => { top: number; dx: number; dz: number; span: number } | null;
   indoor: (x: number, z: number, y?: number) => boolean;
   /** Whether a camera at this height would be inside something. Without it, everything counts as full height. */
   blocked?: (x: number, y: number, z: number, radius: number, floor: number) => boolean;
@@ -22,13 +25,17 @@ export const MOVE = {
   jump: 4.6, gravity: 15, airControl: .35, step: .22,
 } as const;
 
+/** Speed across a hedge wall and across a planter (m/s). */
+const VAULT = { near: 3.4, wide: 4.8 } as const;
+
 export type Body = {
   x: number; y: number; z: number; vx: number; vz: number; vy: number;
   grounded: boolean; /** Height of the storey the body last stood on. */ floor: number;
   heading: number; speed: number; landed: number; jumped: boolean;
+  /** On the way over something low: the speed that carries the body across, whatever the keys say (m/s). */ over: { vx: number; vz: number } | null;
 };
 export const newBody = (x: number, y: number, z: number, heading = 0): Body =>
-  ({ x, y, z, vx: 0, vz: 0, vy: 0, grounded: true, floor: y, heading, speed: 0, landed: 0, jumped: false });
+  ({ x, y, z, vx: 0, vz: 0, vy: 0, grounded: true, floor: y, heading, speed: 0, landed: 0, jumped: false, over: null });
 
 export type MoveInput = {
   /** Desired direction in world space, length 0..1. */
@@ -56,12 +63,13 @@ export function stepBody(b: Body, input: MoveInput, rawDt: number, env: Env, fas
   const len = Math.hypot(ex, ez), maxChange = rate * dt;
   if (len > maxChange) { ex *= maxChange / len; ez *= maxChange / len; }
   b.vx += ex; b.vz += ez;
+  if (b.over) { b.vx = b.over.vx; b.vz = b.over.vz; }
 
   const wantX = b.vx * dt, wantZ = b.vz * dt;
   const steps = Math.max(1, Math.ceil(Math.hypot(wantX, wantZ) / .25));
   const ox = b.x, oz = b.z;
   let x = b.x, z = b.z;
-  for (let i = 0; i < steps; i++) [x, z] = env.resolve(x + wantX / steps, z + wantZ / steps, set.radius, b.grounded ? b.y : b.floor);
+  for (let i = 0; i < steps; i++) [x, z] = env.resolve(x + wantX / steps, z + wantZ / steps, set.radius, b.grounded ? b.y : b.floor, undefined, b.grounded ? 0 : b.y);
   const moved = Math.hypot(x - ox, z - oz), intended = Math.hypot(wantX, wantZ);
   if (intended > 1e-6 && moved < intended * .98) {
     // Slide along the wall: keep only the velocity that actually produced motion.
@@ -80,14 +88,24 @@ export function stepBody(b: Body, input: MoveInput, rawDt: number, env: Env, fas
     else {
       b.y = Math.abs(g - b.y) > MOVE.step * 2 ? g : damp(b.y, g, 22, dt);
       b.floor = g;
-      if (input.jump && !inside) { b.grounded = false; b.vy = MOVE.jump; b.jumped = true; }
+      if (input.jump && !inside) {
+        b.grounded = false; b.vy = MOVE.jump; b.jumped = true;
+        // Facing something low, the jump is as high and as fast as it takes to come down behind it.
+        const keys = Math.hypot(input.dx, input.dz), way = keys > .05 ? [input.dx / keys, input.dz / keys] : [Math.sin(b.heading), Math.cos(b.heading)];
+        const low = env.vault?.(b.x, b.z, way[0], way[1], set.radius);
+        if (low) {
+          const pace = Math.max(b.speed, low.span < 2 ? VAULT.near : VAULT.wide), spare = MOVE.gravity * (low.span / pace + .06) ** 2 / 8;
+          b.vy = Math.max(MOVE.jump, Math.sqrt(2 * MOVE.gravity * (Math.max(0, low.top - b.y) + spare)));
+          b.over = { vx: low.dx * pace, vz: low.dz * pace };
+        }
+      }
     }
   }
   if (!b.grounded) {
     b.vy -= MOVE.gravity * dt;
     b.y += b.vy * dt;
     const g = env.ground(b.x, b.z, b.floor);
-    if (b.y <= g && b.vy <= 0) { b.y = g; b.vy = 0; b.grounded = true; b.floor = g; b.landed = 1; }
+    if (b.y <= g && b.vy <= 0) { b.y = g; b.vy = 0; b.grounded = true; b.floor = g; b.landed = 1; b.over = null; }
   }
 }
 

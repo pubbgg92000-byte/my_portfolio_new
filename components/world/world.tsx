@@ -27,7 +27,7 @@ import { Near } from "./model";
 import { setHillNotes } from "./aria-ride";
 import { OBSERVATORY_NOTES } from "./observatory";
 import { driveState } from "./drive-state";
-import { FlyButtons, FlyToggle, requestMove, useMoveMode } from "./fly-hud";
+import { FlyButtons, FlyToggle, JumpButton, requestMove, useMoveMode } from "./fly-hud";
 import { DriveHud, Joystick, leaveCar, MiniMap, RoomLabel, useBoat, useDriving, viewer, ViewerProbe } from "./hud";
 import { Lighting } from "./lighting";
 import { MARKET_HUTS, HALL, insideHall, PLACES, type Place } from "./layout";
@@ -570,6 +570,7 @@ export function PortfolioWorld() {
       {entered && flyingNow && nearby && !nearCar && panel === null && !shooting && tourStep === null ? <div className={styles.landHint} role="status"><kbd>F</kbd>to land</div> : null}
       {entered && cameraMode !== "aerial" && panel === null && !driving && !shooting ? <FlyToggle fly={move.fly} note={move.note} /> : null}
       {entered && flyingNow && panel === null && !shooting ? <FlyButtons bridge={bridge} /> : null}
+      {entered && !flyingNow && !driving && !boat.aboard && panel === null && !shooting && !menuOpen ? <JumpButton /> : null}
       {entered && nearCar && !driving && !flyingNow && panel === null ? (
         <button type="button" className={styles.prompt} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>{carLabel}</button>
       ) : null}

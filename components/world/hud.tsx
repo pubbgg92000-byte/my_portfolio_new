@@ -4,12 +4,13 @@ import { BOAT_EVENT } from "./afloat";
 import { CAR_SIGNAL_EVENT } from "./car-events";
 import { useFrame, useThree } from "@react-three/fiber";
 import { type MouseEvent, type PointerEvent, type RefObject, useEffect, useRef, useState } from "react";
-import { AVENUE, HALL, insideHall, ISLAND_RADIUS, MAKER_STREET, MANSION_ROOMS, PIER, PLACES, POND, RING } from "./layout";
+import { AVENUE, HALL, insideHall, ISLAND_RADIUS, MAKER_STREET, MANSION_ROOMS, MEDIAN, PIER, PLACES, POND, RING, U_TURNS } from "./layout";
 import { FLOOR_NAMES, type Whereabouts, whereabouts } from "./mansion-guide";
 import { floorY, STOREY } from "./mansion-rooms";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, useTrip } from "./car-trip";
 import { COAST, coastLine } from "./coast-road";
+import { HILL_ROAD, HILL_ROAD_WIDTH } from "./hill-road";
 import { HILLTOPS, SUMMIT, TRAIL } from "./hills";
 import { draws } from "./draw-budget";
 import { aria, waypoint } from "./mission";
@@ -113,6 +114,11 @@ export function RoomLabel() {
 /** Colours of the moving marks, shared by the map and its legend. */
 const MARKS = { you: "#c4492f", stop: "#ffc247", aria: "#1f8a7d", way: "#2f6df0" };
 
+/** The hill road on the map, from the middle of the ring road up to the car park. */
+const HILL_LINE = [{ x: HILL_ROAD[0].x, z: -RING.halfDepth }, ...HILL_ROAD.filter((_, i) => i % 3 === 0 || i === HILL_ROAD.length - 1)].map((p) => `${at(p.x).toFixed(1)},${at(p.z).toFixed(1)}`).join(" ");
+/** Where a car can turn back through the divider: the sign drivers know, about 14 units across. */
+const UTurnMark = () => <><rect x="-7" y="-7" width="14" height="14" rx="3.5" fill="#1d5fae" stroke="#fff" strokeWidth="1.2" /><path d="M-3 4.6 V-.8 a2.9 2.9 0 0 1 5.8 0 V1.4" fill="none" stroke="#fff" strokeWidth="1.9" /><path d="M-.2 .8 H5.8 L2.8 4.8 Z" fill="#fff" /></>;
+
 /** What the marks on the large map mean. It sits under the map, so it never covers a place. */
 function MapLegend() {
   const riding = useTrip().route !== null;
@@ -122,6 +128,7 @@ function MapLegend() {
       <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="7" fill="#fff" /><circle r="5" fill="#17232b" /></svg>Place: choose it to go there</li>
       <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="6.5" fill={MARKS.stop} stroke="#17232b" strokeWidth="1.8" /></svg>{riding ? "Where the car is going" : "Next stop"}</li>
       <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="5.5" fill={MARKS.aria} stroke="#fff" strokeWidth="1.8" /></svg>ARIA, your guide</li>
+      <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><UTurnMark /></svg>U-turn through the divider</li>
       {riding ? <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><path d="M-7 0 H7" stroke={MARKS.way} strokeWidth="4" strokeLinecap="round" /></svg>Route</li> : null}
     </ul>
   );
@@ -193,6 +200,9 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         <circle cx={at(POND.x)} cy={at(POND.z)} r={at(POND.radius)} fill="#5fa9bd" />
         <polygon points={COAST_LINE} fill="none" stroke="#5a6268" strokeWidth={at(COAST.width)} />
         <rect x={at(-RING.halfWidth)} y={at(-RING.halfDepth)} width={at(RING.halfWidth * 2)} height={at(RING.halfDepth * 2)} rx={at(RING.corner)} fill="none" stroke="#5a6268" strokeWidth={at(RING.roadWidth)} />
+        <polyline points={HILL_LINE} fill="none" stroke="#5a6268" strokeWidth={at(HILL_ROAD_WIDTH)} strokeLinejoin="round" />
+        <rect x={at(-RING.halfWidth)} y={at(-RING.halfDepth)} width={at(RING.halfWidth * 2)} height={at(RING.halfDepth * 2)} rx={at(RING.corner)} fill="none" stroke="#a9c48a" strokeWidth={at(MEDIAN.half * 2)} />
+        {[{ x: 0, z: RING.halfDepth, half: MEDIAN.gap }, ...U_TURNS].map((u) => <circle key={`${u.x},${u.z}`} cx={at(u.x)} cy={at(u.z)} r={at(u.half)} fill="#5a6268" />)}
         <line x1="0" x2="0" y1={at(AVENUE.from)} y2={at(AVENUE.to)} stroke="#5a6268" strokeWidth={at(AVENUE.width)} />
         <line x1={at(MAKER_STREET.from)} x2={at(MAKER_STREET.square.x)} y1={at(MAKER_STREET.z)} y2={at(MAKER_STREET.z)} stroke="#e9dcc0" strokeWidth={at(MAKER_STREET.halfWidth * 2)} strokeLinecap="round" />
         {LANES.map((l) => <rect key={l.id} x={at(l.minX)} y={at(l.minZ)} width={at(l.maxX - l.minX)} height={at(l.maxZ - l.minZ)} fill="#e9dcc0" />)}
@@ -200,6 +210,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         <line x1="0" x2="0" y1={at(PIER.from)} y2={at(PIER.to)} stroke="#a77b52" strokeWidth={at(PIER.width)} />
         <rect x={at(HALL.minX)} y={at(HALL.minZ)} width={at(HALL.maxX - HALL.minX)} height={at(HALL.maxZ - HALL.minZ)} fill="#fffaf0" stroke="#c9973f" strokeWidth={size} />
         {rooms.map(({ id, bounds: [x0, z0, x1, z1] }) => <rect key={id} x={at(x0)} y={at(z0)} width={at(x1 - x0)} height={at(z1 - z0)} fill={id === here ? "#f2cf85" : "#fffaf0"} stroke="#a88a4e" strokeWidth={at(.35)} />)}
+        {storey === null ? U_TURNS.map((u) => <g key={u.id} transform={`translate(${at(u.x)} ${at(u.z)}) scale(${large ? .8 : 1.1})`}><UTurnMark /></g>) : null}
         <polyline ref={way} fill="none" stroke={MARKS.way} strokeWidth={2.6 * size} strokeLinecap="round" strokeLinejoin="round" />
         <circle ref={goal} r={5.5 * size} fill={MARKS.stop} stroke="#17232b" strokeWidth={1.4 * size} />
         <circle ref={host} r={3.6 * size} fill={MARKS.aria} stroke="#fff" strokeWidth={1.2 * size} />

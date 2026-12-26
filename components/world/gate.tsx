@@ -8,8 +8,10 @@ export { PAVILION };
 
 const STONE = "#efe5cf", STONE2 = "#ddd0b2", IRON = "#1d2a27", GOLD = "#d9b46a";
 
-/** Where the gate's gold ornament (a cartouche with leaves, no lettering) sits above the overthrow: half width and heights, in metres. */
+/** Where the gate's gold ornament (a round emblem with leaves) sits above the overthrow: half width and heights, in metres. */
 export const GATE_ORNAMENT = { halfWidth: 2.8, minY: 8.4, maxY: 11 } as const;
+/** The round emblem in the middle of it: its size, and the height of its letters. */
+export const GATE_EMBLEM = { radius: .94, letters: .74 } as const;
 /** The initials on the inner piers: A at the west pier, R at the east one, as a visitor arriving from the south reads them. */
 export const GATE_INITIALS = { height: 1.3, y: 4, depth: .1 } as const;
 
@@ -61,7 +63,7 @@ function buildGate(light: boolean) {
     for (let i = 0; i <= n; i++) { const zz = z - .9 - w * i / n, h = 3.1 + Math.sin((1 - i / n) * Math.PI / 2) * 1.2; B.column("green", x, .15, zz, .03, h - .15, IRON, light ? 4 : 5); B.column("gold", x, h, zz, .055, .24, GOLD, 4, .004); }
     for (const y of [.3, 1.4, 2.9]) B.box("green", x, y, z - .9 - w / 2, .07, .08, w, IRON);
   }
-  // The overthrow: two iron arches with a gold cartouche and leaves between them (the name is on the piers now).
+  // The overthrow: two iron arches with the emblem and gold leaves between them.
   const half = inner - .6, spring = tall + .5, rise = 1.7, seg = light ? 14 : 28;
   const curve = (t: number, lift: number): [number, number] => [-half + 2 * half * t, spring + lift + Math.sin(t * Math.PI) * rise];
   for (const [lift, thick] of [[0, .16], [2.3, .13]] as const) for (let i = 0; i < seg; i++) {
@@ -70,10 +72,17 @@ function buildGate(light: boolean) {
   }
   for (const t of [0, .08, .16, .84, .92, 1]) { const [x, y] = curve(t, 0); B.column("green", x, y, z, .04, 2.3, IRON, 5); }
   const cy = spring + rise + 1.15, GOLD2 = "#e0ac4e";
-  B.geometry("gold", new SphereGeometry(1, light ? 10 : 18, light ? 6 : 10).scale(1.1, .62, .09).translate(0, cy, z), GOLD2);
-  B.geometry("gold", new TorusGeometry(1, .05, 5, light ? 14 : 28).scale(1.22, .72, 1).translate(0, cy, z), GOLD2);
+  // The emblem of the house in the middle: a dark enamel disc in a gold rim with the initials, the same on both faces so that it reads from the road and from the plaza.
+  const disc = (color: string, part: string, radius: number, depth: number) => B.geometry(part, new CylinderGeometry(radius, radius, depth, light ? 20 : 40).rotateX(Math.PI / 2).translate(0, cy, z), color);
+  disc(GOLD2, "gold", GATE_EMBLEM.radius, .16); disc("#14322c", "green", GATE_EMBLEM.radius - .09, .2);
+  for (const f of [1, -1]) {
+    const turned = (g: BufferGeometry, y: number) => { if (f < 0) g.rotateY(Math.PI); return g.translate(0, y, z + f * .1); };
+    B.geometry("gold", turned(new TorusGeometry(GATE_EMBLEM.radius - .2, .018, 4, light ? 20 : 40), cy), GOLD2);
+    B.geometry("gold", turned(nameLetters("AR", GATE_EMBLEM.letters, .06, .06), cy - GATE_EMBLEM.letters / 2 + .04), "#f0bf5e");
+    B.geometry("gold", turned(new CylinderGeometry(.055, .055, .08, 12).rotateX(Math.PI / 2), cy - .52), "#ff6a1a");
+  }
   for (const k of [-1, 1]) for (let i = 0; i < 4; i++) {
-    // Leaves fan out from the cartouche and curl upwards.
+    // Leaves fan out from the emblem and curl upwards.
     const leaf = new SphereGeometry(.5, 6, 4).scale(.62, .15, .05).rotateZ(k * (.3 + i * .22)).translate(k * (1.5 + i * .3), cy - .22 + i * .2, z);
     B.geometry("gold", leaf, GOLD2);
   }

@@ -12,7 +12,7 @@ import { HILL_ROAD } from "./hill-road";
 import { DECK, DECK_RAILS, OBSERVATORY, OBSERVATORY_BOXES, OBSERVATORY_DOOR } from "./observatory";
 import { VISITOR_SIGN } from "./visitor-count";
 import {
-  AVENUE, AVENUE_LAMPS, AVENUE_WALL, BENCH_SPOTS, BUS_STOP, CAFE_KIOSK, CAFE_TABLES, CONTACT_BOOTH, FESTIVE_TREE, GATE, SIGNAL_POLES, SIGNPOSTS, insideHall, JOURNEY, LIGHTHOUSE, LOGGIA, MAKER_STREET, MAKER_LAMPS,
+  AVENUE, AVENUE_LAMPS, AVENUE_WALL, BENCH_SPOTS, MEDIAN_LAMP, medianOpen, BUS_STOP, CAFE_KIOSK, CAFE_TABLES, CONTACT_BOOTH, FESTIVE_TREE, GATE, SIGNAL_POLES, SIGNPOSTS, insideHall, JOURNEY, LIGHTHOUSE, LOGGIA, MAKER_STREET, MAKER_LAMPS,
   PIER, PLACES, PLANTERS, PLAZA, PLAZA_LAMPS, PLINTH, PORTICO, POND, PROJECT_SLOTS, projectSpot, RING, ringCurve, SHOP, SHOPS, shopSpot, SKILLS, STEPS, WADE_RADIUS,
   BUILDINGS,
 } from "./layout";
@@ -110,7 +110,7 @@ const POLE = .13;
 function lamps(): Solid[] {
   const avenue = [] as [number, number][];
   for (const z of AVENUE_LAMPS) avenue.push([-7.5, z], [7.5, z]);
-  const median = ringCurve(0).getSpacedPoints(360).slice(0, 360).flatMap((p, i) => i % 12 !== 0 || (Math.abs(p.x) < AVENUE.width / 2 + 6 && p.z > 0) ? [] : [[p.x, p.z] as [number, number]]);
+  const median = ringCurve(0).getSpacedPoints(360).slice(0, 360).flatMap((p, i) => i % 12 !== 0 || medianOpen(p.x, p.z, MEDIAN_LAMP) ? [] : [[p.x, p.z] as [number, number]]);
   const signals = SIGNAL_POLES.map(({ x, z }) => [x, z] as [number, number]);
   return [
     ...avenue.map(([x, z], i) => one(`avenue-lamp-${i}`, "lamp post", disc(x, z, POLE))),

@@ -103,6 +103,10 @@ export class Passenger {
   private clock = 0; private lastRemark = -99; private told = new Set<string>(); private hill = 0;
   constructor(readonly host: Host) {}
   get active() { return this.phase !== "foot"; }
+  /** What the car has to know: "coming" on the way to her door, "door" while she needs it open, null otherwise. */
+  get boarding(): "coming" | "door" | null {
+    return this.phase === "approach" ? "coming" : this.phase === "wait" || this.phase === "moving" || this.phase === "leaving" ? "door" : null;
+  }
 
   /** A new trip forgets what was said on the last one. */
   private begin() { this.told.clear(); this.hill = 0; this.lastRemark = -99; this.doorOpened = false; this.since = 0; this.walked = 0; }

@@ -301,8 +301,6 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
       B.quadAuto("velvet", p, [0, 0, f], cloth);
     }
     for (const e of [-1, 1]) B.dome("gold", x + e * half / 2, z + out(1), foot - .93, .07, .14, GOLD, 8, 3);
-    // The letter of the house on each: A for Arvind.
-    for (const f of [1, -1]) { const g = nameLetters("A", 1.35, .03); if (f < 0) g.rotateY(Math.PI); B.geometry("gold", g.translate(x, (top + foot) / 2 - .1, z + out(.5) + f * .02), GOLD); }
   }
   const w = px1 - px0, cz = (pz0 + pz1) / 2, d = pz1 - pz0;
   B.box("stone", 0, ey + .35, cz, w + .6, .7, d, STONE, 3);

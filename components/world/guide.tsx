@@ -93,7 +93,7 @@ export function Guide({ entered }: { entered: boolean }) {
         aria.x = self[0].x = p.x; aria.y = self[0].floor = p.y; aria.z = self[0].z = p.z;
       }
     };
-    return () => { ride.moved = null; };
+    return () => { ride.moved = null; ride.boarding = null; };
   }, [self]);
   const standUpNow = useRef(standUp);
   standUpNow.current = standUp;
@@ -145,7 +145,8 @@ export function Guide({ entered }: { entered: boolean }) {
     const c = control.current;
     // Her mouth goes with what she says; on the tour with her hands.
     c.speaking = touringRef.current ? undefined : ariaVoice.speaking();
-    if (!touringRef.current) { alone(group, c, camera, delta); return; }
+    ride.boarding = null;
+    if (!touringRef.current) { alone(group, c, camera, delta); ride.boarding = mind.current.passenger.boarding; return; }
     const [x, z] = position.current;
     const next = route.current[0];
     let wantYaw = heading.current;

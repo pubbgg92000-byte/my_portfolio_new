@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { bulbs, lampSpots } from "../components/world/festive";
-import { FESTIVE_TREE, GATE, groundHeight, PLANTERS, RANGOLI } from "../components/world/layout";
+import { FESTIVE_TREE, GATE, groundHeight, PLANTERS, RANGOLI, SURFACE } from "../components/world/layout";
 import { BANNER_RATIO, BANNERS, FLAG, flagPoints } from "../components/world/season-decor";
 import { greeting, LOOKS, MOON_DATES, type Theme, themeFor, THEMES } from "../components/world/themes";
 
@@ -53,6 +53,6 @@ test("flags and banners hang clear of heads and cars, lamps stay on the planters
   for (const { x, y } of flagPoints()) if (Math.abs(x) < 7) expect(y - FLAG.height).toBeGreaterThan(4.5);
   for (const { y, width } of BANNERS) expect(y - width / BANNER_RATIO / 2).toBeGreaterThan(4.5);
   for (const { x, z } of lampSpots()) expect([FESTIVE_TREE, ...PLANTERS].some((p) => Math.hypot(x - p.x, z - p.z) < p.radius)).toBe(true);
-  for (let i = 0; i < 12; i++) expect(groundHeight(RANGOLI.x + Math.cos(i) * RANGOLI.radius, RANGOLI.z + Math.sin(i) * RANGOLI.radius, 0)).toBe(0);
+  for (let i = 0; i < 12; i++) expect(groundHeight(RANGOLI.x + Math.cos(i) * RANGOLI.radius, RANGOLI.z + Math.sin(i) * RANGOLI.radius, 0)).toBe(SURFACE.plaza);
   expect(RANGOLI.z).toBeLessThan(GATE.z);
 });

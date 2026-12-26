@@ -7,14 +7,15 @@ import { boxAt, cylAt, merge, ribbon, ringPoints } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { signal } from "./env-state";
 import { bayAt, KERB_BAYS } from "./car-route";
+import { HILL_ROAD, HILL_ROAD_WIDTH } from "./hill-road";
 import { COAST, COAST_GAP, coastLine } from "./coast-road";
-import { AVENUE, AVENUE_WALL, CROSSING, MAKER_STREET, MEDIAN, RING, RING_LANES } from "./layout";
+import { AVENUE, AVENUE_WALL, CROSSING, MAKER_STREET, MEDIAN, hillMouth, medianOpen, RING, RING_LANES, ringMiddle, SURFACE, U_TURNS } from "./layout";
 import { QUARTER } from "./quarter";
 import type { Season } from "./climate";
 import { TreeField, type TreeSpot } from "./env-trees";
 import { useDispose } from "./use-dispose";
 
-const ROAD_Y = .1;
+const ROAD_Y = SURFACE.road;
 const nearAvenue = (pad: number) => (x: number, z: number) => Math.abs(x) < AVENUE.width / 2 + pad && z > 0;
 /** Z of the zebra crossing and its stop lines on the avenue, just north of the ring road. */
 export const ZEBRA = CROSSING;
@@ -33,6 +34,25 @@ function avenueMarks() {
   const zebra = Array.from({ length: 11 }, (_, i) => boxAt(.55, .01, ZEBRA.depth, -4.4 + i * .88, ROAD_Y + .012, ZEBRA.z));
   const stop = [boxAt(AVENUE.width / 2 - .6, .01, .35, -AVENUE.width / 4 - .2, ROAD_Y + .012, ZEBRA.stopNorth), boxAt(AVENUE.width / 2 - .6, .01, .35, AVENUE.width / 4 + .2, ROAD_Y + .012, ZEBRA.stopSouth)];
   return merge([...dashes, ...edges, ...zebra, ...stop]);
+}
+/** Asphalt from the ring road down to the start of the hill road, through the gap in the pavement. */
+function mouth() {
+  const foot = HILL_ROAD[0], from = ringMiddle(foot.x, -RING.halfDepth).z - RING.roadWidth / 2 + .1, long = from - foot.z + .3, drop = ROAD_Y - .03;
+  return new PlaneGeometry(HILL_ROAD_WIDTH + 1.4, long).rotateX(-Math.PI / 2 - Math.atan2(drop, long)).translate(foot.x, ROAD_Y - drop / 2, from - long / 2);
+}
+/** An arrow that turns back, painted in the lane beside the divider on the way to each opening (traffic keeps left). */
+function uTurnMarks() {
+  return U_TURNS.flatMap((u) => {
+    const side = Math.abs(u.x) === RING.halfWidth, flip = side ? Math.sign(u.x) : -Math.sign(u.z);
+    return [1, -1].flatMap((way) => {
+      // `along` is the way of travel on the outer (way 1) or inner lane, `left` points to the driver's left.
+      const y = ROAD_Y + .012, along = side ? [0, flip * way] : [flip * way, 0], left = [along[1], -along[0]], from = ringMiddle(u.x, u.z);
+      const at = (a: number, l: number) => [from.x + along[0] * a + left[0] * (2.3 + l), from.z + along[1] * a + left[1] * (2.3 + l)] as const;
+      const bar = (a: number, l: number, long: number, wide: number) => { const [x, z] = at(a, l); return side ? boxAt(wide, .01, long, x, y, z) : boxAt(long, .01, wide, x, y, z); };
+      const back = -u.half - 9, tip = (k: number) => { const [x, z] = at(back + .75, -.45 + k * .3); return boxAt(.16, .01, .9, x, y, z, Math.atan2(along[0], along[1]) + k * .6); };
+      return [bar(back + 1, .45, 3.4, .16), bar(back + 2.65, 0, .16, 1.06), bar(back + 1.7, -.45, 2, .16), tip(1), tip(-1)];
+    });
+  });
 }
 function avenueKerbs() {
   const parts = [];
@@ -99,15 +119,15 @@ export function Roads({ season }: { season: Season }) {
   const concrete = useWorldMaterial("large_sandstone_blocks", { scale: .35, wet: .5, vary: .3, gain: 1.5, color: "#e4dccb" });
   const white = useMarkMaterial("#f3f1e8", .1), yellow = useMarkMaterial("#f2c230", .14);
   const g = useMemo(() => {
-    const gap = nearAvenue(MEDIAN.gap - AVENUE.width / 2), gapWide = nearAvenue(1.5);
+    const gap = medianOpen, gapWide = nearAvenue(1.5);
     const edge = RING.roadWidth / 2 - .5;
-    const cut = (x: number, z: number) => gapWide(x, z) || !!bayAt(x, z, 1.3);
+    const cut = (x: number, z: number) => gapWide(x, z) || !!bayAt(x, z, 1.3) || hillMouth(x, z);
     return {
       // One mesh per surface: every extra mesh is an extra draw call from almost anywhere outdoors.
-      asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0), new PlaneGeometry(AVENUE.width, AVENUE.to - AVENUE.from).rotateX(-Math.PI / 2).translate(AVENUE.x, ROAD_Y, (AVENUE.from + AVENUE.to) / 2), coastStrip(0, COAST.width, COAST.y), ...bayFloors()]),
+      asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0), new PlaneGeometry(AVENUE.width, AVENUE.to - AVENUE.from).rotateX(-Math.PI / 2).translate(AVENUE.x, ROAD_Y, (AVENUE.from + AVENUE.to) / 2), coastStrip(0, COAST.width, COAST.y), ...bayFloors(), mouth()]),
       stone: merge([ribbon(0, MEDIAN.half * 2, ROAD_Y, .3, { skip: gap }), avenueWalls()]),
       paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { skip: cut, at: RING.roadWidth / 2 + 1.35 }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { skip: cut, at: -RING.roadWidth / 2 - 1.35 }), ...bayEnds(), avenueKerbs(), footpaths()]),
-      white: merge([avenueMarks(), ...coastMarks(), ...bayMarks(), ribbon(RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: gap }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: gap })]),
+      white: merge([avenueMarks(), ...coastMarks(), ...bayMarks(), ribbon(RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ...uTurnMarks()]),
       medianLines: merge([ribbon(.95, .12, ROAD_Y + .012, 0, { skip: gap }), ribbon(-.95, .12, ROAD_Y + .012, 0, { skip: gap })]),
     };
   }, []);
@@ -145,8 +165,7 @@ export function Roads({ season }: { season: Season }) {
 }
 
 function ringPointsForPlanting() {
-  const gap = nearAvenue(5);
-  return ringPoints().filter((p, i) => i % 3 === 0 && !gap(p.x, p.z));
+  return ringPoints().filter((p, i) => i % 3 === 0 && !medianOpen(p.x, p.z, 2));
 }
 
 // ---------- pedestrian crossing signals ----------

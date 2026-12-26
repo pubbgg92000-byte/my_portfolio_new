@@ -115,7 +115,7 @@ test("a long hidden-tab frame is clamped", () => {
 
 // ---- Drivable car (pure physics) ----
 import { collideCircles, exitSpot, newBody, PARKED, STEP as DRIVE_STEP, stepDrive, worldFromLayout } from "../components/world/traffic-drive-physics";
-import { insideHall } from "../components/world/layout";
+import { insideHall, MEDIAN, medianOpen, ringDistance, ringMiddle } from "../components/world/layout";
 
 const open = { resolve: (x: number, z: number): [number, number] => [x, z], blocked: () => false };
 
@@ -191,11 +191,11 @@ test("drive: the exit spot beside the parked car is clear", () => {
 
 const carCircles = (b: { x: number; z: number; heading: number }) => [1.35, 0, -1.35].map((o) => [b.x + Math.sin(b.heading) * o, b.z + Math.cos(b.heading) * o] as const);
 
-test("drive: walls, median, steps, posts and rails stop the car from every angle", () => {
+test("drive: walls, steps, posts and rails stop the car from every angle", () => {
   // Solid outlines, slightly shrunk so that touching them is fine: [name, minX, maxX, minZ, maxZ].
   const solids: [string, number, number, number, number][] = [
     ["wall", 7.2, 7.5, 60.2, 93], ["wall", -7.5, -7.2, 60.2, 93], ["wall north of Maker Street", 7.2, 7.5, 123.2, 186.4], ["wall south of Maker Street", 7.2, 7.5, 197.6, 223.4], ["wall north of Lantern Street", -7.5, -7.2, 123.2, 167.2], ["wall south of Lantern Street", -7.5, -7.2, 176.8, 223.4],
-    ["front steps", -14.8, 14.8, 2, 5.1], ["median east", 119.5, 120.5, -80, 80], ["median north", -90, 90, -112.5, -111.5], ["median south", 9, 90, 111.5, 112.5],
+    ["front steps", -14.8, 14.8, 2, 5.1], 
     ["rail", 2.85, 2.95, 240, 290], ["signal", 7.55, 7.65, 94.05, 94.15],
   ];
   for (const [name, x0, x1, z0, z1] of solids) for (let i = 0; i < 16; i++) {
@@ -211,6 +211,21 @@ test("drive: walls, median, steps, posts and rails stop the car from every angle
       for (const [x, z] of carCircles(b)) deepest = Math.min(deepest, Math.hypot(Math.max(x0 - x, 0, x - x1), Math.max(z0 - z, 0, z - z1)));
     }
     expect(deepest, `${name} from ${Math.round((angle * 180) / Math.PI)} degrees`).toBeGreaterThan(0.7);
+  }
+});
+
+test("drive: the ring road's divider stops the car from every angle, except at its openings", () => {
+  for (const [x, z] of [[120, 40], [120, -60], [-120, -30], [-120, 70], [0, -112], [60, -112], [-90, -112], [60, 112], [-60, 112]]) for (let i = 0; i < 16; i++) {
+    const angle = (i / 16) * Math.PI * 2, m = ringMiddle(x, z), start = worldFromLayout.resolve(m.x - Math.sin(angle) * 9, m.z - Math.cos(angle) * 9, 1);
+    const b = newBody(start[0], start[1], angle);
+    for (let t = 0; t < 0.5; t += DRIVE_STEP) stepDrive(b, { throttle: 0, steer: 0, handbrake: true }, DRIVE_STEP, worldFromLayout);
+    b.vx = Math.sin(b.heading) * 25; b.vz = Math.cos(b.heading) * 25;
+    let least = Infinity;
+    for (let t = 0; t < 4; t += DRIVE_STEP) {
+      stepDrive(b, { throttle: 1, steer: Math.sin(t * 3 + i), handbrake: false }, DRIVE_STEP, worldFromLayout);
+      for (const [cx, cz] of carCircles(b)) if (!medianOpen(cx, cz, 2)) least = Math.min(least, Math.abs(ringDistance(cx, cz)));
+    }
+    expect(least, `${x},${z} from ${Math.round((angle * 180) / Math.PI)} degrees`).toBeGreaterThan(MEDIAN.half + .5);
   }
 });
 

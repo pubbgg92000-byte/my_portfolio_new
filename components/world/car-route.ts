@@ -2,7 +2,7 @@
 // Every road is a loop that starts and ends at the junction of the avenue and the ring road, and
 // traffic keeps left. A route is the rest of the current road, then whole roads, then the stop.
 // No road goes through the estate gate: the plaza behind it belongs to people, so the way north turns round outside.
-import { AVENUE, CROSSING, insideHall, MAKER_STREET, pavementGaps, PLACES, RING, RING_LANES, resolveCar, ringCurve } from "./layout";
+import { AVENUE, CROSSING, insideHall, MAKER_STREET, parkingBays, pavementGaps, PLACES, RING, RING_LANES, resolveCar, ringCurve, U_TURNS } from "./layout";
 import { drivewayFrom, PORCH_CARS } from "./garage";
 import { HILL_PARKING, HILL_ROAD, HILL_ROAD_WIDTH, hillRoadAt, padCut, type RoadPoint } from "./hill-road";
 import { CAR, type DriveBody, type DriveInputLike } from "./traffic-drive-physics";
@@ -190,6 +190,7 @@ export function bayAt(x: number, z: number, reach = 0) {
   return null;
 }
 pavementGaps.push((x, z) => !!bayAt(x, z, 1.3));
+parkingBays.push((x, z) => !!bayAt(x, z));
 /** Where the car may stop for a place, nearest first. */
 export const stopsFor = (id: string): readonly Stop[] => (id === "observatory" && HILL_STOPS.length ? HILL_STOPS : byPlace.get(id)) ?? [HOME];
 /** The best stop for a place from here: the drive counts by the metre, the walk at the end ten times as much. */
@@ -243,38 +244,63 @@ function turnOut(from: { x: number; z: number; heading: number }): Pt[] | null {
   return resample([...lead, ...turn, [LANE, Math.max(MERGE, cz + 4)]]);
 }
 
-/** Drive from where the car stands to a stop, by the shortest way that needs no U-turn. */
+/** Drive from where the car stands to a stop, by the shortest way; it turns round only through an opening of the divider. */
 export function planRoute(from: { x: number; z: number; heading: number }, stop: Stop): Route {
   const { points, speeds } = planPoints(from, stop);
   return finishRoute(points, speeds);
 }
 type Leg = { points: Pt[]; speeds: number[]; back?: boolean[] };
+/** Where a car on each ring lane starts to turn back at an opening of the divider, and where it comes out on the other lane. */
+const TURN_SPEED = 3.5;
+const TURNS = U_TURNS.flatMap((u) => {
+  const near = (road: number) => { const r = ROADS[road]; let best = 0; for (let i = 1; i < r.n; i++) if (Math.hypot(r.x[i] - u.x, r.z[i] - u.z) < Math.hypot(r.x[best] - u.x, r.z[best] - u.z)) best = i; return best; };
+  return [0, 1].map((road) => ({ road, at: near(road) - Math.round(RING_LANE), other: 1 - road, out: near(1 - road) + Math.round(RING_LANE) }));
+});
+/** Half a circle from one ring lane to the other through an opening. */
+function turnBack(a: Pt, from: Road, to: Road, out: number): Pt[] {
+  const b: Pt = [to.x[out], to.z[out]], cx = (a[0] + b[0]) / 2, cz = (a[1] + b[1]) / 2, r = Math.hypot(b[0] - a[0], b[1] - a[1]) / 2;
+  let i = 0; for (let k = 1; k < from.n; k++) if (Math.hypot(from.x[k] - a[0], from.z[k] - a[1]) < Math.hypot(from.x[i] - a[0], from.z[i] - a[1])) i = k;
+  const ux = (a[0] - cx) / r, uz = (a[1] - cz) / r, vx = Math.sin(from.heading[i]), vz = Math.cos(from.heading[i]);
+  return resample(Array.from({ length: 25 }, (_, k): Pt => { const t = k / 24 * Math.PI; return [cx + (ux * Math.cos(t) + vx * Math.sin(t)) * r, cz + (uz * Math.cos(t) + vz * Math.sin(t)) * r]; }));
+}
+/** A stretch of one road, by metres along it. `turned`: it is reached by turning back through the divider. */
+type Stretch = { road: number; from: number; to: number; turned?: boolean };
+/** A turn back costs this much more than the metres it takes, so that it is only made when it saves a real detour. */
+const TURN_COST = 40;
+/** The shortest way over the roads to a stop: along a road, across the junction, or back through an opening of the divider. */
+function findWay(road: number, i: number, stop: Stop): Stretch[] {
+  type Node = { road: number; at: number; turned: boolean; length: number; before: Node | null; left: number };
+  const open: Node[] = [{ road, at: i, turned: false, length: 0, before: null, left: 0 }], done = new Set<string>();
+  while (open.length) {
+    open.sort((a, b) => b.length - a.length);
+    const n = open.pop()!, key = `${n.road},${n.at}`;
+    if (n.road < 0) {
+      // The end: collect the stretches backwards.
+      const way: Stretch[] = [];
+      for (let k: Node = n; k.before; k = k.before) way.unshift({ road: k.before.road, from: k.before.at, to: k.left, turned: k.before.turned });
+      return way;
+    }
+    if (done.has(key)) continue;
+    done.add(key);
+    const r = ROADS[n.road], to = (next: number, at: number, left: number, extra: number, turned = false) => open.push({ road: next, at, turned, length: n.length + left - n.at + extra, before: n, left });
+    // Straight to the stop when it lies ahead (a few metres are enough on a road that was just entered).
+    if (n.road === stop.road && stop.i > n.at + (n.turned ? PULL + 6 : n.before ? -1 : 8)) to(-1, 0, stop.i, 0);
+    // Roads never lead straight back into themselves from the same side.
+    ROADS.forEach((q, k) => { if (q.from !== r.to) to(k, 0, r.n - 1, 20); });
+    for (const t of TURNS) if (t.road === n.road && t.at > n.at + PULL + 3) to(t.other, t.out, t.at, RING_LANE * Math.PI + TURN_COST, true);
+  }
+  throw new Error("No way to the stop");
+}
 /** The way along the roads, with the pull out of the bay at one end and into the next at the other. */
 function planPoints(from: { x: number; z: number; heading: number }, stop: Stop): Leg {
   const start = join(from.x, from.z, from.heading);
-  // Shortest list of roads after the current one. Roads never lead straight back into themselves from the same side.
-  type Way = { roads: number[]; length: number };
-  let ways: Way[] = [{ roads: [start.road], length: ROADS[start.road].n - start.i }], best: Way | null = null;
-  if (stop.road === start.road && stop.i > start.i + 8) best = { roads: [start.road], length: stop.i - start.i };
-  for (let hop = 0; hop < 3; hop++) {
-    const next: Way[] = [];
-    for (const way of ways) {
-      const last = ROADS[way.roads[way.roads.length - 1]];
-      ROADS.forEach((r, i) => {
-        if (r.from === last.to) return;
-        if (i === stop.road) { const length = way.length + stop.i + 20; if (!best || length < best.length) best = { roads: [...way.roads, i], length }; }
-        next.push({ roads: [...way.roads, i], length: way.length + r.n + 20 });
-      });
-    }
-    ways = next;
-  }
-  const { roads } = best!;
+  const legs = findWay(start.road, start.i, stop);
   const points: Pt[] = [], speeds: number[] = [];
-  const out = start.road === GATE && roads.length > 1 ? turnOut(from) : null;
+  const out = start.road === GATE && legs.length > 1 ? turnOut(from) : null;
   if (out) for (const p of out) { points.push(p); speeds.push(5); }
-  roads.forEach((id, k) => {
-    const r = ROADS[id], a = k ? 0 : out ? r.z.findLastIndex((z) => z <= out[out.length - 1][1]) + 1 : start.i, b = k === roads.length - 1 ? stop.i : r.n - 1;
-    if (k) for (const p of across(ROADS[roads[k - 1]], r).slice(1, -1)) { points.push(p); speeds.push(8); }
+  legs.forEach(({ road: id, from: first, to: b, turned }, k) => {
+    const r = ROADS[id], a = k || !out ? first : r.z.findLastIndex((z) => z <= out[out.length - 1][1]) + 1;
+    if (k) for (const p of (turned ? turnBack(points[points.length - 1], ROADS[legs[k - 1].road], r, a) : across(ROADS[legs[k - 1].road], r)).slice(1, -1)) { points.push(p); speeds.push(turned ? TURN_SPEED : 8); }
     for (let i = a; i <= b; i++) { points.push([r.x[i], r.z[i]]); speeds.push(id === GATE && r.z[i] < 76 ? CIRCLE.speed : r.speed); }
   });
   // Pull out of the bay at one end and into it at the other, both with a smooth sideways shift.
@@ -426,6 +452,17 @@ function arc(a: Pt, ta: Pt, b: Pt, tb: Pt, pull: number): Pt[] {
   if (Math.hypot(out[out.length - 1][0] - b[0], out[out.length - 1][1] - b[1]) > .05) out.push(b);
   return out;
 }
+/** How far before and after the foot of the hill road (m) a car starts to turn off the inner lane, or is back on it. */
+const CROSS = 11;
+/** On the inner lane, where the way across the divider to the foot of the hill starts (`side` -1) or ends (1). */
+function crossing(foot: Pt, side: 1 | -1): Stop {
+  const inner = 1 - junction(foot).road, r = ROADS[inner];
+  let near = 0;
+  for (let i = 1; i < r.n; i++) if (Math.hypot(r.x[i] - foot[0], r.z[i] - foot[1]) < Math.hypot(r.x[near] - foot[0], r.z[near] - foot[1])) near = i;
+  return stopAt(inner, near + side * CROSS, 0);
+}
+/** Metres up the hill road at which that way joins it. */
+const JOINS = 5;
 /** The tightest bend of a path as a radius in metres. */
 function tightest(points: Pt[]) {
   const h = headings(points);
@@ -449,7 +486,7 @@ const roadDir = (road: Pt[], i: number): Pt => {
  * From the ring to the bay: along the hill road only as far as the bay, then one arc off the road and straight into it. The
  * point where the arc leaves the road is the one that gives the widest bend.
  */
-function climb(foot: Stop, stop: Stop, road: Pt[]): Leg {
+function climb(foot: Stop, stop: Stop, road: Pt[], across = false): Leg {
   const abreast = nearestAt(road, stop.x, stop.z), end = unit(stop.heading), B: Pt = [stop.x, stop.z];
   const tries: { i: number; path: Pt[] }[] = [];
   for (let back = 4; back <= 16; back += 2) {
@@ -457,7 +494,8 @@ function climb(foot: Stop, stop: Stop, road: Pt[]): Leg {
     tries.push({ i, path: arc(road[i], roadDir(road, i), B, end, .5) });
   }
   const best = tries.reduce((a, c) => (tightest(c.path) > tightest(a.path) ? c : a));
-  const up = toward([foot.x, foot.z], road[0], 8), onRoad = road.slice(0, best.i + 1);
+  const over = across ? arc([foot.x, foot.z], unit(foot.heading), road[JOINS], roadDir(road, JOINS), .55) : null;
+  const up = over ? { points: over, speeds: over.map(() => 5) } : toward([foot.x, foot.z], road[0], 8), onRoad = road.slice(over ? JOINS : 0, best.i + 1);
   const points = [...up.points, ...onRoad.slice(1), ...best.path.slice(1)];
   const speeds = [...up.speeds, ...onRoad.slice(1).map(() => 10), ...best.path.slice(1).map(() => 4)];
   return { points, speeds };
@@ -497,29 +535,39 @@ function onHill(from: Spot, road: Pt[]) {
  * the hill it first comes down the hill road; the stop may be a bay up the hill, which the way leads to through the ring road.
  */
 export function routeFor(from: Spot, stop: Stop): Route {
-  const road = hillPoints(HILL_ROAD);
-  let start = from, before: Leg | null = null, joined: Stop | null = null;
-  const bay = porchBay(from);
+  const road = hillPoints(HILL_ROAD), bay = porchBay(from);
+  /** The way before the roads begin, and where it meets them. */
+  let starts: { before: Leg | null; at: Spot; joined: Stop | null }[] = [{ before: null, at: from, joined: null }];
   if (bay) {
     const way = drivewayFrom(bay);
     for (let z = way[way.length - 1][1] + 1; z <= MERGE; z++) way.push([LANE, z]);
-    before = { points: way, speeds: way.map(() => 5) };
-    start = { x: LANE, z: MERGE, heading: 0 };
+    starts = [{ before: { points: way, speeds: way.map(() => 5) }, at: { x: LANE, z: MERGE, heading: 0 }, joined: null }];
   } else if (road.length && onHill(from, road)) {
     const inBay = HILL_STOPS.some((s) => Math.hypot(s.x - from.x, s.z - from.z) < 2.5 && Math.abs(wrap(s.heading - from.heading)) < .6);
     const down = descend(from, road, inBay), foot = junction(road[0]);
-    const lead = toward(down.points[down.points.length - 1], [foot.x, foot.z], 8);
-    before = { points: [...down.points, ...lead.points.slice(1)], speeds: [...down.speeds, ...lead.speeds.slice(1)], back: [...down.back, ...lead.points.slice(1).map(() => false)] };
-    start = joined = foot;
+    const joining = (points: Pt[], speeds: number[], lead: Leg): Leg => ({ points: [...points, ...lead.points.slice(1)], speeds: [...speeds, ...lead.speeds.slice(1)], back: [...(down.back).slice(0, points.length), ...lead.points.slice(1).map(() => false)] });
+    starts = [{ before: joining(down.points, down.speeds, toward(down.points[down.points.length - 1], [foot.x, foot.z], 8)), at: foot, joined: foot }];
+    // Or straight across the divider into the other direction, from far enough up the road.
+    const keep = down.points.length - JOINS;
+    if (keep > (down.back.lastIndexOf(true) + 8)) {
+      const far = crossing(road[0], 1), dir = roadDir(road, JOINS), lead = arc(down.points[keep - 1], [-dir[0], -dir[1]], [far.x, far.z], unit(far.heading), .55);
+      starts.push({ before: joining(down.points.slice(0, keep), down.speeds.slice(0, keep), { points: lead, speeds: lead.map(() => 5) }), at: far, joined: far });
+    }
   }
-  let main: Leg;
-  if (isHill(stop) && road.length) {
-    const foot = junction(road[0]), first = planPoints(start, foot), up = climb(foot, stop, road);
-    main = { points: [...first.points, ...up.points.slice(1)], speeds: [...first.speeds, ...up.speeds.slice(1)] };
-  } else if (joined && stop.road === joined.road && stop.i > joined.i && stop.i - joined.i < PULL_IN) main = reverseIn(joined, stop);
-  else main = planPoints(start, stop);
-  if (!before) return finishRoute(main.points, main.speeds);
-  const points = [...before.points, ...main.points.slice(1)];
-  const back = [...(before.back ?? before.points.map(() => false)), ...(main.back ?? main.points.map(() => false)).slice(1)];
-  return finishRoute(points, [...before.speeds, ...main.speeds.slice(1)], back);
+  const ways = starts.flatMap(({ before, at, joined }) => {
+    const mains: Leg[] = [];
+    if (isHill(stop) && road.length) {
+      for (const over of [false, true]) {
+        const foot = over ? crossing(road[0], -1) : junction(road[0]), first = planPoints(at, foot), up = climb(foot, stop, road, over);
+        mains.push({ points: [...first.points, ...up.points.slice(1)], speeds: [...first.speeds, ...up.speeds.slice(1)] });
+      }
+    } else if (joined && stop.road === joined.road && stop.i > joined.i && stop.i - joined.i < PULL_IN) mains.push(reverseIn(joined, stop));
+    else mains.push(planPoints(at, stop));
+    return mains.map((main): Leg => (!before ? main : {
+      points: [...before.points, ...main.points.slice(1)], speeds: [...before.speeds, ...main.speeds.slice(1)],
+      back: [...(before.back ?? before.points.map(() => false)), ...(main.back ?? main.points.map(() => false)).slice(1)],
+    }));
+  });
+  const best = ways.reduce((a, b) => (b.points.length < a.points.length ? b : a));
+  return finishRoute(best.points, best.speeds, best.back);
 }
