@@ -18,6 +18,11 @@ vec3 skyColor(vec3 d){
   col = mix(col, uHorizon * 1.05, haze * .55);
   float s = max(dot(d, uSunDir), 0.);
   float clear = 1. - uOvercast * .75;
+  // The same low-sun scattering is sampled by the sea's reflection ray.
+  float dusk = (1. - smoothstep(.04,.32,abs(uSunDir.y-.055))) * clear;
+  vec3 band = mix(vec3(.43,.17,.29), vec3(1.5,.38,.09), s*s);
+  col = mix(col, band, dusk * .55 * (1.-smoothstep(.03,.48,h)));
+  col += vec3(1.,.46,.12) * dusk * pow(s,16.) * exp(-h*6.);
   col += uSunColor * (pow(s, 6.) * .18 + pow(s, 48.) * .38 + pow(s, 400.) * .6) * clear;
   col += uSunColor * smoothstep(.99965, .99985, s) * uHdr * clear;
   float below = smoothstep(0., -.25, d.y);

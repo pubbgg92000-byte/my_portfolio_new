@@ -1,5 +1,6 @@
 "use client";
 
+import { Ocean } from "./env-beauty-ocean";
 import { Batch } from "./batch";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
@@ -15,7 +16,7 @@ import { pondIce, useWaterMaterial } from "./env-water";
 import { Model, Near } from "./model";
 import { LADDER } from "./afloat";
 import { BoatView } from "./boat-view";
-import { AVENUE, BEACH_RADIUS, beachHeight, CIRCLE_OBSTACLES, ISLAND_RADIUS, PIER, PLAZA, POND, SEA_LEVEL } from "./layout";
+import { AVENUE, BEACH_RADIUS, beachHeight, CIRCLE_OBSTACLES, ISLAND_RADIUS, PIER, PLAZA, POND } from "./layout";
 import { Ripples } from "./ripples";
 import { Surface } from "./surface";
 import { isPhone } from "./quality";
@@ -29,11 +30,6 @@ const SEASONS: Record<Season, { tint: string; dry: string; dryAmount: number; fr
   autumn: { tint: "#f0e6b0", dry: "#a08a45", dryAmount: .45, frost: 0, sat: 1 },
   winter: { tint: "#e0ecd0", dry: "#9aa064", dryAmount: .15, frost: 0, sat: 1.05 },
 };
-
-function Water() {
-  const sea = useWaterMaterial({ centre: [0, 0], shore: BEACH_RADIUS + 6, span: 70, foam: true });
-  return <mesh rotation-x={-Math.PI / 2} position-y={SEA_LEVEL} material={sea}><circleGeometry args={[1800, 96]} /></mesh>;
-}
 
 function Forest({ season }: { season: Season }) {
   const spots = useMemo(() => treeSpots(isPhone()), []);
@@ -57,7 +53,7 @@ function Pier() {
   const rails = useMemo(() => Array.from({ length: 11 }, (_, i) => railZ - railLength / 2 + 1 + i * (railLength - 2) / 10), [railLength, railZ]);
   return (
     <group position={[PIER.x, 0, (PIER.from + PIER.to) / 2 - 3]}>
-      <mesh position-y={0.25} receiveShadow castShadow><boxGeometry args={[PIER.width, 0.3, length]} /><Surface asset="wood_planks" repeat={[2, 16]} color="#d8c3a2" /></mesh>
+      <mesh position-y={0.25} receiveShadow castShadow><boxGeometry args={[PIER.width, 0.3, length]} /><Surface asset="wood_planks" repeat={[3, 32]} color="#e1be93" /></mesh>
       <Batch>
       {Array.from({ length: 12 }, (_, i) => [-1, 1].map((side) => (
         <mesh key={`${i}${side}`} position={[side * (PIER.width / 2 - 0.2), -0.5, -length / 2 + i * (length / 11)]} castShadow>
@@ -143,7 +139,7 @@ export function Terrain({ season = "summer", frozen = false }: { night?: boolean
   }, [season]);
   return (
     <group>
-      <Water />
+      <Ocean />
       <Ripples />
       <mesh geometry={beach} receiveShadow material={sand} />
       <mesh rotation-x={-Math.PI / 2} position-y={0} receiveShadow material={grass}><shapeGeometry args={[lawn, 64]} /></mesh>

@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { Color, ShaderMaterial, UniformsUtils, ShaderLib, Vector3 } from "three";
+import { breachPeriod, impactTime, landing } from "./beauty-ocean";
 import { NOISE, SKY_FN } from "./env-glsl";
 import { envUniforms } from "./env-state";
 import { RIDGE_FN, RIDGES } from "./ridge-shape";
@@ -60,14 +61,20 @@ vec3 mirrored(vec3 from, vec3 dir, vec3 sky){
 export function createWaterMaterial(o: WaterOptions) {
   const uniforms = UniformsUtils.merge([ShaderLib.basic.uniforms]);
   Object.assign(uniforms, envUniforms, {
+    uOcean: { value: null },
     uShallow: { value: new Color(o.shallow ?? "#47c7c0") }, uDeep: { value: new Color(o.deep ?? "#0b4a78") },
     uShape: { value: new Vector3(o.centre[0], o.centre[1], o.shore) }, uSpan: { value: o.span }, uAmp: { value: o.waveAmp ?? 1 }, uOpacity: { value: o.opacity ?? 1 }, uIce: pondIce,
   });
   return new ShaderMaterial({
     uniforms, fog: true, transparent: (o.opacity ?? 1) < 1, depthWrite: (o.opacity ?? 1) >= 1,
-    vertexShader: `varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
+    vertexShader: `varying vec3 vW; uniform sampler2D uOcean;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.); ${o.pond ? "" : `
+        float offshore = smoothstep(268.,315.,length(w.xz));
+        float height = texture2D(uOcean,w.xz/96.).r*3.-1.5;
+        w.y += height * offshore * (1.-smoothstep(430.,620.,length(w.xz)));
+      `}
+      vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
     fragmentShader: `
-      varying vec3 vW; uniform vec3 uCam, uShallow, uDeep, uShape, uAmbient; uniform float uSpan, uAmp, uTime, uSunI, uOpacity, uWet, uIce;
+      varying vec3 vW; uniform sampler2D uOcean; uniform vec3 uCam, uShallow, uDeep, uShape, uAmbient; uniform float uSpan, uAmp, uTime, uSunI, uOpacity, uWet, uIce;
       ${NOISE}${SKY_FN}${MIRROR}${SHALLOWS}${o.freezes ? ICE : ""}
       #include <fog_pars_fragment>
       vec2 waveGrad(vec2 p, float dist){
@@ -82,7 +89,19 @@ export function createWaterMaterial(o: WaterOptions) {
       }
       void main(){
         vec3 V = normalize(uCam - vW); float dist = length(uCam - vW);
-        vec2 g = waveGrad(vW.xz, dist);
+        ${o.pond ? "vec2 g = waveGrad(vW.xz, dist);" : `
+        vec2 p = vW.xz;
+        vec3 swell = texture2D(uOcean,p/96.).rgb;
+        vec2 g = (swell.gb-.5) * (.28+.72*smoothstep(267.,310.,length(p)));
+        float fine = 1.-smoothstep(22.,130.,dist);
+        g += (texture2D(uOcean,(p.yx*4.2+uTime*1.3)/96.).bg-.5)*(.22+.35*fine);
+        if (fine > .01) g += (texture2D(uOcean,(p*22.-uTime*5.)/96.).gb-.5)*.33*fine;
+        vec2 delta = p-vec2(${landing[0]}.0,${landing[1]}.0);
+        float age = mod(uTime+${breachPeriod}.0-${impactTime},${breachPeriod}.0);
+        float wake = (1.-smoothstep(.2,1.8,abs(length(delta)-age*3.6-1.))) * (1.-smoothstep(0.,5.,age));
+        g += delta/max(.1,length(delta))*wake*.24;
+        `}
+
         vec3 N = normalize(vec3(-g.x, 1., -g.y));
         float fres = .03 + .97 * pow(1. - max(dot(N, V), 0.), 4.);
         vec3 R = reflect(-V, N); R.y = abs(R.y);
@@ -99,6 +118,15 @@ export function createWaterMaterial(o: WaterOptions) {
           if (dist < 22.) body += (uAmbient + .1) * bubbles(vW.xz * 1.6) * .8 * (1. - smoothstep(12., 22., dist));
         }
         vec3 col = mix(body, refl, clamp(fres, 0., 1.));
+        ${o.pond ? "" : `
+        float crest = smoothstep(.70,.91,swell.r)*smoothstep(280.,320.,r);
+        float spray = max(crest*.45,wake);
+        if (spray>.001) col = mix(col, uAmbient+uSunColor*uSunI*.28, spray*smoothstep(.18,.76,eNoise(p*2.+uTime*.8)));
+        // Soft shade under the pier, with a low-sun offset towards the east.
+        vec2 shadow = p + uSunDir.xz * .75/max(.12,uSunDir.y);
+        float pier = (1.-smoothstep(2.8,3.4,abs(shadow.x))) * (1.-smoothstep(299.7,300.4,shadow.y)) * step(236.,shadow.y);
+        col *= 1.-pier*.42*(1.-uNight);
+        `}
         float glint = pow(max(dot(R, uSunDir), 0.), 500.) * 8. + pow(max(dot(R, uSunDir), 0.), 40.) * .35;
         col += uSunColor * glint * (1. - uOvercast * .85) * uSunI * .4;
         ${o.foam ? `
