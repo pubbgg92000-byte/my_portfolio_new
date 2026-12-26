@@ -156,8 +156,30 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   float shade = .55 + .45 * smoothstep(.76, .45, f.y) * (.7 + .3 * smoothstep(.2, .45, f.x) * smoothstep(.8, .55, f.x));
   float lit = step(.62, hsh) * (1. - far * .3);
   vec3 warm = mix(vec3(1., .72, .4), vec3(.75, .85, 1.), step(.86, fract(hsh * 7.)));
-  emis += sky * inner * shade * (.7 + .3 * hsh);
-  emis += warm * inner * lit * (.04 + uNight * 1.7) * (.6 + .4 * smoothstep(.2, .7, f.y));
+  // Trace from the pane to the first wall of a virtual room in cell coordinates.
+  // Resolve only nearby panes and leave the original reflection at grazing angles.
+  float detail = (1. - smoothstep(.025, .09, max(fw.x, fw.y))) * (1. - fres);
+  float room = 1.;
+  if (inner * detail > .01) {
+    vec2 ray = -vec2(abs(N.x) > .5 ? V.z : V.x, V.y) / vec2(cw, ch);
+    vec2 edge = mix(f, 1. - f, step(vec2(0.), ray));
+    vec2 travel = edge / max(abs(ray), vec2(.0001));
+    float depth = mix(2.6, 4.4, fract(hsh * 17.)) / max(.01, dot(N, V));
+    float t = min(depth, min(travel.x, travel.y));
+    vec2 hit = f + ray * t;
+    float back = step(depth, t);
+    float ceiling = step(travel.y, t) * step(0., ray.y);
+    float lampX = mix(.27, .73, fract(hsh * 23.));
+    vec2 offset = vec2(hit.x - lampX, hit.y - .72);
+    float pool = exp(-9. * dot(offset, offset));
+    float frame = aaRect(hit, vec2(.32,.36), vec2(.68,.66), fw) * back;
+    float art = aaRect(hit, vec2(.36,.4), vec2(.64,.62), fw) * back;
+    float light = .32 + .47 * back + .29 * ceiling + pool * 1.1 - frame * .68 + art * .33;
+    room = mix(1., light, detail);
+    albedo += inner * detail * light * vec3(.075,.061,.047);
+  }
+  emis += sky * inner * shade * (.7 + .3 * hsh) * (1. - .42 * detail);
+  emis += warm * room * inner * lit * (.04 + uNight * 1.7) * (.6 + .4 * smoothstep(.2, .7, f.y));
   float bal = step(.82, eHash(id + 3.3 + seed)) * step(.5, fract(floorNo * .5 + .25)) * step(dress, .5);
   float rail = aaRect(f, vec2(.05, .1), vec2(.95, .42), fw) * bal;
   float bars = step(.5, fract(f.x * 14.));
