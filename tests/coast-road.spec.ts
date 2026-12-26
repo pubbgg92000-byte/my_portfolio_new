@@ -29,15 +29,16 @@ test("the coast road goes round the island without a step and nothing stands on 
 test("a car drives the whole coast road by following its line", () => {
   const line = coastLine(1), n = line.length, first = 184; // just east of the avenue
   const [x0, z0] = line[first], [x1, z1] = line[first + 1], b = newBody(x0, z0, Math.atan2(x1 - x0, z1 - z0));
-  let at = first, impact = 0, off = 0, t = 0;
+  let at = first, impact = 0, off = 0, top = 0, t = 0;
   for (; t < 400 && at < first + n; t += STEP) {
     while (at < first + n && Math.hypot(line[(at + 1) % n][0] - b.x, line[(at + 1) % n][1] - b.z) < 9) at++;
     const [tx, tz] = line[(at + 1) % n], a = Math.atan2(tx - b.x, tz - b.z) - b.heading, turn = Math.atan2(Math.sin(a), Math.cos(a));
     stepDrive(b, { steer: Math.max(-1, Math.min(1, -turn * 2.2)), throttle: b.vf < 11 ? .6 : 0, handbrake: false }, STEP, worldFromLayout);
-    impact = Math.max(impact, b.impact); off = Math.max(off, Math.abs(coastDistance(b.x, b.z)));
+    impact = Math.max(impact, b.impact); off = Math.max(off, Math.abs(coastDistance(b.x, b.z))); top = Math.max(top, b.vf);
   }
   expect(t, "gets round").toBeLessThan(300);
   expect(impact).toBeLessThan(.5);
+  expect(top, "the bends do not speed it up: the gas is let go at 11 m/s").toBeLessThan(11.5);
   expect(off).toBeLessThan(COAST.width / 2);
 });
 

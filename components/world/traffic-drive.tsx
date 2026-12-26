@@ -685,6 +685,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     driveState.x = b.x; driveState.z = b.z; driveState.heading = b.heading; driveState.speed = active ? Math.abs(b.vf) : 0;
     driveState.throttle = active ? input.throttle : 0; driveState.slip = active ? clamp(b.slip / 4.6, 0, 1) : 0;
     driveState.electric = spec.electric;
+    // The visitor is wherever the car is: the mission, the people by the road and the counter all ask playerState.
+    if (active) { playerState.x = b.x; playerState.y = st.y; playerState.z = b.z; playerState.speed = 0; }
 
     // Prompt: only when the visitor is on foot and close to one of the cars.
     if (!active && !st.seq) {

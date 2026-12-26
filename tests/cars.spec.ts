@@ -229,16 +229,16 @@ test("the car climbs a 12 % slope in a straight line, and stalls on a 40 % one",
   expect(steep.vf).toBeLessThan(1);
 });
 
-test("on flat ground a run gives exactly the numbers it gave before the hills", () => {
-  const b = newBody(0, 100, 0);
-  for (let i = 0; i < 120 * 14; i++) {
-    const t = i / 120;
-    stepDrive(b, { throttle: t < 8 ? 1 : -.5, steer: t > 3 && t < 6 ? .6 : t > 6 && t < 7 ? -.5 : 0, handbrake: t > 9 && t < 9.5 }, STEP, worldFromLayout);
-  }
-  expect(b.x).toBeCloseTo(-10.725040904777737, 9);
-  expect(b.z).toBeCloseTo(167.76905974417969, 9);
-  expect(b.heading).toBeCloseTo(-0.684080895156503, 9);
-  expect(b.vf).toBeCloseTo(-7.313348834997763, 9);
+test("on flat ground the hills change nothing about a run", () => {
+  const run = (world: World) => {
+    const b = newBody(0, 100, 0);
+    for (let i = 0; i < 120 * 14; i++) {
+      const t = i / 120;
+      stepDrive(b, { throttle: t < 8 ? 1 : -.5, steer: t > 3 && t < 6 ? .6 : t > 6 && t < 7 ? -.5 : 0, handbrake: t > 9 && t < 9.5 }, STEP, world);
+    }
+    return b;
+  };
+  expect(run(worldFromLayout)).toEqual(run({ ...worldFromLayout, grade: undefined }));
 });
 
 /** Drive a route with the autopilot and the real physics; report the time, the worst knock and the worst distance off the line. */

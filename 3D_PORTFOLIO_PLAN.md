@@ -410,6 +410,14 @@ When you add something a car should not cross, add it to `CAR_BOXES` or
 the two cannot drift apart. `tests/traffic.spec.ts` drives into each kind from 16
 directions and checks that the roads and pier stay open.
 
+## Coasting, bends and where the driver is
+
+- `stepDrive` gives back the energy of a sideways slide, never the speed itself. Adding the speeds up made the car faster in
+  every bend with the gas released. `tests/traffic.spec.ts` checks that steering adds no speed, and
+  `tests/coast-road.spec.ts` checks the speed round the whole coast road.
+- While the visitor is in a car, `traffic-drive.tsx` writes the car's place to `playerState`, so the mission distance, the
+  people by the road and the visitor counter follow the drive.
+
 ## Glass HUD
 
 The floating controls share one glass style, defined by the `--glass*` variables

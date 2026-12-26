@@ -146,6 +146,20 @@ test("drive: steering turns, handbrake slides, no spinning out at speed", () => 
   expect(b.slip).toBeGreaterThan(1);
 });
 
+test("drive: steering never adds speed, and a bend does not scrub much of it", () => {
+  for (const start of [6, 14, 24]) for (const steer of [-1, -.4, .4, 1, "weave"] as const) {
+    const b = newBody(0, 0, 0); b.vz = b.vf = start;
+    let last = start;
+    for (let t = 0; t < 2; t += DRIVE_STEP) {
+      stepDrive(b, { throttle: 0, steer: steer === "weave" ? Math.sign(Math.sin(t * 9)) : steer, handbrake: false }, DRIVE_STEP, open);
+      const now = Math.hypot(b.vx, b.vz);
+      expect(now, `${start} m/s, steer ${steer}, after ${t.toFixed(2)} s`).toBeLessThanOrEqual(last + 1e-6);
+      last = now;
+    }
+    expect(last, `${start} m/s, steer ${steer}`).toBeGreaterThan(start * .5);
+  }
+});
+
 test("drive: cannot pass through the building or leave the island", () => {
   const b = newBody(20, 60, Math.PI); // facing north towards the hall
   let inside = 0, jump = 0;

@@ -111,12 +111,12 @@ export function stepDrive(b: DriveBody, input: DriveInputLike, dt: number, world
   vf = worldX * s2 + worldZ * c2;
   vl = -worldX * c2 + worldZ * s2;
 
-  // Grip: sideways speed decays; most of it is returned as forward speed so turns do not scrub speed.
+  // Grip: sideways speed decays; most of its energy is returned as forward speed so turns do not scrub speed. Energy, not speed:
+  // adding the speeds up would make the car faster in every bend, with no gas at all.
   const grip = hand && speed > 2 ? 1.6 : 18;
   const before = vl;
   vl *= Math.exp(-grip * dt);
-  const lost = Math.abs(before) - Math.abs(vl);
-  vf += Math.sign(vf || 1) * lost * (hand ? 0.15 : 0.85);
+  vf = Math.sign(vf || 1) * Math.sqrt(vf * vf + (before * before - vl * vl) * (hand ? 0.15 : 0.85));
   vl = clamp(vl, -14, 14);
   vf = clamp(vf, -CAR.reverseSpeed - 1, CAR.maxSpeed);
   b.vf = vf;
