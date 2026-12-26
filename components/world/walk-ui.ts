@@ -5,6 +5,10 @@ export const interfaceHTML = `
 #arvindWalk canvas{display:block;width:100%;height:100%;cursor:grab}
 #arvindWalk canvas:active{cursor:grabbing}
 #arvindWalk button,#arvindWalk select{font:600 13px system-ui;border-radius:24px;border:1px solid #ffffff40;color:inherit;background:#ffffff13;padding:11px 16px;cursor:pointer}
+#arvindWalk .bar a{font:600 13px system-ui;border-radius:24px;border:1px solid #ffffff40;color:inherit;background:#ffffff13;padding:11px 16px;text-decoration:none;white-space:nowrap}
+#arvindWalk .bar a:hover,#arvindWalk .bar a:focus-visible{background:#ffffff33}
+#arvindWalk .bar a.go{background:#f8d394;color:#203632}
+#arvindWalk .bar a.go:hover,#arvindWalk .bar a.go:focus-visible{background:#ffe3b0}
 #arvindWalk option{background:#143735;color:white}
 #arvindWalk button:hover,#arvindWalk button:focus-visible{background:#ffffff33}
 #arvindWalk .go{background:#f8d394;color:#203632}
@@ -22,13 +26,13 @@ export const interfaceHTML = `
 #arvindWalk .pad i{position:absolute;inset:30px;border-radius:50%;background:#f8d394;pointer-events:none}
 #arvindWalk .dot{position:absolute;left:50%;top:50%;width:6px;height:6px;border-radius:100%;background:#fff;border:1px solid #25403f;pointer-events:none}
 @media(pointer:coarse),(max-width:850px){#arvindWalk .pad{display:block}#arvindWalk .help{display:none}#arvindWalk .card{bottom:12px;left:10px;max-width:calc(100vw - 140px);padding:12px}}
-@media(max-width:650px){#arvindWalk .bar{inset:8px 8px auto;padding:8px;gap:4px;flex-wrap:wrap}#arvindWalk .brand{width:100%;font-size:17px;display:flex;align-items:center;justify-content:space-between}#arvindWalk select{max-width:36vw}#arvindWalk button,#arvindWalk select{padding:9px 10px;font-size:12px}#arvindWalk .card{bottom:130px;max-width:calc(100vw - 20px)}#arvindWalk h2{font-size:21px}#arvindWalk p{font-size:13px;max-height:16vh}}
+@media(max-width:650px){#arvindWalk .bar{inset:8px 8px auto;padding:8px;gap:4px;flex-wrap:wrap}#arvindWalk .brand{width:100%;font-size:17px;display:flex;align-items:center;justify-content:space-between}#arvindWalk select{max-width:36vw}#arvindWalk button,#arvindWalk select,#arvindWalk .bar a{padding:9px 10px;font-size:12px}#arvindWalk .card{bottom:130px;max-width:calc(100vw - 20px)}#arvindWalk h2{font-size:21px}#arvindWalk p{font-size:13px;max-height:16vh}}
 @media(max-height:500px){#arvindWalk .card{bottom:6px;padding:9px}#arvindWalk p{max-height:13vh;margin:2px 0}#arvindWalk .bar{top:5px}}
 </style>
 <div id="arvindWalk">
 <div class="bar"><div class="brand">Arvind’s Museum <small id="location">Ground floor</small></div>
 <select aria-label="Travel to a gallery"><option value="">Go to…</option></select>
-<button id="aria">Ask ARIA</button><button id="cats">Cats</button><button id="help">?</button></div>
+<button id="aria">Ask ARIA</button><button id="cats">Cats</button><button id="help">?</button><a class="go" href="/3d">3D city</a><a href="/">Home</a></div>
 <div class="dot"></div>
 <section class="card" aria-live="polite"><small></small><h2></h2><p></p><div class="actions"></div></section>
 <div class="help">WASD · Drag to look · Tap floor to walk · E to interact</div>

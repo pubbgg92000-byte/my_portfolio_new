@@ -273,6 +273,20 @@ summary:focus-visible {
   transition: transform .35s cubic-bezier(.2, .8, .2, 1), box-shadow .3s, border-color .3s
 }
 
+/* Three buttons side by side on a small laptop: each keeps to one line. */
+@media (min-width: 761px) and (max-width: 1300px) {
+  .hero-actions .hero-button {
+    padding: 0 11px;
+    gap: 8px;
+    letter-spacing: .02em;
+    white-space: nowrap
+  }
+
+  .hero-actions {
+    gap: 8px
+  }
+}
+
 .hero-button svg {
   width: 16px;
   transition: transform .3s
