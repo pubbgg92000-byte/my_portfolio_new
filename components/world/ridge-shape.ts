@@ -1,7 +1,7 @@
 /** Outline of the distant hills, shared by the mesh (env-ridge.tsx) and their mirror image in the water (env-water.tsx). */
 
 /** Distance and full height of the near and the far chain, in metres. */
-export const RIDGES = [{ radius: 640, height: 74 }, { radius: 830, height: 126 }] as const;
+export const RIDGES = [{ radius: 640, height: 82 }, { radius: 830, height: 166 }] as const;
 /** The mesh stands this far below the ground, so its foot never shows. */
 export const RIDGE_FOOT = -6;
 

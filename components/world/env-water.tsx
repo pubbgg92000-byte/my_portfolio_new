@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { Color, ShaderMaterial, UniformsUtils, ShaderLib, Vector3, Vector4 } from "three";
+import { AIR, SHAFTS } from "./beauty-air";
 import { NOISE, SKY_FN } from "./env-glsl";
 import { envUniforms } from "./env-state";
 import { RIDGE_FN, RIDGES } from "./ridge-shape";
@@ -46,14 +47,15 @@ float cracks(vec2 p){
 
 const f1 = (n: number) => n.toFixed(1);
 /** The hills upside down in the water, worked out from their outline: a mirror without drawing the world twice. */
-const MIRROR = /* glsl */ `${RIDGE_FN}
+const MIRROR = /* glsl */ `${RIDGE_FN}${AIR}${SHAFTS}
 vec3 mirrored(vec3 from, vec3 dir, vec3 sky){
   if (dir.y > .3 || dot(from.xz, from.xz) > ${f1((RIDGES[0].radius - 60) ** 2)}) return sky;
   vec2 far = ridgeHit(from, dir, 1., ${f1(RIDGES[1].radius)}, ${f1(RIDGES[1].height)}), near = ridgeHit(from, dir, 0., ${f1(RIDGES[0].radius)}, ${f1(RIDGES[0].height)});
+  if (near.x + far.x == 0.) return sky;
   vec3 hill = vec3(.16, .2, .15) * (uAmbient * 1.4 + uSunColor * uSunI * .12);
-  // The same haze as over the hills themselves (the fog in world.tsx).
-  sky = mix(sky, mix(hill, uHorizon, smoothstep(160., 820., far.y)), far.x * .9);
-  return mix(sky, mix(hill, uHorizon, smoothstep(160., 820., near.y)), near.x * .92);
+  float cosine = dot(dir, uSunDir);
+  sky = mix(sky, mountainAir(hill, far.y, dir.y * far.y, cosine), far.x * .9);
+  return mix(sky, mountainAir(hill, near.y, dir.y * near.y, cosine), near.x * .92);
 }`;
 
 /** Layered moving waves, fresnel reflection of sky and hills, morning and evening mist, depth colour, sun glints and shoreline foam. */
@@ -125,7 +127,7 @@ export function createWaterMaterial(o: WaterOptions) {
         vec3 N = normalize(vec3(-g.x, 1., -g.y));
         float fres = .03 + .97 * pow(1. - max(dot(N, V), 0.), 4.);
         vec3 R = reflect(-V, N); R.y = abs(R.y);
-        vec3 refl = mirrored(vW, R, skyColor(R));
+        vec3 refl = mirrored(vW, R, skyColor(R) + sunShafts(R));
         float r = length(vW.xz - uShape.xy);
         float depth = ${o.pond ? "1. - smoothstep(0., uShape.z, r)" : "smoothstep(uShape.z, uShape.z + uSpan, r)"};
         vec3 body = mix(uShallow, uDeep, depth);

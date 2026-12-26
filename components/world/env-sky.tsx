@@ -4,13 +4,14 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BackSide, Color, type Mesh, ShaderMaterial, Vector3 } from "three";
 import { envState } from "./env-state";
+import { SHAFTS } from "./beauty-air";
 import { SKY_FN } from "./env-glsl";
 import { useDispose } from "./use-dispose";
 
 const VERT = (far: boolean) => /* glsl */ `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);${far ? " gl_Position.z = gl_Position.w;" : ""} }`;
 const FRAG = /* glsl */ `varying vec3 vDir;
-${SKY_FN}
-void main(){ gl_FragColor = vec4(skyColor(normalize(vDir)), 1.);
+${SKY_FN}${SHAFTS}
+void main(){ gl_FragColor = vec4(skyColor(normalize(vDir)) + sunShafts(normalize(vDir)), 1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }`;
