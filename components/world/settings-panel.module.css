@@ -43,3 +43,15 @@
 }
 @media (max-height: 480px) { .panel { top: 8px; max-height: calc(100svh - 16px); } }
 @media (prefers-reduced-motion: reduce) { .switch i, .switch i::after { transition: none; } }
+
+.quick { display: grid; gap: 8px; padding: 14px 0; }
+.panel details { margin: 0; }
+.panel summary { padding: 14px 0; }
+.panel details[open] { padding-bottom: 12px; }
+.panel details[open] summary { color: #834021; }
+.panel h3 { margin-top: 8px; }
+.links { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.links :is(a,button) { display: grid; place-items: center; min-height: 44px; border-radius: 10px; background: #ede9df; color: var(--ink); border: 0; font-weight: 600; text-decoration: none; }
+.links :is(a,button):hover { background: #e2dbcc; }
+.panel .pair button, .pick select { min-height: 44px; }
+@media (max-width: 380px) { .pair button { padding-inline: 8px; } }

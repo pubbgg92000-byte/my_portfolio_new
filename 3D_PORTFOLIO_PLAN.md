@@ -35,7 +35,7 @@ performance targets. See the [README](README.md) for setup and
   the dressed fir, snowmen, wreaths and snowfall. The fir and its planters stay all year.
   [season-decor.tsx](components/world/season-decor.tsx) adds flags and greetings, a powder pattern on the plaza, clay
   lamps, kites by day and fireworks after dark (never for reduced motion). Visitors choose a festival, or none, under
-  **Menu → Settings**. `/3d?date=2027-10-29&hour=20` shows any day at any hour.
+  **Settings → More settings**. `/3d?date=2027-10-29&hour=20` shows any day at any hour.
 - The roof is a fourth walkable level (`ROOF` in `mansion-derive.ts`). A spiral stair in the sky lounge leads up
   with E, and Places has a rooftop entry. Pass a height to `insideHall` to tell the roof from the rooms below.
 - The landmark is a three-storey mansion with room to grow. Rooms, doors,
@@ -48,14 +48,13 @@ performance targets. See the [README](README.md) for setup and
 
 ## Visitor experience
 
-The welcome screen offers **Take the guided tour** and **Explore freely**, with
+The welcome screen offers **Explore freely** and **Guided tour**, with
 direct links to all projects, the résumé, contact, the 2D version and the
-lightweight walk at `/3d/walk`. The menu adds the directory, model collection,
-art ticket, credits and the settings.
+lightweight walk at `/3d/walk`. The gear opens sound, movement and camera controls. Expand **More settings** for guide, travel, scenery and display preferences. **Portfolio and extras** holds projects, résumé, contact, the classic site, models, art ticket and credits.
 
-**Settings** (**K**, or in the menu) holds everything a visitor can set: sound, ARIA, walking or flying, rides, camera,
+**Settings** (**K** or the gear) holds everything a visitor can set: sound, ARIA, walking or flying, rides, camera,
 quality, season, weather, what stands on the screen, and the list of all controls. It is not modal, and the world goes on
-behind it, so a change shows at once. The line at the bottom of the screen names only the keys needed now.
+behind it, so a change shows at once. The desktop Controls shortcut opens the key list. The mission expands on demand and ARIA appears while speaking.
 - [settings-panel.tsx](components/world/settings-panel.tsx) is the panel. Put a new setting there, not in the menu.
 - [controls.ts](components/world/controls.ts) lists the keys for the panel and the line. `tests/settings.spec.ts` fails when a key
   that the world listens to is missing from it.
@@ -83,7 +82,7 @@ behind it, so a change shows at once. The line at the bottom of the screen names
 | **E** | Open the nearby exhibit or enter the car | Get out when slow |
 | In the sea | **W A S D** swim, **Shift** faster; swim at the pier's ladder to climb it | – |
 | In the motorboat | **W** / **S** throttle and reverse, **A** / **D** steer, **E** out when slow | – |
-| Touch | Joystick, drag to look, round buttons for actions and photos | Steering pad, Gas, Brake, Drift |
+| Touch | Joystick, drag to look, + for car, actions and photos | Steering pad, Gas, Brake, Drift |
 
 ## Mansion and tour
 
@@ -513,7 +512,7 @@ None of these are needed to see the work, and nothing announces them.
 
 - **Seven brass stars** (`STARS` in `components/world/secrets.ts`): walking into
   one shows a count and a link to a related project, experiment, skill or career
-  step. After the first, the menu shows the count and gives a hint for the next.
+  step. After the first, Portfolio and extras shows the count and gives a hint for the next.
   All seven give fireworks and gold paint for the car. Progress stays in the
   visitor's browser. Stars are paused during the tour.
 - **Key code:** up, up, down, down, left, right, left, right, B, A sets off the
@@ -637,7 +636,7 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 ## The wardrobe
 
 - It stands in the Master Bedroom on the second floor: press **E** in front of it or click it. The same panel opens from
-  **Change clothes** in the actions menu and **Wardrobe** in the main menu. Places lists "Master bedroom & wardrobe".
+  **Change clothes** in the actions menu and **Wardrobe** in Portfolio and extras. Places lists "Master bedroom & wardrobe".
 - `wardrobe.ts` holds the outfits, the colours of each piece (jacket, trousers, shirt, tie, shoes), the three cloth patterns
   and the store. The choice is kept in `localStorage` (`world-wardrobe`); anything unknown in there gives the original clothes.
 - `hero-dress.ts` recolours the cloth in the character's own texture in the shader, so other clothes cost no download and no
@@ -672,7 +671,7 @@ painted, not glass, so its seat view looks from the top of the canopy (`view`) a
   shows the hills and the sky, not the island: a true reflection would draw the world twice.
 - Mist lies on the water while the sun is low, and cloud shadows drift over the ground by day (`env-materials.tsx`).
   Neither adds a draw call or a triangle.
-- The pond freezes over while Christmas or New Year is on, by date or from **Menu → Settings**. The ice grows from the bank
+- The pond freezes over while Christmas or New Year is on, by date or from **Settings → More settings**. The ice grows from the bank
   in about four seconds and thaws the same way (`freezes` and `pondIce`). It changes how the pond looks, not where people
   may walk. The sea and the fountain stay open, so swimming and the boat work all year.
 - The boat is one draw call, its wake a second one while it moves. Walkers and ARIA stay ashore: the navigation mesh

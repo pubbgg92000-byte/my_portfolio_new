@@ -211,8 +211,7 @@ export function LearningNowSection({ className = "" }: { className?: string }) {
   return (
     <section className={`story-section learning-now ${className}`.trim()} aria-labelledby="learning-now-title">
       <header>
-        <p className="section-kicker">Currently learning</p>
-        <h2 id="learning-now-title">What I&apos;m learning now</h2>
+        <h2 id="learning-now-title">Learning now</h2>
       </header>
       <div>
         {currentlyLearning.map(({ label, icon: Icon }) => (
@@ -230,7 +229,7 @@ export function SkillsSection() {
     <section id="skills" className="story-section skills-section" aria-labelledby="skills-title">
       <header>
         <p className="section-kicker">Skills</p>
-        <h2 id="skills-title">Built around the tools I actually use.</h2>
+        <h2 id="skills-title">My toolkit</h2>
       </header>
       <div className="skill-accordion">
         {skillGroups.map((group) => {
@@ -269,14 +268,12 @@ export function ResumeSection({ className = "" }: { className?: string }) {
     <section id="resume" className={`story-section resume-section ${className}`.trim()} aria-labelledby="resume-title">
       <header>
         <div>
-          <p className="section-kicker">Resume</p>
-          <h2 id="resume-title">Preview, download, print, connect.</h2>
+          <h2 id="resume-title">Résumé</h2>
         </div>
         <div className="resume-actions">
           <a href="/resume.pdf" target="_blank" rel="noreferrer"><ArrowUpRight aria-hidden="true" />Preview</a>
           <a href="/resume.pdf" download><Download aria-hidden="true" />Download</a>
           <button type="button" onClick={() => window.print()}><Printer aria-hidden="true" />Print</button>
-          <a href="https://www.linkedin.com/in/mangalarapu-arvind-dev/" target="_blank" rel="noreferrer"><Linkedin aria-hidden="true" />LinkedIn</a>
         </div>
       </header>
       <div className="resume-command">
@@ -288,7 +285,6 @@ export function ResumeSection({ className = "" }: { className?: string }) {
         <div>
           <span>Current Direction</span>
           <strong>Frontend + AI Automation</strong>
-          <p>Product interfaces, workflow systems, and practical AI tools used as support.</p>
         </div>
       </div>
       <div className="resume-summary">
@@ -384,8 +380,7 @@ export function CertificationsSection({ className = "" }: { className?: string }
       style={{ "--timeline-progress": progress } as React.CSSProperties}
     >
       <header>
-        <p className="section-kicker">Certifications</p>
-        <h2 id="cert-title">Achievement trail</h2>
+        <h2 id="cert-title">Certifications</h2>
       </header>
       <div className="certificate-timeline">
         {certificates.map((item, index) => (
@@ -439,15 +434,12 @@ export function ContactSection({ className = "" }: { className?: string }) {
   return (
     <section id="contact" className={`story-section contact-section ${className}`.trim()} aria-labelledby="contact-title">
       <header>
-        <p className="section-kicker">Contact</p>
-        <h2 id="contact-title">Let&apos;s build something great</h2>
+        <h2 id="contact-title">Get in touch</h2>
       </header>
       <div className="availability-strip">
         <strong><Check aria-hidden="true" />Available</strong>
         <span><MapPin aria-hidden="true" />Hyderabad, India</span>
-        <span>Remote</span>
-        <span>Hybrid</span>
-        <span>Freelance</span>
+        <span>Remote · Hybrid · Freelance</span>
       </div>
       <ContactForm />
       <p className="contact-alt">Or reach me directly</p>

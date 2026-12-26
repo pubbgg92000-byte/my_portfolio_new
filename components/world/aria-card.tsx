@@ -24,11 +24,10 @@ export function AriaCard({ quiet }: { /** Something else needs the space. */ qui
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, []);
-  if (quiet) return null;
-  if (!guide) return <button type="button" className={styles.ariaCall} title="Walk with ARIA (G)" onClick={() => visits.set({ guide: true })}>Call ARIA</button>;
+  if (quiet || !guide || !line) return null;
   return (
-    <section className={styles.ariaCard} aria-label="ARIA, your guide" data-idle={!line || undefined}>
-      <div role="status">{line ? <p key={line.id}><small>ARIA</small><strong>{line.title}</strong><span>{line.text}</span></p> : <p><small>ARIA</small><span>is with you</span></p>}</div>
+    <section className={styles.ariaCard} aria-label="ARIA, your guide">
+      <div role="status"><p key={line.id}><strong>{line.title}</strong><span>{line.text}</span></p></div>
       <div className={styles.ariaActions}>
         {line?.go ? <button type="button" onClick={() => { const { go } = line; ariaVoice.say(null); window.dispatchEvent(new CustomEvent("world:go", { detail: go })); }}>Take me there</button> : null}
         {line?.panel ? <button type="button" onClick={() => openWorldPanel(line.panel!)}>Details</button> : null}

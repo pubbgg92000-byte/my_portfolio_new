@@ -17,8 +17,7 @@ export function ContactForm() {
   return (
     <form action={formAction} className="contact-form" noValidate aria-busy={pending} aria-describedby={`${id}-status`}>
       <div className="contact-form-head">
-        <p className="section-kicker">Send a message</p>
-        <h3>Tell me about your project or role.</h3>
+        <h3>Send a message</h3>
       </div>
 
       <div className="contact-form-grid">

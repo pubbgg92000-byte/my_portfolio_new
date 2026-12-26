@@ -316,9 +316,7 @@ export function ExperienceEvolution() {
   return (
     <section id="experience" ref={rootRef} className="experience-evolution" aria-labelledby="experience-title">
       <header className="evolution-hero">
-        <p>The evolution</p>
-        <h2 id="experience-title">THE EVOLUTION</h2>
-        <span>Every project, every challenge, every step shaped the engineer I am today.</span>
+        <h2 id="experience-title">My journey</h2>
         <div className="evolution-map" aria-label="Growth path">
           {["2017", "Mechanical Engineering", "Business", "Frontend Developer", "Applied AI", "Today"].map((item) => (
             <strong key={item}>{item}</strong>
@@ -381,7 +379,7 @@ export function ExperienceEvolution() {
       <div className="evolution-grid">
         <section className="milestone-panel" aria-labelledby="milestone-title">
           <p>Career milestones</p>
-          <h3 id="milestone-title">Progress built through practical work</h3>
+          <h3 id="milestone-title">Milestones</h3>
           <div>
             {milestones.map((item, index) => (
               <span key={item}><Check aria-hidden="true" /><b>{String(index + 1).padStart(2, "0")}</b>{item}</span>
@@ -391,7 +389,7 @@ export function ExperienceEvolution() {
 
         <section className="certification-panel" aria-labelledby="certification-title">
           <p>Certifications</p>
-          <h3 id="certification-title">Focused learning and credentials</h3>
+          <h3 id="certification-title">Credentials</h3>
           <div>
             {certifications.map((item) => (
               <span key={item.label}><b aria-hidden="true">{item.badge}</b>{item.label}</span>
@@ -414,7 +412,7 @@ export function ExperienceEvolution() {
 
       <section className="auto-tech-panel" aria-labelledby="auto-tech-title">
         <p>Tech used across the portfolio</p>
-        <h3 id="auto-tech-title">Generated from project metadata</h3>
+        <h3 id="auto-tech-title">Tools by project</h3>
         <div>{autoStack.map((item) => <span key={item}>{item}</span>)}</div>
       </section>
     </section>

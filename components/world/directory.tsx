@@ -39,7 +39,7 @@ export function Directory({ standalone = false }: { standalone?: boolean }) {
         )}
         <p>{profile.role} · {profile.location}</p>
         <h1>Building interfaces<br /> <em>with intelligence.</em></h1>
-        <span>{profile.summary}</span>
+        <span>Explore my projects, experiments and skills.</span>
         <div className={styles.dirActions}>
           <a href="#work">Explore my work</a>
           <a href="/3d/walk">Walk the 3D museum</a>

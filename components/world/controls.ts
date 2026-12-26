@@ -11,7 +11,7 @@ export const CONTROLS: { id: MoveKind | "always" | "touch"; title: string; rows:
   { id: "always", title: "Anywhere", rows: [["Drag", "Look around"], ["Wheel", "Zoom to the cursor"], ["V", "First or third person"], ["C", "Call the car"], ["G", "Call ARIA or walk alone"], ["M", "Map"], ["N", "Sound"], ["P", "Photo"], ["K", "Settings"], ["Esc", "Close"]] },
 ];
 
-export const TOUCH: Control[] = [["Joystick", "Walk or fly"], ["Drag", "Look around"], ["Tap the ground", "Walk there"], ["Round buttons", "Car, actions, photo"], ["Pads and pedals", "Steer, gas, brake, drift"]];
+export const TOUCH: Control[] = [["Joystick", "Walk or fly"], ["Drag", "Look around"], ["Tap the ground", "Walk there"], ["Plus button", "Car, actions, photo"], ["Pads and pedals", "Steer, gas, brake, drift"]];
 
 /** The few keys worth a line on the screen; the panel has the rest. */
 export const HINTS: Record<MoveKind, string> = {

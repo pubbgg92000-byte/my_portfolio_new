@@ -52,9 +52,8 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
           <h1 id="project-detail-title">{project.title}</h1>
           <span>{project.summary}</span>
           <div className="project-detail-meta">
-            {project.role ? <strong>{project.role}</strong> : null}
             <strong>{project.year}</strong>
-            <strong>{project.status}</strong>
+            <strong>{project.role ?? project.status}</strong>
           </div>
           {project.liveUrl || project.githubUrl ? (
             <div className="project-detail-actions">
@@ -88,8 +87,8 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
 
       <section className="project-detail-body" aria-label={`${project.title} details`}>
         <div className="project-detail-copy">
-          <p className="section-kicker">Overview</p>
-          <h2>What this project shows</h2>
+          <h2>Overview</h2>
+          {project.role && <p className="section-kicker">{project.status}</p>}
           <p>{project.detail?.intro ?? project.summary}</p>
         </div>
 
@@ -110,20 +109,19 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
         ) : null}
 
         {project.detail?.responsibilities ? (
-          <div className="project-detail-panel">
-            <p className="section-kicker">Responsibilities</p>
+          <details className="project-detail-panel">
+            <summary className="section-kicker">Responsibilities</summary>
             <ul className="detail-list">
               {project.detail.responsibilities.map((item) => (
                 <li key={item}><Check aria-hidden="true" />{item}</li>
               ))}
             </ul>
-          </div>
+          </details>
         ) : null}
 
         {project.detail?.outcome ? (
           <div className="project-detail-copy project-detail-outcome">
-            <p className="section-kicker">Outcome</p>
-            <h2>What I learned and delivered</h2>
+            <h2>Outcome</h2>
             <p>{project.detail.outcome}</p>
           </div>
         ) : null}

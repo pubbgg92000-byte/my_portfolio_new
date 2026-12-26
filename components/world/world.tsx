@@ -4,7 +4,8 @@ import { PerformanceMonitor, useProgress } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import Link from "next/link";
 import dynamic from "next/dynamic";
-import { Fragment, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Settings, Compass, Route } from "lucide-react";
+import { type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects/projects";
 import { City } from "./city";
@@ -153,30 +154,25 @@ const PLACE_GROUPS = [
 
 function Loading({ onEnter, onSkip, onContact, onTour, ready }: { onEnter: () => void; onSkip: () => void; onContact: () => void; onTour: () => void; ready: boolean }) {
   const { progress, active, total } = useProgress();
-  const { fly } = useMoveMode();
   return (
     <div className={styles.welcome} role="dialog" aria-labelledby="welcome-title">
-      <p>{profile.role}</p>
-      <h2 id="welcome-title">Arvind’s Portfolio World</h2>
-      <span>I build product interfaces, internal tools and business websites. My work is on this island: fly over the island, walk through the mansion, follow ARIA’s tour, or take the car. {profile.availability}.</span>
-      <span className={styles.progressLabel} aria-live="polite">{ready ? "Ready to explore · scenery loads as you go" : `Preparing arrival ${Math.round(active && total ? progress : 0)}%`}</span>
-      <div className={styles.progress} aria-label="Loading world"><i style={{ width: `${ready ? 100 : Math.max(6, active ? progress : 0)}%` }} /></div>
+      <p>Arvind M · Frontend developer</p>
+      <h2 id="welcome-title">Explore the island</h2>
+      {!ready && <>
+        <span className={styles.progressLabel} role="status">Loading {Math.round(active && total ? progress : 0)}%</span>
+        <div className={styles.progress}><i style={{ width: `${Math.max(6, active ? progress : 0)}%` }} /></div>
+      </>}
       <div className={styles.welcomeActions}>
-        <button type="button" onClick={onTour} disabled={!ready}>Take the guided tour</button>
-        <button type="button" className={styles.ghost} onClick={onEnter} disabled={!ready}>Explore freely</button>
+        <button type="button" onClick={onEnter} disabled={!ready}><Compass aria-hidden size={18} />Explore freely</button>
+        <button type="button" className={styles.ghost} onClick={onTour} disabled={!ready}><Route aria-hidden size={18} />Guided tour</button>
       </div>
-      <p className={styles.welcomeLinks}>
-        <span>In a hurry?</span>
-        <button type="button" onClick={onSkip}>All projects</button>
+      <div className={styles.welcomeLinks}>
+        <button type="button" onClick={onSkip}>Projects</button>
         <a href={profile.resumeUrl} download>Résumé</a>
         <button type="button" onClick={onContact}>Contact</button>
-        <a href="/3d?fallback=1">2D version</a>
-        <a href="/3d/walk">Lightweight walk</a>
-      </p>
-      {fly
-        ? <small className={styles.keysHint}><kbd>W A S D</kbd> fly · <kbd>Space</kbd> up · <kbd>Shift</kbd> down · <kbd>drag</kbd> look · <kbd>F</kbd> land and walk · <kbd>P</kbd> photo · <kbd>M</kbd> map · <kbd>N</kbd> sound · the ring is your pointer</small>
-        : <small className={styles.keysHint}><kbd>W A S D</kbd> move · <kbd>Shift</kbd> run · <kbd>drag</kbd> look · <kbd>F</kbd> fly · <kbd>E</kbd> open or drive · <kbd>P</kbd> photo · <kbd>M</kbd> map · <kbd>N</kbd> sound · the ring is your pointer</small>}
-      <small className={styles.touchHint}>{fly ? "Left thumb flies · the round buttons go up and down · drag the view to look" : "Left thumb walks · drag the view to look · tap an exhibit or the car"}</small>
+        <a href="/3d?fallback=1" aria-label="2D version">2D</a>
+        <a href="/3d/walk" aria-label="Lightweight walk">Walk</a>
+      </div>
     </div>
   );
 }
@@ -301,16 +297,15 @@ export function PortfolioWorld() {
   const bridge = useRef<PlayerBridge>({ move: { forward: 0, strafe: 0, turn: 0 }, travel: null, enabled: false });
   const [entered, setEntered] = useState(false);
   const [panel, setPanel] = useState<Panel>(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   /** The settings, or null when closed; "controls" opens them at the list of keys. */
   const [settings, setSettings] = useState<"all" | "controls" | null>(null);
-  const menuButton = useRef<HTMLButtonElement>(null);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const screenText = useScreenText();
-  const openSettings = (at: "all" | "controls") => { setPanel(null); setMenuOpen(false); setSettings(at); };
+  const openSettings = (at: "all" | "controls") => { setPanel(null); setSettings(at); };
   // The welcome card is gone after entering: start the keyboard at the top of the controls again.
   const main = useRef<HTMLElement>(null);
   useEffect(() => { if (entered) main.current?.focus({ preventScroll: true }); }, [entered]);
-  const openPanel = (next: Panel) => { setMenuOpen(false); setSettings(null); setPanel(next); };
+  const openPanel = (next: Panel) => { setSettings(null); setPanel(next); };
   const openDetail = (next: WorldPanel) => { setDetail(next); openPanel("detail"); };
   const openContact = () => openDetail({ kind: "contact" });
   const [failed, setFailed] = useState(false);
@@ -345,7 +340,7 @@ export function PortfolioWorld() {
   useEffect(() => {
     const open = (event: Event) => {
       const next = (event as CustomEvent<WorldPanel>).detail;
-      setMenuOpen(false); setSettings(null);
+      setSettings(null);
       if (next.kind === "guide") { setPanel("places"); return; }
       if (next.kind === "wardrobe") { setPanel(null); shortcuts.current.openWardrobe(); return; }
       if (next.kind === "directory") { setPanel("directory"); return; }
@@ -382,7 +377,7 @@ export function PortfolioWorld() {
     return () => window.removeEventListener("keydown", view);
   }, []);
   useEffect(() => {
-    const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setPanel(null); setMenuOpen(false); setSettings(null); } };
+    const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setPanel(null); setSettings(null); } };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
   }, []);
@@ -392,7 +387,7 @@ export function PortfolioWorld() {
     if (!entered || shooting) return;
     const key = (event: KeyboardEvent) => {
       if (event.code !== "KeyK" || event.repeat || event.metaKey || event.ctrlKey || event.altKey || !bridge.current.enabled || (event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
-      setMenuOpen(false); setSettings((now) => now ? null : "all");
+      setSettings((now) => now ? null : "all");
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
@@ -402,7 +397,7 @@ export function PortfolioWorld() {
     if (tourStep !== null) goToStep(null);
     modeBefore.current = cameraMode;
     if (!driving) setCameraMode("third");
-    setMenuOpen(false); setSettings(null); setShooting(true);
+    setSettings(null); setShooting(true);
   };
   const [dressing, setDressing] = useState(false);
   const mayDress = !driving && !flyingNow && !boat.aboard;
@@ -482,7 +477,7 @@ export function PortfolioWorld() {
   return (
     <main ref={main} tabIndex={-1} className={styles.world} data-touring={tourStep !== null || undefined} data-driving={driving || undefined} data-riding={tripMode === "riding" || undefined} data-photo={shooting || undefined} data-plain={tier === "low" || undefined}>
       <Canvas
-        className={styles.canvas} onPointerDown={() => setMenuOpen(false)} shadows="percentage" dpr={1} gl={{ antialias: true, powerPreference: "high-performance" }}
+        className={styles.canvas} onPointerDown={() => setSettings(null)} shadows="percentage" dpr={1} gl={{ antialias: true, powerPreference: "high-performance" }}
         frameloop={hidden || panel !== null ? "never" : "always"}
         camera={{ fov: 62, near: 0.3, far: 3000, position: [0, 1.7, 60] }}
         onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true })}
@@ -492,34 +487,34 @@ export function PortfolioWorld() {
       </Canvas>
 
       <Ambience active={entered && panel === null && !hidden} />
-      <header className={styles.hud}>
+      {entered && <header className={styles.hud}>
         <span className={styles.brand}>ARVIND M <small>{profile.role.split(" & ")[0].toUpperCase()} · <time suppressHydrationWarning>{time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</time></small></span>
         <nav aria-label="World menu">
-          <button type="button" onClick={() => { setMenuOpen(false); goToStep(tourStep === null ? 0 : null); }}><NavIcon d={tourStep === null ? "M5 4v16M5 5h12l-3 4 3 4H5" : "M6 6l12 12M18 6L6 18"} />{tourStep === null ? "Tour" : "End tour"}</button>
+          <button type="button" onClick={() => goToStep(tourStep === null ? 0 : null)}><NavIcon d={tourStep === null ? "M5 4v16M5 5h12l-3 4 3 4H5" : "M6 6l12 12M18 6L6 18"} />{tourStep === null ? "Tour" : "End tour"}</button>
           <button type="button" aria-expanded={panel === "places"} onClick={() => openPanel(panel === "places" ? null : "places")}><NavIcon d="M12 21s7-6.2 7-11.5a7 7 0 0 0-14 0C5 14.8 12 21 12 21zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z" />Places</button>
-          <button ref={menuButton} type="button" aria-expanded={menuOpen} aria-controls="world-menu" onClick={() => { setPanel(null); setSettings(null); setMenuOpen(!menuOpen); }}><NavIcon d="M4 7h16M4 12h16M4 17h10" />Menu</button>
-          {menuOpen ? (
-            <div id="world-menu" className={styles.menu}>
-              <button type="button" aria-keyshortcuts="K" onClick={() => openSettings("all")}>Settings</button>
-              <button type="button" onClick={() => openPanel("directory")}>Directory</button>
-              {entered && mayDress ? <button type="button" onClick={openWardrobe}>Wardrobe</button> : null}
-              <button type="button" onClick={() => openPanel("models")}>Model collection</button>
-              <button type="button" onClick={() => openPanel("ticket")}>Art ticket</button>
-              <button type="button" onClick={() => openPanel("credits")}>Credits</button>
-              {found.length ? <button type="button" onClick={() => { setMenuOpen(false); stars.hint(); }}>Stars: {found.length} of {STARS.length}</button> : null}
-              <Link href="/">Classic portfolio ↗</Link>
-            </div>
-          ) : null}
+          <button ref={settingsButton} className={styles.gear} aria-label="Settings" title="Settings (K)" type="button" aria-keyshortcuts="K"
+            aria-expanded={!!settings} aria-controls={settings ? "world-settings" : undefined}
+            onClick={() => settings ? setSettings(null) : openSettings("all")}><Settings aria-hidden /></button>
         </nav>
-      </header>
+      </header>}
 
       {settings && panel === null && !shooting ? (
-        <SettingsPanel key={settings} atControls={settings === "controls"} home={menuButton} onClose={() => setSettings(null)}
+        <SettingsPanel key={settings} atControls={settings === "controls"} home={settingsButton} onClose={() => setSettings(null)}
           fly={driving || boat.aboard || tourStep !== null || cameraMode === "aerial" ? null : move.fly} byCar={byCar} setByCar={setByCar}
           camera={cameraMode} setCamera={(mode) => { setCameraMode(mode); setEntered(true); bridge.current.inputRevision = (bridge.current.inputRevision ?? 0) + 1; }}
           quality={qualityChoice} autoTier={autoTier} setQuality={(choice) => { saveQuality(choice); setQualityChoice(choice); }}
           season={seasonChoice} setSeason={setSeasonChoice} weather={weather} setWeather={setWeather}
-          theme={themeChoice} today={today} setTheme={chooseTheme} wind={wind} setWind={setWind} />
+          theme={themeChoice} today={today} setTheme={chooseTheme} wind={wind} setWind={setWind}>
+          <button type="button" onClick={() => openPanel("directory")}>Projects</button>
+          <a href={profile.resumeUrl} download>Résumé</a>
+          <button type="button" onClick={openContact}>Contact</button>
+          <Link href="/">Classic site</Link>
+          {mayDress ? <button type="button" onClick={openWardrobe}>Wardrobe</button> : null}
+          <button type="button" onClick={() => openPanel("models")}>Models</button>
+          <button type="button" onClick={() => openPanel("ticket")}>Art ticket</button>
+          <button type="button" onClick={() => openPanel("credits")}>Credits</button>
+          {found.length ? <button type="button" onClick={() => { setSettings(null); stars.hint(); }}>Stars {found.length}/{STARS.length}</button> : null}
+        </SettingsPanel>
       ) : null}
 
       {panel === "places" ? (
@@ -528,12 +523,14 @@ export function PortfolioWorld() {
             <button type="button" aria-pressed={byCar} onClick={() => setByCar(true)}>By car</button>
             <button type="button" aria-pressed={!byCar} onClick={() => setByCar(false)}>Straight there</button>
           </li>
-          <li><h3>Start here</h3></li>
-          {BEST_WORK.map((project) => <li key={project.slug}><button type="button" onClick={() => openDetail({ kind: "project", slug: project.slug })}>{project.title}<small>{project.technologies.slice(0, 3).join(" · ")}</small></button></li>)}
-          {PLACE_GROUPS.map(({ title, places }) => <Fragment key={title}>
-            <li><h3>{title}</h3></li>
-            {places.map((place) => <li key={place.id}><button type="button" onClick={() => go(place.id)}>{place.label}{place.description ? <small>{place.description}</small> : null}</button></li>)}
-          </Fragment>)}
+          <li><h3>Featured projects</h3></li>
+          {BEST_WORK.map((project) => <li key={project.slug}><button type="button" onClick={() => openDetail({ kind: "project", slug: project.slug })}>{project.title}</button></li>)}
+          {PLACE_GROUPS.map(({ title, places }) => (
+            <li key={title}><details>
+              <summary>{title}</summary>
+              {places.map((place) => <button key={place.id} type="button" title={place.description} onClick={() => go(place.id)}>{place.label}</button>)}
+            </details></li>
+          ))}
         </ul>
       ) : null}
 
@@ -556,9 +553,9 @@ export function PortfolioWorld() {
         <section className={styles.tour} aria-live="polite" aria-label="Guided tour">
           <small>ARIA · STOP {tourStep + 1} OF {TOUR.length}</small>
           <h2>{TOUR[tourStep].title}</h2>
-          <details open><summary>About this stop</summary><p>{TOUR[tourStep].text}</p></details>
+          <details key={tourStep}><summary>About this stop</summary><p>{TOUR[tourStep].text}</p></details>
           <div>
-            <button type="button" className={styles.ghost} onClick={() => goToStep(tourStep - 1)} disabled={tourStep === 0}>Back</button>
+            {tourStep > 0 && <button type="button" className={styles.ghost} onClick={() => goToStep(tourStep - 1)}>Back</button>}
             {TOUR[tourStep].panel ? <button type="button" className={styles.ghost} onClick={() => { setDetail(TOUR[tourStep].panel!); setPanel("detail"); }}>Open details</button> : null}
             {tourStep < TOUR.length - 1
               ? <button type="button" onClick={() => goToStep(tourStep + 1)}>Next stop →</button>
@@ -570,7 +567,7 @@ export function PortfolioWorld() {
       {entered && flyingNow && nearby && !nearCar && panel === null && !shooting && tourStep === null ? <div className={styles.landHint} role="status"><kbd>F</kbd>to land</div> : null}
       {entered && cameraMode !== "aerial" && panel === null && !driving && !shooting ? <FlyToggle fly={move.fly} note={move.note} /> : null}
       {entered && flyingNow && panel === null && !shooting ? <FlyButtons bridge={bridge} /> : null}
-      {entered && !flyingNow && !driving && !boat.aboard && panel === null && !shooting && !menuOpen ? <JumpButton /> : null}
+      {entered && !flyingNow && !driving && !boat.aboard && panel === null && !shooting ? <JumpButton /> : null}
       {entered && nearCar && !driving && !flyingNow && panel === null ? (
         <button type="button" className={styles.prompt} onClick={() => window.dispatchEvent(new CustomEvent(DRIVE_TOGGLE_EVENT))}><kbd>E</kbd>{carLabel}</button>
       ) : null}
@@ -581,7 +578,7 @@ export function PortfolioWorld() {
       ) : null}
       {entered && driving && panel === null ? <DriveHud /> : null}
       {entered && stats && !shooting ? <FrameStats /> : null}
-      {entered && tourStep === null && !driving && screenText.visitors ? <div className={styles.visitorSlot}><VisitorCounter hidden={shooting || panel !== null} /></div> : null}
+      {entered && tourStep === null && !driving && screenText.visitors && !settings ? <div className={styles.visitorSlot}><VisitorCounter hidden={shooting || panel !== null} /></div> : null}
       {entered ? <WorldCursor /> : null}
 
       {entered && nearExhibit && panel === null && !(tourStep !== null && TOUR[tourStep].panel) ? (
@@ -591,24 +588,22 @@ export function PortfolioWorld() {
       ) : null}
 
       {entered && panel === null && tourStep === null && tripMode !== "off" ? <TripCard /> : null}
-      {entered && panel === null && tourStep === null && tripMode === "off" ? <MissionHud onTravel={travel} onProjects={() => openPanel("directory")} /> : null}
+      {entered && panel === null && tourStep === null && tripMode === "off" && !shooting && !settings ? <MissionHud onTravel={travel} onProjects={() => openPanel("directory")} /> : null}
 
-      {entered && panel === null && tourStep === null && !driving && !boat.aboard && !shooting && !menuOpen && !settings ? <ActionBar onPhoto={openPhoto} onDress={mayDress ? openWardrobe : null} onAct={showSelf} refocus={refocusCamera} /> : null}
+      {entered && panel === null && tourStep === null && !driving && !boat.aboard && !shooting && !settings ? <ActionBar onPhoto={openPhoto} onDress={mayDress ? openWardrobe : null} onAct={showSelf} refocus={refocusCamera} /> : null}
       {entered && shooting && dressing && panel === null ? <WardrobePanel onClose={closePhoto} /> : null}
       {entered && shooting && !dressing && panel === null ? <PhotoMode driving={driving} onClose={closePhoto} /> : null}
 
       {entered ? <SecretToast active={panel === null && tourStep === null} /> : null}
-      {entered && panel === null && tourStep === null && !shooting ? <AriaCard quiet={menuOpen || !!settings} /> : null}
+      {entered && panel === null && tourStep === null && !shooting ? <AriaCard quiet={!!settings} /> : null}
       {entered && panel === null && !driving ? <RoomLabel /> : null}
       {entered && panel === null ? <MiniMap onTravel={go} /> : null}
 
-      <footer className={styles.footer}>
-        {screenText.hints ? <span>{HINTS[tripMode === "riding" ? "ride" : driving ? "drive" : boat.aboard ? "boat" : flyingNow ? "fly" : "walk"]} <button type="button" onClick={() => openSettings("controls")}>All controls</button></span> : null}
-        <div>
-          <a href={profile.resumeUrl} download>Résumé</a>
-          <button type="button" className={styles.cta} onClick={openContact}>Contact me</button>
-        </div>
-      </footer>
+      {entered && screenText.hints && !settings && !panel && tourStep === null && !shooting && (
+        <footer className={styles.footer}>
+          <span><button type="button" title={HINTS[tripMode === "riding" ? "ride" : driving ? "drive" : boat.aboard ? "boat" : flyingNow ? "fly" : "walk"]} onClick={() => openSettings("controls")}>Controls</button></span>
+        </footer>
+      )}
       {entered && panel === null && !driving && !shooting ? <Joystick bridge={bridge} /> : null}
     </main>
   );

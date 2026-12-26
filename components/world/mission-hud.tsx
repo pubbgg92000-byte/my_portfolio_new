@@ -44,12 +44,14 @@ export function MissionHud({ onTravel, onProjects }: { onTravel: (place: Place) 
         <i ref={pip} hidden />
       </div>
       {active ? (
-        <section aria-label="Mission" className={styles.missionCard}>
-          <p aria-live="polite"><small>{step + 1}/{MISSION.length}</small> <b>{now.title}</b><span>{now.hint}</span></p>
-          <em ref={far} aria-label="Distance" />
-          <button type="button" onClick={() => onTravel(targetOf(now))}>Take me</button>
-          <button type="button" className={styles.missionHide} aria-label="Hide mission" onClick={() => mission.hide(true)}>✕</button>
-        </section>
+        <details key={step} className={styles.objective}>
+          <summary>{now.title}<em ref={far} aria-label="Distance" /></summary>
+          <div className={styles.missionCard}>
+            <p>{now.hint}</p>
+            <button type="button" onClick={() => onTravel(targetOf(now))}>Take me</button>
+            <button type="button" className={styles.missionHide} aria-label="Hide mission" onClick={() => mission.hide(true)}>✕</button>
+          </div>
+        </details>
       ) : null}
       {!hidden && step >= MISSION.length ? (
         <section aria-label="Mission complete" className={styles.missionDone} role="status">

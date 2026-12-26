@@ -16,6 +16,7 @@ import { useVisits, visits } from "./visit";
 import styles from "./settings-panel.module.css";
 
 type Props = {
+  children: ReactNode;
   /** Open at the list of controls. */ atControls: boolean;
   onClose: () => void;
   /** Gets the focus back when the button that opened the panel is gone. */ home: RefObject<HTMLElement | null>;
@@ -72,37 +73,42 @@ export function SettingsPanel(p: Props) {
   }, [atControls]);
   const stats = useFrameStats(), text = useScreenText(), { step, hidden } = useMission(), { guide, speaker } = useVisits();
   return (
-    <aside ref={root} tabIndex={-1} className={styles.panel} role="dialog" aria-label="Settings">
+    <aside id="world-settings" ref={root} tabIndex={-1} className={styles.panel} role="dialog" aria-label="Settings">
       <header><h2>Settings</h2><button type="button" onClick={p.onClose} aria-label="Close settings">✕</button></header>
-      <Section title="Sound">
+      <div className={styles.quick}>
         <SoundControls className={styles.sound} />
-        {canSpeak() ? <Switch label="ARIA speaks aloud" on={speaker} onChange={(on) => ariaVoice.speaker(on)} /> : null}
-      </Section>
-      <Section title="Getting around">
         {p.fly === null ? null : <Pair label="Move" options={["Walk", "Fly"]} value={!p.fly} onChange={(walk) => requestMove({ fly: !walk })} />}
-        <Pair label="To far places" options={["By car", "Straight there"]} value={p.byCar} onChange={p.setByCar} />
-        <Switch label="ARIA walks with me" on={guide} onChange={(on) => { if (!on) { ariaVoice.say(null); ariaVoice.quiet(); } visits.set({ guide: on }); }} />
-      </Section>
-      <Section title="View">
         <Pick label="Camera" value={p.camera} onChange={p.setCamera} options={[["first", "First person"], ["third", "Third person"], ["aerial", "From the air"]]} />
-        <Pick label="Quality" value={p.quality} onChange={p.setQuality} options={[["auto", `Auto (${p.autoTier})`], ["low", "Low"], ["medium", "Medium"], ["high", "High"]]} />
-      </Section>
-      <Section title="Season and weather">
-        <Pick label="Season" value={p.season} onChange={p.setSeason} options={[["auto", "By the calendar"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]} />
-        <Pick label="Weather" value={p.weather} onChange={p.setWeather} options={[["clear", "Clear"], ["cloudy", "Cloudy"], ["rain", "Rain"], ["snow", "Snow"]]} />
-        <Pick label="Festival" value={p.theme} onChange={p.setTheme} options={[["auto", `By the date (${p.today ? LOOKS[p.today].label : "none today"})`], ["none", "None"], ...THEMES.map((id) => [id, LOOKS[id].label] as [ThemeChoice, string])]} />
-        <label className={styles.pick}><span>Wind</span><input aria-label="Wind strength" type="range" min="0" max="3" step=".1" value={p.wind} onChange={(event) => p.setWind(Number(event.target.value))} /></label>
-      </Section>
-      <Section title="On the screen">
-        {step < MISSION.length ? <Switch label="Mission" on={!hidden} onChange={(on) => mission.hide(!on)} /> : <button type="button" className={styles.plain} onClick={() => mission.restart()}>Start the mission again</button>}
-        <div className={styles.keyboard}><Switch label="Key hints" on={text.hints} onChange={(hints) => setScreenText({ hints })} /></div>
-        <Switch label="Visitor count" on={text.visitors} onChange={(visitors) => setScreenText({ visitors })} />
-        <Switch label="Frames per second" on={stats} onChange={setFrameStats} />
-      </Section>
+      </div>
+      <details>
+        <summary>More settings</summary>
+        <Section title="Guide and travel">
+          {canSpeak() ? <Switch label="ARIA speaks aloud" on={speaker} onChange={(on) => ariaVoice.speaker(on)} /> : null}
+          <Switch label="ARIA walks with me" on={guide} onChange={(on) => { if (!on) { ariaVoice.say(null); ariaVoice.quiet(); } visits.set({ guide: on }); }} />
+          <Pair label="Travel" options={["By car", "Straight there"]} value={p.byCar} onChange={p.setByCar} />
+        </Section>
+        <Section title="Scenery">
+          <Pick label="Quality" value={p.quality} onChange={p.setQuality} options={[["auto", `Auto (${p.autoTier})`], ["low", "Low"], ["medium", "Medium"], ["high", "High"]]} />
+          <Pick label="Season" value={p.season} onChange={p.setSeason} options={[["auto", "By the calendar"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]} />
+          <Pick label="Weather" value={p.weather} onChange={p.setWeather} options={[["clear", "Clear"], ["cloudy", "Cloudy"], ["rain", "Rain"], ["snow", "Snow"]]} />
+          <Pick label="Festival" value={p.theme} onChange={p.setTheme} options={[["auto", `By the date (${p.today ? LOOKS[p.today].label : "none today"})`], ["none", "None"], ...THEMES.map((id) => [id, LOOKS[id].label] as [ThemeChoice, string])]} />
+          <label className={styles.pick}><span>Wind</span><input aria-label="Wind strength" type="range" min="0" max="3" step=".1" value={p.wind} onChange={(event) => p.setWind(Number(event.target.value))} /></label>
+        </Section>
+        <Section title="On the screen">
+          {step < MISSION.length ? <Switch label="Mission" on={!hidden} onChange={(on) => mission.hide(!on)} /> : <button type="button" className={styles.plain} onClick={() => mission.restart()}>Start the mission again</button>}
+          <div className={styles.keyboard}><Switch label="Controls shortcut" on={text.hints} onChange={(hints) => setScreenText({ hints })} /></div>
+          <Switch label="Visitor count" on={text.visitors} onChange={(visitors) => setScreenText({ visitors })} />
+          <Switch label="Frames per second" on={stats} onChange={setFrameStats} />
+        </Section>
+      </details>
       <details ref={controls}>
         <summary>All controls</summary>
         <div className={styles.touch}><Keys title="Touch" rows={TOUCH} /></div>
         <div className={styles.keyboard}>{CONTROLS.map(({ id, title, rows }) => <Keys key={id} title={title} rows={rows} />)}</div>
+      </details>
+      <details>
+        <summary>Portfolio and extras</summary>
+        <div className={styles.links}>{p.children}</div>
       </details>
     </aside>
   );

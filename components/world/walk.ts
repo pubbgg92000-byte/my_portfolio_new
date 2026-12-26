@@ -114,8 +114,8 @@ export function mountWalk(root:HTMLElement) {
       ["Stop",()=>{stop();close();}],["Skip walk",()=>jump(index)]);
   }
   function welcome(){
-    show("ARIA  /  Museum guide","Welcome to Hyderabad","Explore seven projects downstairs and eight experiments upstairs. Tap me for directions or say hello to the cats.",
-      ["Start tour",()=>guide(2)],["Walk upstairs",()=>guide(1)],["Explore",close]);
+    show("ARIA  /  Museum guide","Welcome to Hyderabad","Projects downstairs, experiments upstairs.",
+      ["Start tour",()=>guide(2)],["Walk upstairs",()=>guide(1)]);
   }
   function ask(){
     stop();positionGuide();
@@ -140,6 +140,8 @@ export function mountWalk(root:HTMLElement) {
   }
   destinations.forEach((d,i)=>select.add(new Option(d.name,String(i))));
   select.onchange=()=>{if(select.value!=="")jump(Number(select.value));select.value="";select.blur();};
+  const more=root.querySelector("details")!;
+  more.onclick=(event)=>{if((event.target as Element).closest("button,a"))more.open=false;};
   el("#aria").onclick=ask;el("#cats").onclick=()=>visitPet(petIndex);el("#help").onclick=help;
   welcome();
 
@@ -188,7 +190,7 @@ export function mountWalk(root:HTMLElement) {
   window.addEventListener("blur",release,opts);
   window.addEventListener("keydown",e=>{
     if(e.target===select || e.metaKey || e.ctrlKey || e.altKey)return;
-    if(e.code==="Escape"){stop();close();}
+    if(e.code==="Escape"){if(more.open){more.open=false;more.querySelector("summary")?.focus();return;}stop();close();}
     if(e.code==="KeyE" && !e.repeat)interact(0,0);
     if(e.code.startsWith("Arrow")) e.preventDefault();
     keys.add(e.code);

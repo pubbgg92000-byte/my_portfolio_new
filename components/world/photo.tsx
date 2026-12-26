@@ -45,7 +45,6 @@ function caption(canvas: HTMLCanvasElement) {
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d={d} /></svg>;
 const CAMERA = "M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z";
 const CAR = "M4 16v-3l2-5.2A2 2 0 0 1 7.9 6.5h8.2A2 2 0 0 1 18 7.8l2 5.2v5h-3v-2H7v2H4zM4.5 13h15M7.5 13.2v.01M16.5 13.2v.01";
-const SMILE = "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14.5c1.8 2.2 5.2 2.2 7 0M9 9.5v.01M15 9.5v.01";
 
 function useNearSeat(active: boolean) {
   const [near, setNear] = useState(false);
@@ -65,30 +64,36 @@ export function doAction(id: ActionId) {
   say("No free seat nearby", "Walk up to a bench, sofa or armchair, then sit.");
 }
 
-/** Round buttons beside the map: car, actions and camera. */
-export function ActionBar({ onPhoto, onDress, onAct, refocus }: { onPhoto: () => void; /** Null where one cannot change, in the air. */ onDress: (() => void) | null; onAct: () => void; /** Set when photo mode closes, so the keyboard returns to the camera button. */ refocus: RefObject<boolean> }) {
+/** The plus button beside the map opens car, gesture and camera actions. */
+export function ActionBar({ onPhoto, onDress, onAct, refocus }: { onPhoto: () => void; /** Null where one cannot change, in the air. */ onDress: (() => void) | null; onAct: () => void; /** Set when photo mode closes, so the keyboard returns to the action button. */ refocus: RefObject<boolean> }) {
   const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null), camera = useRef<HTMLButtonElement>(null);
-  useEffect(() => { if (refocus.current) { refocus.current = false; camera.current?.focus({ preventScroll: true }); } }, [refocus]);
+  const root = useRef<HTMLDivElement>(null), trigger = useRef<HTMLButtonElement>(null);
+  useEffect(() => { if (refocus.current) { refocus.current = false; trigger.current?.focus({ preventScroll: true }); } }, [refocus]);
   const near = useNearSeat(open);
   useEffect(() => {
     if (!open) return;
-    const close = (event: Event) => { if (event instanceof KeyboardEvent ? event.key === "Escape" : !root.current?.contains(event.target as Node)) setOpen(false); };
+    const close = (event: Event) => {
+      if (event instanceof KeyboardEvent) {
+        if (event.key !== "Escape") return;
+        trigger.current?.focus({ preventScroll: true });
+      } else if (root.current?.contains(event.target as Node)) return;
+      setOpen(false);
+    };
     window.addEventListener("keydown", close); window.addEventListener("pointerdown", close);
     return () => { window.removeEventListener("keydown", close); window.removeEventListener("pointerdown", close); };
   }, [open]);
   const run = (id: ActionId) => { onAct(); doAction(id); setOpen(false); };
   return (
     <div ref={root} className={styles.actionBar}>
-      <button type="button" aria-label="Bring my car here" title="Bring my car here (C)" onClick={callCar}><Icon d={CAR} /></button>
+      <button ref={trigger} type="button" aria-label="Actions, car and photo" title="Actions, car and photo" aria-expanded={open} aria-controls={open ? "hero-actions" : undefined} onClick={() => setOpen(!open)}><Icon d={open ? "M6 6l12 12M18 6L6 18" : "M5 12h14M12 5v14"} /></button>
       {open ? (
         <ul id="hero-actions" className={styles.actionList} aria-label="Actions">
-          {ACTIONS.map((a) => <li key={a.id}><button type="button" aria-disabled={a.id === "sit" && !near || undefined} onClick={() => run(a.id)}>{a.label}<kbd>{a.hint}</kbd></button></li>)}
+          <li><button type="button" onClick={() => { setOpen(false); callCar(); }}>Bring my car here<Icon d={CAR} /></button></li>
+          <li><button type="button" onClick={onPhoto}>Take a photo<Icon d={CAMERA} /></button></li>
           {onDress ? <li><button type="button" onClick={onDress}>Change clothes</button></li> : null}
+          {ACTIONS.map((a) => <li key={a.id}><button type="button" aria-disabled={a.id === "sit" && !near || undefined} onClick={() => run(a.id)}>{a.label}<kbd>{a.hint}</kbd></button></li>)}
         </ul>
       ) : null}
-      <button type="button" aria-label="Actions: wave, sit and more" title="Actions (1 to 6)" aria-expanded={open} aria-controls="hero-actions" onClick={() => setOpen(!open)}><Icon d={SMILE} /></button>
-      <button ref={camera} type="button" aria-label="Take a photo" title="Take a photo (P)" onClick={onPhoto}><Icon d={CAMERA} /></button>
     </div>
   );
 }

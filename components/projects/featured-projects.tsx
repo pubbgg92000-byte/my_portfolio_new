@@ -130,8 +130,7 @@ export function FeaturedProjects() {
   return (
     <section id="projects" className="featured-projects" aria-labelledby="projects-title">
       <header className="section-heading">
-        <div><p>Selected work</p><h2 id="projects-title">Featured projects</h2></div>
-        <p>Professional contributions, product interfaces, creative web experiences, and business-facing systems built across team projects and self-initiated portfolio work.</p>
+        <div><h2 id="projects-title">Selected work</h2></div>
       </header>
       <div className="project-filters" role="group" aria-label="Filter projects">
         {filters.map((filter) => (
@@ -187,12 +186,12 @@ export function FeaturedProjects() {
                 </figure>
               ) : null}
               {project.contributions ? (
-                <div className="project-proof" aria-label={`${project.title} contribution highlights`}>
-                  <strong>Contribution</strong>
+                <details className="project-proof">
+                  <summary>My contribution</summary>
                   <ul>
                     {project.contributions.map((item) => <li key={item}>{item}</li>)}
                   </ul>
-                </div>
+                </details>
               ) : null}
               {project.demoCredentials ? (
                 <details className="project-credentials">
@@ -229,8 +228,7 @@ export function FeaturedProjects() {
       </div>
       <div className="experiment-section">
         <header>
-          <p>Selected experiments</p>
-          <h3>Smaller builds, utilities, and creative prototypes</h3>
+          <h3>Experiments</h3>
         </header>
         {visibleExperiments.length === 0 ? (
           <p className="filter-empty">No experiments match this filter.</p>
