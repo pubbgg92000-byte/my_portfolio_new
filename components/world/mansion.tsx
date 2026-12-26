@@ -1,7 +1,7 @@
 "use client";
 
 import { useGLTF, useTexture } from "@react-three/drei";
-import { type ThreeEvent, useFrame } from "@react-three/fiber";
+import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BufferGeometry, type Group, type InstancedMesh, type MeshBasicMaterial, type MeshPhysicalMaterial, type Material, type Mesh, type PointLight, type Object3D,
@@ -439,15 +439,22 @@ export function Mansion() {
   const interior = useRef<Group>(null), doorways = useRef<Group>(null), reach = useMemo(() => isPhone() ? 16 : 40, []);
   const entrances = useMemo(() => Object.values(buildDoorways()), []);
   useDispose(() => entrances.forEach((g) => g.dispose()), [entrances]);
-  useFrame(({ camera }) => {
-    if (!interior.current || !doorways.current) return;
-    const { x, y, z } = camera.position;
-    if (insideHall(x, z, y) || roomAt(x, z, y - 1.7)) { interior.current.visible = true; doorways.current.visible = false; return; }
-    viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    frustum.setFromProjectionMatrix(viewProjection);
-    interior.current.visible = doorsFacing(x, z).some((d) => { if (Math.hypot(d.x - x, d.y - y, d.z - z) > reach) return false; doorway.center.set(d.x, d.y, d.z); doorway.radius = d.r; return frustum.intersectsSphere(doorway); });
-    doorways.current.visible = !interior.current.visible;
-  });
+  // Decided right before drawing: earlier in the frame the camera can still be where it was, and on a cut to another place
+  // the rooms would be drawn once more from there.
+  const scene = useThree((state) => state.scene);
+  useEffect(() => {
+    const before = scene.onBeforeRender;
+    scene.onBeforeRender = (_renderer, _scene, camera) => {
+      if (!interior.current || !doorways.current) return;
+      const { x, y, z } = camera.position;
+      if (insideHall(x, z, y) || roomAt(x, z, y - 1.7)) { interior.current.visible = true; doorways.current.visible = false; return; }
+      viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+      frustum.setFromProjectionMatrix(viewProjection);
+      interior.current.visible = doorsFacing(x, z).some((d) => { if (Math.hypot(d.x - x, d.y - y, d.z - z) > reach) return false; doorway.center.set(d.x, d.y, d.z); doorway.radius = d.r; return frustum.intersectsSphere(doorway); });
+      doorways.current.visible = !interior.current.visible;
+    };
+    return () => { scene.onBeforeRender = before; };
+  }, [scene, reach]);
   const shades = useMemo(() => SHADES.filter((s) => ids.includes(s.room)), [ids]);
   return (
     <group>

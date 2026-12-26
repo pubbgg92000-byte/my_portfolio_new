@@ -337,9 +337,10 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 - Worst frame on 26 December 2026, phone size, 65 spots over a full turn plus the arrival, the 12 heaviest by day and night,
   flying and on foot: 189k. Before, the lawn east of the clock tower reached 241k. Measured in a phone-sized browser window,
   not on a real phone. The live site, nine spots: 195k at most, while arriving along the coast.
-  Later that day, with every side of the mansion added: 194k at most, camera cuts included. Two single-frame peaks went away with it,
-  217k at the west door and 204k by the plaza: a new batch of furniture starts hidden, and a new person starts in low detail
-  without a shadow, because both are drawn once before their first check.
+  Later that day, with every side of the mansion and camera cuts added: 192k at most. Three single-frame peaks went away with it.
+  At the west door (217k) a new batch of furniture was drawn whole before its first check, so it starts hidden. By the plaza
+  (204k) it was a group of new people, so they start in low detail without a shadow. On a cut away from a door (209k) the rooms
+  were drawn from the new place, so `Mansion` decides about them in `scene.onBeforeRender`, when the camera is final.
 - Avoid materials with `transmission`: a single one in view makes three.js draw the whole scene twice.
 
 Heavy downloads whose split normals defeat the normal optimizer can go through `scripts/simplify-model.mjs`.
