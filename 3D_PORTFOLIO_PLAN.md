@@ -58,7 +58,7 @@ behind it, so a change shows at once. The desktop Controls shortcut opens the ke
 - [settings-panel.tsx](components/world/settings-panel.tsx) is the panel. Put a new setting there, not in the menu.
 - [controls.ts](components/world/controls.ts) lists the keys for the panel and the line. `tests/settings.spec.ts` fails when a key
   that the world listens to is missing from it.
-- [screen-text.ts](components/world/screen-text.ts) keeps the choice to hide the key hints and the visitor count. Sound, quality,
+- [screen-text.ts](components/world/screen-text.ts) stores the controls shortcut, compass and visitor count preferences. Sound, quality,
   walking or flying, ARIA and the mission are kept by their own files. Season, weather, wind and camera start afresh on each visit.
 
 | Mode | How it works |
@@ -122,7 +122,7 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
 
 - [mission.ts](components/world/mission.ts) lists the six steps. A step ends on
   arrival (`radius`) or when a panel of one kind opens (`opens`). Progress is
-  saved in the browser. The settings hide, show or restart it.
+  saved in the browser. Mission, compass and visitor count start off. Enable each independently under **Settings → More settings → On the screen**. Hiding the mission pauses progress.
 - [mission-route.ts](components/world/mission-route.ts) finds the way through
   doors, stairs and around the house from the room registry, so new rooms work
   without extra data. The beacon, compass and map point at its next waypoint.

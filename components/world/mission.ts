@@ -40,7 +40,7 @@ export function targetOf(step: MissionStep): Place {
 
 export type MissionState = { step: number; hidden: boolean };
 const KEY = "world-mission";
-const START: MissionState = { step: 0, hidden: false };
+const START: MissionState = { step: 0, hidden: true };
 let state = START, loaded = false;
 const listeners = new Set<() => void>();
 
@@ -49,7 +49,7 @@ function read(): MissionState {
   loaded = true;
   try {
     const saved = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<MissionState> | null;
-    if (saved && Number.isInteger(saved.step)) state = { step: Math.min(MISSION.length, Math.max(0, saved.step!)), hidden: !!saved.hidden };
+    if (saved && Number.isInteger(saved.step)) state = { step: Math.min(MISSION.length, Math.max(0, saved.step!)), hidden: saved.hidden !== false };
   } catch { /* storage may be blocked */ }
   return state;
 }
@@ -66,7 +66,7 @@ export const CELEBRATE_EVENT = "world:celebrate";
 export const mission = {
   get: read,
   hide: (hidden: boolean) => write({ ...read(), hidden }),
-  restart: () => write(START),
+  restart: () => write({ step: 0, hidden: false }),
   /** The step to do now, or null when hidden or finished. */
   current: () => { const s = read(); return s.hidden ? null : MISSION[s.step] ?? null; },
   /** Report where the visitor stands (feet height). */

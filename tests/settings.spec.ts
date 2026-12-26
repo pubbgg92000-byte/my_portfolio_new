@@ -22,8 +22,9 @@ test("the line at the bottom stays short", () => {
   for (const [kind, line] of Object.entries(HINTS)) expect(line.length, kind).toBeLessThan(70);
 });
 
-test("texts are shown unless the visitor clearly hid them, whatever the storage holds", () => {
-  const all = { hints: true, visitors: true };
-  for (const raw of [null, "", "{", "null", "3", "[]", '{"hints":0,"visitors":"no"}']) expect(parseScreenText(raw), String(raw)).toEqual(all);
-  expect(parseScreenText('{"hints":false}')).toEqual({ hints: false, visitors: true });
+test("visitor count and compass are independent opt-ins, including with older settings", () => {
+  const defaults = { hints: true, visitors: false, compass: false };
+  for (const raw of [null, "", "{", "null", "3", "[]", '{"hints":0,"visitors":"no","compass":"true"}']) expect(parseScreenText(raw), String(raw)).toEqual(defaults);
+  expect(parseScreenText('{"hints":false,"visitors":true}')).toEqual({ ...defaults, hints: false, visitors: true });
+  expect(parseScreenText('{"compass":true}')).toEqual({ ...defaults, compass: true });
 });

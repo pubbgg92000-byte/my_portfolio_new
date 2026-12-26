@@ -82,6 +82,13 @@ export function SettingsPanel(p: Props) {
       </div>
       <details>
         <summary>More settings</summary>
+        <Section title="On the screen">
+          <Switch label="Compass" on={text.compass} onChange={(compass) => setScreenText({ compass })} />
+          {step < MISSION.length ? <Switch label="Mission" on={!hidden} onChange={(on) => mission.hide(!on)} /> : <button type="button" className={styles.plain} onClick={() => mission.restart()}>Start the mission again</button>}
+          <div className={styles.keyboard}><Switch label="Controls shortcut" on={text.hints} onChange={(hints) => setScreenText({ hints })} /></div>
+          <Switch label="Visitor count" on={text.visitors} onChange={(visitors) => setScreenText({ visitors })} />
+          <Switch label="Frames per second" on={stats} onChange={setFrameStats} />
+        </Section>
         <Section title="Guide and travel">
           {canSpeak() ? <Switch label="ARIA speaks aloud" on={speaker} onChange={(on) => ariaVoice.speaker(on)} /> : null}
           <Switch label="ARIA walks with me" on={guide} onChange={(on) => { if (!on) { ariaVoice.say(null); ariaVoice.quiet(); } visits.set({ guide: on }); }} />
@@ -93,12 +100,6 @@ export function SettingsPanel(p: Props) {
           <Pick label="Weather" value={p.weather} onChange={p.setWeather} options={[["clear", "Clear"], ["cloudy", "Cloudy"], ["rain", "Rain"], ["snow", "Snow"]]} />
           <Pick label="Festival" value={p.theme} onChange={p.setTheme} options={[["auto", `By the date (${p.today ? LOOKS[p.today].label : "none today"})`], ["none", "None"], ...THEMES.map((id) => [id, LOOKS[id].label] as [ThemeChoice, string])]} />
           <label className={styles.pick}><span>Wind</span><input aria-label="Wind strength" type="range" min="0" max="3" step=".1" value={p.wind} onChange={(event) => p.setWind(Number(event.target.value))} /></label>
-        </Section>
-        <Section title="On the screen">
-          {step < MISSION.length ? <Switch label="Mission" on={!hidden} onChange={(on) => mission.hide(!on)} /> : <button type="button" className={styles.plain} onClick={() => mission.restart()}>Start the mission again</button>}
-          <div className={styles.keyboard}><Switch label="Controls shortcut" on={text.hints} onChange={(hints) => setScreenText({ hints })} /></div>
-          <Switch label="Visitor count" on={text.visitors} onChange={(visitors) => setScreenText({ visitors })} />
-          <Switch label="Frames per second" on={stats} onChange={setFrameStats} />
         </Section>
       </details>
       <details ref={controls}>

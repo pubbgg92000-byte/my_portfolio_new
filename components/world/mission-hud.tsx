@@ -5,6 +5,7 @@ import { profile, profileEmailUrl } from "@/content/profile";
 import { viewer } from "./hud";
 import type { Place } from "./layout";
 import { MISSION, mission, targetOf, useMission, waypoint } from "./mission";
+import { useScreenText } from "./screen-text";
 import styles from "./world.module.css";
 
 const MARKS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -14,18 +15,19 @@ const turn = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** Heading strip with the mission target, plus the current step. */
 export function MissionHud({ onTravel, onProjects }: { onTravel: (place: Place) => void; onProjects: () => void }) {
+  const { compass } = useScreenText();
   const { step, hidden } = useMission();
   const strip = useRef<HTMLDivElement>(null), pip = useRef<HTMLElement>(null), far = useRef<HTMLElement>(null);
   const active = !hidden && step < MISSION.length;
   useEffect(() => {
+    if (!compass && !active) return;
     const set = (el: HTMLElement, angle: number, clamp: boolean) => {
       const shown = clamp ? Math.max(-SPAN * 0.94, Math.min(SPAN * 0.94, angle)) : angle;
       el.style.left = `${50 + shown / SPAN * 50}%`;
       el.style.opacity = !clamp && Math.abs(angle) > SPAN ? "0" : "1";
     };
     const draw = () => {
-      if (!strip.current) return;
-      strip.current.querySelectorAll<HTMLElement>("[data-mark]").forEach((el, i) => set(el, turn(i * Math.PI / 4 + viewer.yaw), false));
+      strip.current?.querySelectorAll<HTMLElement>("[data-mark]").forEach((el, i) => set(el, turn(i * Math.PI / 4 + viewer.yaw), false));
       if (pip.current) {
         pip.current.hidden = !waypoint.on || waypoint.distance <= 3;
         set(pip.current, turn(Math.atan2(waypoint.x - viewer.x, -(waypoint.z - viewer.z)) + viewer.yaw), true);
@@ -35,14 +37,15 @@ export function MissionHud({ onTravel, onProjects }: { onTravel: (place: Place) 
     draw();
     const timer = window.setInterval(draw, 66);
     return () => window.clearInterval(timer);
-  }, [active]);
+  }, [active, compass]);
+  if (!compass && hidden) return null;
   const now = MISSION[step];
   return (
     <div className={styles.mission}>
-      <div ref={strip} className={styles.compass} aria-hidden="true">
+      {compass && <div ref={strip} className={styles.compass} aria-hidden="true">
         {MARKS.map((mark) => <span key={mark} data-mark className={mark.length === 1 ? styles.compassMain : undefined}>{mark}</span>)}
         <i ref={pip} hidden />
-      </div>
+      </div>}
       {active ? (
         <details key={step} className={styles.objective}>
           <summary>{now.title}<em ref={far} aria-label="Distance" /></summary>

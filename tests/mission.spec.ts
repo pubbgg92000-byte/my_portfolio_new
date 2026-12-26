@@ -43,7 +43,13 @@ test("outdoor routes go around the house", () => {
 });
 
 test("steps finish in order, by arriving or by opening the right panel", () => {
+  expect(mission.current()).toBeNull();
   mission.restart();
+  expect(mission.current()).toBe(MISSION[0]);
+  mission.hide(true);
+  mission.at(spot(0).x, spot(0).y, spot(0).z);
+  expect(mission.get().step).toBe(0);
+  mission.hide(false);
   mission.at(spot(1).x, spot(1).y, spot(1).z);
   expect(mission.get().step).toBe(0);
   for (let i = 0; i < MISSION.length; i++) {

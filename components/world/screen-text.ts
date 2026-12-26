@@ -1,17 +1,17 @@
 import { useSyncExternalStore } from "react";
 
 /** What the visitor wants to read on the screen while exploring, kept in this browser. */
-export type ScreenText = { hints: boolean; visitors: boolean };
-const KEY = "world-screen", ALL: ScreenText = { hints: true, visitors: true };
+export type ScreenText = { hints: boolean; visitors: boolean; compass: boolean };
+const KEY = "world-screen", DEFAULTS: ScreenText = { hints: true, visitors: false, compass: false };
 let state: ScreenText | null = null;
 const listeners = new Set<() => void>();
 
-/** Anything but a clear "false" counts as shown, whatever is in the storage. */
+/** Keep the controls shortcut available and opt in to the extra overlays. */
 export function parseScreenText(raw: string | null): ScreenText {
   try {
     const saved = JSON.parse(raw ?? "null") as Partial<ScreenText> | null;
-    return { hints: saved?.hints !== false, visitors: saved?.visitors !== false };
-  } catch { return ALL; }
+    return { hints: saved?.hints !== false, visitors: saved?.visitors === true, compass: saved?.compass === true };
+  } catch { return DEFAULTS; }
 }
 function read() {
   if (state) return state;
@@ -25,4 +25,4 @@ export function setScreenText(change: Partial<ScreenText>) {
   listeners.forEach((listener) => listener());
 }
 const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
-export const useScreenText = () => useSyncExternalStore(subscribe, read, () => ALL);
+export const useScreenText = () => useSyncExternalStore(subscribe, read, () => DEFAULTS);
