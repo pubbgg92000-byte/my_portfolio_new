@@ -4,8 +4,11 @@
  * and the birds, and go without when the place itself already fills the frame.
  */
 type Count = { calls: number; triangles: number };
-/** A little under the gates: the place can grow by a few draws from one frame to the next as the camera turns. */
-export const LIMIT: Count = { calls: 142, triangles: 192_000 };
+/**
+ * Under the gates: the place can grow by a few draws from one frame to the next as the camera turns, and by up to 9,000 triangles
+ * on a phone while the camera arrives somewhere new.
+ */
+export const LIMIT: Count = { calls: 142, triangles: 185_000 };
 /** Triangles of a person, the largest of the models: in full and in low detail. Each is one draw, and one more for a shadow. */
 export const PERSON = { sharp: 9_000, plain: 3_100 };
 /** The dog, its shadow, the lead and the shade under it. */
@@ -45,4 +48,10 @@ export function take(calls: number, triangles: number) {
   if (draws.room.calls < calls || draws.room.triangles < triangles) return false;
   count(calls, triangles);
   return true;
+}
+/** For somebody close by, who is always drawn: true when the full model fits in this frame, false for the low-detail one. Counts either. */
+export function sharpFits() {
+  if (take(1, PERSON.sharp)) return true;
+  count(1, PERSON.plain);
+  return false;
 }

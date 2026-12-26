@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BoxGeometry, type BufferGeometry, PerspectiveCamera, PlaneGeometry, Vector3 } from "three";
+import { draws, LIMIT, openDraws, PERSON, sharpFits } from "../components/world/draw-budget";
 import { createPatch } from "../components/world/env-grass";
 import { buildExterior, type Face, faceInView, porchBehind, sortByFace } from "../components/world/mansion-exterior-geo";
 import { roomsFromOutside } from "../components/world/mansion-derive";
@@ -101,4 +102,15 @@ test("flying high over the house loads no rooms, and standing at the front door 
 test("the roof and dome are drawn from outside, and never under a ceiling", () => {
   for (const at of [{ x: 0, y: 1.7, z: 20 }, { x: 0, y: 2, z: -60 }, { x: 0, y: 60, z: -25 }, { x: 5, y: 27, z: -20 }, { x: 0, y: 12, z: -3 }]) expect(faceInView("roof", at), JSON.stringify(at)).toBe(true);
   for (const at of [{ x: 0, y: 2.6, z: -24 }, { x: -30, y: 19, z: -30 }]) expect(faceInView("roof", at), JSON.stringify(at)).toBe(false);
+});
+
+test("somebody close by is drawn in low detail when the frame is full, never left out", () => {
+  const fill = (triangles: number, frame: number) => { draws.place.calls = draws.place.triangles = draws.spent.calls = draws.spent.triangles = 0; openDraws({ calls: 60, triangles, frame }, 0, true); };
+  fill(LIMIT.triangles - PERSON.sharp - 1, 1);
+  expect(sharpFits()).toBe(true);
+  expect(sharpFits(), "the second one no longer fits in full").toBe(false);
+  expect(draws.spent.triangles).toBe(PERSON.sharp + PERSON.plain);
+  fill(LIMIT.triangles + 5_000, 2);
+  expect(sharpFits()).toBe(false);
+  expect(draws.spent, "counted all the same").toEqual({ calls: 1, triangles: PERSON.plain });
 });

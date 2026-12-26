@@ -130,14 +130,17 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
       aim(fore, hand, v2.set(-.42 * out, .3, .85).applyQuaternion(q4));
     }
   }
+  // Light until the first update says otherwise: a group that has just appeared is drawn once before that.
+  if (body) { setLod(true); body.castShadow = false; }
   let age = 0;
   let lookYaw = 0, lookPitch = 0, pending = 0, phase = 0;
   const target: Partial<Record<ClipName, number>> = {};
   /** `dt` seconds; `world` is the character's world matrix owner for the look direction. */
   function update(dt: number, c: HumanControl) {
     pending += dt;
+    // Before the check for hidden people, so that they come back into the picture as light as they should be.
+    if (body) { setLod(!!c.lod); body.castShadow = shadows && !c.hidden && (c.shadow ?? true); }
     if (c.hidden) { pending = Math.min(pending, .2); return; }
-    if (body) { setLod(!!c.lod); body.castShadow = shadows && (c.shadow ?? true); }
     if (c.far && pending < .1) return;
     const step = pending; pending = 0;
     if (unique) fade(c.opacity ?? 1);

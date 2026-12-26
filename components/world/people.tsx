@@ -5,7 +5,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { DynamicDrawUsage, type Group, type InstancedMesh, Matrix4 } from "three";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { Batch } from "./batch";
-import { count, openDraws, PERSON, take } from "./draw-budget";
+import { count, openDraws, PERSON, sharpFits, take } from "./draw-budget";
 import { contactShade } from "./contact-shadow";
 import type { Body } from "./people-outside";
 import { inPicture } from "./people-view";
@@ -36,14 +36,16 @@ export function Visitor({ agent, ground = false }: { agent: Body; ground?: boole
     // Low-detail mesh (15 m) and shadows (8 m) switch with a margin so nobody flickers at the border.
     const sharp = PHONE() ? 6 : 15;
     c.lod = d2 > (c.lod ? sharp - 2 : sharp) ** 2;
-    c.shadow = d2 < (c.shadow ? 8.5 : 7) ** 2;
+    c.shadow = !PHONE() && d2 < (c.shadow ? 8.5 : 7) ** 2; // a phone has the soft patch only, as for the residents
     c.far = d2 > 30 * 30;
     // Beyond 30 m a visitor is optional and asks for a place in the frame; nearer ones are counted, so that the
     // budget does not take them for part of the place (draw-budget.ts). The residents ask first: they are mounted first.
     if (!c.hidden) {
       openDraws(gl.info.render, delta, PHONE());
       const cost = c.lod ? PERSON.plain : PERSON.sharp;
-      if (c.far) c.hidden = !take(1, cost); else count(c.shadow ? 2 : 1, c.shadow ? cost * 2 : cost);
+      if (c.far) c.hidden = !take(1, cost);
+      else if (PHONE() && !c.lod) c.lod = !sharpFits();
+      else count(c.shadow ? 2 : 1, c.shadow ? cost * 2 : cost);
     }
     agent.gone = c.far && c.hidden;
     g.visible = !c.hidden;

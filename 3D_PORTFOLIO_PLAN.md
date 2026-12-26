@@ -326,6 +326,14 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 - Grass is a square of cells that wraps round the camera (`createPatch`). Only the cells in view are drawn.
 - Festive bulbs are flat discs that face the camera, two triangles each.
 - Shadows cover a smaller area, and cars, lamps, far buildings and kerbs do not cast any.
+- A still model with `shadows` is drawn three times close by: its parts, the stand-in that throws the shadow, and the shadow.
+  For the two aircraft that was some 50,000 triangles too many, so on a phone they get a soft patch instead (`AIRCRAFT_SHADES` in `city.tsx`).
+- On a phone the strollers and the people standing about cast no shadow; the visitor's own figure does. Somebody close by is drawn in full only when it fits in the frame (`sharpFits` in
+  `draw-budget.ts`), otherwise in low detail. Everybody starts in low detail, because a group that has just appeared is
+  drawn once before its first detail check.
+- Worst frame on 26 December 2026, phone size, 65 spots over a full turn plus the arrival, the 12 heaviest by day and night,
+  flying and on foot: 189k. Before, the lawn east of the clock tower reached 241k. Measured in a phone-sized browser window,
+  not on a real phone.
 - Avoid materials with `transmission`: a single one in view makes three.js draw the whole scene twice.
 
 Heavy downloads whose split normals defeat the normal optimizer can go through `scripts/simplify-model.mjs`.
@@ -550,7 +558,7 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 - `draw-budget.ts` keeps the optional people inside the budget. Each frame it takes the renderer's count of the frame before,
   subtracts what those people cost in it, and holds the rest (the place itself) at its recent worst, easing down by two draw
   calls a second. ARIA's body is counted; her cast shadow, each resident (body first, shadows after) and the dog ask `take()`
-  and go without when the frame is full: 142 draw calls on a desktop, 192,000 triangles on a phone. A resident who does
+  and go without when the frame is full: 142 draw calls on a desktop, 185,000 triangles on a phone. A resident who does
   not fit in full detail on a phone is drawn in low detail before being left out. The strollers and the people standing
   about outside (`Visitor` in `people.tsx`) are counted within 30 m and ask beyond it; the birds ask last (`Flyer` in
   `traffic.tsx`). Whoever is mounted first asks first.

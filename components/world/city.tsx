@@ -8,6 +8,7 @@ import { type BufferGeometry, Matrix4 } from "three";
 import { CatmullRomCurve3, type Group, Vector3 } from "three";
 import { facingAlong } from "./motion";
 import { Quarter } from "./quarter-view";
+import { ContactShadows, type Shade } from "./contact-shadow";
 import { BUS_STOP, CONTACT_BOOTH, LANDMARKS, LIGHTHOUSE, MAKER_STREET, POND } from "./layout";
 import { BusStop } from "./bus-stop";
 import { MakerStreet } from "./maker-street";
@@ -106,15 +107,21 @@ function Helipad({ x, z }: { x: number; z: number }) {
 /** Whether the visitor has asked for less motion. */
 const stillness = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+/** Soft patches under the two aircraft on a phone, in place of cast shadows. */
+const AIRCRAFT_SHADES: Shade[] = [{ x: 73, y: .04, z: 49, w: 1.9, d: 4.4, rotY: -.6 }, { x: 92, y: .37, z: 52, w: 3.2, d: 5, rotY: 2.4 }];
+
 /** Outdoor exhibits: every model sits on the ground at its menu location. */
 function Exhibits() {
+  // A cast shadow draws an aircraft three times over: its parts, the stand-in that throws the shadow, and the shadow itself.
+  const phone = useMemo(isPhone, []);
   return (
     <>
       <Near x={82} z={50} radius={110}>
         <Helipad x={73} z={49} />
-        <Model name="helicopter" height={3.4} animation={false} position={[73, 0.08, 49]} rotation-y={-0.6} shadows />
+        <Model name="helicopter" height={3.4} animation={false} position={[73, 0.08, 49]} rotation-y={-0.6} shadows={!phone} />
         <Plinth x={92} z={52} width={12} depth={10} label="VINTAGE PLANE" />
-        <Model name="plane" length={9} animation={false} spin={stillness() ? 0 : 7} position={[92, 0.4, 52]} rotation-y={2.4} shadows />
+        <Model name="plane" length={9} animation={false} spin={stillness() ? 0 : 7} position={[92, 0.4, 52]} rotation-y={2.4} shadows={!phone} />
+        {phone && <ContactShadows items={AIRCRAFT_SHADES} />}
       </Near>
       <Near x={-76} z={57} radius={90}>
         <Plinth x={-76} z={57} width={7} depth={6} label="SCULPTURE" />
