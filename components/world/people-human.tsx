@@ -2,13 +2,15 @@
 
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { type RefObject, useEffect, useState } from "react";
+import { type RefObject, useDeferredValue, useEffect, useState, useSyncExternalStore } from "react";
 import { type AnimationAction, AnimationMixer, type Bone, BoxGeometry, Group, MathUtils, type Material, Mesh, MeshBasicMaterial, MeshStandardMaterial, type Object3D, Quaternion, type SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ANIMATION_URL, CLIPS, type ClipName, CYCLE, GESTURE_CLIP, HERO_ANIMATION_URL, type HumanGesture, PEOPLE, type PersonId, gait } from "./people-assets";
 import { createFace } from "./people-face";
 import { dressHero } from "./hero-dress";
 import { dressed } from "./people-outfit";
+import { shaded } from "./people-shade";
+import { type AttireId, ATTIRES, wardrobe } from "./wardrobe";
 import { stepLanded, stepsHeard } from "./steps";
 
 /** Written by the owner of a character each frame (guide, visitor, avatar); read by `Human`. */
@@ -63,7 +65,7 @@ function turnBone(bone: Bone, yaw: number, pitch: number, amount: number) {
   bone.quaternion.copy(q1);
 }
 
-export function createHuman(scene: Object3D, clips: import("three").AnimationClip[], gender: "f" | "m", shadows: boolean, unique = false, lodScene?: Object3D, dress: (m: Material) => Material = (m) => m, /** The visitor's own body. */ own = false) {
+export function createHuman(scene: Object3D, clips: import("three").AnimationClip[], gender: "f" | "m", shadows: boolean, unique = false, lodScene?: Object3D, dress: (m: Material) => Material = (m) => m, /** What the visitor's own body wears; left out for everybody else. */ own?: AttireId) {
   const root = clone(scene) as Group;
   const owned: Material[] = [];
   root.traverse((o) => {
@@ -71,7 +73,7 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     if (m.isSkinnedMesh) {
       m.frustumCulled = false; m.castShadow = shadows; m.receiveShadow = false;
       if (unique) { m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone(); owned.push(...(Array.isArray(m.material) ? m.material : [m.material])); }
-      if (unique && own) (Array.isArray(m.material) ? m.material : [m.material]).forEach(dressHero);
+      if (unique) (Array.isArray(m.material) ? m.material : [m.material]).forEach(own === "suit" ? dressHero : shaded);
     }
   });
   let body = null as SkinnedMesh | null;
@@ -170,7 +172,7 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     // Heel strikes, for the sounds: the left foot lands as the phase comes round, the right one halfway.
     if (stepsHeard() && !c.air && !c.sit && c.speed > .35 && (own || !c.lod) && (phase < before || (before < .5 && phase >= .5))) {
       root.getWorldPosition(v1);
-      stepLanded({ x: v1.x, y: v1.y, z: v1.z, left: phase < .5, speed: c.speed, own });
+      stepLanded({ x: v1.x, y: v1.y, z: v1.z, left: phase < .5, speed: c.speed, own: !!own });
     }
     const cycle = CYCLE[gender];
     if (actions.Walk) { actions.Walk.timeScale = 0; actions.Walk.time = phase * cycle.walk; }
@@ -233,19 +235,23 @@ function holdPhone(root: Object3D) {
   return phone;
 }
 
+const wornNow = () => wardrobe.wearing().attire;
 /** A rigged human with captured locomotion, gestures and a look-at. Add it inside a positioned group. */
 export function Human({ person, control, shadows = false, unique = false, hero = false, outfit = 0 }: { person: PersonId; /** Other clothes, see OUTFITS. Not for `unique` characters. */ outfit?: number; control: RefObject<HumanControl>; shadows?: boolean; unique?: boolean; /** Load the sprint and action clips as well. */ hero?: boolean }) {
   const spec = PEOPLE[person];
-  const model = useGLTF(spec.url);
-  const lodModel = useGLTF(spec.lodUrl);
+  // Deferred: while other clothes load he keeps the ones he has on.
+  const attire = useDeferredValue(useSyncExternalStore(wardrobe.subscribe, wornNow, wornNow)), url = hero ? ATTIRES.find((a) => a.id === attire)!.url : spec.url;
+  const model = useGLTF(url);
+  // The visitor's own body is never drawn in its low version, so that is not fetched.
+  const lodModel = useGLTF(hero ? url : spec.lodUrl);
   const anims = useGLTF(hero ? [ANIMATION_URL[spec.gender], HERO_ANIMATION_URL] : [ANIMATION_URL[spec.gender]]);
   // Built in an effect (not useMemo) so React's development double-mount cannot dispose a mixer that is still in use.
   const [human, setHuman] = useState<ReturnType<typeof createHuman> | null>(null);
   useEffect(() => {
-    const h = createHuman(model.scene, anims.flatMap((a) => a.animations), spec.gender, shadows, unique, lodModel.scene, (m) => dressed(m, person, outfit), hero);
+    const h = createHuman(model.scene, anims.flatMap((a) => a.animations), spec.gender, shadows, unique, lodModel.scene, (m) => dressed(m, person, outfit), hero ? attire : undefined);
     setHuman(h);
     return () => { h.dispose(); setHuman(null); };
-  }, [model, lodModel, anims, spec.gender, shadows, unique, person, outfit, hero]);
+  }, [model, lodModel, anims, spec.gender, shadows, unique, person, outfit, hero, attire]);
   useFrame((_, delta) => human?.update(Math.min(delta, .1), control.current ?? newControl()));
   return human ? <primitive object={human.root} /> : null;
 }

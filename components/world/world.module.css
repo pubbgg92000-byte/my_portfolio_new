@@ -640,6 +640,14 @@
 .wardrobe h3 { margin: 10px 0 6px; font-size: 13px; font-weight: 700; color: var(--muted); }
 .wardrobe button { min-height: 44px; padding: 8px 14px; border-radius: 12px; border: 1px solid var(--line); background: #fffdf8; color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer; }
 .wardrobe button[aria-pressed="true"], .wardrobe header button { background: var(--ink); color: #fbf6ea; }
+.attires { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.wardrobe .attires button { display: grid; align-content: start; justify-items: center; gap: 5px; padding: 5px 3px 7px; font-size: 12px; line-height: 1.2; text-align: center; transition: transform .16s ease, box-shadow .16s ease; }
+.wardrobe .attires button:hover { transform: translateY(-2px); box-shadow: 0 8px 18px rgba(15, 28, 35, .2); }
+.wardrobe .attires button:active { transform: scale(.97); }
+.attires span { width: 100%; aspect-ratio: 1; border-radius: 9px; background: #d8dde8 url("/images/3d/attires-v1.webp") 0 0 / 800% 100% no-repeat; }
+.wardrobe .eachVisit { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.eachVisit input { width: 20px; height: 20px; accent-color: #194b48; color-scheme: light; }
+@media (prefers-reduced-motion: reduce) { .wardrobe .attires button { transition: none; transform: none; } }
 .looks { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .wardrobe .looks button { display: grid; gap: 6px; text-align: left; font-size: 13px; }
 .looks span { display: flex; overflow: hidden; border-radius: 5px; box-shadow: 0 0 0 1px rgba(127, 127, 127, .45); }
@@ -654,7 +662,8 @@
 .wardrobe footer small { color: var(--muted); font-size: 12px; }
 @media (max-aspect-ratio: 1/1) {
   .wardrobe { top: auto; bottom: 0; left: 0; right: 0; width: 100%; max-height: 50svh; transform: none; border-radius: 20px 20px 0 0; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
-  .looks { display: flex; overflow-x: auto; padding: 2px 2px 6px; }
+  .looks, .attires { display: flex; overflow-x: auto; padding: 2px 2px 6px; }
+  .wardrobe .attires button { flex: none; width: 88px; }
   .wardrobe .looks button { flex: none; width: 138px; }
 }
 
@@ -736,6 +745,12 @@
 }
 .world .welcome > p:first-child { font-size: 12px; color: #ffcf8f; text-transform: uppercase; letter-spacing: .1em; }
 .welcome h2 { font-size: clamp(26px, 5vw, 36px); margin: 7px 0 18px; letter-spacing: -.04em; }
+.today { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 52px; margin-top: 8px; padding: 5px 14px 5px 5px; border: 1px solid #ffffff3d; border-radius: 12px; background: #ffffff14; color: #fffaf0; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; transition: background .16s ease; }
+.today:hover { background: #ffffff26; }
+.today span:first-child { flex: none; width: 42px; height: 42px; border-radius: 9px; background: #d8dde8 url("/images/3d/attires-v1.webp") 0 0 / 800% 100% no-repeat; }
+.today span + span { flex: 1; line-height: 1.25; }
+.today small { margin: 0; color: #e9e2d3; font-size: 12px; font-weight: 500; }
+.today b { color: #ffd497; font-size: 13px; }
 .welcome .progressLabel { color: #fffaf0; font-size: 13px; margin: 0; }
 .welcomeActions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .welcomeActions button { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 10px 4px; min-height: 48px; font-size: 14px; background: #ffd497; color: #19212a; }

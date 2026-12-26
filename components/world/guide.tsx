@@ -10,7 +10,8 @@ import { contactShade } from "./contact-shadow";
 import { count, openDraws, PERSON, take } from "./draw-budget";
 import { driveState } from "./drive-state";
 import { ride } from "./ride";
-import { crowdNow } from "./hero-actions";
+import { currentCar } from "./beauty-car-clearance";
+import { crowdNow, photo } from "./hero-actions";
 import { loadNav, navNow } from "./nav";
 import { useSharedCrowd } from "./people";
 import type { WorldPanel } from "./places";
@@ -213,6 +214,7 @@ export function Guide({ entered }: { entered: boolean }) {
   function alone(group: Group, c: HumanControl, camera: Camera, dt: number) {
     const m = mind.current, nav = navNow(), v = company.current, p = m.position;
     v.x = playerState.x; v.y = playerState.y; v.z = playerState.z; v.yaw = playerState.yaw; v.speed = playerState.speed;
+    m.car = currentCar.width ? currentCar : null;
     v.cx = camera.position.x; v.cz = camera.position.z; v.away = driveState.active;
     // Flying: she works from the land below, and keeps off the camera (aria-mind.ts).
     v.fly = playerState.fly; v.lift = v.fly ? playerState.y - playerState.ground : undefined; v.ey = v.fly ? playerState.y : undefined;
@@ -262,7 +264,8 @@ export function Guide({ entered }: { entered: boolean }) {
     const d2 = camera.position.distanceToSquared(group.position), close = d2 < 17 * 17;
     // She is in every picture now, so on a phone she is drawn in full only right in front of the camera.
     c.lod = d2 > (phone.current ? 1.7 ** 2 : 15 * 15);
-    c.hidden = d2 > 9 && !canSee(camera, p.x, p.y, p.z);
+    // While the visitor dresses she stands behind the wardrobe panel: half of her beside it is only in the way.
+    c.hidden = photo.dressing || d2 > 9 && !canSee(camera, p.x, p.y, p.z);
     group.visible = !c.hidden;
     drawn(c);
     if (close !== nearby) setNearby(close);

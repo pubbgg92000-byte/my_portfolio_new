@@ -18,6 +18,7 @@ import {
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { currentCar, doorPath } from "./beauty-car-clearance";
+import { passengerSpot } from "./car-walk";
 import { insideHall, pavedHeight, PIER, PLACES, resolvePosition } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { playerState } from "./player-state";
@@ -607,7 +608,11 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       }
     }
     // The passenger's door opens for ARIA, while she gets in or out, and for nobody else.
-    st.doorTo[1] = hasSeat() && ride.boarding === "door" ? 1 : 0;
+    // Where that door cannot open, she uses the visitor's.
+    ride.ready = !st.seq || !active;
+    const hers = hasSeat() && ride.boarding === "door";
+    st.doorTo[1] = hers && !ride.behind ? 1 : 0;
+    if (!st.seq) st.doorTo[0] = hers && ride.behind ? 1 : 0;
     // Reduced motion: the doors do not swing.
     for (let k = 0; k < 2; k++) {
       const was = st.door[k] > .02;
@@ -795,8 +800,11 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       worldPoint(seatP[0], seatP[1], seatP[2], st.w);
       ride.seat.x = st.w.x; ride.seat.y = st.w.y; ride.seat.z = st.w.z; ride.seat.yaw = b.heading;
       ride.seat.pitch = -(st.tp + st.pitch); ride.seat.roll = st.tr + st.roll;
-      ride.headroom = headroom(spec); ride.door = st.door[1];
-      if (now - st.rideOutAt > .25) { st.rideOutAt = now; const o = exitBeside(b, 1); ride.out.x = o.x; ride.out.z = o.z; }
+      ride.headroom = headroom(spec); ride.door = st.door[ride.behind ? 0 : 1];
+      if (now - st.rideOutAt > .25) { st.rideOutAt = now;
+        const o = passengerSpot({ x: b.x, z: b.z, heading: b.heading, width: spec.width, length: spec.length }, (x, z) => { const [rx, rz] = worldFromLayout.resolve(x, z, .4); return Math.hypot(rx - x, rz - z) < .01 && !worldFromLayout.blocked(x, z); });
+        ride.out.x = o.x; ride.out.z = o.z; ride.behind = o.behind;
+      }
       ride.moved?.();
     } else { ride.door = 0; }
 

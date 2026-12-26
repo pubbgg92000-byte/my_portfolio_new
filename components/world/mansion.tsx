@@ -335,7 +335,9 @@ function PropGroup({ m, items }: { m: PropKey; items: Placed[] }) {
   useFrame(({ camera }) => {
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
-    const rooms = roomsFor(camera), seen = placed.filter((it) => rooms.has(it.room) && frustum.intersectsSphere(it.sphere) && inView(camera.position, it.sphere.center, it.sphere.radius));
+    const rooms = roomsFor(camera), seen = placed.filter((it) => rooms.has(it.room) && frustum.intersectsSphere(it.sphere) && inView(camera.position, it.sphere.center, it.sphere.radius)
+      // Through a window from across the garden a chair is a few pixels, and costs as much to draw as one beside you.
+      && camera.position.distanceTo(it.sphere.center) < Math.max(38, it.sphere.radius * 30));
     const key = seen.map((it) => placed.indexOf(it)).join() || "none";
     if (key === shown.current) return;
     shown.current = key;

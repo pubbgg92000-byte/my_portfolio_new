@@ -1,7 +1,8 @@
+import { existsSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { PLACED, propFootprint } from "../components/world/mansion-derive";
 import { resolvePosition } from "../components/world/layout";
-import { COLOURS, createWardrobe, LOOKS, parseClothes, PIECES, same, WARDROBE, WARDROBE_KEY } from "../components/world/wardrobe";
+import { ATTIRES, COLOURS, createWardrobe, LOOKS, parseClothes, parseWearing, PIECES, ROTA, same, WARDROBE, WARDROBE_KEY } from "../components/world/wardrobe";
 
 test.skip(({ isMobile }) => !!isMobile, "logic only");
 
@@ -22,6 +23,38 @@ test("what was saved comes back, and nonsense gives the original clothes", () =>
   const blocked = createWardrobe(() => { throw new Error("blocked"); });
   blocked.load(); blocked.put(LOOKS[1].clothes);
   expect(blocked.get()).toEqual(LOOKS[1].clothes);
+});
+
+const shelf = () => { const kept = new Map<string, string>(); return { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => { kept.set(k, v); } }; };
+test("every attire has its file and its own picture, and the rota wears them all, never the same twice running", () => {
+  for (const a of ATTIRES) expect(existsSync(`public${a.url}`), a.url).toBe(true);
+  expect(ATTIRES.map((a) => a.pic).sort()).toEqual(ATTIRES.map((_, i) => i));
+  expect(new Set(ROTA.map((r) => r.attire)).size).toBe(ATTIRES.length);
+  ROTA.forEach((r, i) => { expect(r.attire).not.toBe(ROTA[(i + 1) % ROTA.length].attire); if (r.look) expect(LOOKS.some((l) => l.id === r.look)).toBe(true); });
+});
+test("each visit brings another attire; a reload in the same tab does not", () => {
+  for (const start of [0, .35, .99]) {
+    const device = shelf(), seen: string[] = [];
+    for (let visit = 0; visit < 12; visit++) {
+      const tab = shelf(), w = createWardrobe(() => device, () => tab, () => start);
+      w.load(); seen.push(w.wearing().attire);
+      const reload = createWardrobe(() => device, () => tab, () => .5); reload.load();
+      expect(reload.wearing()).toEqual(w.wearing()); expect(reload.get()).toEqual(w.get());
+    }
+    expect(seen[0], "a first visit is not in the suit").not.toBe("suit");
+    seen.forEach((a, i) => { if (i) expect(a).not.toBe(seen[i - 1]); });
+    expect(new Set(seen).size).toBe(ATTIRES.length);
+  }
+});
+test("chosen clothes stay for the visit, and for good once the visitor says so", () => {
+  const device = shelf(), open = () => { const tab = shelf(), w = createWardrobe(() => device, () => tab); w.load(); return w; };
+  const w = open();
+  w.put(LOOKS[2].clothes); expect(w.wearing().attire).toBe("suit");
+  w.wear("polo"); expect(w.get()).toEqual(LOOKS[2].clothes);
+  expect(open().wearing().attire, "the next visit changes").not.toBe("polo");
+  w.wear("polo"); w.setFresh(false);
+  expect(open().wearing()).toMatchObject({ attire: "polo", fresh: false });
+  for (const raw of ["7", "{", "[]", JSON.stringify({ attire: "armour", fresh: "no", turn: 99 })]) expect(parseWearing(raw)).toEqual({ attire: "suit", fresh: true, turn: -1 });
 });
 
 test("the wardrobe stands against the bedroom wall, and one can stand in front of it", () => {

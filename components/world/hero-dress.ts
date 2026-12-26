@@ -1,6 +1,7 @@
 // Paints the wardrobe's choice on the visitor's character: the shader recolours the cloth in his texture, so other clothes cost no
 // download and no draw. The body is the top left quarter of the atlas (public/models/people/CREDITS.md); every piece has its own place there.
 import { Color, type Material } from "three";
+import { alive } from "./people-shade";
 import { LOOKS, PATTERNS, PIECES, same, wardrobe } from "./wardrobe";
 
 const uniforms = { uWear: { value: PIECES.map(() => new Color()) }, uWorn: { value: [0, 0] } };
@@ -14,9 +15,10 @@ function paint() {
 wardrobe.subscribe(paint);
 if (typeof window !== "undefined") wardrobe.load();
 
-/** For a material that belongs to the visitor's character alone. A change of clothes only changes uniforms. */
+/** For the suit of the visitor's character: a material that is his alone. A change of clothes only changes uniforms. */
 export function dressHero(material: Material) {
   material.onBeforeCompile = (shader) => {
+    alive(shader);
     Object.assign(shader.uniforms, uniforms);
     shader.fragmentShader = shader.fragmentShader
       .replace("#include <common>", "#include <common>\nuniform vec3 uWear[5];\nuniform vec2 uWorn;")
@@ -46,6 +48,6 @@ if (uWorn.x > .5 && vMapUv.x < .5 && vMapUv.y < .5) {
   diffuseColor.rgb = mix(diffuseColor.rgb, dressed, max(1. - red, tie));
 }`);
   };
-  material.customProgramCacheKey = () => "hero-dress";
+  material.customProgramCacheKey = () => "hero-dress-2";
   paint();
 }

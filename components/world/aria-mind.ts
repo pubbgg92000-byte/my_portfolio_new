@@ -1,5 +1,7 @@
 // How ARIA keeps a visitor company: beside them and out of the way, telling what is in front of them. Pure logic on top of Walker,
 // simulated by tests/aria.spec.ts. guide.tsx draws her and takes over for the fixed tour.
+import { outsideCar } from "./beauty-car-clearance";
+import { aroundCar, type CarBox } from "./car-walk";
 import { brief, type Topic, topicAt } from "./aria-talk";
 import { groundHeight, PLACES, resolvePosition } from "./layout";
 import { DOORS, FRAMES } from "./mansion-derive";
@@ -58,6 +60,17 @@ export class Aria extends Walker {
   /** Riding in the visitor's car (aria-ride.ts). */
   readonly passenger = new Passenger(this);
   private cam: Company | null = null; private wasFly = false;
+  /** The visitor's car, which the navmesh does not know. */
+  car: CarBox | null = null;
+  protected detour(path: Pt3[]) {
+    return aroundCar(this.at, path, this.car, (x, z) => { const [rx, rz] = resolvePosition(x, z, this.girth, this.position.y); return Math.hypot(rx - x, rz - z) < .05; });
+  }
+  /** Out of the bodywork, unless she is getting into the car. */
+  private clearCar() {
+    if (!this.car || this.settled) return;
+    const p = this.position, [x, z] = outsideCar([p.x, p.z], .3, p.y, { height: 1.7, y: 0, ...this.car });
+    p.x = x; p.z = z;
+  }
   /** A free spot beside the visitor, or null. */
   spot(nav: Nav | null, v: Company): Pt3 | null {
     const s = Math.sin(v.yaw), c = Math.cos(v.yaw);
@@ -111,6 +124,7 @@ export class Aria extends Walker {
   /** After the walkers have moved: out of the way of a low camera, which at speed would otherwise fly through her. */
   after(dt: number, nav: Nav | null) {
     super.after(dt, nav);
+    this.clearCar();
     const v = this.cam;
     if (!v?.fly || (v.lift ?? 99) >= LOW || dt <= 0) return;
     const p = this.position, need = CAMERA_ROOM + .3, fx = -Math.sin(v.yaw) * v.speed * .5, fz = -Math.cos(v.yaw) * v.speed * .5, l2 = fx * fx + fz * fz;

@@ -28,3 +28,7 @@ The captured male walk has short steps (1.21 m per cycle), which looked hurried 
 ## People around the island
 
 `nina-v1.glb`, `leo-v1.glb`, `grace-v1.glb`, `mia-v1.glb`, `sam-v1.glb` and their `-lod-v1.glb` files come from the same MIT-licensed Microsoft Rocketbox library: `Sports_Female_02` (Nina), `Male_Adult_08` (Leo), `Female_Adult_05` (Grace), `Female_Child_01` (Mia) and `Male_Child_01` (Sam). `scripts/blender/people-body.py` joins each into one mesh with one texture atlas and a simplified copy; `scripts/pack-person.mjs` renames the children's bones to match the shared clips and compresses the textures. The motion clips are unchanged.
+
+## The visitor's other clothes
+
+`hero-<name>-v1.glb` come from the same MIT-licensed Microsoft Rocketbox library. `scripts/blender/hero-attire.py` puts the head of `Business_Male_01` (the visitor) on the body of another character, which has the same skeleton, tones the bare skin to match, lengthens the neck to meet the head and blanks the logo printed on the hoodie. `scripts/pack-person.mjs` packs the result. Bodies: `Male_Adult_01` (polo), `Male_Adult_02` (sweater), `Male_Adult_08` (shirt), `Male_Adult_12` (denim), `Male_Adult_15` (kurta), `Male_Adult_16` (tee), `Male_Adult_17` (hoodie). `public/images/3d/attires-v1.webp` holds pictures of these models.

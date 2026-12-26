@@ -637,12 +637,30 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 
 - It stands in the Master Bedroom on the second floor: press **E** in front of it or click it. The same panel opens from
   **Change clothes** in the actions menu and **Wardrobe** in Portfolio and extras. Places lists "Master bedroom & wardrobe".
+- He has eight attires (`ATTIRES`): the suit, a kurta, a denim jacket, a polo, a hoodie, a shirt, a sweater and a tee. All but the
+  suit are bodies of their own (`hero-*-v1.glb`, about 0.8 MB, made with `scripts/blender/hero-attire.py`), and only the
+  one he wears is downloaded. While another loads he keeps the clothes he has on.
+- Every visit brings another attire, in the order of `ROTA`, and never the one he wore last. A reload in the same tab is the same
+  visit. The welcome card shows it and can change it. **A new outfit on every visit** in the panel switches this off.
 - `wardrobe.ts` holds the outfits, the colours of each piece (jacket, trousers, shirt, tie, shoes), the three cloth patterns
   and the store. The choice is kept in `localStorage` (`world-wardrobe`); anything unknown in there gives the original clothes.
-- `hero-dress.ts` recolours the cloth in the character's own texture in the shader, so other clothes cost no download and no
+- `hero-dress.ts` recolours the cloth of the suit in the character's own texture in the shader, so other clothes cost no download and no
   draw call. It applies wherever the visitor's body is drawn: on foot, in the cars, in the boat and in photos.
 - The panel (`wardrobe-panel.tsx`) uses photo mode to hold the character still, facing the camera. A drag shows his back.
 - The furniture itself is `addWardrobe` in `mansion-room-geo.ts`, merged into the room like the bookcases.
+
+## Light on people
+
+`people-shade.ts` adds to the standard material what skin, hair and cloth need: warm light where it fades on skin, reflected
+light on faces in the shade, a soft edge on cloth and a sheen along the hair. Everybody's material goes through it
+(`dressed`, `dressHero` or `shaded`). It costs no texture, triangle or draw.
+
+## Walking round the parked car
+
+The navigation mesh does not know the visitor's car. `car-walk.ts` leads ARIA round its corners (`aroundCar`). Where a hedge
+stands against her door (`passengerSpot`), she waits until the visitor sits, then gets in on their side, and out the same way.
+After getting out the camera looks along the car (`exitView`), and the parked car stops the camera arm. `tests/car-walk.spec.ts`
+tries the avenue bays that have a hedge.
 
 ## Head room in the cars
 

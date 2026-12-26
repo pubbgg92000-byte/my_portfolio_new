@@ -5,7 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Settings, Compass, Route } from "lucide-react";
-import { type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { type ReactNode, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects/projects";
 import { City } from "./city";
@@ -64,6 +64,7 @@ import { Terrain } from "./terrain";
 import { SkyLife, Traffic } from "./traffic";
 import { WorldCursor } from "./cursor";
 import { BOAT_TOGGLE } from "./afloat";
+import { ATTIRES, wardrobe } from "./wardrobe";
 import { WardrobePanel } from "./wardrobe-panel";
 import { FrameStats, useFrameStats } from "./frame-stats";
 import { VisitorCounter } from "./visitor-counter";
@@ -154,6 +155,7 @@ const PLACE_GROUPS = [
 
 function Loading({ onEnter, onSkip, onContact, onTour, ready }: { onEnter: () => void; onSkip: () => void; onContact: () => void; onTour: () => void; ready: boolean }) {
   const { progress, active, total } = useProgress();
+  const attire = useSyncExternalStore(wardrobe.subscribe, wardrobe.wearing, wardrobe.wearing).attire, worn = ATTIRES.find((a) => a.id === attire)!;
   return (
     <div className={styles.welcome} role="dialog" aria-labelledby="welcome-title">
       <p>Arvind M · Frontend developer</p>
@@ -166,6 +168,10 @@ function Loading({ onEnter, onSkip, onContact, onTour, ready }: { onEnter: () =>
         <button type="button" onClick={onEnter} disabled={!ready}><Compass aria-hidden size={18} />Explore freely</button>
         <button type="button" className={styles.ghost} onClick={onTour} disabled={!ready}><Route aria-hidden size={18} />Guided tour</button>
       </div>
+      <button type="button" className={styles.today} onClick={() => wardrobe.next()} aria-label={`Today’s outfit: ${worn.name}. Change it`}>
+        <span aria-hidden="true" style={{ backgroundPosition: `${worn.pic / (ATTIRES.length - 1) * 100}% 0` }} />
+        <span aria-hidden="true"><small>Today’s outfit</small>{worn.name}</span><b aria-hidden="true">Change</b>
+      </button>
       <div className={styles.welcomeLinks}>
         <button type="button" onClick={onSkip}>Projects</button>
         <a href={profile.resumeUrl} download>Résumé</a>

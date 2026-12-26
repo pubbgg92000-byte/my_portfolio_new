@@ -9,6 +9,7 @@ import type { Nav, Pt3 } from "./nav";
 export type RideLike = {
   on: boolean; seat: { x: number; y: number; z: number; yaw: number; pitch: number; roll: number };
   headroom: number; out: { x: number; z: number }; door: number; to: string | null;
+  /** She gets in on the visitor's side, behind them (ride.ts). */ behind?: boolean; /** The visitor is in their seat. */ ready?: boolean;
 };
 
 // Measures of her body. The Sit clip could not be measured without a browser: tune these two against the picture.
@@ -22,6 +23,8 @@ export const HEAD_GAP = .04;
 export const BOARD_TIME = 1;
 /** The most the car lets a remark come, and how long she waits for a door before she goes anyway (s). */
 export const REMARK_GAP = 12, DOOR_WAIT_IN = 2.5, DOOR_WAIT_OUT = 2, ARRIVE_BY = 4;
+/** The longest she waits for the visitor to sit down where she has to follow them in (s). */
+export const READY_WAIT = 6;
 /** Brisk pace towards the door (m/s); further than ARRIVE_BY of it she is just in her seat when the door shuts. */
 export const BRISK = 5.2;
 
@@ -100,16 +103,19 @@ export class Passenger {
   private was = false; private since = 0; private walked = 0; private doorOpened = false;
   private start: Pt3 = [0, 0, 0]; private startYaw = 0; private end: { x: number; y: number; z: number } | null = null;
   private lean = { fwd: 0, side: 0 }; private last = { yaw: 0, speed: 0, ready: false };
+  private waited = 0;
   private clock = 0; private lastRemark = -99; private told = new Set<string>(); private hill = 0;
   constructor(readonly host: Host) {}
+  /** Waiting for the visitor to sit, with the door she shares with them still theirs. */
+  private shut = false;
   get active() { return this.phase !== "foot"; }
   /** What the car has to know: "coming" on the way to her door, "door" while she needs it open, null otherwise. */
   get boarding(): "coming" | "door" | null {
-    return this.phase === "approach" ? "coming" : this.phase === "wait" || this.phase === "moving" || this.phase === "leaving" ? "door" : null;
+    return this.phase === "approach" ? "coming" : this.phase === "wait" && this.shut ? "coming" : this.phase === "wait" || this.phase === "moving" || this.phase === "leaving" ? "door" : null;
   }
 
   /** A new trip forgets what was said on the last one. */
-  private begin() { this.told.clear(); this.hill = 0; this.lastRemark = -99; this.doorOpened = false; this.since = 0; this.walked = 0; }
+  private begin() { this.told.clear(); this.hill = 0; this.lastRemark = -99; this.doorOpened = false; this.since = 0; this.walked = 0; this.waited = 0; }
   private localOf(p: Pt3, io: RideIo): Pt3 { const s = io.ride.seat; return qRot(qInv(carQuat(s.yaw, s.pitch, s.roll)), [p[0] - s.x, p[1] - s.y, p[2] - s.z]); }
 
   update(dt: number, io: RideIo): boolean {
@@ -133,6 +139,7 @@ export class Passenger {
       else if (this.phase === "seated" || this.phase === "moving") this.phase = "leaving";
     }
     if (r.door > .5) this.doorOpened = true;
+    this.shut = !!r.behind && r.ready === false && this.waited < READY_WAIT;
 
     switch (this.phase) {
       case "foot": this.held = false; return false;
@@ -140,13 +147,15 @@ export class Passenger {
         this.walked += dt; this.held = false;
         const dx = r.out.x - h.position.x, dz = r.out.z - h.position.z;
         if (Math.hypot(dx, dz) < .4 || h.arrived) { h.halt(); this.phase = "wait"; this.since = 0; }
-        else if (this.walked > ARRIVE_BY) { h.halt(); this.phase = "late"; }
+        else if (this.walked > ARRIVE_BY + 2) { h.halt(); this.phase = "late"; }
         h.faceTo = Math.atan2(r.seat.x - h.position.x, r.seat.z - h.position.z);
         this.look = { x: r.seat.x, y: r.seat.y + 1, z: r.seat.z };
         return false;
       }
       case "wait":
         h.faceTo = Math.atan2(r.seat.x - h.position.x, r.seat.z - h.position.z); this.held = false;
+        // Behind the visitor: they sit down first, and the door she waits for is theirs.
+        if (r.behind && r.ready === false) { this.since = Math.max(0, this.since - dt); this.held = false; this.waited += dt; if (this.waited < READY_WAIT) return false; }
         if (r.door > .5 || this.since > DOOR_WAIT_IN) this.sit(io, true);
         return false;
       case "late":

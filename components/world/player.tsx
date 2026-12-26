@@ -11,7 +11,8 @@ import { aria } from "./mission";
 import { inView } from "./mansion-sight";
 import { cameraBlocked } from "./camera-walls";
 import { contactShade } from "./contact-shadow";
-import { outsideCar } from "./beauty-car-clearance";
+import { currentCar, inParkedCar, outsideCar } from "./beauty-car-clearance";
+import { exitView } from "./car-walk";
 import { driveState } from "./drive-state";
 import { FLY, type Glide, glideAt, glideSeconds, landingSpot, loadMove, MOVE_EVENT, MOVE_REQUEST, type MoveMode, type MoveRequest, newFly, saveMove, smooth, stepFly, takeOffSpot, vantageSpot } from "./fly";
 import { blockedAt, type Flight, flightAt, flying, planFlight, restingCamera, type View, viewTrack } from "./fly-in";
@@ -38,7 +39,7 @@ const KEYS: Record<string, keyof MoveInput | "run" | "jump"> = {
   ShiftLeft: "run", ShiftRight: "run", Space: "jump",
 };
 const SIGN: Record<string, number> = { KeyW: 1, ArrowUp: 1, KeyS: -1, ArrowDown: -1, KeyA: -1, KeyD: 1, ArrowLeft: 1, ArrowRight: -1 };
-const env: Env = { ground: groundHeight, resolve: (x, z, radius, previous, _reach, feet) => outsideCar(resolvePosition(x, z, radius, previous, SEA_REACH, feet), radius, previous), vault: vaultAhead, indoor: insideHall, blocked: cameraBlocked };
+const env: Env = { ground: groundHeight, resolve: (x, z, radius, previous, _reach, feet) => outsideCar(resolvePosition(x, z, radius, previous, SEA_REACH, feet), radius, previous), vault: vaultAhead, indoor: insideHall, blocked: (x, y, z, radius, floor) => cameraBlocked(x, y, z, radius, floor) || inParkedCar(x, y, z, radius) };
 /** Someone sitting is inside the bench's collision box, so the camera must look past it. */
 const seatedEnv: Env = { ...env, blocked: (x, y, z, radius, floor) => !(hero.seat && Math.hypot(x - hero.seat.x, z - hero.seat.z) < 2.4) && cameraBlocked(x, y, z, radius, floor) };
 
@@ -311,7 +312,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       driveState.exit = null;
       const g = groundHeight(x, z, b.floor);
       Object.assign(b, newBody(x, g, z, exitYaw + Math.PI));
-      yaw.current = exitYaw; flight.current = null; walkTo.current = null; r.snap = true; r.arm = .8;
+      yaw.current = currentCar.width ? exitView(currentCar, x, z) : exitYaw; flight.current = null; walkTo.current = null; r.snap = true; r.arm = .8;
       pressed.current.clear(); mouseMove.current = { forward: 0, strafe: 0 };
     }
     if (revision.current !== state.inputRevision) {

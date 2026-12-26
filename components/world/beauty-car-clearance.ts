@@ -20,6 +20,12 @@ export function outsideCar(point: [number, number], radius: number, floor: numbe
   return result;
 }
 
+/** Whether a camera at this height would be in the parked car or against it. */
+export function inParkedCar(x: number, y: number, z: number, radius: number, car = currentCar) {
+  const [cx, cz] = clear([x, z], radius, y - radius, car);
+  return cx !== x || cz !== z;
+}
+
 function clear(point: [number, number], radius: number, floor: number, car: Vehicle): [number, number] {
   const dx = point[0] - car.x, dz = point[1] - car.z;
   if (!car.width || dx*dx + dz*dz > 25 || floor > (car.y ?? 0) + (car.height ?? 1.7) || floor < (car.y ?? 0) - 1) return point;

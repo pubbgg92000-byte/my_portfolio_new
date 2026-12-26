@@ -1,4 +1,5 @@
 import { Color, type Material, type MeshStandardMaterial } from "three";
+import { alive, shaded } from "./people-shade";
 import { type Outfit, OUTFITS, type PersonId } from "./people-assets";
 
 /** Mean brightness (sRGB) of the cloth each outfit replaces, so folds stay as shading in the new colour. */
@@ -11,13 +12,14 @@ const cache = new WeakMap<Material, Map<number, Material>>();
  */
 export function dressed(material: Material, person: PersonId, outfit: number): Material {
   const spec: Outfit | undefined = OUTFITS[person][outfit - 1];
-  if (!spec) return material;
+  if (!spec) return shaded(material);
   const made = cache.get(material) ?? new Map<number, Material>();
   cache.set(material, made);
   const known = made.get(outfit);
   if (known) return known;
   const m = (material as MeshStandardMaterial).clone();
   m.onBeforeCompile = (shader) => {
+    alive(shader);
     shader.uniforms.uTint = { value: new Color(spec.tint) };
     shader.uniforms.uCloth = { value: [CLOTH_LEVEL[person], spec.cloth === "warm" ? 1 : 0] };
     shader.fragmentShader = shader.fragmentShader
@@ -33,7 +35,7 @@ if (vMapUv.x < .5 && vMapUv.y < .5) {
   diffuseColor.rgb = mix(diffuseColor.rgb, uTint * shade * shade, uCloth.y > .5 ? warm : neutral);
 }`);
   };
-  m.customProgramCacheKey = () => "person-outfit";
+  m.customProgramCacheKey = () => "person-outfit-2";
   made.set(outfit, m);
   return m;
 }

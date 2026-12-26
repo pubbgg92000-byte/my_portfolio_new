@@ -85,9 +85,11 @@ export class Walker extends Vehicle {
   goTo(nav: Nav, to: Pt3) {
     const path = nav.route(this.at, to);
     if (!path) return false;
-    this.route = path; this.goal = to; this.stuckFor = 0; this.mark = { x: this.position.x, z: this.position.z };
+    this.route = this.detour(path); this.goal = to; this.stuckFor = 0; this.mark = { x: this.position.x, z: this.position.z };
     return true;
   }
+  /** A chance to lead the way round something the navmesh does not know. */
+  protected detour(path: Pt3[]) { return path; }
   halt() { this.route = []; this.goal = null; }
   /** Put somewhere else at once, for when nobody can see it. */
   place(x: number, y: number, z: number) { this.halt(); this.position.set(x, y, z); this.velocity.set(0, 0, 0); this.stride = 0; }

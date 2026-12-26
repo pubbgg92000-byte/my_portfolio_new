@@ -455,7 +455,7 @@ function Boats() {
 // ---- Sky ------------------------------------------------------------------------------------
 
 /** Something that circles in the sky, banking into the turn. */
-function Flyer({ name, radius, height, speed, centre = [0, 0], length, phase = 0, bank = 0, animation, spin, optional }: { /** Propeller speed (radians a second). */ spin?: number; /** Triangles of a bird that is only drawn while the frame has room (draw-budget.ts). */ optional?: number; name: ModelName; radius: number; height: number; speed: number; centre?: [number, number]; length: number; phase?: number; bank?: number; animation?: string | false }) {
+function Flyer({ name, radius, height, speed, centre = [0, 0], length, phase = 0, bank = 0, animation, spin, optional, draws = 1, near }: { /** How many draws it takes. */ draws?: number; /** Metres from the camera beyond which it is too small to see. */ near?: number; /** Propeller speed (radians a second). */ spin?: number; /** Triangles of a bird that is only drawn while the frame has room (draw-budget.ts). */ optional?: number; name: ModelName; radius: number; height: number; speed: number; centre?: [number, number]; length: number; phase?: number; bank?: number; animation?: string | false }) {
   const ref = useRef<Group>(null);
   useFrame(({ clock, camera, gl }, delta) => {
     if (!ref.current) return;
@@ -465,7 +465,7 @@ function Flyer({ name, radius, height, speed, centre = [0, 0], length, phase = 0
     if (optional) {
       const p = ref.current.position;
       openDraws(gl.info.render, delta, isPhone());
-      ref.current.visible = !inPicture(camera, p.x, p.y - .95, p.z) || take(1, optional);
+      ref.current.visible = !(near && camera.position.distanceTo(p) > near) && (!inPicture(camera, p.x, p.y - .95, p.z) || take(draws, optional));
     }
     ref.current.rotation.order = "YXZ";
     ref.current.rotation.set(0, -angle + (speed < 0 ? Math.PI : 0), 0);
@@ -528,7 +528,7 @@ export function SkyLife() {
       <Suspense fallback={null}>
         {(isPhone() ? [0, 0.8] : [0, 0.4, 0.8, 1.2]).map((phase) => <Flyer key={phase} optional={1300} name="flying-bird" length={1.1} radius={40 + phase * 6} height={22 + phase * 3} speed={0.25} phase={phase} centre={[-30, 20]} bank={0.25} />)}
         {[0, 2.1].map((phase) => <Flyer key={phase} optional={1300} name="flying-bird" length={1} radius={30} height={14} speed={0.3} phase={phase} centre={[POND.x, POND.z]} bank={0.25} />)}
-        <Flyer name="hummingbird" length={0.5} radius={6} height={2.2} speed={0.8} centre={[POND.x + 10, POND.z + 22]} />
+        <Flyer optional={2100} draws={3} near={24} name="hummingbird" length={0.5} radius={6} height={2.2} speed={0.8} centre={[POND.x + 10, POND.z + 22]} />
       </Suspense>
       <Boats />
     </>

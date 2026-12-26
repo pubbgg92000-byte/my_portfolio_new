@@ -12,6 +12,10 @@ export const ride = {
   headroom: .95,
   /** Where the passenger stands after getting out: beside her door, on clear ground. */
   out: { x: 0, z: 0 },
+  /** A hedge or a wall stands against her door: she gets in and out on the visitor's side, once they are in their seat. */
+  behind: false,
+  /** The visitor sits and their own door is free. */
+  ready: true,
   /**
    * ARIA writes it: "coming" while she walks to the car, "door" while she stands at the passenger's door or is half-way through it.
    * The car opens that door for "door" only, so it stays shut when she is not getting in or out.
