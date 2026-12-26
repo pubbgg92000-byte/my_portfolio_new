@@ -7,6 +7,7 @@ import type { Season } from "./climate";
 import { envState } from "./env-state";
 import { pondIce } from "./env-water";
 import { POND, random, SKILLS } from "./layout";
+import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
 
 const tau = Math.PI * 2;
@@ -86,11 +87,16 @@ function gardenMap(season: Season) {
 function beds(pond: boolean) {
   const pos: number[] = [], uv: number[] = [], colors: number[] = [], indices: number[] = [];
   const rand = random(pond ? 456 : 81);
+  const thin = pond && isPhone();
+  let tuft = 0;
   // Horizontal pads and two intersecting sprays per tuft share one indexed mesh.
   function plant(x: number, z: number, tile: number, size: number) {
     const pad = tile === 3, angle = rand() * tau, shade = .72 + rand() * .42;
     const y = pad ? .093 + rand() * .012 : pond ? 0 : .01;
-    for (let i = 0; i < (pad ? 1 : 2); i++) {
+    // Overlapping neighbours supply the second angle on alternate bank tufts.
+    // Keep every root and random sample so the shoreline layout stays identical.
+    const planes = pad || (thin && tuft++ % 2 === 1) ? 1 : 2;
+    for (let i = 0; i < planes; i++) {
       const a = angle + i * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
       const start = pos.length / 3;
       for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {

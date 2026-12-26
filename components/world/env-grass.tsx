@@ -43,9 +43,10 @@ function flowerTexture() {
   }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
-/** Three crossed quads: a tuft that reads as grass from any side. */
+/** Random yaw keeps two crossed planes readable on phones. */
 function tuftGeometry(w: number, h: number): BufferGeometry {
-  const planes = [0, Math.PI / 3, -Math.PI / 3].map(a => { const p = new PlaneGeometry(w, h); p.translate(0, h / 2, 0); p.rotateY(a); return p; });
+  const angles = isPhone() ? [0, Math.PI / 2] : [0, Math.PI / 3, -Math.PI / 3];
+  const planes = angles.map(a => { const p = new PlaneGeometry(w, h); p.translate(0, h / 2, 0); p.rotateY(a); return p; });
   const g = mergeGeometries(planes)!; planes.forEach(p => p.dispose()); return g;
 }
 

@@ -108,17 +108,18 @@ function randomFrame(r: () => number, flat = 0) {
 }
 
 export type TreeGeometry = { all: BufferGeometry };
-export function buildTree(kind: TreeKind, seed = 1): TreeGeometry {
+export function buildTree(kind: TreeKind, seed = 1, phone = false): TreeGeometry {
   const r = rng(seed * 101 + kind.length), trunk = new Mesh3(), leaves = new Mesh3();
   if (kind === "oak") {
     const lean = V((r() - .5) * .5, 0, (r() - .5) * .5);
-    trunk.tube([V(0, 0, 0), V(lean.x * .4, 1.3, lean.z * .4), V(lean.x, 2.6, lean.z), V(lean.x * 1.1, 3.6, lean.z * 1.1)], .3, .12, 7);
+    trunk.tube([V(0, 0, 0), V(lean.x * .4, 1.3, lean.z * .4), V(lean.x, 2.6, lean.z), V(lean.x * 1.1, 3.6, lean.z * 1.1)], .3, .12, phone ? 5 : 7);
     const centre = V(lean.x, 4.7, lean.z);
     const ends: Vector3[] = [V(lean.x, 5.9, lean.z)];
     for (let i = 0; i < 6; i++) {
       const a = i * 2.4 + r(), len = 1.8 + r() * 1.2, y0 = 2.3 + r() * 1.3;
       const s = V(lean.x, y0, lean.z), e = V(lean.x + Math.cos(a) * len, y0 + 1.1 + r(), lean.z + Math.sin(a) * len);
-      trunk.tube([s, s.clone().lerp(e, .5).add(V(0, .25, 0)), e], .1, .035, 5); ends.push(e);
+      // Preserve branch endpoints and the entire crown on phones.
+      trunk.tube([s, s.clone().lerp(e, .5).add(V(0, .25, 0)), e], .1, .035, phone ? 3 : 5); ends.push(e);
     }
     ends.forEach((e, k) => { const n = k === 0 ? 14 : 10; for (let i = 0; i < n; i++) {
       const [u, v] = randomFrame(r, .8); const c = e.clone().add(V((r() - .5) * 1.9, (r() - .2) * 1.5, (r() - .5) * 1.9));
@@ -131,14 +132,14 @@ export function buildTree(kind: TreeKind, seed = 1): TreeGeometry {
   } else if (kind === "pine") {
     trunk.tube([V(0, 0, 0), V(.05, 2.5, 0), V(0, 6.8, .05)], .24, .03, 6);
     for (let t = 0; t < 8; t++) {
-      const y = 1.5 + t * .72, spread = 1.9 * (1 - t / 8.6) + .2, n = 9;
+      const y = 1.5 + t * .72, spread = 1.9 * (1 - t / 8.6) + .2, n = phone ? 7 : 9;
       for (let i = 0; i < n; i++) {
         const a = i / n * Math.PI * 2 + t * .6 + r() * .18;
         const rad = spread * (.91 + r() * .2);
         const radial = V(Math.cos(a), 0, Math.sin(a)), tang = V(-Math.sin(a), 0, Math.cos(a));
         const slope = radial.clone().multiplyScalar(.85).add(V(0, -.36 - r() * .32, 0)).normalize();
         const c = radial.clone().multiplyScalar(rad * .55).add(V(0, y + r() * .22, 0));
-        leaves.card(c, tang, slope, rad * 1.05, rad * 1.5, V(0, y - 1.4, 0), r());
+        leaves.card(c, tang, slope, rad * (phone ? 1.27 : 1.05), rad * 1.5, V(0, y - 1.4, 0), r());
       }
     }
     for (let i = 0; i < 4; i++) { const [u, v] = randomFrame(r, 0); leaves.card(V(0, 6.7, 0), u, V(0, 1, 0).add(v.multiplyScalar(.2)).normalize(), .7, 1.7, V(0, 5.5, 0), r()); }
@@ -230,7 +231,8 @@ export function TreeField({ spots, season, shadows = true }: Props) {
   const mixed = !shrubsOnly && spots.some(s => s.kind === "shrub");
   const assets = useMemo(() => {
     const leafMap = leafTexture(shrubsOnly), shrubMap = mixed ? leafTexture(true) : leafMap, frondMap = frondTexture();
-    const geo = { oak: [buildTree("oak", 1), buildTree("oak", 2)], pine: [buildTree("pine", 1)], palm: [buildTree("palm", 1)], shrub: [buildTree("shrub", 1)] };
+    const phone = isPhone();
+    const geo = { oak: [buildTree("oak", 1, phone), buildTree("oak", 2, phone)], pine: [buildTree("pine", 1, phone)], palm: [buildTree("palm", 1)], shrub: [buildTree("shrub", 1)] };
     const mats = { oak: createLeafMaterial(leafMap, { sway: .16, leafWind: 1 }), pine: createLeafMaterial(leafMap, { sway: .06, leafWind: .5 }), palm: createLeafMaterial(frondMap, { sway: .5, leafWind: 1.6 }), shrub: createLeafMaterial(shrubMap, { shrub: true, sway: .5, leafWind: .8 }) };
     return { leafMap, shrubMap, frondMap, geo, mats };
   }, [shrubsOnly, mixed]);
