@@ -19,6 +19,13 @@ function foliage(season: Season) {
   canvas.width = 1024;
   canvas.height = 256;
   const g = canvas.getContext("2d")!, rand = random(441);
+  // Outer, middle and inner petals for the two flowering sprays.
+  const petals = {
+    spring: [["#bb7799", "#f7bfd3", "#fff1ed"], ["#735498", "#b398e1", "#ebdeff"]],
+    summer: [["#d8aa73", "#fff0c4", "#fffced"], ["#a12443", "#eb5160", "#ff9c87"]],
+    autumn: [["#b95216", "#f7a426", "#ffe78d"], ["#782136", "#ba3831", "#f78149"]],
+    winter: null,
+  }[season];
   const winter = season === "winter";
   const greens = winter ? ["#163837", "#29604b", "#729776"] :
     season === "autumn" ? ["#374022", "#817a32", "#c6a84a"] : ["#123d28", "#38723a", "#88ab4c"];
@@ -51,10 +58,10 @@ function foliage(season: Season) {
       const x = 40 + (j + rand()) * 19, y = 27 + Math.abs(x - 128) * .65 + rand() * 69;
       g.beginPath(); g.moveTo(128 + (x - 128) * .55, 222); g.lineTo(x, y);
       g.lineWidth = 2.4; g.strokeStyle = greens[1]; g.stroke();
-      if (winter) {
+      if (!petals) {
         for (let k = 0; k < 6; k++) oval(x + Math.cos(k * 2.4) * k * 2, y + k * 3, 5, 5, 0, k % 2 ? "#a51f2e" : "#e65437");
       } else {
-        const petal = tile === 1 ? ["#d8aa73", "#fff0c4", "#fffced"] : ["#a12443", "#eb5160", "#ff9c87"];
+        const petal = petals[tile - 1];
         for (let k = 0; k < 14; k++) {
           const a = k * 2.4 + j, r = 11 - k * .56;
           oval(x + r * Math.cos(a), y + r * Math.sin(a), r * .88, r * .7, a, petal[Math.floor(k / 5)]);
