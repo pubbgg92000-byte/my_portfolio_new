@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
-import { BufferGeometry, Float32BufferAttribute, MeshStandardMaterial } from "three";
+import { useFrame } from "@react-three/fiber";
+import { useMemo, useRef } from "react";
+import { BufferGeometry, Float32BufferAttribute, type Group, MeshStandardMaterial } from "three";
 import { arch, bridge, brookWidth, brookX, rails, stepHeight, stones } from "./beauty-pond";
 import { boxAt, merge, painted } from "./env-geom";
 import { NOISE } from "./env-glsl";
@@ -108,7 +109,12 @@ export function PondCrossing() {
     assets.bank.dispose(); assets.gravel.dispose();
     assets.land.dispose(); assets.water.dispose(); assets.mat.dispose();
   },[assets]);
-  return <group dispose={null}>
+  // Across the island the bridge is a few pixels behind the trees.
+  const root = useRef<Group>(null);
+  useFrame(({ camera }) => {
+    if (root.current) root.current.visible = Math.hypot(camera.position.x - bridge.x, camera.position.z - bridge.z) < 180;
+  });
+  return <group ref={root} dispose={null}>
     <mesh geometry={assets.land} material={assets.mat} receiveShadow />
     <mesh geometry={assets.bank} material={assets.gravel} receiveShadow />
     <mesh geometry={assets.water} material={water} />

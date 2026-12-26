@@ -157,8 +157,8 @@ export function Fountain() {
     // From the hills the mansion hides it, and from the pier it is a few pixels wide.
     const far = Math.hypot(camera.position.x - PLAZA.x, camera.position.z - PLAZA.z);
     if (root.current) root.current.visible = far < 180;
-    // Spray is thinner than a pixel from here on.
-    if (water.current) water.current.visible = far < 95;
+    // Spray is about a pixel wide from here on, and the view from the pond needs its draws.
+    if (water.current) water.current.visible = far < 80;
     ripples.offset.x += delta * 0.05;
     ripples.offset.y += delta * 0.03;
     streaks.offset.y += delta * 1.4;
