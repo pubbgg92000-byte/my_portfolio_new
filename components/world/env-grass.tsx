@@ -55,6 +55,8 @@ float ringSdf(vec2 p){ vec2 q = abs(p) - vec2(${RING.halfWidth}. - ${RING.corner
 ${COAST_GLSL}
 /* 0 = no vegetation here, 1 = full, with a bias towards the verges of roads. */
 float growMask(vec2 p){
+  if (abs(p.y-8.3)<1.6 && abs(p.x+88.4)<4.) return 0.;
+  if (p.y > -10. && p.y < 12.3 && abs(p.x+88.4-.55*sin((p.y+3.)*.47)) < 1.68+.18*cos(p.y*.68)) return 0.;
   float rs = abs(ringSdf(p));
   if (rs < ${RING.roadWidth / 2 + 2.2}) return 0.;
   if (abs(p.x) < 56. && p.y > -58. && p.y < 18.) return 0.;

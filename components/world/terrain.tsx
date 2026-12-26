@@ -3,7 +3,7 @@
 import { Batch } from "./batch";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { RingGeometry } from "three";
+import { Path, RingGeometry, Shape } from "three";
 import type { Season } from "./climate";
 import { HillGround, Hilltop } from "./hilltop";
 import { GrassField } from "./env-grass";
@@ -107,12 +107,33 @@ export function Terrain({ season = "summer", frozen = false }: { night?: boolean
   const sand = useWorldMaterial("coast_sand_01", { scale: .2, detile: true, vary: .25, wet: .6, gain: 2.1, color: "#ffeccb", normalScale: .6 });
   const paving = useWorldMaterial("concrete_pavers", { scale: .6, vary: .12, wet: .8, gain: 2.4, color: "#efe6d4", normalScale: .6 });
   const forecourt = useWorldMaterial("concrete_pavers", { scale: .5, vary: .12, wet: .8, gain: 2.6, color: "#e8e0d0" });
-  const pond = useWaterMaterial({ centre: [POND.x, POND.z], shore: POND.radius, span: 1, pond: true, shallow: "#5cb8ae", deep: "#1c6578", waveAmp: .4, freezes: true });
+  // A real opening in the lawn and a sloped sand bed above sea level.
+  const lawn = useMemo(() => {
+    const outline = new Shape(), hole = new Path();
+    outline.absarc(0,0,ISLAND_RADIUS,0,2*Math.PI,false);
+    hole.absarc(POND.x,-POND.z,POND.radius,0,2*Math.PI,true);
+    outline.holes.push(hole);
+    return outline;
+  }, []);
+  const basin = useMemo(() => {
+    const bed = new RingGeometry(0, POND.radius + 2, 64, 3);
+    const p = bed.attributes.position;
+    for (let i=0; i<p.count; i++) {
+      const radius = [0, POND.radius - 1, POND.radius, POND.radius + 2][Math.floor(i / 65)];
+      const scale = radius / (Math.hypot(p.getX(i), p.getY(i)) || 1);
+      p.setXY(i, p.getX(i) * scale, p.getY(i) * scale);
+      p.setZ(i, Math.min(.04, Math.max(-.31, .04-(POND.radius-radius)*.35)));
+    }
+    bed.computeVertexNormals();
+    return bed;
+  }, []);
+  const pond = useWaterMaterial({ centre: [POND.x, POND.z], shore: POND.radius, span: 1, pond: true, shallow: "#5cb8ae", deep: "#1c6578", waveAmp: .72, freezes: true, opacity: .46 });
   // The pond is already frozen when the world opens in December; changing the setting lets it freeze or thaw in a few seconds.
   const opened = useRef(false);
   useFrame((_, dt) => {
     const to = frozen ? 1 : 0;
     pondIce.value = opened.current ? pondIce.value + Math.max(-dt / 4, Math.min(dt / 4, to - pondIce.value)) : to;
+    pond.uniforms.uOpacity.value = .46 + .54 * pondIce.value;
     opened.current = true;
   });
   useLayoutEffect(() => {
@@ -125,11 +146,11 @@ export function Terrain({ season = "summer", frozen = false }: { night?: boolean
       <Water />
       <Ripples />
       <mesh geometry={beach} receiveShadow material={sand} />
-      <mesh rotation-x={-Math.PI / 2} position-y={0} receiveShadow material={grass}><circleGeometry args={[ISLAND_RADIUS, 128]} /></mesh>
+      <mesh rotation-x={-Math.PI / 2} position-y={0} receiveShadow material={grass}><shapeGeometry args={[lawn, 64]} /></mesh>
       <Roads season={season} />
       <mesh rotation-x={-Math.PI / 2} position={[PLAZA.x, 0.06, PLAZA.z]} receiveShadow material={paving}><circleGeometry args={[PLAZA.radius, 64]} /></mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.05, 6]} receiveShadow material={forecourt}><planeGeometry args={[80, 20]} /></mesh>
-      <mesh rotation-x={-Math.PI / 2} position={[POND.x, 0.04, POND.z]} receiveShadow material={sand}><circleGeometry args={[POND.radius + 2, 48]} /></mesh>
+      <mesh rotation-x={-Math.PI / 2} position={[POND.x, 0, POND.z]} receiveShadow material={sand} geometry={basin} />
       <mesh rotation-x={-Math.PI / 2} position={[POND.x, 0.08, POND.z]} material={pond}><circleGeometry args={[POND.radius, 48]} /></mesh>
       <Forest season={season} />
       <HillGround />

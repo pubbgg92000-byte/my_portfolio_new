@@ -5,6 +5,7 @@
  * the colliders, so that a collider that is too big, too small or missing shows up. Adding a thing later is one line in
  * SOLID_SOURCES or FREE_SOURCES: the entrance trees, the porch cars, the observatory.
  */
+import { boulders, bridge, stones } from "./beauty-pond";
 import { CITY } from "./city-forms";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS, STEM } from "./entrance-avenue";
 import { SEATS, standSpot } from "./hero-actions";
@@ -123,6 +124,10 @@ function lamps(): Solid[] {
 }
 
 export const SOLID_SOURCES: Record<string, () => Solid[]> = {
+  "brook": () => [
+    ...boulders.map((s,i) => one("pond-rock-"+i, "pond boulder", disc(s.x,s.z,s.radius))),
+    ...[-1,1].map(side => one("brook-rail-"+side, "bridge rail", box(bridge.x,bridge.z+side*1.25,7.2,.16))),
+  ],
   // city.tsx / env-buildings.tsx: the wall parts of every block.
   "city blocks": cityBlocks,
   // maker-street.tsx: the shop is boxAt(13, h, 9) with a .16 base course; the door step sticks out .6 at one low point.
@@ -248,6 +253,10 @@ const along = (r: { minX: number; maxX: number; minZ: number; maxZ: number }): [
 };
 
 export const FREE_SOURCES: Record<string, () => Free[]> = {
+  "pond crossing": () => [
+    line("brook-deck", "bridge", [[bridge.x-4,bridge.z],[bridge.x+4,bridge.z]], { climb:true }),
+    ...stones.filter(s => s.height <= .7).map((s,i) => line("brook-step-"+i, "stone", [[s.x,s.z-.55],[s.x,s.z]], { climb:true })),
+  ],
   // The estate gate: the carriageway between the inner piers and both footpath arches.
   gate: () => [
     line("gate-carriageway", "gate", [[0, 78], [0, 52]], { car: true }),

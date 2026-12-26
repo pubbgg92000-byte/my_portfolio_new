@@ -5,6 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { AnimationMixer, Color, Frustum, Matrix4, Sphere, InstancedMesh, Mesh, type MeshStandardMaterial, Object3D, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
+import { bridge } from "./beauty-pond";
 import { herd, roaming, wander } from "./beauty-wildlife";
 import { contactShade } from "./contact-shadow";
 import type { Season } from "./climate";
@@ -156,8 +157,10 @@ export function Woodland({ season }: { season: Season }) {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     const park = query.get("park");
-    if ((park !== "woodland" && park !== "koi") || query.has("at") || query.has("fallback")) return;
-    const detail: Place = park === "koi"
+    if ((park !== "woodland" && park !== "koi" && park !== "bridge") || query.has("at") || query.has("fallback")) return;
+    const detail: Place = park === "bridge"
+      ? { id: "bridge", label: "Brook crossing", position: [bridge.x+5, bridge.z], yaw: Math.PI/2, pitch: -.18, floor: 0 }
+      : park === "koi"
       ? { id: "koi", label: "Koi pond", position: [POND.x, POND.z + POND.radius + .7], yaw: 0, pitch: -.38, floor: 0 }
       : { id: "woodland", label: "Woodland park", position: [15, glade(15)], yaw: -1.63, pitch: -.12, floor: 0 };
     const frame = requestAnimationFrame(() => window.dispatchEvent(new CustomEvent("world:go", { detail })));

@@ -1,4 +1,5 @@
 // World layout in metres. North is -z; the visitor spawns south of the museum facing north.
+import { banks, boulders, rails } from "./beauty-pond";
 import { WARDROBE } from "./wardrobe";
 import { COAST, COAST_GAP, onCoastRoad } from "./coast-road";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS } from "./entrance-avenue";
@@ -140,6 +141,12 @@ export function pavedHeight(x: number, z: number) {
 }
 
 export function groundHeight(x: number, z: number, previous: number = FLOOR_BASE) {
+  if (x < -56 && x > -100 && z < 14 && z > -44) {
+    const stone = banks(x, z);
+    if (stone) return stone;
+    const r = Math.hypot(x - POND.x, z - POND.z);
+    if (r < POND.radius) return Math.max(-.31, .04 - (POND.radius - r) * .35);
+  }
   const onPier = Math.abs(x - PIER.x) < PIER.width / 2 && z > PIER.from - 2 && z < PIER.to;
   if (onPier) return 0.4;
   if (x < PLINTH.minX - STEPS.west.run || x > PLINTH.maxX + 1 || z < PLINTH.minZ - STEPS.back.run || z > PLINTH.maxZ + STEPS.front.run) return hillHeight(x, z) || pavedHeight(x, z) || beachHeight(Math.hypot(x, z));
@@ -381,6 +388,7 @@ function outline(x: number, z: number, width: number, depth: number, rotation: n
 /** z of the two signposts beside the avenue, at x 11.5. */
 export const SIGNPOSTS = [219, 124.6] as const;
 export const OBSTACLES: Box[] = [
+  ...rails,
   ...QUARTER_BOXES,
   ...HILL_BOXES, // the observatory deck's rails and benches (observatory.ts)
   ...ENTRANCE_HEDGES, // the clipped hedges behind the estate fence (entrance-avenue.ts)
@@ -424,6 +432,7 @@ export const ALL_GROUND_OBSTACLES: Box[] = [...OBSTACLES, ...COLLIDERS[0]];
 
 /** Round things that never move. The navigation mesh is baked from these (nav-source.ts). */
 export const FIXED_CIRCLES: readonly { x: number; z: number; radius: number }[] = [
+  ...boulders,
   { x: BANYAN.x, z: BANYAN.z, radius: BANYAN.seat }, FESTIVE_TREE, ...PLANTERS, ...HILL_POSTS,
   { x: 14.5, z: 60.5, radius: .6 }, // the welcome sign inside the gate (visitor-count.ts VISITOR_SIGN, which imports this file)
   ...ENTRANCE_TRUNKS, // the pleached limes of the approach, outside and inside the gate (entrance-avenue.ts)
