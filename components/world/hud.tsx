@@ -140,13 +140,13 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
   /** Storey the visitor is on, or null outdoors. */
   const [storey, setStorey] = useState<number | null>(null);
   const here = useRoom()?.id;
-  const marker = useRef<SVGGElement>(null), goal = useRef<SVGCircleElement>(null), host = useRef<SVGCircleElement>(null), way = useRef<SVGPolylineElement>(null);
+  const marker = useRef<SVGGElement>(null), goal = useRef<SVGCircleElement>(null), host = useRef<SVGCircleElement>(null), way = useRef<SVGPolylineElement>(null), walk = useRef<SVGLineElement>(null);
   const size = storey === null ? 1 : PLAN.halfX / ISLAND.halfX;
   useEffect(() => {
     const timer = window.setInterval(() => {
       marker.current?.setAttribute("transform", `translate(${at(viewer.x)} ${at(viewer.z)}) rotate(${-viewer.yaw * 180 / Math.PI}) scale(${size})`);
       // The car's destination, or else the next step of the mission.
-      const { goal: end, route } = trip.get(), target = end ?? (waypoint.on ? waypoint : null);
+      const { goal: end, route, mode } = trip.get(), target = end ?? (waypoint.on ? waypoint : null);
       if (goal.current) {
         goal.current.style.display = target ? "" : "none";
         if (target) { goal.current.setAttribute("cx", String(at(target.x))); goal.current.setAttribute("cy", String(at(target.z))); }
@@ -158,7 +158,19 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
       if (way.current) {
         let line = "";
         if (route) for (let i = Math.round(tripProgress.at); i < route.n; i += 4) line += `${at(route.x[i]).toFixed(1)},${at(route.z[i]).toFixed(1)} `;
+        const x = route ? route.x[route.n-1] : viewer.x, z = route ? route.z[route.n-1] : viewer.z;
+        if (route) line += `${at(x)},${at(z)}`;
         way.current.setAttribute("points", line);
+        if (walk.current) {
+          const show = end && (mode === "riding" || mode === "there");
+          walk.current.style.display = show ? "" : "none";
+          if (show && end) {
+            walk.current.setAttribute("x1", String(at(x)));
+            walk.current.setAttribute("y1", String(at(z)));
+            walk.current.setAttribute("x2", String(at(end.x)));
+            walk.current.setAttribute("y2", String(at(end.z)));
+          }
+        }
       }
       const inside = !driveState.active && insideHall(viewer.x, viewer.z, playerState.y);
       setStorey(inside ? Math.max(0, Math.round((playerState.y - floorY(0)) / STOREY)) : null);
@@ -211,6 +223,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         <rect x={at(HALL.minX)} y={at(HALL.minZ)} width={at(HALL.maxX - HALL.minX)} height={at(HALL.maxZ - HALL.minZ)} fill="#fffaf0" stroke="#c9973f" strokeWidth={size} />
         {rooms.map(({ id, bounds: [x0, z0, x1, z1] }) => <rect key={id} x={at(x0)} y={at(z0)} width={at(x1 - x0)} height={at(z1 - z0)} fill={id === here ? "#f2cf85" : "#fffaf0"} stroke="#a88a4e" strokeWidth={at(.35)} />)}
         {storey === null ? U_TURNS.map((u) => <g key={u.id} transform={`translate(${at(u.x)} ${at(u.z)}) scale(${large ? .8 : 1.1})`}><UTurnMark /></g>) : null}
+        <line ref={walk} stroke={MARKS.way} strokeWidth={2 * size} strokeDasharray={3 * size} />
         <polyline ref={way} fill="none" stroke={MARKS.way} strokeWidth={2.6 * size} strokeLinecap="round" strokeLinejoin="round" />
         <circle ref={goal} r={5.5 * size} fill={MARKS.stop} stroke="#17232b" strokeWidth={1.4 * size} />
         <circle ref={host} r={3.6 * size} fill={MARKS.aria} stroke="#fff" strokeWidth={1.2 * size} />

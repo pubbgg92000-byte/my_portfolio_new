@@ -1,3 +1,4 @@
+import { passing, type Passing } from "./beauty-passing";
 /**
  * Deterministic road-traffic simulation (no three.js, no DOM, no Math.random).
  *
@@ -110,7 +111,7 @@ export function signalAt(plan: SignalPlan, t: number): SignalState {
 export type Gate = { lane: number; s: number };
 export type Obstacle = { x: number; z: number; radius: number };
 
-export type Car = {
+export type Car = Passing & {
   id: number;
   lane: number;
   s: number;
@@ -420,7 +421,6 @@ type Agent = {
   gap: number; seen: number; gapAt: number; lead: number; margin: number; why: string; cap: number; limitS: number;
   still: number; honk: number;
   /** The car it waits behind, and seconds during which it ignores other cars to untangle a mutual block. */
-  blocker: number; ghost: number;
 };
 
 const mulberry = (seed: number) => () => {
@@ -525,7 +525,7 @@ export class AmbientTraffic extends TrafficSim {
       this.cars.push(car);
       this.agents.push({
         car, index, phase: "away", timer: 1 + index * 3.5, path: null, s: 0, at: 0, bay: -1, leaving: -1, visits: 0, holds: false, span: 0, go: new Set(),
-        gap: Infinity, seen: 0, gapAt: 0, lead: 0, margin: 0, why: "", cap: Infinity, limitS: Infinity, still: 0, honk: 0, blocker: -1, ghost: 0,
+        gap: Infinity, seen: 0, gapAt: 0, lead: 0, margin: 0, why: "", cap: Infinity, limitS: Infinity, still: 0, honk: 0,
       });
     });
     // Some cars are already parked when the world opens, so the kerbs are not empty.
@@ -603,12 +603,14 @@ export class AmbientTraffic extends TrafficSim {
     return buildPath(route, this.crossings, goal < 0);
   }
   private start(a: Agent, path: Path) {
-    a.path = path; a.s = 0; a.at = 0; a.phase = "drive"; a.holds = false; a.span = 0; a.go.clear(); a.still = 0; a.honk = 0; a.why = ""; a.blocker = -1; a.ghost = 0;
+    a.car.pass = undefined; a.car.checkedAt = undefined;
+    a.path = path; a.s = 0; a.at = 0; a.phase = "drive"; a.holds = false; a.span = 0; a.go.clear(); a.still = 0; a.honk = 0; a.why = "";
     a.gap = Infinity; a.limitS = Infinity;
   }
   private leave(a: Agent) {
     const c = a.car;
     c.x = c.z = NEVER; c.v = 0; c.a = 0; c.brake = 0;
+    a.car.pass = undefined;
     a.phase = "away"; a.path = null; a.bay = -1; a.leaving = -1; a.holds = false; a.why = ""; a.visits = 0;
     a.timer = 8 + this.random() * 20;
     if (this.lock === a.index) this.lock = -1;
@@ -718,6 +720,7 @@ export class AmbientTraffic extends TrafficSim {
 
   private look(a: Agent) {
     const c = a.car, p = a.path!, L = c.length, v = c.v;
+    passing(c, p, a.at, c, v, c.v0, this.cars, p.lines, this.solids);
     const reach = Math.min(70, 16 + v * 3.2), front = a.s + L / 2;
     let gap = Infinity, lead = 0, margin = 0, why = "", cap = Infinity;
     const take = (g: number, speed: number, m: number, w: string) => { if (g < gap) { gap = g; lead = speed; margin = m; why = w; } };
@@ -760,12 +763,12 @@ export class AmbientTraffic extends TrafficSim {
       if (s > p.len) break;
       i = indexAt(p, s, i);
       pointAt(p, s, i, pt);
-      for (const j of a.ghost > 0 ? [] : near) {
+      for (const j of near) {
         const o = this.agents[j].car, base = j * 6;
         for (let m = 0; m < 6; m += 2) {
           const dx = this.ring[base + m] - pt.x, dz = this.ring[base + m + 1] - pt.z;
           if (dx * dx + dz * dz < carHit) {
-            take(Math.max(0, k - 1), Math.max(0, o.v * Math.cos(o.heading - pt.heading)), 1, "car"); a.blocker = j;
+            take(Math.max(0, k - 1), Math.max(0, o.v * Math.cos(o.heading - pt.heading)), 1, "car");
             break scan;
           }
         }
@@ -776,7 +779,6 @@ export class AmbientTraffic extends TrafficSim {
         if (!w.solid && k < 16 && d2 < (RADIUS + w.r + 1.4) ** 2) cap = 4.5;
       }
     }
-    if (why !== "car") a.blocker = -1;
     a.gap = gap; a.seen = a.s; a.lead = lead; a.margin = margin; a.why = why; a.cap = cap; a.limitS = a.s + Math.max(0, gap - margin);
   }
 
@@ -794,7 +796,7 @@ export class AmbientTraffic extends TrafficSim {
   private drive(a: Agent) {
     const c = a.car, p = a.path!;
     // Free speed: what the road and its bends allow, the driver's liking, then the stop at the end of a bay route.
-    let vFree = Math.min(c.v0, p.limit[Math.min(p.n - 1, a.at + 2)], a.cap, a.ghost > 0 ? 3 : Infinity);
+    let vFree = Math.min(c.pass ? 16 : c.v0, p.limit[Math.min(p.n - 1, a.at + 2)], a.cap);
     if (!p.portal) vFree = Math.min(vFree, Math.max(0.35, Math.sqrt(2 * 1.8 * Math.max(0, p.len - a.s))));
     const free = 1 - Math.pow(c.v / Math.max(0.5, vFree), 4);
     let acc = c.accel * free;
@@ -823,12 +825,6 @@ export class AmbientTraffic extends TrafficSim {
       this.lastHorn = this.time;
       a.honk = 0;
       carEvent(CAR_HORN_EVENT, { x: c.x, z: c.z, own: false });
-    }
-    // Two cars that each wait for the other (one pulling out as one comes by): the later one eases through.
-    if (a.ghost > 0) a.ghost -= STEP;
-    else if (a.honk > 0 || (c.v < 0.1 && a.why === "car")) {
-      const other = a.blocker >= 0 ? this.agents[a.blocker] : null;
-      if (other && a.still > 6 && other.still > 6 && other.blocker === a.index && a.index > other.index) a.ghost = 4;
     }
     // A last resort for a jam nobody planned for: the car goes home and another arrives later.
     a.still = c.v < 0.1 ? a.still + STEP : 0;

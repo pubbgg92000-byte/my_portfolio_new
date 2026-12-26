@@ -7,9 +7,22 @@ type Footprint = Pose & Size & { y: number; height: number };
 // from colliding with itself. Only the walking player reads this footprint.
 export const currentCar: Footprint = { x: 0, z: 0, heading: 0, width: 0, length: 0, y: 0, height: 0 };
 
-export function outsideCar(point: [number, number], radius: number, floor: number, car = currentCar): [number, number] {
+type Vehicle = Pose & Size & { y?: number; height?: number };
+let fleet: readonly Vehicle[] = [];
+export function trackTraffic(cars: readonly Vehicle[]) {
+  fleet = cars;
+  return () => { if (fleet === cars) fleet = []; };
+}
+
+export function outsideCar(point: [number, number], radius: number, floor: number, car = currentCar) {
+  let result = clear(point, radius, floor, car);
+  for (const npc of fleet) result = clear(result, radius, floor, npc);
+  return result;
+}
+
+function clear(point: [number, number], radius: number, floor: number, car: Vehicle): [number, number] {
   const dx = point[0] - car.x, dz = point[1] - car.z;
-  if (!car.width || dx*dx + dz*dz > 25 || floor > car.y + car.height || floor < car.y - 1) return point;
+  if (!car.width || dx*dx + dz*dz > 25 || floor > (car.y ?? 0) + (car.height ?? 1.7) || floor < (car.y ?? 0) - 1) return point;
   const c = Math.cos(car.heading), s = Math.sin(car.heading);
   const x = dx*c - dz*s, z = dx*s + dz*c;
   const side = car.width/2 + radius - Math.abs(x), end = car.length/2 + radius - Math.abs(z);

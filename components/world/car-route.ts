@@ -1,3 +1,4 @@
+import type { Passing } from "./beauty-passing";
 // Roads, parking bays and the autopilot of the visitor's car. Pure maths: no scene, no DOM.
 // Every road is a loop that starts and ends at the junction of the avenue and the ring road, and
 // traffic keeps left. A route is the rest of the current road, then whole roads, then the stop.
@@ -349,8 +350,8 @@ export function finishRoute(shifted: Pt[], speeds: number[], back?: boolean[]): 
 /** Stop lines of the avenue crossing, as drawn by env-roads (ZEBRA). */
 const { stopSouth: STOP_SOUTH, stopNorth: STOP_NORTH } = CROSSING;
 
-export type Pilot = { route: Route; at: number; stuck: number; ghost: number };
-export const newPilot = (route: Route): Pilot => ({ route, at: 0, stuck: 0, ghost: 0 });
+export type Pilot = Passing & { route: Route; at: number };
+export const newPilot = (route: Route): Pilot => ({ route, at: 0 });
 export const remaining = (p: Pilot) => Math.max(0, p.route.n - 1 - p.at);
 
 /** Something to stop for: a circle, with the speed of whatever it belongs to along its heading. */
@@ -360,7 +361,7 @@ export type Ahead = { x: number; z: number; radius: number; vx: number; vz: numb
  * Steering, gas and brake for the next frame. `hold` is true while the crossing shows red or amber.
  * Returns null once the car has stopped at the end of the route.
  */
-export function pilot(p: Pilot, b: DriveBody, dt: number, ahead: readonly Ahead[], hold: boolean): DriveInputLike | null {
+export function pilot(p: Pilot, b: DriveBody, _dt: number, ahead: readonly Ahead[], hold: boolean): DriveInputLike | null {
   const { route: r } = p, last = r.n - 1;
   // Progress only moves forward, so a road that passes close to itself cannot pull the car back.
   let least = Infinity, at = p.at;
@@ -382,15 +383,13 @@ export function pilot(p: Pilot, b: DriveBody, dt: number, ahead: readonly Ahead[
   let want = r.limit[Math.min(last, at + 1)];
   if (left < 6) want = Math.min(want, Math.max(.8, left * .8));
   const roomFor = (gap: number, speed = 0) => { want = Math.min(want, speed + Math.sqrt(Math.max(0, 2 * 3 * (gap - 1.6)))); };
-  let waiting = false;
   if (hold) for (const line of r.lines) {
     const gap = line - at - CAR.length / 2;
     // Too late to stop comfortably: drive on. A car that rolls up to the line at walking pace always stops, even with its nose on it.
     const slow = v < 2.5;
-    if (gap > (v < .3 ? -1.5 : -.5) && gap < 60 && (slow || v * v / (2 * Math.max(.1, gap)) < 7)) { roomFor(gap + 1); waiting ||= gap < 6; }
+    if (gap > (v < .3 ? -1.5 : -.5) && gap < 60 && (slow || v * v / (2 * Math.max(.1, gap)) < 7)) { roomFor(gap + 1); }
   }
-  p.ghost = Math.max(0, p.ghost - dt);
-  if (!p.ghost) for (const o of ahead) {
+  for (const o of ahead) {
     for (let i = at + 1; i <= Math.min(last, at + 32); i++) {
       if (Math.hypot(r.x[i] - o.x, r.z[i] - o.z) > o.radius + 1.05) continue;
       const nx = r.x[i] - r.x[i - 1], nz = r.z[i] - r.z[i - 1];
@@ -398,10 +397,6 @@ export function pilot(p: Pilot, b: DriveBody, dt: number, ahead: readonly Ahead[
       break;
     }
   }
-  // Two cars can wait for each other. After a while this one goes.
-  p.stuck = v < .4 && !waiting && left > 2 ? p.stuck + dt : 0;
-  if (p.stuck > 5) { p.ghost = 5; p.stuck = 0; }
-
   const reach = 2.1 + v * .5;
   const j = Math.min(last, Math.round(at + reach));
   // Past the end of the route, keep pointing the way it ends.

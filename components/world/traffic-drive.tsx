@@ -36,6 +36,7 @@ import { hillHeight } from "./hills";
 import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
 import { blocksEntrance, boardingPoints, type CarSpec, fleet, freeRowPlace, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
 import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, CAR_SIGNAL_EVENT, CAR_TICK_EVENT, carEvent } from "./car-events";
+import { passing, passSignal } from "./beauty-passing";
 import { newLever, routeSignal } from "./indicators";
 import { behindHouse } from "./outdoors";
 import { ride } from "./ride";
@@ -236,11 +237,11 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     keys: new Set<string>(),
     near: false, label: "", target: HOME_CAR as string, parkAt: 0, warm: false, driving: false, paused: false, fov: 62, near0: .1,
     /** The autopilot, the bay it is heading for, the place beyond it and the traffic it watches. */
-    auto: null as Pilot | null, stop: null as Stop | null, ahead: [] as Ahead[], noProgress: 0, reached: 0,
+    auto: null as Pilot | null, stop: null as Stop | null, ahead: [] as Ahead[],
     camYaw: HOME.heading as number, look: { yaw: 0, pitch: 0, drag: false, last: -10 },
     dist: 7, pull: 1, look3: new Vector3(), ready: false,
     pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0, brake: 0, y: 0.1, tp: 0, tr: 0,
-    acc: 0, markAt: 0, markIdx: 0, reduced: false, noTraffic: new Float32Array(sim.cars.length * 6),
+    acc: 0, markAt: 0, markIdx: 0, reduced: false, noTraffic: new Float32Array(sim.cars.length * 9),
     m: new Matrix4(), a: new Matrix4(), b: new Matrix4(), c: new Color(),
     /** Getting in or out, the doors (driver's, passenger's) now and where they are heading. */
     seq: null as Seq | null, door: [0, 0] as [number, number], doorTo: [0, 0] as [number, number], motor: false,
@@ -309,7 +310,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     st.y = surfaceY(x, z); st.camYaw = heading; st.ready = false;
   };
   const setOff = (route: Route, stop: Stop) => {
-    st.auto = newPilot(route); st.stop = stop; st.noProgress = 0; st.reached = 0;
+    st.auto = newPilot(route); st.stop = stop;
     tripProgress.at = 0; tripProgress.left = route.n;
   };
   /** The car can start from here by itself: on a road, or in its bay in front of the mansion. */
@@ -391,11 +392,6 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       if (!exit) return;
       // Step out facing the place, with the car behind the camera instead of in front of it.
       exit.yaw = Math.atan2(exit.x - goal.x, exit.z - goal.z);
-      for (let step = 3.2; step > 0; step -= .8) {
-        const x = exit.x - Math.sin(exit.yaw) * step, z = exit.z - Math.cos(exit.yaw) * step, [rx, rz] = resolvePosition(x, z, .6);
-        if (Math.hypot(rx - x, rz - z) > .01 || worldFromLayout.blocked(x, z) || Math.hypot(x - body.x, z - body.z) < 5) continue;
-        exit.x = x; exit.z = z; break;
-      }
     });
     const there: Trip = { ...now, mode: "there", route: null };
     // Still getting in: the leave waits for the seat and clears the trip when it runs, so it carries the arrival with it.
@@ -419,7 +415,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       return;
     }
     if (!force && Math.abs(st.body.vf) > 3) return;
-    const taken = (x: number, z: number) => sim.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 2.5);
+    const taken = (x: number, z: number) => sim.cars.some((c) => Math.hypot(c.x - x, c.z - z) < 3.3);
     const spot = exitBeside(st.body, -1, worldFromLayout, taken);
     st.auto = null; trip.clear(); ride.to = null;
     st.keys.clear(); driveInput.throttle = 0; driveInput.steer = 0; driveInput.handbrake = false;
@@ -555,16 +551,10 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     }
     if (!driveState.active && playerState.y < 1.5) add(playerState.x, playerState.z, .5);
     list.length = n;
+    passing(p, p.route, p.at, st.body, st.body.vf, 15, sim.cars, p.route.lines);
     const input = pilot(p, st.body, dt, list, signal.cars !== "green");
     tripProgress.at = p.at; tripProgress.left = remaining(p);
     if (!input) { arrive(); return { throttle: 0, steer: 0, handbrake: true }; }
-    // Wedged for good (say, against a car it cannot pass): carry on from the next clear stretch of the route.
-    if (p.at > st.reached + 2) { st.reached = p.at; st.noProgress = 0; } else if (signal.cars === "green" || p.stuck) st.noProgress += dt;
-    if (st.noProgress > 25) {
-      const i = Math.min(p.route.n - 2, p.at + 8);
-      place(p.route.x[i], p.route.z[i], Math.atan2(p.route.x[i + 1] - p.route.x[i], p.route.z[i + 1] - p.route.z[i]));
-      p.at = i; p.ghost = 5; st.noProgress = 0;
-    }
     return input;
   };
 
@@ -609,7 +599,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       } else {
         const u = slide ? smooth((t - SWING * .6) / slide) : 1;
         const k = u < .5 ? u * 2 : (u - .5) * 2;
-        const from = u < .5 ? bp.seat : bp.doorway, to = u < .5 ? bp.doorway : bp.outside;
+        const from = u < .5 ? bp.seat : bp.doorway, to = u < .5 ? bp.doorway : { ...seq.path.at(0), y: 0 };
         local = { x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k), z: lerp(from.z, to.z, k), yaw: seq.side * -(Math.PI / 2) * (1 - u), walking: u > .85, sitting: u < .85 };
         if (u >= 1 && !seq.woke) { seq.woke = true; handOver(); seq.onDone?.(); }
         if (seq.woke) local = null;
@@ -641,11 +631,13 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       ? { throttle: clamp(keyThrottle + driveInput.throttle, -1, 1), steer: clamp(keySteer + driveInput.steer, -1, 1), handbrake: k.has(" ") || driveInput.handbrake }
       : { throttle: 0, steer: 0, handbrake: true });
 
-    // Traffic as circles, two per car.
+    // Cover the bumpers and doors, including longer saloons.
     const circles = st.noTraffic;
     let n = 0;
     for (const c of sim.cars) {
-      const sx = Math.sin(c.heading) * 1.2, sz = Math.cos(c.heading) * 1.2;
+      const offset = c.length / 2 - .9;
+      const sx = Math.sin(c.heading) * offset, sz = Math.cos(c.heading) * offset;
+      circles[n * 3] = c.x; circles[n * 3 + 1] = c.z; circles[n * 3 + 2] = c.width / 2; n++;
       circles[n * 3] = c.x + sx; circles[n * 3 + 1] = c.z + sz; circles[n * 3 + 2] = 0.95; n++;
       circles[n * 3] = c.x - sx; circles[n * 3 + 1] = c.z - sz; circles[n * 3 + 2] = 0.95; n++;
     }
@@ -656,7 +648,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       let guard = 12;
       while (st.acc >= STEP && guard-- > 0) {
         stepDrive(b, input, STEP, worldFromLayout);
-        if (!st.auto?.ghost) collideCircles(b, circles, n);
+        collideCircles(b, circles, n);
         st.acc -= STEP;
       }
       if (guard <= 0) st.acc = 0;
@@ -758,7 +750,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     fx.head.visible = fx.head.opacity > .01; fx.tail.visible = fx.tail.opacity > .01;
 
     // The indicators: the driver's lever, or the autopilot before it turns off at a junction.
-    if (!awake || st.seq) lever.set(0); else if (st.auto) lever.set(routeSignal(st.auto.route, st.auto.at));
+    if (!awake || st.seq) lever.set(0); else if (st.auto) lever.set(passSignal(st.auto, st.auto.at) || routeSignal(st.auto.route, st.auto.at));
     if (lever.step(dt, b.yawRate, !st.auto) && active) fire(CAR_TICK_EVENT, { on: lever.lit });
     driveState.signal = active ? lever.side : 0;
     fit.lamps.forEach((m, i) => {

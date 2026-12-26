@@ -5,6 +5,8 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { openDraws, take } from "./draw-budget";
 import { inPicture } from "./people-view";
+import { trackTraffic } from "./beauty-car-clearance";
+import { passSignal } from "./beauty-passing";
 import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, type Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
@@ -182,6 +184,7 @@ function drawn(cone: ReturnType<typeof createCone>, car: { x: number; z: number 
 
 /** Moves every car (springs, bends, braking) and draws the contact shadows and the light on the road. The cars themselves are in ModelFleet. */
 function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
+  useEffect(() => trackTraffic(sim.cars), [sim]);
   const root = useRef<Group>(null);
   const rig = useMemo(() => {
     const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
@@ -263,7 +266,7 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
 }
 
 /** One piece of one model for one batch: `part` 0 is the body, 1 to 4 the wheels (front left, front right, rear left, rear right). */
-type Shape = { geometry: BufferGeometry; model: number; part: number; kind: "paint" | "trim" | "metal" | "glass" | "head" | "tail" };
+type Shape = { geometry: BufferGeometry; model: number; part: number; kind: "paint" | "trim" | "metal" | "glass" | "head" | "tail" | "left" | "right" };
 const KIND: Record<string, Shape["kind"]> = { PAINT: "paint", TRIM: "trim", METAL: "metal", GLASS: "glass", LAMP_HEAD: "head", LAMP_TAIL: "tail" };
 
 /**
@@ -309,6 +312,14 @@ function ModelFleet({ sim, shared, far }: { sim: AmbientTraffic; shared: FleetSh
       b.wheels.forEach((w, k) => add(w.parts, k + 1));
       // The driver, in the trim batch.
       const m = MODELS[model], g = driverGeometry({ x: m.seat[0], y: m.seat[1], z: m.seat[2], roof: m.roof, wheel: [m.wheel[0], m.wheel[1]], shirt: SHIRTS[model % SHIRTS.length], phone: far });
+      for (const side of [-1, 1]) {
+        const box = new BoxGeometry(.17,.075,.08);
+        const geometry = box.toNonIndexed().translate(side*m.width*.36,.64,-m.length/2);
+        box.dispose();
+        geometry.deleteAttribute("uv");
+        owned.push(geometry);
+        shapes.push({ geometry, model, part: 0, kind: side < 0 ? "right" : "left" });
+      }
       owned.push(g);
       shapes.push({ geometry: g, model, part: 0, kind: "trim" });
     });
@@ -327,7 +338,7 @@ function ModelFleet({ sim, shared, far }: { sim: AmbientTraffic; shared: FleetSh
     };
     const solid = !isPhone();
     const paint = batch(["paint"], mats.paint, solid), trimB = batch(["trim"], trim, solid), metalB = batch(["metal"], metal, solid);
-    const glass = batch(["glass"], mats.glass, false), lamps = batch(["head", "tail"], mats.lamps, false);
+    const glass = batch(["glass"], mats.glass, false), lamps = batch(["head", "tail", "left", "right"], mats.lamps, false);
     const batches = [paint, trimB, metalB, glass, lamps].filter((b) => b.list.length);
     // Paint: the batch's own white, tinted per car.
     paint.list.forEach((s, q) => cars[s.model].forEach((ci, k) => paint.mesh.setColorAt(paint.ids[q][k], new Color(PAINTS[sim.cars[ci].tag % 100]))));
@@ -366,11 +377,14 @@ function ModelFleet({ sim, shared, far }: { sim: AmbientTraffic; shared: FleetSh
     });
     for (const { mesh, ids, list } of rig.batches) {
       list.forEach((s, q) => rig.cars[s.model].forEach((ci, k) => {
-        const id = ids[q][k], visible = rig.shown[ci];
+        const id = ids[q][k], car = sim.cars[ci];
+        const side = s.kind === "right" ? 1 : s.kind === "left" ? -1 : 0;
+        const visible = rig.shown[ci] && (!side || (sim.time % .72 < .36 && passSignal(car,car.s) === side));
         mesh.setVisibleAt(id, visible);
         if (!visible) return;
         mesh.setMatrixAt(id, rig.places[ci][s.part]);
-        if (s.kind === "head") mesh.setColorAt(id, t.c.setScalar(headI));
+        if (side) mesh.setColorAt(id, t.c.setRGB(3, .7, .01));
+        else if (s.kind === "head") mesh.setColorAt(id, t.c.setScalar(headI));
         else if (s.kind === "tail") mesh.setColorAt(id, t.c.setRGB(1, 0.05, 0.03).multiplyScalar((on ? 1.1 : 0.28) + sim.cars[ci].brake * 3.2));
       }));
       mesh.visible = any;
