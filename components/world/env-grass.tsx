@@ -56,6 +56,13 @@ float growMask(vec2 p){
   if (rs < ${RING.roadWidth / 2 + 2.2}) return 0.;
   if (abs(p.x) < 56. && p.y > -58. && p.y < 18.) return 0.;
   if (length(p - vec2(${PLAZA.x}., ${PLAZA.z}.)) < ${(PLAZA.radius + 3.5).toFixed(1)}) return 0.;
+  // Follow the 4.2 m driveway in garage.ts with clearance for leaning stems.
+  if (p.x > 8. && p.x < 40. && p.y > 17. && p.y < 58.) {
+    float lane = 37. - .235 * clamp(p.y - 34., 0., 15.);
+    float bend = 54.2 - .33 * max(p.x - 26., 0.);
+    if ((p.y < 53. && abs(p.x - lane) < 3.) ||
+        (p.x < 35. && abs(p.y - bend) < 3.)) return 0.;
+  }
   if (abs(p.x) < 11.5 && p.y > 53.) return 0.;
   if (length(p) > ${ISLAND_RADIUS - 5}. || abs(length(p) - coastRadius(p)) < ${(COAST.width / 2 + .5).toFixed(2)}) return 0.;
   if (length(p - vec2(${POND.x}., ${POND.z}.)) < ${POND.radius + 2}.) return 0.;
@@ -158,13 +165,13 @@ function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
           float bloom = smoothstep(.32, .85, min(t.r, t.b));
           vec3 pal = vShade < .25 ? vec3(1., .56, .08) : vShade < .5 ? vec3(1., .94, .79)
             : vShade < .75 ? vec3(.98, .21, .34) : vec3(.48, .32, .94);
-          c = mix(c, c * pal * 1.4, bloom);
+          c = mix(c, c * pal * .82, bloom);
         ` : "c *= uBlade * (.8 + .4 * vShade);"}
         c = mix(c, vec3(.85, .9, .93), uSnow * .5);
         c *= 1. - uWet * .2;
         // The lawn is lit by the moon as well; without its share the tufts turn black at night.
         vec3 light = uAmbient * (1.15 + uNight * 1.1) + uSunColor * uSunI * .5 * (.55 + .45 * vUv.y);
-        ${kind === "flower" ? "light += vec3(.19, .16, .14) * bloom * uNight;" : ""}
+        ${kind === "flower" ? "light = mix(light, min(light, vec3(1.18)) + vec3(.27, .23, .2) * uNight, bloom);" : ""}
         gl_FragColor = vec4(c * light, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

@@ -124,17 +124,20 @@ export function buildTree(kind: TreeKind, seed = 1): TreeGeometry {
       const [u, v] = randomFrame(r, .8); const c = e.clone().add(V((r() - .5) * 1.9, (r() - .2) * 1.5, (r() - .5) * 1.9));
       // Bridge each limb to the crown, leaving smaller sprays at the tips.
       if (k && i < 3) c.lerp(centre, .46);
-      const sz = 1.52 + r() * .66; leaves.card(c, u, v, sz, sz, centre, r());
+      const sz = 1.52 + r() * .66;
+      // Shade individual lobes as well as the whole crown.
+      leaves.card(c, u, v, sz, sz, centre.clone().lerp(e, .58), r());
     } });
   } else if (kind === "pine") {
     trunk.tube([V(0, 0, 0), V(.05, 2.5, 0), V(0, 6.8, .05)], .24, .03, 6);
     for (let t = 0; t < 8; t++) {
-      const y = 1.5 + t * .72, rad = 1.9 * (1 - t / 8.6) + .2, n = 9;
+      const y = 1.5 + t * .72, spread = 1.9 * (1 - t / 8.6) + .2, n = 9;
       for (let i = 0; i < n; i++) {
-        const a = i / n * Math.PI * 2 + t * .6;
+        const a = i / n * Math.PI * 2 + t * .6 + r() * .18;
+        const rad = spread * (.91 + r() * .2);
         const radial = V(Math.cos(a), 0, Math.sin(a)), tang = V(-Math.sin(a), 0, Math.cos(a));
-        const slope = radial.clone().multiplyScalar(.85).add(V(0, -.5, 0)).normalize();
-        const c = radial.clone().multiplyScalar(rad * .55).add(V(0, y, 0));
+        const slope = radial.clone().multiplyScalar(.85).add(V(0, -.36 - r() * .32, 0)).normalize();
+        const c = radial.clone().multiplyScalar(rad * .55).add(V(0, y + r() * .22, 0));
         leaves.card(c, tang, slope, rad * 1.05, rad * 1.5, V(0, y - 1.4, 0), r());
       }
     }
@@ -158,9 +161,15 @@ export function buildTree(kind: TreeKind, seed = 1): TreeGeometry {
     }
   } else { // shrub: a dense clump about 1.2 x 0.9 x 0.9 m
     const centre = V(0, .35, 0);
+    // Stagger overlapping sprays around a dome. Outward-facing skirts hide
+    // gaps along the planter, flatter tips catch light when viewed from above.
     for (let i = 0; i < 30; i++) {
-      const [u, v] = randomFrame(r, .6); const c = V((r() - .5) * 1.2, .15 + r() * .75, (r() - .5) * .8);
-      const sz = .53 + r() * .23; leaves.card(c, u, v, sz, sz, centre.clone().add(V(c.x * .3, 0, 0)), r());
+      const t = (i + .5) / 30, a = i * 2.39996 + r() * .3;
+      const x = Math.cos(a), z = Math.sin(a), radius = Math.sqrt(1 - t * t);
+      const c = V(.56 * radius * x, .19 + .66 * t + r() * .09, .38 * radius * z);
+      const u = V(-z, (r() - .5) * .48, x).normalize();
+      const v = V(-x * t, radius, -z * t);
+      leaves.card(c, u, v, .68 + r() * .13, .56 + r() * .16, centre, r());
     }
     trunk.tube([V(0, 0, 0), V(0, .3, 0)], .03, .03, 4);
   }
@@ -210,22 +219,24 @@ export function createLeafMaterial(map: CanvasTexture, opts: { sway: number; lea
 
 const SEASON_LEAF: Record<Season, { oak: string; shrub: string; amount: number }> = {
   spring: { oak: "#93c95a", shrub: "#7fb552", amount: .92 }, summer: { oak: "#6aa842", shrub: "#5e9a3c", amount: 1 },
-  autumn: { oak: "#d9892c", shrub: "#a8862e", amount: .9 }, winter: { oak: "#9a8a62", shrub: "#7d8a5a", amount: .75 },
+  autumn: { oak: "#d9892c", shrub: "#a8862e", amount: .9 }, winter: { oak: "#86916d", shrub: "#548367", amount: .8 },
 };
 
 type Props = { spots: TreeSpot[]; season: Season; shadows?: boolean };
 
 /** Instanced natural trees (alpha-tested leaf cards on procedural branches) with wind in the vertex shader. */
 export function TreeField({ spots, season, shadows = true }: Props) {
+  const shrubsOnly = spots.every(s => s.kind === "shrub");
+  const mixed = !shrubsOnly && spots.some(s => s.kind === "shrub");
   const assets = useMemo(() => {
-    const leafMap = leafTexture(), shrubMap = leafTexture(true), frondMap = frondTexture();
+    const leafMap = leafTexture(shrubsOnly), shrubMap = mixed ? leafTexture(true) : leafMap, frondMap = frondTexture();
     const geo = { oak: [buildTree("oak", 1), buildTree("oak", 2)], pine: [buildTree("pine", 1)], palm: [buildTree("palm", 1)], shrub: [buildTree("shrub", 1)] };
     const mats = { oak: createLeafMaterial(leafMap, { sway: .16, leafWind: 1 }), pine: createLeafMaterial(leafMap, { sway: .06, leafWind: .5 }), palm: createLeafMaterial(frondMap, { sway: .5, leafWind: 1.6 }), shrub: createLeafMaterial(shrubMap, { shrub: true, sway: .5, leafWind: .8 }) };
     return { leafMap, shrubMap, frondMap, geo, mats };
-  }, []);
+  }, [shrubsOnly, mixed]);
   useDispose(() => {
     const { leafMap, shrubMap, frondMap, geo, mats } = assets;
-    [leafMap, shrubMap, frondMap].forEach(t => t.dispose()); Object.values(mats).forEach(m => m.dispose());
+    new Set([leafMap, shrubMap, frondMap]).forEach(t => t.dispose()); Object.values(mats).forEach(m => m.dispose());
     Object.values(geo).flat().forEach(g => g.all.dispose());
   }, [assets]);
   // One batch per tree shape. Trees out of view are skipped one by one in TreeGroup, so there is no need to split the island.
