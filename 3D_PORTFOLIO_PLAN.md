@@ -28,7 +28,7 @@ performance targets. See the [README](README.md) for setup and
   not at all when the browser asks to save data. The full Mood Clock is served from `public/demos/mood-clock/`.
 - [festive.tsx](components/world/festive.tsx) dresses the island from 1 December to 6 January: the fir on the plaza,
   snowmen, wreaths, light strings and snowfall. The fir and its planters stay all year. Visitors can switch the
-  decorations on or off under **Menu → Season & weather**.
+  decorations on or off under **Menu → Settings**.
 - The roof is a fourth walkable level (`ROOF` in `mansion-derive.ts`). A spiral stair in the sky lounge leads up
   with E, and Places has a rooftop entry. Pass a height to `insideHall` to tell the roof from the rooms below.
 - The landmark is a three-storey mansion with room to grow. Rooms, doors,
@@ -44,7 +44,16 @@ performance targets. See the [README](README.md) for setup and
 The welcome screen offers **Take the guided tour** and **Explore freely**, with
 direct links to all projects, the résumé, contact, the 2D version and the
 lightweight walk at `/3d/walk`. The menu adds the directory, model collection,
-art ticket, credits, camera, quality, season and weather.
+art ticket, credits and the settings.
+
+**Settings** (**K**, or in the menu) holds everything a visitor can set: sound, ARIA, walking or flying, rides, camera,
+quality, season, weather, what stands on the screen, and the list of all controls. It is not modal, and the world goes on
+behind it, so a change shows at once. The line at the bottom of the screen names only the keys needed now.
+- [settings-panel.tsx](components/world/settings-panel.tsx) is the panel. Put a new setting there, not in the menu.
+- [controls.ts](components/world/controls.ts) lists the keys for the panel and the line. `tests/settings.spec.ts` fails when a key
+  that the world listens to is missing from it.
+- [screen-text.ts](components/world/screen-text.ts) keeps the choice to hide the key hints and the visitor count. Sound, quality,
+  walking or flying, ARIA and the mission are kept by their own files. Season, weather, wind and camera start afresh on each visit.
 
 | Mode | How it works |
 | --- | --- |
@@ -106,7 +115,7 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
 
 - [mission.ts](components/world/mission.ts) lists the six steps. A step ends on
   arrival (`radius`) or when a panel of one kind opens (`opens`). Progress is
-  saved in the browser. The menu hides, shows or restarts it.
+  saved in the browser. The settings hide, show or restart it.
 - [mission-route.ts](components/world/mission-route.ts) finds the way through
   doors, stairs and around the house from the room registry, so new rooms work
   without extra data. The beacon, compass and map point at its next waypoint.
@@ -144,7 +153,7 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
 ### Performance rules
 
 - [quality.ts](components/world/quality.ts) picks low, medium or high. The frame
-  monitor lowers resolution first, then the tier. The menu can override it.
+  monitor lowers resolution first, then the tier. The settings can override it.
 - Put scenery inside `Outdoors` (`outdoors.tsx`). It skips what the house hides, and
   indoors draws only what shows through open doors (land and sky also through windows).
   It also skips objects only a few pixels tall and characters behind the camera.
@@ -337,7 +346,7 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 - Worst frame on 26 December 2026, phone size, 65 spots over a full turn plus the arrival, the 12 heaviest by day and night,
   flying and on foot: 189k. Before, the lawn east of the clock tower reached 241k. Measured in a phone-sized browser window,
   not on a real phone. The live site, nine spots: 195k at most, while arriving along the coast.
-  Later that day, with every side of the mansion and camera cuts added: 192k at most. Three single-frame peaks went away with it.
+  Later that day, with every side of the mansion and camera cuts added: 192k at most, and 196k outside the west door since the pond has reeds and flowers. Three single-frame peaks went away with it.
   At the west door (217k) a new batch of furniture was drawn whole before its first check, so it starts hidden. By the plaza
   (204k) it was a group of new people, so they start in low detail without a shadow. On a cut away from a door (209k) the rooms
   were drawn from the new place, so `Mansion` decides about them in `scene.onBeforeRender`, when the camera is final.
@@ -601,7 +610,7 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 
 ## Speed readout, bus stop, banners and chats
 
-- **Show FPS** in the menu, or `?stats` in the address, shows frames a second, draw calls and triangles
+- **Frames per second** in the settings, or `?stats` in the address, shows frames a second, draw calls and triangles
   (`frame-stats.tsx`). It is plain HTML and adds nothing to the picture.
 - `bus-stop.tsx` draws the shelter beside the ring road, close by only. Its place, colliders and bench are `BUS_STOP`,
   `BUS_STOP_BOXES` and `BUS_STOP_SEATS` in `layout.ts`. No bus runs.
@@ -645,7 +654,7 @@ painted, not glass, so its seat view looks from the top of the canopy (`view`) a
 - Flying, calling the car and quick travel all work from the water and from the boat.
 - Shallow water shows caustics, the light that waves focus on the sand, and small bubbles that rise and pop. Both are in
   the water shader (`env-water.tsx`), fade out 75 m and 22 m from the camera, and add no draw calls or triangles.
-- The pond freezes over while Christmas is on, by date or from **Menu → Season & weather**. The ice grows from the bank
+- The pond freezes over while Christmas is on, by date or from **Menu → Settings**. The ice grows from the bank
   in about four seconds and thaws the same way (`freezes` and `pondIce`). It changes how the pond looks, not where people
   may walk. The sea and the fountain stay open, so swimming and the boat work all year.
 - The boat is one draw call, its wake a second one while it moves. Walkers and ARIA stay ashore: the navigation mesh
@@ -701,13 +710,13 @@ Every sound is made in the browser with the Web Audio API; there are no audio fi
 | `sound-synth.ts`, `sound-mix.ts` | the synthesised steps, engine, whine, tyres, squeal, door, horn and bump; 16 voices at most |
 | `sound-world.ts` | what plays when: steps from `onStep` (`steps.ts`), the car from `driveState` and the events in `car-events.ts` |
 | `sound-listener.tsx` | inside the canvas: the listener follows the camera |
-| `sound-controls.tsx` | the mute button and volume slider in the menu |
+| `sound-controls.tsx` | the mute button and volume slider in the settings |
 
 Steps come from the heel strikes of the animation; in first person a stride timer stands in (0.72 m walking, 1.1 m
 running). Nothing plays while standing, flying or driving. Other people's steps are heard within 12 m, four at most. The
 nearest three ambient cars hum. Levels were set without listening and need a pass by ear.
 
-Sound is off on a first visit. `N`, the button in the menu or the one in the car's panel turns it on, and only then is
+Sound is off on a first visit. `N`, the button in the settings or the one in the car's panel turns it on, and only then is
 an `AudioContext` made; turning it off closes it. A hidden tab suspends the context and showing the tab again wakes it
 without waiting for a key or a click. The footer line and the welcome card name the key. There is one
 context for the whole world: the car's sounds come from `sound-world.ts`, and the hum that `traffic-drive.tsx` used to

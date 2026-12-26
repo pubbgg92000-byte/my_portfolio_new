@@ -1,0 +1,45 @@
+/* Solid, because it is for reading. Beside the view on a wide screen, clear of the résumé and contact buttons, a sheet under it on an upright phone. */
+.panel {
+  position: absolute; top: 80px; right: 16px; z-index: 17; width: min(340px, calc(100vw - 32px)); max-height: calc(100svh - 156px); overflow-y: auto; overscroll-behavior: contain;
+  padding: 0 16px 16px; border-radius: 16px; border: 1px solid var(--line); background: #faf7f0; color: var(--ink); box-shadow: 0 18px 40px rgba(15, 35, 45, .24); font-size: 14px;
+}
+.panel:focus { outline: none; }
+.panel header { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; margin: 0 -16px; padding: 8px 8px 8px 16px; background: #faf7f0; border-bottom: 1px solid var(--line); }
+.panel header button { width: 44px; height: 44px; border: 0; border-radius: 12px; background: transparent; color: var(--ink); }
+.panel h2 { margin: 0; font-size: 18px; }
+.panel h3 { margin: 16px 0 4px; font-size: 13px; font-weight: 700; color: var(--muted); }
+.panel h4 { margin: 14px 0 4px; font-size: 13px; }
+.pick, .switch, .pair { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.pick > span, .switch > span, .pair > span { flex: 1; text-align: left; }
+.pick select { width: 158px; min-height: 40px; padding: 6px 10px; border-radius: 9px; border: 1px solid rgba(23, 35, 43, .45); background: #fffdf8; color: var(--ink); font: inherit; }
+.pick input { width: 158px; min-height: 40px; accent-color: var(--ink); }
+.panel :is(select, input, summary):focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.switch { width: 100%; padding: 0; border: 0; background: transparent; color: var(--ink); }
+.switch i { position: relative; flex: none; width: 42px; height: 24px; border-radius: 12px; background: #7b868c; transition: background-color .15s; }
+.switch i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.switch[aria-checked="true"] i { background: var(--ink); }
+.switch[aria-checked="true"] i::after { transform: translateX(18px); }
+.pair { gap: 0; }
+.pair button { min-height: 40px; padding: 6px 12px; border: 1px solid rgba(23, 35, 43, .45); background: #fffdf8; color: var(--ink); font-size: 13px; }
+.pair button:first-of-type { border-radius: 9px 0 0 9px; border-right: 0; }
+.pair button:last-of-type { border-radius: 0 9px 9px 0; }
+.pair button[aria-pressed="true"] { background: var(--ink); color: #fbf6ea; }
+.plain, .panel .sound button { min-height: 40px; padding: 6px 14px; border-radius: 9px; border: 1px solid rgba(23, 35, 43, .45); background: #fffdf8; color: var(--ink); }
+.panel .sound { display: flex; justify-content: space-between; min-height: 44px; }
+.panel .sound button[aria-pressed="true"] { background: var(--ink); color: #fbf6ea; }
+.panel .sound span { position: static; width: auto; height: auto; clip-path: none; }
+.panel .sound input { accent-color: var(--ink); }
+.panel details { margin-top: 14px; border-top: 1px solid var(--line); scroll-margin-top: 60px; }
+.panel summary { min-height: 44px; padding: 12px 0 0; font-weight: 600; cursor: pointer; }
+.panel dl { margin: 0; }
+.panel dl div { display: flex; gap: 12px; padding: 5px 0; }
+.panel dt { flex: none; width: 112px; font-weight: 600; }
+.panel dd { margin: 0; color: var(--muted); }
+.touch { display: none; }
+@media (pointer: coarse) { .touch { display: block; } }
+@media (pointer: coarse) and (hover: none) { .keyboard { display: none; } }
+@media (max-width: 600px) and (orientation: portrait) {
+  .panel { top: auto; bottom: 0; left: 0; right: 0; width: 100%; max-height: 56svh; padding-bottom: max(16px, env(safe-area-inset-bottom)); border-radius: 20px 20px 0 0; }
+}
+@media (max-height: 480px) { .panel { top: 8px; max-height: calc(100svh - 16px); } }
+@media (prefers-reduced-motion: reduce) { .switch i, .switch i::after { transition: none; } }

@@ -1,7 +1,7 @@
 "use client";
 
 // A small readout of how fast the picture is drawn: frames a second, draw calls and triangles. Plain HTML, so it costs the
-// picture nothing. Switched on in the menu, or with ?stats in the address.
+// picture nothing. Switched on in the settings, or with ?stats in the address.
 import { useEffect, useState, useSyncExternalStore } from "react";
 import styles from "./world.module.css";
 

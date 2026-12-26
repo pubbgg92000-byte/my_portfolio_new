@@ -46,7 +46,7 @@ export function Ambience({ active }: { active: boolean }) {
     if (!active || soundStore.get().on) return;
     const timer = window.setTimeout(() => {
       try { if (soundStore.get().on || localStorage.getItem(HINT_KEY)) return; localStorage.setItem(HINT_KEY, "1"); } catch { return; }
-      toast({ title: "The island has sound", text: matchMedia("(pointer: coarse)").matches ? "It is off. Turn it on in the menu." : "It is off. Press N to turn it on." });
+      toast({ title: "The island has sound", text: matchMedia("(pointer: coarse)").matches ? "It is off. Turn it on in Menu, Settings." : "It is off. Press N to turn it on." });
     }, 20_000);
     return () => window.clearTimeout(timer);
   }, [active]);
