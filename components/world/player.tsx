@@ -7,6 +7,8 @@ import { OrbitControls } from "@react-three/drei";
 import { BOAT, boat, BOAT_EVENT, BOAT_TOGGLE, getOut, mustSwim, stepBoat, stepSwim, swim, SWIM, SWIM_Y } from "./afloat";
 import { ride as waves } from "./boat-view";
 import { Swimmer } from "./swimmer";
+import { aria } from "./mission";
+import { inView } from "./mansion-sight";
 import { cameraBlocked } from "./camera-walls";
 import { contactShade } from "./contact-shadow";
 import { outsideCar } from "./beauty-car-clearance";
@@ -161,6 +163,10 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       aim(event);
       ground.constant = -body.current.y;
       if (ray.ray.intersectPlane(ground, hit) && Math.hypot(hit.x - body.current.x, hit.z - body.current.z) < 90 && Math.hypot(hit.x - body.current.x, hit.z - body.current.z) > 1) {
+        // A click on the guide or an indoor wall is not a floor destination.
+        const feet = new Vector3(aria.x, aria.y, aria.z);
+        if (ray.ray.distanceSqToSegment(feet, feet.clone().setY(aria.y + 1.65)) < .36 ** 2) return;
+        if (insideHall(body.current.x, body.current.z, body.current.y) && !inView(camera.position, hit, 0)) return;
         walkTo.current = { x: hit.x, z: hit.z, stuck: 0 };
       }
     };

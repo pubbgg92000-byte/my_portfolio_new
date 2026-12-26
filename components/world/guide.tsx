@@ -270,14 +270,12 @@ export function Guide({ entered }: { entered: boolean }) {
   }
 
   return (
-    <group ref={body} name="aria" position={[TOUR[0].robot[0], 0, TOUR[0].robot[1]]}
-      onClick={(event) => { event.stopPropagation(); if (!touring) window.dispatchEvent(new CustomEvent("world:tour-start")); }}
-      onPointerOver={() => { document.body.style.cursor = "pointer"; }}
-      onPointerOut={() => { document.body.style.cursor = ""; }}>
+    <group ref={body} name="aria" position={[TOUR[0].robot[0], 0, TOUR[0].robot[1]]}>
       <Suspense fallback={null}><Human person="aria" control={control} shadows /></Suspense>
       {phone.current ? <mesh ref={shadeMesh} geometry={shade.geometry} material={shade.material} position-y={.035} scale={[.8, 1, .8]} dispose={null} /> : null}
       {nearby && (touring || !following) && <Html position={[0, 2.0, 0]} occlude center zIndexRange={[5, 0]}>
-        <span className={styles.guideTag}>{touring ? "ARIA" : "ARIA · TAP FOR A TOUR"}</span>
+        {touring ? <span className={styles.guideTag}>ARIA</span> :
+          <button type="button" className={styles.guideTag} onClick={() => window.dispatchEvent(new CustomEvent("world:tour-start"))}>ARIA · Start tour</button>}
       </Html>}
     </group>
   );

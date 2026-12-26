@@ -11,7 +11,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { profile } from "@/content/profile";
 import { experiments, projects } from "@/content/projects/projects";
 import { ContactShadows } from "./contact-shadow";
-import { doorsFacing, OUTER, inView, looksAway, roomsFor } from "./mansion-sight";
+import { doorsFacing, OUTER, inView, looksAway, roomsFor, roomsInSight } from "./mansion-sight";
 import { ANCHORS, FRAMES, PLACED, SHADES, mountSet, roomsFromOutside, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
 import { buildExterior, type Face, faceInView, porchBehind, sideOf, sortByFace } from "./mansion-exterior-geo";
 import { insideHall } from "./layout";
@@ -414,6 +414,8 @@ function buildDoorways() {
 /* -------------------------------- root -------------------------------- */
 export function Mansion() {
   const [ids, setIds] = useState<string[]>(["vestibule", "hall"]);
+  const [shell, setShell] = useState(ids);
+  const shellKey = useRef("vestibule,hall");
   const key = useRef("vestibule,hall");
   const elapsed = useRef(1);
   getMansionMaterials();
@@ -428,6 +430,21 @@ export function Mansion() {
     setMansionState(inside, here?.id ?? "", !!here?.open);
     if (inside || (here && Math.abs(x) < 17 && z > -9)) set = mountSet(here?.id ?? "vestibule");
     else set = roomsFromOutside(x, y, z);
+    // The camera can back across a threshold while the visitor looks
+    // through two or more doors. Keep the distant walls and floors, without
+    // loading their furniture, lights or exhibits. Look all around so a
+    // camera turn does not rebuild the merged shell.
+    const walls = new Set(set);
+    if (here && inside) {
+      const visible = roomsInSight(camera.position);
+      for (const room of ROOMS) {
+        if (!visible.has(room.id)) continue;
+        const base = floorY(room.floor);
+        if (y >= base && y <= base + STOREY * (room.storeys ?? 1)) walls.add(room.id);
+      }
+    }
+    const shellIds = [...walls].sort(), signature = shellIds.join(",");
+    if (signature !== shellKey.current) { shellKey.current = signature; setShell(shellIds); }
     roomsDrawn.ids = set;
     const next = [...set].sort().join(",");
     if (next !== key.current) { key.current = next; setIds([...set].sort()); }
@@ -462,7 +479,7 @@ export function Mansion() {
       <SpiralStair />
       <EntranceDoors />
       <group ref={interior}>
-        {stable.length > 0 && <MergedShell ids={stable} />}
+        {shell.length > 0 && <MergedShell ids={shell} />}
         {stable.map((id) => <RoomLabels key={id} id={id} />)}
         {stable.map((id) => <RoomArt key={id} id={id} />)}
         {/* The wardrobe is drawn with its room; this box only takes the click, so it is never drawn. */}
