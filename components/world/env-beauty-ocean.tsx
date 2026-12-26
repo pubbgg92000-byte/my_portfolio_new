@@ -4,10 +4,11 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import {
   BufferGeometry, CircleGeometry, Color, Float32BufferAttribute,
-  type Mesh, type Points, type PointsMaterial, RingGeometry, SphereGeometry,
+  type Mesh, type ShaderMaterial, type Points, type PointsMaterial, RingGeometry, SphereGeometry,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { breachPeriod, impactTime, landing, oceanField } from "./beauty-ocean";
+import { boat } from "./afloat";
+import { whaleMotion, oceanField } from "./beauty-ocean";
 import { envState } from "./env-state";
 import { useWaterMaterial } from "./env-water";
 import { BEACH_RADIUS, SEA_LEVEL } from "./layout";
@@ -21,9 +22,14 @@ function seaGrid(low: boolean) {
   const grid = new RingGeometry(230,1800,segments,rows);
   const p = grid.attributes.position;
   for (let i=0; i<=rows; i++) {
-    const r = i === rows ? 1800 : i === 0 ? 230 : 264+340*(i/(rows-1))**2;
+    // Allocate the existing vertices to the breach zone instead of
+    // increasing the triangle count across the whole horizon.
+    const t=i/rows;
+    const r=i===rows ? 1800 : i===0 ? 230 : t<.25 ? 262+152*t :
+      t<.75 ? 300+56*(t-.25) : 328+7200*(t-.75)**2;
     for (let j=0; j<=segments; j++) {
-      const angle = Math.PI*2*j/segments;
+      const a = Math.PI*(2*j/segments-1);
+      const angle = a-.90*Math.sin(a)-Math.PI/2;
       p.setXYZ(i*(segments+1)+j,r*Math.cos(angle),r*Math.sin(angle),0);
     }
   }
@@ -52,6 +58,7 @@ function humpback(low: boolean) {
     g.scale(w,h,d).rotateZ(roll).rotateY(yaw).translate(x,y,z);
     g.computeVertexNormals();
     g.setAttribute("color",new Float32BufferAttribute(colors,3));
+    g.setAttribute("flipper",new Float32BufferAttribute(new Float32Array(p.count).fill(x===.2 ? Math.sign(z) : 0),1));
     pieces.push(g);
   }
   part(0,0,0,6,1.42,1.42,0,0,true);
@@ -66,44 +73,79 @@ function humpback(low: boolean) {
   return mesh;
 }
 
-function Breach({ low }: { low: boolean }) {
+function Breach({ low, sea }: { low: boolean; sea: ShaderMaterial }) {
   const whale = useRef<Mesh>(null), mist = useRef<Points<BufferGeometry, PointsMaterial>>(null);
   const rig = useMemo(()=>{
     const body = humpback(low), spray = new BufferGeometry();
     const pos = new Float32BufferAttribute(new Float32Array((low ? 220 : 480)*3),3);
     spray.setAttribute("position",pos);
-    return {body,spray,pos};
+    return {body,spray,pos, motion:whaleMotion(), phase:{value:0}, effort:{value:0}};
   },[low]);
   useDispose(()=>{rig.body.dispose();rig.spray.dispose();},[rig]);
-  useFrame(({clock,camera})=>{
+  useFrame(({camera},delta)=>{
     if (!whale.current || !mist.current) return;
-    const t = clock.elapsedTime%breachPeriod, age=t-impactTime;
-    const close = Math.hypot(camera.position.x-landing[0],camera.position.z-landing[1])<155;
-    whale.current.visible=close && age<1.1;
-    mist.current.visible=close && age>-.1 && age<2;
-    if (whale.current.visible) {
-      // Travel across the sightline, with the nose leading into the sea.
-      const u=t/impactTime;
-      whale.current.position.set(landing[0]+age*2.7,SEA_LEVEL-5.7+t*(12.85-4.905*t),landing[1]+age*3.4);
-      whale.current.rotation.set(u*.95,-.90,1.05-1.58*u,"YZX");
+    const {w,step}=rig.motion;
+    const close=Math.hypot(camera.position.x-w.x,camera.position.z-w.z)<155;
+    whale.current.visible=close;
+    if (!close) {
+      mist.current.visible=false;
+      sea.uniforms.uWhale.value.w=0;
+      sea.uniforms.uImpact.value.z=10;
+      return;
     }
+    step(Math.min(delta,.08),boat);
+    rig.phase.value=w.phase;
+    rig.effort.value=w.effort;
+    whale.current.position.set(w.x,SEA_LEVEL+w.depth,w.z);
+    whale.current.rotation.set(w.roll,-w.yaw,w.pitch,"YZX");
+    sea.uniforms.uWhale.value.set(w.x,w.z,w.yaw,w.trail);
+    sea.uniforms.uImpact.value.set(w.impactX,w.impactZ,w.age,w.strength);
+    mist.current.visible=w.age<2.85;
     if (!mist.current.visible) return;
     const {pos}=rig;
-    mist.current.material.opacity=(1-.7*envState.night)*Math.min(1,(2-age)*1.6);
-    mist.current.material.size=.45+.16*Math.min(1,Math.max(0,age));
+    mist.current.position.set(w.impactX,SEA_LEVEL,w.impactZ);
+    mist.current.rotation.y=-w.impactYaw;
+    mist.current.material.opacity=(1-.7*envState.night)*Math.min(1,(2.85-w.age)*1.3);
+    mist.current.material.size=.34+.19*Math.min(1,w.age);
     for (let i=0;i<pos.count;i++) {
-      const a=i*2.39996, dt=age+.1-(i%19)*.028, speed=1.7+(i%11)*.35;
-      const crown=i%3!==0;
-      const r=crown ? .6+dt*speed*.66 : 1.1+dt*speed;
-      pos.setXYZ(i,Math.cos(a)*r,dt<0?-4:dt*(crown ? 4+i%5 : 6+i%6)-4.905*dt*dt,Math.sin(a)*r*.76);
+      const a=i*2.39996, dt=w.age-(i%19)*.032;
+      const crown=i%3!==0, speed=(1.7+(i%11)*.45)*w.strength;
+      const r=crown ? .6+dt*speed*.75 : 1.1+dt*speed;
+      const height=dt*(crown ? 4+i%5 : 6+i%6)*w.strength-4.905*dt*dt;
+      // The head strikes first. Spray rolls back along the flank while
+      // fine droplets carry on in the direction of travel.
+      pos.setXYZ(i,Math.cos(a)*r+2.4-(i%19)*.29+1.45*dt,dt<0?-4:height,Math.sin(a)*r);
     }
     pos.needsUpdate=true;
   });
   return <>
     <mesh ref={whale} geometry={rig.body} visible={false}>
-      <meshStandardMaterial vertexColors roughness={.29} />
+      <meshStandardMaterial vertexColors roughness={.29} onBeforeCompile={shader=>{
+        shader.uniforms.beat=rig.phase;
+        shader.uniforms.effort=rig.effort;
+        shader.vertexShader=`
+          attribute float flipper;
+          uniform float beat, effort;
+          mat2 turnWhale(float angle) {
+            float c=cos(angle),s=sin(angle);
+            return mat2(c,s,-s,c);
+          }
+        `+shader.vertexShader.replace("#include <beginnormal_vertex>",`
+          #include <beginnormal_vertex>
+          float tail=smoothstep(1.,6.,-position.x);
+          mat2 flex=turnWhale(tail*(.22+.13*effort)*sin(beat-tail*1.35));
+          mat2 flap=turnWhale(flipper*(.19+.32*sin(beat*.58+flipper*.37)-.24*effort));
+          objectNormal.xy=flex*objectNormal.xy;
+          objectNormal.yz=flap*objectNormal.yz;
+        `).replace("#include <begin_vertex>",`
+          #include <begin_vertex>
+          transformed.xy=flex*(position.xy+vec2(1.,0.))-vec2(1.,0.);
+          vec2 joint=vec2(-.35,flipper*1.1);
+          transformed.yz=joint+flap*(transformed.yz-joint);
+        `);
+      }} />
     </mesh>
-    <points ref={mist} geometry={rig.spray} position={[landing[0],SEA_LEVEL,landing[1]]} visible={false} frustumCulled={false}>
+    <points ref={mist} geometry={rig.spray} visible={false} frustumCulled={false}>
       <pointsMaterial color="#e6faff" transparent opacity={.78} size={.45} depthWrite={false}
         onBeforeCompile={shader=>{
           shader.fragmentShader=shader.fragmentShader.replace("#include <opaque_fragment>", `
@@ -125,7 +167,7 @@ export function Ocean() {
   useEffect(()=>{
     if (new URLSearchParams(location.search).get("ocean")!=="1") return;
     const id=requestAnimationFrame(()=>window.dispatchEvent(new CustomEvent("world:go",{detail:{
-      id:"ocean",label:"Sunset pier",position:[-1.2,286],floor:.4,yaw:low ? 2.44 : 2.26,pitch:-.08,
+      id:"ocean",label:"Sunset pier",position:[-1.2,286],floor:.4,yaw:low ? 2.71 : 2.48,pitch:-.08,
     }})));
     return ()=>cancelAnimationFrame(id);
   },[low]);
@@ -141,6 +183,6 @@ export function Ocean() {
   });
   return <>
     <mesh ref={mesh} rotation-x={-Math.PI/2} position-y={SEA_LEVEL} geometry={field.flat} material={sea} dispose={null}/>
-    <Breach low={low}/>
+    <Breach low={low} sea={sea}/>
   </>;
 }

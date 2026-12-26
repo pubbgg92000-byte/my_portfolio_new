@@ -57,6 +57,70 @@ export function oceanField(n: 32 | 64) {
   return {texture,update};
 }
 
-export const breachPeriod = 17;
-export const impactTime = 2.25;
-export const landing = [-21, 311] as const;
+// The clear channel runs between the pier head, the western islet and
+// the sailboat lane. Pick a new turn point and depth on every crossing.
+export function whaleMotion(random = Math.random) {
+  const w = { x:-26, z:310, yaw:0, pitch:0, roll:0, depth:0, phase:0, effort:0,
+    impactX:0, impactZ:0, impactYaw:0, age:12, strength:1, trail:0 };
+  let time=0, speed=2.2, heading=0, turn=17+random()*13, sign=1;
+  let bend=0, radius=6, startZ=310, startX=0;
+  let next=3+random()*1.25, jump=-10, duration=2, side=1, dive=0;
+  const smooth = (x:number) => { const u=Math.max(0,Math.min(1,x)); return u*u*(3-2*u); };
+  function step(dt:number, boat:{x:number;z:number}) {
+    time+=dt;
+    w.age+=dt;
+    const clearance=Math.hypot(w.x-boat.x,w.z-boat.z);
+    const remaining=(turn-w.x)*sign;
+    if (time>=next && !bend && remaining>14 && clearance>16) {
+      jump=time;
+      duration=1.78+.46*random();
+      side=random()<.5 ? -1 : 1;
+      next=time+10+random()*14;
+    }
+    const t=time-jump, u=t/duration;
+    const effort=smooth(t/.55)*(1-smooth((t-duration)/1.2));
+    speed+=((time<4 ? 1.85 : 2.65)+.65*Math.sin(time*.52)+1.5*effort-speed)*dt*1.4;
+    if (!bend && remaining<=0) {
+      startZ=w.z; startX=w.x;
+      radius=5.4+random()*1.1;
+      bend=.00001;
+    }
+    if (bend) {
+      bend=Math.min(Math.PI,bend+dt*speed/radius);
+      heading=(sign===1 ? 0 : Math.PI)+bend;
+      w.x=startX+sign*radius*Math.sin(bend);
+      w.z=startZ+sign*radius*(1-Math.cos(bend));
+      if (bend===Math.PI) {
+        sign=-sign;
+        turn=sign===1 ? 8+random()*24 : -8-random()*13;
+        bend=0;
+      }
+    } else {
+      const target=(sign===1 ? 310 : 321)+1.2*Math.sin(time*.44);
+      const vz=Math.max(-.85,Math.min(.85,(target-w.z)*.47));
+      heading=Math.atan2(vz,sign*speed);
+      w.x+=sign*speed*dt;
+      w.z+=vz*dt;
+    }
+    w.yaw+=Math.atan2(Math.sin(heading-w.yaw),Math.cos(heading-w.yaw))*Math.min(1,dt*4);
+    w.phase+=dt*(2.15+speed*.36+effort);
+    w.effort=effort;
+    dive+=((clearance<12 ? 3.8 : 0)-dive)*dt*2;
+    const swim=-1.08+.52*Math.sin(time*1.03)+.18*Math.sin(w.phase)-dive;
+    const arch=4.905*t*(duration-t);
+    const enter=smooth(t/.45), exit=smooth((t-duration)/.85);
+    const weight=enter*(1-exit);
+    w.depth=swim*(1-weight)+Math.max(-3.4,arch-1.65)*weight;
+    w.pitch=.085*Math.cos(w.phase)*(1-weight)+weight*(1.02-1.6*u);
+    w.roll=.09*Math.sin(time*1.2)+side*.95*weight*smooth(u);
+    w.trail=smooth((w.depth+2)/1.4)*(1-smooth((w.depth-.4)/1.4));
+    if (t>=duration-.34 && t-dt<duration-.34) {
+      w.impactYaw=w.yaw;
+      w.impactX=w.x+2.8*Math.cos(w.yaw);
+      w.impactZ=w.z+2.8*Math.sin(w.yaw);
+      w.age=0;
+      w.strength=duration/2;
+    }
+  }
+  return { w, step };
+}

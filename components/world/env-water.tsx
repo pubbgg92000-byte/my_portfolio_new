@@ -1,8 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { Color, ShaderMaterial, UniformsUtils, ShaderLib, Vector3 } from "three";
-import { breachPeriod, impactTime, landing } from "./beauty-ocean";
+import { Color, ShaderMaterial, UniformsUtils, ShaderLib, Vector3, Vector4 } from "three";
 import { NOISE, SKY_FN } from "./env-glsl";
 import { envUniforms } from "./env-state";
 import { RIDGE_FN, RIDGES } from "./ridge-shape";
@@ -61,20 +60,24 @@ vec3 mirrored(vec3 from, vec3 dir, vec3 sky){
 export function createWaterMaterial(o: WaterOptions) {
   const uniforms = UniformsUtils.merge([ShaderLib.basic.uniforms]);
   Object.assign(uniforms, envUniforms, {
-    uOcean: { value: null },
+    uOcean: { value: null }, uWhale: { value: new Vector4(0,0,0,0) }, uImpact: { value: new Vector4(0,0,10,1) },
     uShallow: { value: new Color(o.shallow ?? "#47c7c0") }, uDeep: { value: new Color(o.deep ?? "#0b4a78") },
     uShape: { value: new Vector3(o.centre[0], o.centre[1], o.shore) }, uSpan: { value: o.span }, uAmp: { value: o.waveAmp ?? 1 }, uOpacity: { value: o.opacity ?? 1 }, uIce: pondIce,
   });
   return new ShaderMaterial({
     uniforms, fog: true, transparent: (o.opacity ?? 1) < 1, depthWrite: (o.opacity ?? 1) >= 1,
-    vertexShader: `varying vec3 vW; uniform sampler2D uOcean;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.); ${o.pond ? "" : `
+    vertexShader: `varying vec3 vW; uniform sampler2D uOcean; uniform vec4 uImpact, uWhale;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.); ${o.pond ? "" : `
         float offshore = smoothstep(268.,315.,length(w.xz));
         float height = texture2D(uOcean,w.xz/96.).r*3.-1.5;
+        if (uImpact.z < 7.) {
+          float front = length(w.xz-uImpact.xy)-uImpact.z*3.8;
+          height += .46*uImpact.w*sin(front*.78)*exp(-abs(front)*.24-uImpact.z*.33);
+        }
         w.y += height * offshore * (1.-smoothstep(430.,620.,length(w.xz)));
       `}
       vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
     fragmentShader: `
-      varying vec3 vW; uniform sampler2D uOcean; uniform vec3 uCam, uShallow, uDeep, uShape, uAmbient; uniform float uSpan, uAmp, uTime, uSunI, uOpacity, uWet, uIce;
+      varying vec3 vW; uniform sampler2D uOcean; uniform vec4 uImpact, uWhale; uniform vec3 uCam, uShallow, uDeep, uShape, uAmbient; uniform float uSpan, uAmp, uTime, uSunI, uOpacity, uWet, uIce;
       ${NOISE}${SKY_FN}${MIRROR}${SHALLOWS}${o.freezes ? ICE : ""}
       #include <fog_pars_fragment>
       vec2 waveGrad(vec2 p, float dist){
@@ -96,10 +99,27 @@ export function createWaterMaterial(o: WaterOptions) {
         float fine = 1.-smoothstep(22.,130.,dist);
         g += (texture2D(uOcean,(p.yx*4.2+uTime*1.3)/96.).bg-.5)*(.22+.35*fine);
         if (fine > .01) g += (texture2D(uOcean,(p*22.-uTime*5.)/96.).gb-.5)*.33*fine;
-        vec2 delta = p-vec2(${landing[0]}.0,${landing[1]}.0);
-        float age = mod(uTime+${breachPeriod}.0-${impactTime},${breachPeriod}.0);
-        float wake = (1.-smoothstep(.2,1.8,abs(length(delta)-age*3.6-1.))) * (1.-smoothstep(0.,5.,age));
-        g += delta/max(.1,length(delta))*wake*.24;
+        float wake=0., shadowBody=0.;
+        vec2 delta=p-uImpact.xy;
+        float age=uImpact.z;
+        if (age<7. && dot(delta,delta)<1156.) {
+          float d=length(delta);
+          float front=d-3.8*age-.8+.55*(eNoise(p*1.3)-.5);
+          float envelope=exp(-abs(front)*.33-age*.29)*uImpact.w;
+          g+=delta/max(.15,d)*envelope*(.45*cos(front*1.55)+.21*cos(front*3.2));
+          float boil=(1.-smoothstep(.3,3.4,age))*(1.-smoothstep(2.,6.+age,d));
+          wake=max(boil,envelope*(.68+.32*cos(front*2.5)));
+        }
+        vec2 rel=p-uWhale.xy;
+        if (uWhale.w>.001 && dot(rel,rel)<400.) {
+          vec2 f=vec2(cos(uWhale.z),sin(uWhale.z)), side=vec2(-f.y,f.x);
+          float back=3.-dot(rel,f), across=dot(rel,side);
+          float edge=abs(across)-.36*back;
+          float wash=uWhale.w*smoothstep(0.,3.,back)*(1.-smoothstep(5.,19.,back))*exp(-abs(edge)*.84);
+          g+=side*sign(across)*wash*.21*cos(edge*3.4-uTime*2.);
+          wake=max(wake,wash*.66);
+          shadowBody=uWhale.w*(1.-smoothstep(.45,1.,length(vec2((back-3.)/6.,across/2.))));
+        }
         `}
 
         vec3 N = normalize(vec3(-g.x, 1., -g.y));
@@ -120,8 +140,9 @@ export function createWaterMaterial(o: WaterOptions) {
         vec3 col = mix(body, refl, clamp(fres, 0., 1.));
         ${o.pond ? "" : `
         float crest = smoothstep(.70,.91,swell.r)*smoothstep(280.,320.,r);
+        col *= 1.-.44*shadowBody;
         float spray = max(crest*.45,wake);
-        if (spray>.001) col = mix(col, uAmbient+uSunColor*uSunI*.28, spray*smoothstep(.18,.76,eNoise(p*2.+uTime*.8)));
+        if (spray>.001) col = mix(col, uAmbient+uSunColor*uSunI*.28, clamp(spray,0.,1.)*(.33+.67*smoothstep(.18,.76,eNoise(p*2.+uTime*.8))));
         // Soft shade under the pier, with a low-sun offset towards the east.
         vec2 shadow = p + uSunDir.xz * .75/max(.12,uSunDir.y);
         float pier = (1.-smoothstep(2.8,3.4,abs(shadow.x))) * (1.-smoothstep(299.7,300.4,shadow.y)) * step(236.,shadow.y);
