@@ -1,17 +1,20 @@
 "use client";
 
 import { useGLTF } from "@react-three/drei";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useFrame } from "@react-three/fiber";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { type AnimationAction, AnimationClip, AnimationMixer, AnimationUtils, type BufferGeometry, ConeGeometry, type Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, type SkinnedMesh, SphereGeometry, TorusGeometry, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { merge, painted } from "./env-geom";
-import { groundHeight, MARKET_HUTS } from "./layout";
+import { groundHeight, MARKET_HUTS, SKILLS } from "./layout";
 import { PLACED, pets } from "./companions";
 import { crowdNow } from "./hero-actions";
-import { navNow, type Pt3 } from "./nav";
+import { navNow } from "./nav";
 import { canSee } from "./people-view";
-import { Walker } from "./walker";
+import { CatLife, CITY_CATS } from "./beauty-cat-life";
+import { catPose } from "./beauty-cat-pose";
+import { playerState } from "./player-state";
+import { openDraws, take } from "./draw-budget";
 import { isPhone } from "./quality";
 import { toast } from "./secrets";
 import { useDispose } from "./use-dispose";
@@ -27,10 +30,7 @@ const RANGES = { Idle: [1, 18], Walk: [31, 120], Paw: [133, 150] } as const;
 const SCALE = 1.1;
 /** Playback rate of the walk: the clip's feet cover .145 m/s at rate 1, so this is about .35 m/s. */
 const WALK_RATE = 2.4;
-/** Seconds of rest between strolls, and the walking speed (m/s) that fits the clip. */
-const IDLE_TIME = 13, LOOP_PACE = .35;
-/** How far a cat strolls from its own spot (m). */
-const TERRITORY = 3.6;
+const LOOP_PACE = .35;
 
 /** A small Santa hat: one unit is the space between the ears. */
 function santaHat() {
@@ -47,17 +47,18 @@ const shown = { at: -1, n: 0 };
 const MAX_SHOWN_PHONE = 2;
 
 type Clips = "ranges" | "named";
-type CatProps = { name: string; url: string; pet: { x: number; z: number }; offset: number; festive: boolean; text?: string; clips?: Clips };
-function Cat({ name, url, pet, offset, festive, text = "Purrs. One of Arvind’s own cats.", clips = "ranges" }: CatProps) {
+type CatProps = { name: string; url: string; pet: { x: number; z: number }; offset: number; festive: boolean; text?: string; coat?: string; clips?: Clips };
+function Cat({ name, url, pet, offset, festive, coat, text = "Purrs. One of Arvind’s own cats.", clips = "ranges" }: CatProps) {
   const gltf = useGLTF(url);
   const root = useRef<Group>(null);
-  const clock = useThree((state) => state.clock);
-  const react = useRef(0);
+  const react = useRef(false);
   const phone = useRef(isPhone());
-  const [rig, setRig] = useState<{ scene: Group; mixer: AnimationMixer; actions: Partial<Record<keyof typeof RANGES, AnimationAction>> } | null>(null);
+  const [rig, setRig] = useState<{ scene: Group; pose: ReturnType<typeof catPose>; mixer: AnimationMixer; actions: Partial<Record<keyof typeof RANGES, AnimationAction>> } | null>(null);
   const y = groundHeight(pet.x, pet.z);
-  const walker = useRef<Walker>(null!), rest = useRef(3 + offset);
-  if (!walker.current || walker.current.name !== `${pet.x},${pet.z}`) { walker.current = new Walker(pet.x, y, pet.z, 0, .16); walker.current.pace = LOOP_PACE; walker.current.name = `${pet.x},${pet.z}`; }
+  const life = useMemo(() => new CatLife(pet.x, pet.z, offset), [pet.x, pet.z, offset]);
+  useEffect(() => life.join(), [life]);
+  const hat = useMemo(() => new Mesh(santaHat(), new MeshStandardMaterial({ vertexColors: true, roughness: .85 })), []);
+  useDispose(() => { hat.geometry.dispose(); (hat.material as MeshStandardMaterial).dispose(); }, [hat]);
   useEffect(() => {
     const scene = clone(gltf.scene) as Group;
     scene.traverse((o) => { o.frustumCulled = false; });
@@ -76,11 +77,10 @@ function Cat({ name, url, pet, offset, festive, text = "Purrs. One of Arvind’s
         actions[name]!.play(); actions[name]!.setEffectiveWeight(0);
       }
     }
-    setRig({ scene, mixer, actions });
-    return () => { mixer.stopAllAction(); mixer.uncacheRoot(scene); scene.traverse((o) => (o as SkinnedMesh).skeleton?.dispose()); setRig(null); };
-  }, [gltf, clips]);
-  const hat = useMemo(() => new Mesh(santaHat(), new MeshStandardMaterial({ vertexColors: true, roughness: .85 })), []);
-  useDispose(() => { hat.geometry.dispose(); (hat.material as MeshStandardMaterial).dispose(); }, [hat]);
+    const pose = catPose(scene, hat, url.includes("kitten"), coat);
+    setRig({ scene, mixer, actions, pose });
+    return () => { pose.dispose(); mixer.stopAllAction(); mixer.uncacheRoot(scene); scene.traverse((o) => (o as SkinnedMesh).skeleton?.dispose()); setRig(null); };
+  }, [gltf, clips, coat, hat, url]);
   useEffect(() => {
     if (!rig || !festive) return;
     const [head, left, right] = ["head", "ear1", "ear-1"].map((n) => rig.scene.getObjectByName(n));
@@ -94,39 +94,49 @@ function Cat({ name, url, pet, offset, festive, text = "Purrs. One of Arvind’s
     return () => { hat.removeFromParent(); };
   }, [rig, festive, hat]);
   const weights = useRef({ Idle: 1, Walk: 0, Paw: 0 });
-  useFrame(({ camera, clock }, delta) => {
+  useFrame(({ camera, clock, gl }, delta) => {
     const g = root.current;
     if (!g || !rig) return;
-    const cat = walker.current, p = cat.position, nav = navNow();
+    const cat = life.body, p = cat.position, nav = navNow();
     const dx = camera.position.x - p.x, dz = camera.position.z - p.z;
     g.visible = dx * dx + dz * dz < (phone.current ? 18 : 36) ** 2 && (!phone.current || Math.abs(camera.position.y - y) < 5) && canSee(camera, p.x, p.y, p.z);
-    if (g.visible && phone.current) {
-      // The frame's counter is told apart by time, which is the same for every cat within a frame.
+    if (g.visible) {
       if (shown.at !== clock.elapsedTime) { shown.at = clock.elapsedTime; shown.n = 0; }
-      if (shown.n >= MAX_SHOWN_PHONE) g.visible = false; else shown.n++;
+      if (phone.current && shown.n >= MAX_SHOWN_PHONE) g.visible = false;
+      if (g.visible && coat) {
+        openDraws(gl.info.render, delta, phone.current);
+        g.visible = take(festive ? 2 : 1, festive ? 6100 : 5200);
+      }
+      if (g.visible) shown.n++;
     }
+    // Keep a follower moving just behind the visitor, without drawing it.
+    if (!g.visible && (playerState.fly || Math.hypot(p.x - playerState.x, p.z - playerState.z) > 8)) { life.pause(); return; }
+    const dt = Math.min(delta, .1);
+    const tapped = react.current;
+    react.current = false;
+    life.tick(dt, nav, tapped);
+    life.avoid(crowdNow.people);
+    cat.before(); cat.update(dt); cat.after(dt, nav);
     if (!g.visible) return;
-    // A stroll to somewhere nearby on the navmesh, a rest, and home again every other time.
-    const pawing = clock.elapsedTime < react.current;
-    if (cat.arrived && !pawing && nav && clock.elapsedTime > rest.current) {
-      rest.current = clock.elapsedTime + IDLE_TIME * (.6 + Math.random() * .8);
-      const home: Pt3 = [pet.x, y, pet.z], to = Math.hypot(p.x - pet.x, p.z - pet.z) > .8 ? home : nav.random(home, TERRITORY, Math.random);
-      if (to && Math.hypot(to[0] - pet.x, to[2] - pet.z) < TERRITORY + 1) cat.goTo(nav, to);
-    }
-    cat.paused = pawing; cat.others = crowdNow.people; cat.faceTo = Math.atan2(dx, dz);
-    cat.before(); cat.update(Math.min(delta, .1)); cat.after(Math.min(delta, .1), nav);
+    // The Skills Garden pavers in places.tsx sit 5 cm above the lawn.
+    const floor = Math.hypot(p.x - SKILLS.x, p.z - SKILLS.z) < SKILLS.radius + 5 ? Math.max(p.y, .05) : p.y;
+    g.position.set(p.x, floor, p.z);
+    // Tabby Lab faces +X, whereas Classic and Walker both face +Z.
+    g.rotation.y = cat.heading - (clips === "ranges" ? Math.PI / 2 : 0);
+    g.userData.mood = life.mood;
+    rig.pose.update(life, g.position, clock.elapsedTime, dt, SCALE);
     const walking = cat.stride > .06;
-    g.position.set(p.x, p.y, p.z); g.rotation.y = cat.heading;
-    const want = { Idle: !walking && !pawing ? 1 : 0, Walk: walking && !pawing ? 1 : 0, Paw: pawing ? 1 : 0 };
+    const pawing = !walking && (life.mood === "greet" || life.mood === "play");
+    const want = { Idle: !walking && !pawing ? 1 : 0, Walk: walking ? 1 : 0, Paw: pawing ? 1 : 0 };
     const w = weights.current;
-    const blend = 1 - Math.exp(-8 * delta);
+    const blend = 1 - Math.exp(-8 * dt);
     for (const name of ["Idle", "Walk", "Paw"] as const) { w[name] += (want[name] - w[name]) * blend; rig.actions[name]?.setEffectiveWeight(w[name]); }
     if (rig.actions.Walk) rig.actions.Walk.timeScale = Math.max(.6, cat.stride / LOOP_PACE) * (clips === "named" ? 1 : WALK_RATE);
-    rig.mixer.update(delta);
+    rig.mixer.update(dt);
   });
   return (
     <group ref={root} name={`cat ${name}`} position={[pet.x, y, pet.z]} scale={SCALE}
-      onClick={(event) => { event.stopPropagation(); react.current = clock.elapsedTime + 2.2; toast({ title: name, text, sound: "purr" }); }}
+      onClick={(event) => { event.stopPropagation(); react.current = true; toast({ title: name, text, sound: "purr" }); }}
       onPointerOver={() => { document.body.style.cursor = "pointer"; }}
       onPointerOut={() => { document.body.style.cursor = ""; }}>
       {rig && <primitive object={rig.scene} />}
@@ -143,8 +153,12 @@ const HUT = MARKET_HUTS[1], MARKET_SPOT = { x: HUT.x + Math.sin(HUT.facing) * 2 
 /** Loads a far-away cat's model only once the visitor has come within `reach` metres, so that the start-up does not wait for it. */
 function Near({ at, reach, children }: { at: { x: number; z: number }; reach: number; children: ReactNode }) {
   const [near, setNear] = useState(false);
-  useFrame(({ camera }) => { if (!near && Math.hypot(camera.position.x - at.x, camera.position.z - at.z) < reach) setNear(true); });
-  return near ? <>{children}</> : null;
+  useFrame(({ camera }) => {
+    const d = Math.hypot(camera.position.x - at.x, camera.position.z - at.z);
+    if (!near && d < reach) setNear(true);
+    else if (near && d > reach + 25) setNear(false);
+  });
+  return near ? <Suspense fallback={null}>{children}</Suspense> : null;
 }
 
 /** Both cats wait in the entrance hall. At Christmas they wear hats, and Saffron is out at the market instead. The cats from SnowDesk live outside. */
@@ -154,6 +168,13 @@ export function GlbCats({ festive = false }: { festive?: boolean }) {
       {CATS.map((c, i) => <Cat key={c.url} {...c} pet={festive && i === 1 ? MARKET_SPOT : c.pet} festive={festive} offset={i * 9} />)}
       {PLACED.filter((c) => c.clips === "named").map((c, i) => (
         <Near key={c.id} at={c.home} reach={90}><Cat name={c.name} url={c.url} pet={c.home} festive={festive} offset={4 + i * 7} text={c.text} clips={c.clips} /></Near>
+      ))}
+      {CITY_CATS.map((c, i) => (
+        <Near key={c.name} at={c} reach={42}>
+          <Cat name={c.name} pet={c} coat={c.coat} clips="named" festive={festive} offset={i + 12}
+            url={"small" in c ? "/models/animals/kitten-v1.glb" : "/models/animals/midnight-v1.glb"}
+            text={`${c.name} purrs. Try walking a little way together.`} />
+        </Near>
       ))}
     </Suspense>
   );
