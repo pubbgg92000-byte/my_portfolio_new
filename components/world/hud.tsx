@@ -110,6 +110,23 @@ export function RoomLabel() {
   );
 }
 
+/** Colours of the moving marks, shared by the map and its legend. */
+const MARKS = { you: "#c4492f", stop: "#ffc247", aria: "#1f8a7d", way: "#2f6df0" };
+
+/** What the marks on the large map mean. It sits under the map, so it never covers a place. */
+function MapLegend() {
+  const riding = useTrip().route !== null;
+  return (
+    <ul className={styles.mapLegend} aria-label="What the map shows">
+      <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><path d="M0 -8 L5.5 6 L0 3 L-5.5 6 Z" fill={MARKS.you} stroke="#fff" strokeWidth="1.2" /></svg>You</li>
+      <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="7" fill="#fff" /><circle r="5" fill="#17232b" /></svg>Place: choose it to go there</li>
+      <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="6.5" fill={MARKS.stop} stroke="#17232b" strokeWidth="1.8" /></svg>{riding ? "Where the car is going" : "Next stop"}</li>
+      <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><circle r="5.5" fill={MARKS.aria} stroke="#fff" strokeWidth="1.8" /></svg>ARIA, your guide</li>
+      {riding ? <li><svg viewBox="-9 -9 18 18" aria-hidden="true"><path d="M-7 0 H7" stroke={MARKS.way} strokeWidth="4" strokeLinecap="round" /></svg>Route</li> : null}
+    </ul>
+  );
+}
+
 /** North-up map: the island outdoors, the current storey indoors. Every place doubles as quick travel. */
 export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
   const [large, setLarge] = useState(false);
@@ -156,7 +173,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
   const go = (id: string) => { setLarge(false); onTravel(id); };
   // Places can sit close together, so a tap anywhere goes to the nearest one.
   const tap = (event: MouseEvent<HTMLDivElement>) => {
-    if (!large || !places.length) return;
+    if (!large || !places.length || (event.target as Element).closest("ul")) return;
     const box = event.currentTarget.getBoundingClientRect();
     const x = view.x + ((event.clientX - box.left) / box.width * 2 - 1) * view.halfX;
     const z = view.z + ((event.clientY - box.top) / box.height * 2 - 1) * view.halfZ;
@@ -183,10 +200,10 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
         <line x1="0" x2="0" y1={at(PIER.from)} y2={at(PIER.to)} stroke="#a77b52" strokeWidth={at(PIER.width)} />
         <rect x={at(HALL.minX)} y={at(HALL.minZ)} width={at(HALL.maxX - HALL.minX)} height={at(HALL.maxZ - HALL.minZ)} fill="#fffaf0" stroke="#c9973f" strokeWidth={size} />
         {rooms.map(({ id, bounds: [x0, z0, x1, z1] }) => <rect key={id} x={at(x0)} y={at(z0)} width={at(x1 - x0)} height={at(z1 - z0)} fill={id === here ? "#f2cf85" : "#fffaf0"} stroke="#a88a4e" strokeWidth={at(.35)} />)}
-        <polyline ref={way} fill="none" stroke="#2f6df0" strokeWidth={2.6 * size} strokeLinecap="round" strokeLinejoin="round" />
-        <circle ref={goal} r={5.5 * size} fill="#ffc247" stroke="#17232b" strokeWidth={1.4 * size} />
-        <circle ref={host} r={3.6 * size} fill="#1f8a7d" stroke="#fff" strokeWidth={1.2 * size} />
-        <g ref={marker}><path d="M0 -8 L5.5 6 L0 3 L-5.5 6 Z" fill="#c4492f" stroke="#fff" strokeWidth="1.2" /></g>
+        <polyline ref={way} fill="none" stroke={MARKS.way} strokeWidth={2.6 * size} strokeLinecap="round" strokeLinejoin="round" />
+        <circle ref={goal} r={5.5 * size} fill={MARKS.stop} stroke="#17232b" strokeWidth={1.4 * size} />
+        <circle ref={host} r={3.6 * size} fill={MARKS.aria} stroke="#fff" strokeWidth={1.2 * size} />
+        <g ref={marker}><path d="M0 -8 L5.5 6 L0 3 L-5.5 6 Z" fill={MARKS.you} stroke="#fff" strokeWidth="1.2" /></g>
       </svg>
       {large && storey !== null ? <strong className={styles.mapTitle}>{FLOOR_NAMES[storey]}</strong> : null}
       {large ? rooms.map(({ id, name, bounds: [x0, z0, x1] }) => (
@@ -199,6 +216,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
           {MAP_NAMES[place.id] ? <span data-side={MAP_NAMES[place.id][1]}>{MAP_NAMES[place.id][0]}</span> : null}
         </button>
       )) : null}
+      {large ? <MapLegend /> : null}
       <button type="button" className={large ? styles.mapClose : styles.mapOpen} aria-expanded={large} aria-label={large ? "Close map" : "Open map"} onClick={(event) => { event.stopPropagation(); setLarge(!large); }}>{large ? "✕" : <span>M</span>}</button>
     </div>
   );

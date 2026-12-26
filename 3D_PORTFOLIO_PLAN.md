@@ -52,7 +52,7 @@ art ticket, credits, camera, quality, season and weather.
 | Free exploration | Third person by default; **V** switches to first person. The camera sits on a spring arm that shortens before walls. Click the ground to walk there. |
 | Driving | Walk to the car in its bay beside the avenue and press **E** or tap **Drive the car**. Press **C** or the car button to have it drive up to you. A speedometer, exit and sound button appear; touch screens get steering and pedals. **Z** and **X**, or the two arrows on the dash, work the indicators. |
 | Car rides | Choosing a place outdoors in **Places** or on the map sends the visitor there by car. The map shows the route, and **V** switches to the driver's seat. **Skip the ride** jumps to the end, any driving key takes the wheel, and **Straight there** in Places turns rides off. Rooms and places within 60 m are reached at once. |
-| Map | **M** opens the island map, or the plan of the current floor inside the mansion. Marked places are quick travel: the camera flies there and lands behind the visitor. Any walking key ends the flight. |
+| Map | **M** opens the island map, or the plan of the current floor inside the mansion. Marked places are quick travel: the camera flies there and lands behind the visitor. Any walking key ends the flight. A legend under the open map says what each mark means. |
 | Directory | [Directory](components/world/directory.tsx) lists all content as HTML. It is what visitors get for `/3d?fallback=1`, reduced motion, missing WebGL, a lost context or a tier-zero device, and it works without JavaScript. |
 | Model collection | Preview downloaded models. Film and game characters are left out. |
 
@@ -331,9 +331,15 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 - On a phone the strollers and the people standing about cast no shadow; the visitor's own figure does. Somebody close by is drawn in full only when it fits in the frame (`sharpFits` in
   `draw-budget.ts`), otherwise in low detail. Everybody starts in low detail, because a group that has just appeared is
   drawn once before its first detail check.
+- The rooms of the mansion show through an open outside door from 16 m on a phone and 40 m elsewhere (`reach` in `mansion.tsx`).
+  Further off, `buildDoorways` puts a small plain entrance behind each door; without it one looked right through the house. Before,
+  the rooms were drawn for a doorway 36 m away, which made 200k to 213k outside the west and east doors.
 - Worst frame on 26 December 2026, phone size, 65 spots over a full turn plus the arrival, the 12 heaviest by day and night,
   flying and on foot: 189k. Before, the lawn east of the clock tower reached 241k. Measured in a phone-sized browser window,
-  not on a real phone.
+  not on a real phone. The live site, nine spots: 195k at most, while arriving along the coast.
+  Later that day, with every side of the mansion added: 194k at most, camera cuts included. Two single-frame peaks went away with it,
+  217k at the west door and 204k by the plaza: a new batch of furniture starts hidden, and a new person starts in low detail
+  without a shadow, because both are drawn once before their first check.
 - Avoid materials with `transmission`: a single one in view makes three.js draw the whole scene twice.
 
 Heavy downloads whose split normals defeat the normal optimizer can go through `scripts/simplify-model.mjs`.

@@ -5,13 +5,13 @@ import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
   type BufferGeometry, type Group, type InstancedMesh, type MeshBasicMaterial, type MeshPhysicalMaterial, type Material, type Mesh, type PointLight, type Object3D,
-  Box3, BoxGeometry, Frustum, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color, Uint32BufferAttribute,
+  Box3, BoxGeometry, Frustum, PlaneGeometry, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color, Uint32BufferAttribute,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { profile } from "@/content/profile";
 import { experiments, projects } from "@/content/projects/projects";
 import { ContactShadows } from "./contact-shadow";
-import { doorsFacing, inView, looksAway, roomsFor } from "./mansion-sight";
+import { doorsFacing, OUTER, inView, looksAway, roomsFor } from "./mansion-sight";
 import { ANCHORS, FRAMES, PLACED, SHADES, mountSet, roomsFromOutside, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
 import { buildExterior, type Face, faceInView, porchBehind, sideOf, sortByFace } from "./mansion-exterior-geo";
 import { insideHall } from "./layout";
@@ -23,7 +23,7 @@ import { roomsDrawn, setMansionState } from "./mansion-state";
 import { disposeMansionMaterials, getMansionMaterials, mansionFill } from "./mansion-materials";
 import { EntranceDoors } from "./entrance-doors";
 import { buildRoomGeometry, type RoomGeo } from "./mansion-room-geo";
-import { FLOOR_BASE, PROPS, ROOMS, floorY, propUrl, type PropKey } from "./mansion-rooms";
+import { FLOOR_BASE, PROPS, ROOMS, STOREY, floorY, propUrl, type PropKey } from "./mansion-rooms";
 import { Model, toFloat } from "./model";
 import { playerState } from "./player-state";
 import { LiveScreen, VideoScreen } from "./live-screens";
@@ -329,6 +329,7 @@ function PropGroup({ m, items }: { m: PropKey; items: Placed[] }) {
     });
   }, [items, parts, m]);
   // Only pieces in view, and not behind a wall, are drawn: the instance list is rewritten when that set changes.
+  // A new batch starts hidden, because it is drawn once before this first runs, and then with every piece in it.
   const shown = useRef("");
   useEffect(() => { shown.current = ""; }, [placed]);
   useFrame(({ camera }) => {
@@ -347,7 +348,7 @@ function PropGroup({ m, items }: { m: PropKey; items: Placed[] }) {
   });
   useStats(`prop-${m}`, parts.length, parts.reduce((n, p) => n + trisOf(p.geometry) * items.length, 0));
   return <>{parts.map((part, i) => (
-    <instancedMesh key={`${m}-${i}-${items.length}`} ref={(r) => { refs.current[i] = r; }} args={[part.geometry, part.material, items.length]} frustumCulled={false} matrixAutoUpdate={false} />
+    <instancedMesh key={`${m}-${i}-${items.length}`} ref={(r) => { refs.current[i] = r; }} args={[part.geometry, part.material, items.length]} visible={false} frustumCulled={false} matrixAutoUpdate={false} />
   ))}</>;
 }
 function Props({ ids }: { ids: string[] }) {
@@ -394,6 +395,22 @@ function RoomLights({ ids }: { ids: string[] }) {
   return <>{Array.from({ length: POOL }, (_, i) => <pointLight key={i} ref={(r) => { lights.current[i] = r; }} intensity={0} distance={22} decay={1.4} color="#ffe2a8" />)}</>;
 }
 
+/** What an open outside door shows while the rooms are not drawn: a small plain entrance, so that nobody looks right through the house. */
+function buildDoorways() {
+  const B = new Builder(), depth = 2.4, high = STOREY - .4;
+  for (const d of OUTER) {
+    const wide = d.width + .8, inward = -d.outward;
+    // Turned so that +z runs into the house from the doorway.
+    const turn = d.axis === "x" ? (inward > 0 ? 0 : Math.PI) : inward * Math.PI / 2;
+    const put = (g: PlaneGeometry, color: string) => B.geometry("wall", g.rotateY(turn).translate(d.axis === "x" ? d.x : d.line, d.base, d.axis === "x" ? d.line : d.z), color);
+    put(new PlaneGeometry(wide, high).rotateY(Math.PI).translate(0, high / 2, depth), "#cdb48c");
+    for (const side of [-1, 1]) put(new PlaneGeometry(depth, high).rotateY(-side * Math.PI / 2).translate(side * wide / 2, high / 2, depth / 2), "#bfa67f");
+    put(new PlaneGeometry(wide, depth).rotateX(-Math.PI / 2).translate(0, .02, depth / 2), "#8d6f4c");
+    put(new PlaneGeometry(wide, depth).rotateX(Math.PI / 2).translate(0, high, depth / 2), "#e2d2b2");
+  }
+  return B.build();
+}
+
 /* -------------------------------- root -------------------------------- */
 export function Mansion() {
   const [ids, setIds] = useState<string[]>(["vestibule", "hall"]);
@@ -418,14 +435,18 @@ export function Mansion() {
   useDispose(() => { clearGeoCache(); disposeMansionMaterials(); }, []);
   const stable = useMemo(() => ids, [ids]);
   // Seen from outside, the rooms show only at an open doorway that faces the camera, and only from where any would be mounted.
-  const interior = useRef<Group>(null);
+  // A phone waits until the doorway fills more of the picture, because the rooms are 25,000 triangles. Until then `doorways` stands in.
+  const interior = useRef<Group>(null), doorways = useRef<Group>(null), reach = useMemo(() => isPhone() ? 16 : 40, []);
+  const entrances = useMemo(() => Object.values(buildDoorways()), []);
+  useDispose(() => entrances.forEach((g) => g.dispose()), [entrances]);
   useFrame(({ camera }) => {
-    if (!interior.current) return;
+    if (!interior.current || !doorways.current) return;
     const { x, y, z } = camera.position;
-    if (insideHall(x, z, y) || roomAt(x, z, y - 1.7)) { interior.current.visible = true; return; }
+    if (insideHall(x, z, y) || roomAt(x, z, y - 1.7)) { interior.current.visible = true; doorways.current.visible = false; return; }
     viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(viewProjection);
-    interior.current.visible = doorsFacing(x, z).some((d) => { if (Math.hypot(d.x - x, d.y - y, d.z - z) > 40) return false; doorway.center.set(d.x, d.y, d.z); doorway.radius = d.r; return frustum.intersectsSphere(doorway); });
+    interior.current.visible = doorsFacing(x, z).some((d) => { if (Math.hypot(d.x - x, d.y - y, d.z - z) > reach) return false; doorway.center.set(d.x, d.y, d.z); doorway.radius = d.r; return frustum.intersectsSphere(doorway); });
+    doorways.current.visible = !interior.current.visible;
   });
   const shades = useMemo(() => SHADES.filter((s) => ids.includes(s.room)), [ids]);
   return (
@@ -443,6 +464,7 @@ export function Mansion() {
         <ContactShadows items={shades} />
         <Pedestals ids={stable} />
       </group>
+      <group ref={doorways}>{entrances.map((g, i) => <mesh key={i} geometry={g} material={getMansionMaterials().wall} />)}</group>
       <RoomLights ids={stable} />
     </group>
   );

@@ -88,6 +88,8 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     body.geometry = low ? lodMesh.geometry : hiGeometry!;
     body.material = low ? lowMaterial! : hiMaterial!;
   }
+  // Drawn once before the first update, so everybody starts light. A whole group in full with shadows is 46,000 triangles.
+  if (body && !unique) { setLod(true); body.castShadow = false; }
   let shown = 1;
   function fade(opacity: number) {
     if (Math.abs(opacity - shown) < .01) return;

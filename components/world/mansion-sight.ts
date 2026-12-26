@@ -45,8 +45,9 @@ export function inView(from: Point, to: Point, r: number) {
   return true;
 }
 
-const OUTER = WALLS.filter((w) => w.exterior && w.doors.length).flatMap((w) => w.doors.map((d) => ({
-  x: w.axis === "x" ? d.c : w.line, y: floorY(w.floor) + 1.8, z: w.axis === "x" ? w.line : d.c, axis: w.axis, line: w.line, outward: w.outward, r: d.w / 2 + 2.2,
+/** Every doorway to the outside, on the ground floor and the balconies. */
+export const OUTER = WALLS.filter((w) => w.exterior && w.doors.length).flatMap((w) => w.doors.map((d) => ({
+  x: w.axis === "x" ? d.c : w.line, y: floorY(w.floor) + 1.8, z: w.axis === "x" ? w.line : d.c, axis: w.axis, line: w.line, outward: w.outward, r: d.w / 2 + 2.2, base: floorY(w.floor), width: d.w,
 })));
 /** Outside doors a camera outside could look in at: those whose outer side it is on. */
 export const doorsFacing = (x: number, z: number) => OUTER.filter((d) => ((d.axis === "x" ? z : x) - d.line) * d.outward > -.6);
