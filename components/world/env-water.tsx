@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Color, ShaderMaterial, UniformsUtils, ShaderLib, Vector3 } from "three";
 import { NOISE, SKY_FN } from "./env-glsl";
 import { envUniforms } from "./env-state";
+import { RIDGE_FN, RIDGES } from "./ridge-shape";
 import { useDispose } from "./use-dispose";
 
 export type WaterOptions = {
@@ -43,7 +44,19 @@ float cracks(vec2 p){
   return max(1. - smoothstep(0., .012, a), .55 * (1. - smoothstep(0., .014, b)));
 }`;
 
-/** Layered moving waves, fresnel sky reflection, depth colour, sun glints and shoreline foam. */
+const f1 = (n: number) => n.toFixed(1);
+/** The hills upside down in the water, worked out from their outline: a mirror without drawing the world twice. */
+const MIRROR = /* glsl */ `${RIDGE_FN}
+vec3 mirrored(vec3 from, vec3 dir, vec3 sky){
+  if (dir.y > .3 || dot(from.xz, from.xz) > ${f1((RIDGES[0].radius - 60) ** 2)}) return sky;
+  vec2 far = ridgeHit(from, dir, 1., ${f1(RIDGES[1].radius)}, ${f1(RIDGES[1].height)}), near = ridgeHit(from, dir, 0., ${f1(RIDGES[0].radius)}, ${f1(RIDGES[0].height)});
+  vec3 hill = vec3(.16, .2, .15) * (uAmbient * 1.4 + uSunColor * uSunI * .12);
+  // The same haze as over the hills themselves (the fog in world.tsx).
+  sky = mix(sky, mix(hill, uHorizon, smoothstep(160., 820., far.y)), far.x * .9);
+  return mix(sky, mix(hill, uHorizon, smoothstep(160., 820., near.y)), near.x * .92);
+}`;
+
+/** Layered moving waves, fresnel reflection of sky and hills, morning and evening mist, depth colour, sun glints and shoreline foam. */
 export function createWaterMaterial(o: WaterOptions) {
   const uniforms = UniformsUtils.merge([ShaderLib.basic.uniforms]);
   Object.assign(uniforms, envUniforms, {
@@ -55,7 +68,7 @@ export function createWaterMaterial(o: WaterOptions) {
     vertexShader: `varying vec3 vW;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
     fragmentShader: `
       varying vec3 vW; uniform vec3 uCam, uShallow, uDeep, uShape, uAmbient; uniform float uSpan, uAmp, uTime, uSunI, uOpacity, uWet, uIce;
-      ${NOISE}${SKY_FN}${SHALLOWS}${o.freezes ? ICE : ""}
+      ${NOISE}${SKY_FN}${MIRROR}${SHALLOWS}${o.freezes ? ICE : ""}
       #include <fog_pars_fragment>
       vec2 waveGrad(vec2 p, float dist){
         float k = 1. / (1. + dist * .012);
@@ -73,7 +86,7 @@ export function createWaterMaterial(o: WaterOptions) {
         vec3 N = normalize(vec3(-g.x, 1., -g.y));
         float fres = .03 + .97 * pow(1. - max(dot(N, V), 0.), 4.);
         vec3 R = reflect(-V, N); R.y = abs(R.y);
-        vec3 refl = skyColor(R);
+        vec3 refl = mirrored(vW, R, skyColor(R));
         float r = length(vW.xz - uShape.xy);
         float depth = ${o.pond ? "1. - smoothstep(0., uShape.z, r)" : "smoothstep(uShape.z, uShape.z + uSpan, r)"};
         vec3 body = mix(uShallow, uDeep, depth);
@@ -110,6 +123,9 @@ export function createWaterMaterial(o: WaterOptions) {
           vec3 seen = reflect(-V, up); seen.y = abs(seen.y);
           col = mix(col, mix(sheet, skyColor(seen), shine), ice);
         }` : ""}
+        // Mist lies on the water while the sun is low, in slow drifting banks.
+        float low = (uSunDir.y - .07) / .2, mist = exp(-low * low) * (1. - uOvercast * .5) * smoothstep(18., 150., dist);
+        if (mist > .01) col = mix(col, uHorizon * .95 + .03, mist * .35 * smoothstep(.25, .75, eNoise(vW.xz * .022 + vec2(uTime * .03, uTime * .012))));
         gl_FragColor = vec4(col, uOpacity);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>

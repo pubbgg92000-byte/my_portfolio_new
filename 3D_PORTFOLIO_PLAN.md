@@ -667,6 +667,11 @@ painted, not glass, so its seat view looks from the top of the canopy (`view`) a
 - Flying, calling the car and quick travel all work from the water and from the boat.
 - Shallow water shows caustics, the light that waves focus on the sand, and small bubbles that rise and pop. Both are in
   the water shader (`env-water.tsx`), fade out 75 m and 22 m from the camera, and add no draw calls or triangles.
+- The hills behind the sea are drawn from one outline in `ridge-shape.ts`. The mesh (`env-ridge.tsx`) and the mirror
+  image in the water both use it, so change the outline only there. The mirror is worked out in the water shader and
+  shows the hills and the sky, not the island: a true reflection would draw the world twice.
+- Mist lies on the water while the sun is low, and cloud shadows drift over the ground by day (`env-materials.tsx`).
+  Neither adds a draw call or a triangle.
 - The pond freezes over while Christmas or New Year is on, by date or from **Menu → Settings**. The ice grows from the bank
   in about four seconds and thaws the same way (`freezes` and `pondIce`). It changes how the pond looks, not where people
   may walk. The sea and the fountain stay open, so swimming and the boat work all year.

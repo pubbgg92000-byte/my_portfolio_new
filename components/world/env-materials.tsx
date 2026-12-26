@@ -54,7 +54,7 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         #endif`);
     const wet = (o.wet ?? 0).toFixed(3);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec3 vWPos;${o.hill ? "varying vec2 vHill;" : ""} uniform float uWet, uSnow, uNight; uniform vec3 uTint, uDry; uniform float uDryAmount, uFrost, uGrassSat;
+      varying vec3 vWPos;${o.hill ? "varying vec2 vHill;" : ""} uniform float uWet, uSnow, uNight, uTime, uOvercast; uniform vec3 uTint, uDry; uniform float uDryAmount, uFrost, uGrassSat;
       ${NOISE}`)
       .replace("#include <map_fragment>", `
         vec4 tA = texture2D(map, vMapUv);
@@ -84,6 +84,9 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .82, .84), frostN * max(uFrost, uSnow) * .85${o.hill ? " * (1. - max(smoothstep(.25, .8, vHill.x + (rough - .5) * .7) * .85, smoothstep(.35, .75, vHill.y + (rough - .5) * .25) * .8))" : ""});
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .93), smoothstep(.2, .8, uSnow + (macro - .5)) * uSnow * .8${o.hill ? " * (1. - max(smoothstep(.25, .8, vHill.x + (rough - .5) * .7) * .85, smoothstep(.35, .75, vHill.y + (rough - .5) * .25) * .8))" : ""});
         ` : ""}
+        // Shadows of passing clouds, fainter under a closed sky and gone at night.
+        float clouds = (.7 + uOvercast * (.9 - 1.5 * uOvercast)) * (1. - uNight);
+        if (clouds > .01) diffuseColor.rgb *= 1. - .3 * clouds * smoothstep(.46, .64, eNoise(vWPos.xz * .027 + vec2(uTime * .08, uTime * .03)));
         float puddle = smoothstep(.46, .58, eFbm(vWPos.xz * .33 + 1.3)) * smoothstep(.25, .8, uWet);
         float wetAmt = uWet * ${wet};
         diffuseColor.rgb *= 1. - wetAmt * (.28 + .3 * puddle);`)
