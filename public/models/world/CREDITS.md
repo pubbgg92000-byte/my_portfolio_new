@@ -43,6 +43,12 @@ Credits panel. Update this table separately when models or attributions change.
 | boulder-lod-v1.glb | Rock 07 | Jenelle van Heerden, Poly Haven | CC0-1.0 | https://polyhaven.com/a/rock_07 |
 | fire-pit-v1.glb | Stone Fire Pit | Sebastian Platen, Poly Haven | CC0-1.0 | https://polyhaven.com/a/stone_fire_pit |
 | picnic-table-v1.glb | Wooden Picnic Table | Ulan Cabanilla, Poly Haven | CC0-1.0 | https://polyhaven.com/a/wooden_picnic_table |
+| wild-pine-v1.glb | Low Poly Forest Tree Pack | 99.Miles | CC-BY-4.0 | https://sketchfab.com/3d-models/low-poly-forest-tree-pack-5ff5a51e74324845a4e4905f182dfb2b |
+| wild-deer-v1.glb | DEER - Realistic 3D Model (DEMO FREE) | WildMesh 3D | CC-BY-4.0 | https://sketchfab.com/3d-models/deer-realistic-3d-model-demo-free-d9a7456aff8f41d1958a6443a8129524 |
+| wild-rabbit-v1.glb | RABBIT - Realistic 3D Model (DEMO FREE) | WildMesh 3D | CC-BY-4.0 | https://sketchfab.com/3d-models/rabbit-realistic-3d-model-demo-free-295ba0cd18ce453abe4ecb9e9d48319a |
+| wild-moose-v1.glb | MOOSE - Realistic 3D Model (DEMO FREE) | WildMesh 3D | CC-BY-4.0 | https://sketchfab.com/3d-models/moose-realistic-3d-model-demo-free-9e431c822d8d499a9e3bed2e9deb2869 |
+
+The wild-* models were simplified and their textures resized for this site.
 
 ## Related credits
 

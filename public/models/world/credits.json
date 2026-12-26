@@ -229,5 +229,33 @@
     "author": "Ulan Cabanilla (https://polyhaven.com)",
     "source": "https://polyhaven.com/a/wooden_picnic_table",
     "license": "CC0-1.0 (https://creativecommons.org/publicdomain/zero/1.0/)"
+  },
+  "wild-pine": {
+    "file": "wild-pine-v1.glb",
+    "title": "Low Poly Forest Tree Pack",
+    "author": "99.Miles (https://sketchfab.com/99.Miles)",
+    "source": "https://sketchfab.com/3d-models/low-poly-forest-tree-pack-5ff5a51e74324845a4e4905f182dfb2b",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "wild-deer": {
+    "file": "wild-deer-v1.glb",
+    "title": "DEER - Realistic 3D Model (DEMO FREE)",
+    "author": "WildMesh 3D (https://sketchfab.com/WildMesh_3D)",
+    "source": "https://sketchfab.com/3d-models/deer-realistic-3d-model-demo-free-d9a7456aff8f41d1958a6443a8129524",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "wild-rabbit": {
+    "file": "wild-rabbit-v1.glb",
+    "title": "RABBIT - Realistic 3D Model (DEMO FREE)",
+    "author": "WildMesh 3D (https://sketchfab.com/WildMesh_3D)",
+    "source": "https://sketchfab.com/3d-models/rabbit-realistic-3d-model-demo-free-295ba0cd18ce453abe4ecb9e9d48319a",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "wild-moose": {
+    "file": "wild-moose-v1.glb",
+    "title": "MOOSE - Realistic 3D Model (DEMO FREE)",
+    "author": "WildMesh 3D (https://sketchfab.com/WildMesh_3D)",
+    "source": "https://sketchfab.com/3d-models/moose-realistic-3d-model-demo-free-9e431c822d8d499a9e3bed2e9deb2869",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   }
 }

@@ -307,12 +307,13 @@ export function bakeVehicle(scene: Object3D): BakedVehicle {
 
 /** Run `dispose` only if the owner really unmounted (React StrictMode and Fast Refresh remount straight away). */
 export function useDeferredDispose(dispose: () => void) {
-  const alive = useRef(true);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const fn = useRef(dispose);
   fn.current = dispose;
   useEffect(() => {
-    alive.current = true;
-    return () => { alive.current = false; setTimeout(() => { if (!alive.current) fn.current(); }, 50); };
+    // A remount cancels the pending disposal; otherwise a second unmount within 50 ms would dispose twice.
+    clearTimeout(timer.current);
+    return () => { timer.current = setTimeout(() => fn.current(), 50); };
   }, []);
 }
 
