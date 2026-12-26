@@ -14,7 +14,11 @@ type Tween = ReturnType<Gsap["to"]>;
 type ScrollTriggerStatic = typeof import("gsap/ScrollTrigger")["ScrollTrigger"];
 type ScrollTriggerInstance = InstanceType<ScrollTriggerStatic>;
 
-const FRAME_COUNT = 300;
+const FRAME_COUNT = 150;
+/** Every eighth frame loads first. The animation starts with those and gains the frames in between as they arrive. */
+const FIRST_PASS = 8;
+const frameOrder = Array.from({ length: FRAME_COUNT }, (_, i) => i).sort((a, b) => Number(a % FIRST_PASS > 0) - Number(b % FIRST_PASS > 0) || a - b);
+const FIRST_FRAMES = Math.ceil(FRAME_COUNT / FIRST_PASS);
 const FRAME_LOADERS = 6;
 const VIDEO_START_PROGRESS = 0.58;
 const HERO_FALLBACK_DELAY = 1800;
@@ -130,7 +134,7 @@ export function Hero() {
       if (cancelled || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const mobileStory = mobileMotion;
       if (!mobileStory) {
-        idleTween = gsap.to(playhead, { frame: 138, duration: 4.5, ease: "sine.inOut", yoyo: true, repeat: -1, onUpdate: render });
+        idleTween = gsap.to(playhead, { frame: 69, duration: 4.5, ease: "sine.inOut", yoyo: true, repeat: -1, onUpdate: render });
       }
       gsap.set(".dynamic-word-track", { y: 0 });
       gsap.set(".dynamic-word-mask", { clipPath: "none", y: 0 });
@@ -294,7 +298,8 @@ export function Hero() {
     const loadFrame = (index: number) => new Promise<void>((resolve) => {
       const markFrameDone = () => {
         loadedFrames += 1;
-        setFrameLoadProgress(Math.round((loadedFrames / FRAME_COUNT) * 100));
+        if (loadedFrames <= FIRST_FRAMES) setFrameLoadProgress(Math.round((loadedFrames / FIRST_FRAMES) * 100));
+        if (loadedFrames === FIRST_FRAMES && !cancelled) startIntro();
         resolve();
       };
       const image = new Image();
@@ -306,20 +311,17 @@ export function Hero() {
         markFrameDone();
       };
       image.onerror = () => markFrameDone();
-      image.src = `/images/hero-v1/frame_${String(index).padStart(6, "0")}.webp`;
+      image.src = `/images/hero-v2/frame_${String(index).padStart(6, "0")}.webp`;
     });
     const loadWorker = async () => {
       while (!cancelled) {
-        const index = nextFrame;
+        const index = frameOrder[nextFrame];
         nextFrame += 1;
-        if (index >= FRAME_COUNT) return;
+        if (index === undefined) return;
         await loadFrame(index);
       }
     };
-    void Promise.all(Array.from({ length: FRAME_LOADERS }, loadWorker)).then(() => {
-      if (cancelled) return;
-      startIntro();
-    });
+    for (let i = 0; i < FRAME_LOADERS; i += 1) void loadWorker();
 
     const moveX = gsap.quickTo(canvas, "x", { duration: .6, ease: "power2.out" });
     const moveY = gsap.quickTo(canvas, "y", { duration: .6, ease: "power2.out" });
@@ -373,11 +375,11 @@ export function Hero() {
       <section id="home" className="hero-stage" aria-labelledby="hero-title">
         <div className="ambient-rings" aria-hidden="true" />
         <div className="chest-glow" aria-hidden="true" />
-        <div className="hero-figure" role="img" aria-label="Animated figure in a dark suit, lit in orange">
+        <div className="hero-figure" role="img" aria-label="Animated robot outlined in glowing orange lines">
           {/* First frame as a real image: paints before any script runs, so it is the LCP element. */}
           <img
             className="hero-poster"
-            src="/images/hero-v1/frame_000000.webp"
+            src="/images/hero-v2/frame_000000.webp"
             alt=""
             width={1280}
             height={720}
@@ -387,7 +389,7 @@ export function Hero() {
           <canvas ref={canvasRef} />
           <video
             ref={videoRef}
-            src="/videos/hero-v1.mp4"
+            src="/videos/hero-v2.mp4"
             muted
             playsInline
             loop
