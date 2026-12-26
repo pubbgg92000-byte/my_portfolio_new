@@ -13,6 +13,7 @@ import { cameraBlocked } from "./camera-walls";
 import { contactShade } from "./contact-shadow";
 import { currentCar, inParkedCar, outsideCar } from "./beauty-car-clearance";
 import { exitView } from "./car-walk";
+import { AutoMove } from "./auto-move";
 import { driveState } from "./drive-state";
 import { FLY, type Glide, glideAt, glideSeconds, landingSpot, loadMove, MOVE_EVENT, MOVE_REQUEST, type MoveMode, type MoveRequest, newFly, saveMove, smooth, stepFly, takeOffSpot, vantageSpot } from "./fly";
 import { blockedAt, type Flight, flightAt, flying, planFlight, restingCamera, type View, viewTrack } from "./fly-in";
@@ -54,7 +55,7 @@ const hit = new Vector3();
 const ndc = new Vector2();
 
 /** The visitor: WASD / arrows to walk, Shift to run, Space to jump, drag to look, click the ground to walk there (third person). */
-export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<PlayerBridge>; mode?: CameraMode }) {
+export function Player({ bridge, mode = "first", touring = false }: { touring?: boolean; bridge: React.RefObject<PlayerBridge>; mode?: CameraMode }) {
   const { camera, gl } = useThree();
   const avatar = useRef<Group>(null);
   const control = useRef<HumanControl>(newControl());
@@ -85,6 +86,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
   const jumpQueued = useRef(false);
   const flight = useRef<{ from: Vector3; to: Vector3; fromYaw: number; toYaw: number; fromPitch: number; toPitch: number; t: number; floor: number; path?: Flight; view?: (t: number) => View; arm?: number; hover?: boolean } | null>(null);
   const bob = useRef(0);
+  const auto = useRef(new AutoMove());
   const mouseMove = useRef({ forward: 0, strafe: 0 });
   const revision = useRef(bridge.current.inputRevision);
   const walkTo = useRef<{ x: number; z: number; stuck: number } | null>(null);
@@ -97,9 +99,17 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
   const told = useRef("");
 
   useEffect(() => {
+    const cruise = auto.current;
+    const canStart = () => !touring && !boat.aboard && !swim.on && !photo.on && !flight.current && !glide.current && !bridge.current.travel;
     const isField = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.("input,textarea,select,[contenteditable]");
     const down = (event: KeyboardEvent) => {
       if (mode === "aerial" || driveState.active || !bridge.current.enabled || isField(event.target)) return;
+      if (!event.repeat) {
+        const code = event.code;
+        if ((code === "KeyW" || code === "ArrowUp") && !event.altKey && !event.metaKey && !event.ctrlKey && canStart()) {
+          cruise.press(code, event.timeStamp);
+        } else if (code in KEYS || ["Escape", "KeyK", "KeyM", "KeyE", "KeyF", "KeyP", "KeyC", "KeyV"].includes(code)) cruise.reset();
+      }
       // F lifts off or lands. It belongs to the world only without a modifier, so browser shortcuts keep working.
       if (event.code === "KeyF" && !event.metaKey && !event.ctrlKey && !event.altKey) { if (!event.repeat) ask.current = {}; return; }
       if (event.code === "KeyE" && (boat.near || boat.aboard) && !event.metaKey && !event.ctrlKey && !event.altKey) { if (!event.repeat) boatAsked.current = true; return; }
@@ -113,14 +123,19 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       walkTo.current = null;
     };
     const up = (event: KeyboardEvent) => pressed.current.delete(event.code);
-    const clear = () => { pressed.current.clear(); jumpQueued.current = false; bridge.current.move = { forward: 0, strafe: 0, turn: 0 }; mouseMove.current = { forward: 0, strafe: 0 }; dragging = false; };
+    const clear = () => { cruise.reset(); pressed.current.clear(); jumpQueued.current = false; bridge.current.move = { forward: 0, strafe: 0, turn: 0 }; mouseMove.current = { forward: 0, strafe: 0 }; dragging = false; };
     let dragging = false;
     let panning = false;
     let last = [0, 0];
     let travelled = 0;
     let downAt = 0;
     const element = gl.domElement;
+    // A control tap interrupts travel. Keep drags on the view available for steering.
+    const interrupt = (event: PointerEvent) => {
+      if (event.target !== element || !event.isPrimary || event.button !== 0) cruise.reset();
+    };
     const pointerDown = (event: PointerEvent) => {
+      if (!event.isPrimary) { dragging = false; return; }
       if (mode === "aerial" || driveState.active || !bridge.current.enabled) return;
       dragging = true; panning = mode === "first" && moveMode.current === "walk" && (event.button === 1 || event.button === 2 || event.shiftKey);
       last = [event.clientX, event.clientY]; travelled = 0; downAt = performance.now();
@@ -128,11 +143,12 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       if (panning) event.preventDefault();
     };
     const pointerMove = (event: PointerEvent) => {
-      if (!dragging || !bridge.current.enabled || driveState.active) return;
-      const dx = event.clientX - last[0];
-      const dy = event.clientY - last[1];
+      const hover = !dragging && cruise.active && event.pointerType === "mouse" && event.target === element;
+      if ((!dragging && !hover) || !event.isPrimary || !bridge.current.enabled || driveState.active) return;
+      const dx = hover ? event.movementX : event.clientX - last[0];
+      const dy = hover ? event.movementY : event.clientY - last[1];
       travelled += Math.abs(dx) + Math.abs(dy);
-      if (panning) {
+      if (panning && !hover) {
         mouseMove.current.strafe -= dx * .025;
         mouseMove.current.forward += dy * .025;
       } else {
@@ -157,9 +173,19 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     // The point the wheel is going to, kept while the cursor rests: the view turns under it, and the same pixel would soon mean another point.
     const goal = { x: 0, y: 0, at: -1e9, point: new Vector3() };
     const pointerUp = (event: PointerEvent) => {
-      const wasClick = dragging && travelled < 6 && performance.now() - downAt < 350;
+      if (!event.isPrimary || !dragging) return;
+      const wasClick = travelled < (event.pointerType === "touch" ? 12 : 6) && performance.now() - downAt < 350;
       dragging = false;
-      if (!wasClick || photo.on || mode !== "third" || moveMode.current === "fly" || !bridge.current.enabled || driveState.active || event.target !== element) return;
+      if (!wasClick || event.button !== 0 || panning || photo.on || !bridge.current.enabled || driveState.active || event.target !== element) {
+        if (!cruise.active) cruise.reset();
+        return;
+      }
+      if (canStart() && cruise.press(event.pointerType === "touch" ? "touch" : "mouse", event.timeStamp, event.clientX, event.clientY)) {
+        walkTo.current = null;
+        mouseMove.current = { forward: 0, strafe: 0 };
+        return;
+      }
+      if (mode !== "third" || moveMode.current === "fly") return;
       // Click open ground to walk there.
       aim(event);
       ground.constant = -body.current.y;
@@ -214,6 +240,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     window.addEventListener("keyup", up);
     window.addEventListener("blur", clear);
     document.addEventListener("visibilitychange", clear);
+    window.addEventListener("pointerdown", interrupt, true);
     element.addEventListener("pointerdown", pointerDown);
     element.addEventListener("wheel", wheel, { passive: false });
     element.addEventListener("contextmenu", context);
@@ -225,6 +252,8 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
       document.removeEventListener("visibilitychange", clear);
+      cruise.reset();
+      window.removeEventListener("pointerdown", interrupt, true);
       element.removeEventListener("pointerdown", pointerDown);
       element.removeEventListener("wheel", wheel);
       element.removeEventListener("contextmenu", context);
@@ -232,7 +261,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
       window.removeEventListener("pointerup", pointerUp);
       window.removeEventListener("pointercancel", clear);
     };
-  }, [bridge, gl, mode, camera]);
+  }, [bridge, gl, mode, camera, touring]);
 
   /** Changes the way of moving and tells the page; only what the visitor chose is kept for the next visit. */
   const setMove = (to: MoveMode, persist: boolean, note?: string) => {
@@ -277,6 +306,9 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
   useFrame((_, rawDelta) => {
     const b = body.current;
     const r = rig.current;
+    const input = bridge.current;
+    if (driveState.active || boat.aboard || swim.on || photo.on || input.travel || !input.enabled ||
+        revision.current !== input.inputRevision || ask.current || input.move.forward || input.move.strafe || input.move.turn) auto.current.reset();
     if (mode === "aerial") {
       // Hero's last spot, for the map and prompts.
       playerState.x = b.x; playerState.y = b.y; playerState.z = b.z; playerState.yaw = yaw.current; playerState.speed = 0; playerState.fly = false; playerState.ground = b.y;
@@ -487,7 +519,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     if (moveMode.current === "fly") {
       if (boat.near) tell(false);
       const f = fly.current, keys = pressed.current;
-      let forward = state.move.forward, strafe = 0, turn = state.move.turn, lift = state.lift ?? 0;
+      let forward = auto.current.active ? 1 : state.move.forward, strafe = 0, turn = state.move.turn, lift = state.lift ?? 0;
       for (const code of keys) {
         const kind = KEYS[code];
         if (kind === "forward") forward += SIGN[code];
@@ -511,7 +543,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     }
     // ---- walking ----
     const keys = pressed.current;
-    let forward = state.move.forward;
+    let forward = auto.current.active ? 1 : state.move.forward;
     let strafe = state.move.strafe;
     let turn = state.move.turn;
     let keyed = false;

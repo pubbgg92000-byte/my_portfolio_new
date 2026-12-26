@@ -132,7 +132,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       <GlbCats festive={festive} />
       <SoundListener />
       {entered && <VisitorSign />}
-      <Player bridge={bridge} mode={cameraMode} />
+      <Player bridge={bridge} mode={cameraMode} touring={touring} />
       <NearbyPrompt />
       {bloom && tier === "high" && <Bloom />}
       <ViewerProbe />

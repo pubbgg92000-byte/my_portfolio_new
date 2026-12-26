@@ -73,6 +73,7 @@ behind it, so a change shows at once. The desktop Controls shortcut opens the ke
 
 | Input | On foot | In the car |
 | --- | --- | --- |
+| Double-click, double-tap, **W** twice or **↑** twice | Auto-move while walking or flying. Move the mouse or drag on touch to steer. Click, tap or press **Esc** to stop. Manual movement takes over. | – |
 | **W A S D** | Walk, relative to the camera | Gas, brake and steer |
 | **Shift** / **Space** | Run / jump outdoors, also over low walls and planters (`LOW_TOPS` in `layout.ts`); phones have a jump button | – / drift |
 | **1** to **6** | Wave, clap, cheer, look around, check phone, sit on a nearby bench or theatre seat | – |
