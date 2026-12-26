@@ -3,7 +3,7 @@
 import { useDispose } from "./use-dispose";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, type InstancedMesh, MathUtils, MeshStandardMaterial, Object3D, SRGBColorSpace, Vector3 } from "three";
+import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Frustum, type InstancedMesh, MathUtils, Matrix4, Sphere, MeshStandardMaterial, Object3D, SRGBColorSpace, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Season } from "./climate";
 import { isPhone } from "./quality";
@@ -264,11 +264,15 @@ function TreeGroup({ kind, variant, items, assets, season, shadows }: { kind: Tr
   const shadowReach = !shadows ? 0 : phone ? 22 : 75;
   // Every tree's matrix and colour, so the ones worth drawing can be moved to the front of the buffers.
   const all = useRef<{ matrix: Float32Array; colour: Float32Array } | null>(null);
+  // A portrait phone sees only a narrow slice of the horizontal cone. Test
+  // the real crown bounds too, leaving nearby shadow casters untouched.
+  const clip = useMemo(() => phone ? { view: new Frustum(), vp: new Matrix4(), matrix: new Matrix4(), sphere: new Sphere() } : null, [phone]);
   const pass = useMemo(() => ({ cone: createCone(), wait: 0, view: items.length, shadow: items.length }), [items]);
   useFrame(({ camera }, dt) => {
     const l = leaves.current, saved = all.current;
     if (!l || !saved || !l.instanceColor || (pass.wait -= dt) > 0) return;
-    pass.wait = phone ? .12 : .05; pass.cone.aim(camera);
+    pass.wait = phone ? .06 : .05; pass.cone.aim(camera);
+    if (clip) clip.view.setFromProjectionMatrix(clip.vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     let n = 0;
     const put = (i: number) => {
       l.instanceMatrix.array.set(saved.matrix.subarray(i * 16, i * 16 + 16), n * 16);
@@ -277,7 +281,18 @@ function TreeGroup({ kind, variant, items, assets, season, shadows }: { kind: Tr
     const close = (t: TreeSpot) => pass.cone.distance(t.x, t.z) < shadowReach;
     items.forEach((t, i) => { if (close(t)) put(i); });
     pass.shadow = n;
-    items.forEach((t, i) => { if (!close(t) && pass.cone.distance(t.x, t.z) < farthest && pass.cone.sees(t.x, t.z, 5 * t.s)) put(i); });
+    items.forEach((t, i) => {
+      const d = pass.cone.distance(t.x, t.z);
+      if (d < shadowReach || d >= farthest || !pass.cone.sees(t.x, t.z, 5 * t.s)) return;
+      if (clip && geo.all.boundingSphere) {
+        clip.matrix.fromArray(saved.matrix, i * 16);
+        clip.sphere.copy(geo.all.boundingSphere).applyMatrix4(clip.matrix);
+        // Wind, movement and a turn between two culling updates.
+        clip.sphere.radius += 1.5 + d * .16;
+        if (!clip.view.intersectsSphere(clip.sphere)) return;
+      }
+      put(i);
+    });
     pass.view = l.count = n; l.visible = n > 0;
     l.instanceMatrix.needsUpdate = true; l.instanceColor.needsUpdate = true;
   });

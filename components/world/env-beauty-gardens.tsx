@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Mesh, MeshBasicMaterial, SRGBColorSpace } from "three";
+import { Box3, BufferGeometry, type Camera, CanvasTexture, Color, DoubleSide, DynamicDrawUsage, Float32BufferAttribute, Frustum, Matrix4, Mesh, MeshBasicMaterial, SRGBColorSpace, Vector3 } from "three";
 import type { Season } from "./climate";
 import { envState } from "./env-state";
 import { pondIce } from "./env-water";
@@ -89,6 +89,17 @@ function beds(pond: boolean) {
   const rand = random(pond ? 456 : 81);
   const thin = pond && isPhone();
   let tuft = 0;
+  const patches: { bounds: Box3; start: number; end: number }[] = [];
+  let startIndex = 0;
+  // Bounds include the entire spray, plus a margin for camera movement.
+  function finishPatch() {
+    if (!thin) return;
+    const bounds = new Box3(), point = new Vector3();
+    for (let i = startIndex; i < indices.length; i++) bounds.expandByPoint(point.fromArray(pos, indices[i] * 3));
+    bounds.translate(new Vector3(POND.x, 0, POND.z)).expandByScalar(1.5);
+    patches.push({ bounds, start: startIndex, end: indices.length });
+    startIndex = indices.length;
+  }
   // Horizontal pads and two intersecting sprays per tuft share one indexed mesh.
   function plant(x: number, z: number, tile: number, size: number) {
     const pad = tile === 3, angle = rand() * tau, shade = .72 + rand() * .42;
@@ -120,6 +131,7 @@ function beds(pond: boolean) {
         const t = a + (rand() - .5) * .28, r = POND.radius + 1.5 + rand() * 1.7;
         plant(Math.cos(t) * r, Math.sin(t) * r, a < 2 ? 1 : 2, .45 + rand() * .6);
       }
+      finishPatch();
     }
     // Low banks of flowers flank the park approach, leaving the centre open.
     for (const [x, z, tile] of [[12, 23, 1], [14, 26, 2], [19, 18, 2], [20, 21, 1], [-8, 25, 1], [-14, 24, 2]]) {
@@ -127,6 +139,7 @@ function beds(pond: boolean) {
         const a = i * 2.4, r = Math.sqrt(rand());
         plant(x + Math.sin(a) * r * 2.1, z + Math.cos(a) * r, tile, .35 + (1 - r) * .45 + rand() * .24);
       }
+      finishPatch();
     }
   } else {
     // Outside the circular paving, with a clear approach from the south.
@@ -144,13 +157,39 @@ function beds(pond: boolean) {
       const t = a + (rand() - .5) * .27, r = POND.radius - 1 - rand() * 3;
       plant(Math.cos(t) * r, Math.sin(t) * r, 3, .32 + rand() * .45);
     }
+    finishPatch();
   }
   const geo = new BufferGeometry();
   geo.setAttribute("position", new Float32BufferAttribute(pos, 3));
   geo.setAttribute("uv", new Float32BufferAttribute(uv, 2));
   geo.setAttribute("color", new Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
-  return { geo, land, total: indices.length };
+  if (!thin) return { geo, land, total: indices.length, cull: null };
+  // Twenty patches fit in a bit mask. Compact only when visibility changes,
+  // keeping the shoreline in one draw even when looking across the pond.
+  const index = geo.getIndex()!.setUsage(DynamicDrawUsage);
+  const frustum = new Frustum(), vp = new Matrix4();
+  let last = -1;
+  function cull(camera: Camera, frozen: boolean) {
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    let mask = 0;
+    for (let i = 0; i < patches.length; i++) {
+      const p = patches[i];
+      if ((!frozen || p.start < land) && frustum.intersectsBox(p.bounds)) mask |= 1 << i;
+    }
+    if (mask !== last) {
+      last = mask;
+      let n = 0;
+      for (let i = 0; i < patches.length; i++) if (mask & (1 << i)) {
+        const p = patches[i];
+        for (let j = p.start; j < p.end; j++) index.array[n++] = indices[j];
+      }
+      geo.setDrawRange(0, n);
+      index.needsUpdate = true;
+    }
+    return mask !== 0;
+  }
+  return { geo, land, total: indices.length, cull };
 }
 
 export function GardenBeds({ season }: { season: Season }) {
@@ -164,9 +203,9 @@ export function GardenBeds({ season }: { season: Season }) {
   const moon = useMemo(() => new Color("#8198bb"), []);
   useFrame(({ camera }) => {
     const near = (p: typeof POND | typeof SKILLS) => Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 64;
-    if (pond.current) pond.current.visible = near(POND);
+    if (pond.current) pond.current.visible = near(POND) && (!banks.cull || banks.cull(camera, pondIce.value > .4));
     if (garden.current) garden.current.visible = near(SKILLS);
-    banks.geo.setDrawRange(0, pondIce.value > .4 ? banks.land : banks.total);
+    if (!banks.cull) banks.geo.setDrawRange(0, pondIce.value > .4 ? banks.land : banks.total);
     mat.color.setScalar(1 - envState.overcast * .23).lerp(moon, envState.night);
   });
   return <group dispose={null}>
