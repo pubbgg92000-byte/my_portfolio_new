@@ -6524,3 +6524,16 @@ body:has(.command-palette[open]) {
 .project-proof { padding: 0; background: transparent; border: 0; }
 .project-proof summary { display: list-item; margin: 0; padding-block: 12px; cursor: pointer; color: var(--orange); font: 600 13px/1.6 var(--font-mono); }
 .project-proof summary:focus-visible { outline: 2px solid var(--orange); }
+
+/* Keep the existing type and orange accent consistent across primary controls. */
+.hero-actions .hero-button, .resume-actions :is(a, button),
+.project-detail-actions a, .main-nav :is(.mobile-menu-toggle, .palette-trigger) { border-radius: 10px; }
+.hero-actions .hero-button.primary { box-shadow: inset 0 1px 0 #ffffff4d, 0 4px 16px #ff680017; }
+.hero-actions .hero-button.secondary { border-color: #ffffff47; }
+@media (pointer: coarse) {
+  .main-nav :is(.mobile-menu-toggle, .palette-trigger) { min-width: 44px; min-height: 44px; }
+  .project-filters button, .experiment-toggle, .copy-email { min-height: 44px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.hero-actions .hero-button, .resume-actions a, .resume-actions button, .project-detail-actions a, .project-filters button):active { transform: scale(.97); }
+}

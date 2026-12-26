@@ -786,3 +786,38 @@
   .actionList { max-height: calc(100svh - 170px); }
   .world .tour { bottom: 10px; max-height: calc(100svh - 80px); overflow-y: auto; }
 }
+
+/* Keep the gold accent for the primary action and the active mode. */
+.world .welcomeActions button {
+  border-radius: 15px;
+  box-shadow: inset 0 1px 0 #ffffff70, 0 3px 8px #0002;
+}
+.world .welcomeActions button:not(.ghost) { background: linear-gradient(#ffe3b4, #ffc779); }
+.world .welcomeActions .ghost { background: #ffffff0d; box-shadow: inset 0 1px 0 #ffffff12; }
+.world .hud nav > button[aria-expanded="true"],
+.world .actionBar > button[aria-expanded="true"] { background: #172832; color: #ffe1ad; box-shadow: inset 0 1px 1px #ffffff26; }
+.world .actionBar > button:not([aria-expanded="true"]) {
+  background: linear-gradient(#ffe4b9, #ffc97f);
+  border-color: #ffedcb;
+  box-shadow: 0 3px 12px #121b2840, inset 0 1px #fff8;
+}
+.world .flyToggle[aria-pressed="true"] svg { color: #ffd497; }
+.world .flyPad button { background: #fffaf0ed; border-color: #fff; }
+.world .flyPad button:active, .world .actionList button:active,
+.world .places button:active { background: #172832; color: #fffaf0; }
+.world .welcomeLinks :is(a, button) { min-width: 40px; }
+@media (pointer: coarse) {
+  .flyToggle kbd { display: none; }
+  .world .flyToggle { padding-inline: 14px; }
+}
+@media (hover: hover) {
+  .world .welcomeActions button:enabled:hover { box-shadow: inset 0 0 0 2px white, 0 4px 16px #0003; }
+  .world .actionBar > button:hover, .world .flyToggle:hover { outline: 2px solid #ffdb9a; outline-offset: 2px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .world :is(.welcomeActions, .actionBar, .flyPad, .tour) > button, .world .flyToggle {
+    transition: transform .14s ease-out, box-shadow .14s ease-out;
+  }
+  .world :is(.welcomeActions, .actionBar, .flyPad, .tour div, .hud nav) > button:enabled:active,
+  .world .flyToggle:active { transform: scale(.96); }
+}

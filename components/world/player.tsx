@@ -329,7 +329,8 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
     }
     const wasFlying = moveMode.current === "fly";
     const req = ask.current;
-    if (req) {
+    // Keep the latest button or keyboard request until the current landing or take-off finishes.
+    if (req && !glide.current) {
       ask.current = null;
       const wantFly = req.fly ?? !wasFlying, persist = req.persist ?? true;
       /** A flight to a place stops here, so that the change of mode starts from where it has led and the two never run at once. */
@@ -342,8 +343,7 @@ export function Player({ bridge, mode = "first" }: { bridge: React.RefObject<Pla
         if (!f.path) Object.assign(b, newBody(f.to.x, f.floor, f.to.z, f.toYaw + Math.PI));
         yaw.current = f.toYaw; pitch.current = f.toPitch; r.snap = true; r.arm = f.arm ?? .8;
       };
-      if (glide.current) { /* a take-off or landing is under way: it finishes first */ }
-      else if (wantFly === wasFlying) { if (req.note) setMove(moveMode.current, false, req.note); }
+      if (wantFly === wasFlying) { if (req.note) setMove(moveMode.current, false, req.note); }
       else if (wantFly) {
         endFlight();
         // Up from where the visitor stands, a few metres, same heading. Not from inside the mansion.

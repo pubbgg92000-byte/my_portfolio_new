@@ -55,3 +55,7 @@
 .links :is(a,button):hover { background: #e2dbcc; }
 .panel .pair button, .pick select { min-height: 44px; }
 @media (max-width: 380px) { .pair button { padding-inline: 8px; } }
+.panel header button { border-radius: 50%; background: #ede9df; }
+.panel .pair button[aria-pressed="true"], .panel .sound button[aria-pressed="true"] { background: #172832; color: #ffe1ad; }
+.panel .sound button { min-height: 44px; }
+.panel button:enabled:active { box-shadow: inset 0 0 0 2px #bc812e; }
