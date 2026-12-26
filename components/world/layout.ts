@@ -264,6 +264,8 @@ export const MARKET_HUTS = [94, 107, 120].map((degrees) => { const a = degrees *
 /** What stops a visitor at each hut. */
 export const MARKET_WALLS = MARKET_HUTS.map(({ x, z }) => ({ x, z, radius: 1.95 }));
 export const PLANTERS = [{ x: -13.4, z: 11.2, radius: 1.05 }, { x: 13.4, z: 11.2, radius: 1.05 }] as const;
+/** Powder pattern on the paving before the front steps at some festivals (season-decor.tsx). Flat: people walk over it. */
+export const RANGOLI = { x: 0, z: 15.6, radius: 2.4 } as const;
 /** The estate gate across the avenue (drawn in gate.tsx): two piers a side with a path between them, then a fence. */
 export const GATE = { z: 65, piers: [-13, -6.6, 6.6, 13], fenceTo: 36 } as const;
 

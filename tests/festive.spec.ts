@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { bulbs, isFestive } from "../components/world/festive";
+import { bulbs } from "../components/world/festive";
+import { isFestive } from "../components/world/themes";
 import { FESTIVE_TREE, groundHeight, PLANTERS, resolvePosition } from "../components/world/layout";
 
 test("decorations follow the calendar", () => {

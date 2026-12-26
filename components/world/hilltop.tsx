@@ -9,7 +9,7 @@ import { merge } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { envState } from "./env-state";
 import { glowing } from "./glow";
-import { isFestive } from "./festive";
+import { isFestive } from "./themes";
 import { nearLevel } from "./hill-road";
 import { BOULDERS, GRID, HILLS, HILLTOP, hillSlope, LANTERNS, SUMMIT, TRAIL, TRAIL_WIDTH, trailAt } from "./hills";
 import { HillRoadAndObservatory } from "./observatory-view";

@@ -11,10 +11,10 @@ import type { CameraMode } from "./player";
 import type { QualityChoice, QualityTier } from "./quality";
 import { setScreenText, useScreenText } from "./screen-text";
 import { SoundControls } from "./sound-controls";
+import { LOOKS, type Theme, type ThemeChoice, THEMES } from "./themes";
 import { useVisits, visits } from "./visit";
 import styles from "./settings-panel.module.css";
 
-export type FestiveChoice = "auto" | "on" | "off";
 type Props = {
   /** Open at the list of controls. */ atControls: boolean;
   onClose: () => void;
@@ -25,7 +25,7 @@ type Props = {
   quality: QualityChoice; autoTier: QualityTier; setQuality: (choice: QualityChoice) => void;
   season: Season | "auto"; setSeason: (season: Season | "auto") => void;
   weather: Weather; setWeather: (weather: Weather) => void;
-  festive: FestiveChoice; setFestive: (choice: FestiveChoice) => void;
+  /** `today` is what the date brings. */ theme: ThemeChoice; today: Theme | null; setTheme: (choice: ThemeChoice) => void;
   wind: number; setWind: (wind: number) => void;
 };
 
@@ -90,7 +90,7 @@ export function SettingsPanel(p: Props) {
       <Section title="Season and weather">
         <Pick label="Season" value={p.season} onChange={p.setSeason} options={[["auto", "By the calendar"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]} />
         <Pick label="Weather" value={p.weather} onChange={p.setWeather} options={[["clear", "Clear"], ["cloudy", "Cloudy"], ["rain", "Rain"], ["snow", "Snow"]]} />
-        <Pick label="Christmas" value={p.festive} onChange={p.setFestive} options={[["auto", "In December"], ["on", "On"], ["off", "Off"]]} />
+        <Pick label="Festival" value={p.theme} onChange={p.setTheme} options={[["auto", `By the date (${p.today ? LOOKS[p.today].label : "none today"})`], ["none", "None"], ...THEMES.map((id) => [id, LOOKS[id].label] as [ThemeChoice, string])]} />
         <label className={styles.pick}><span>Wind</span><input aria-label="Wind strength" type="range" min="0" max="3" step=".1" value={p.wind} onChange={(event) => p.setWind(Number(event.target.value))} /></label>
       </Section>
       <Section title="On the screen">

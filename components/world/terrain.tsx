@@ -133,7 +133,7 @@ export function Terrain({ season = "summer", frozen = false }: { night?: boolean
       <mesh rotation-x={-Math.PI / 2} position={[POND.x, 0.08, POND.z]} material={pond}><circleGeometry args={[POND.radius, 48]} /></mesh>
       <Forest season={season} />
       <HillGround />
-      <Hilltop />
+      <Hilltop festive={frozen} />
       {/* From the mansion it is a line on the horizon. */}
       <Near x={PIER.x} z={(PIER.from + PIER.to) / 2} radius={185}><Pier /></Near>
       <BeachFurniture />

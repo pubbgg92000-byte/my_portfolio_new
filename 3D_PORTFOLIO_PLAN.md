@@ -26,9 +26,16 @@ performance targets. See the [README](README.md) for setup and
   [live-draw.ts](components/world/live-draw.ts): Mood Clock with the visitor's own time, SnowDesk and OpenFlow.
   [live-screens.tsx](components/world/live-screens.tsx) runs them only in the visitor's room, one video at a time, and
   not at all when the browser asks to save data. The full Mood Clock is served from `public/demos/mood-clock/`.
-- [festive.tsx](components/world/festive.tsx) dresses the island from 1 December to 6 January: the fir on the plaza,
-  snowmen, wreaths, light strings and snowfall. The fir and its planters stay all year. Visitors can switch the
-  decorations on or off under **Menu → Settings**.
+- The island dresses itself by the visitor's date. [themes.ts](components/world/themes.ts) decides the festival and its
+  colours: Christmas (1–26 December), New Year (27 December–6 January), Sankranti, Republic Day, Holi, Ugadi,
+  Independence Day and Diwali. On other days only the season shows, with blossom on the wind in spring and leaves in
+  autumn. Holi, Ugadi and Diwali follow the moon, so `MOON_DATES` lists them year by year **up to 2031**: add later years
+  there, and `tests/themes.spec.ts` checks each against the moon.
+- [festive.tsx](components/world/festive.tsx) draws the light strings of every festival and, at Christmas and New Year,
+  the dressed fir, snowmen, wreaths and snowfall. The fir and its planters stay all year.
+  [season-decor.tsx](components/world/season-decor.tsx) adds flags and greetings, a powder pattern on the plaza, clay
+  lamps, kites by day and fireworks after dark (never for reduced motion). Visitors choose a festival, or none, under
+  **Menu → Settings**. `/3d?date=2027-10-29&hour=20` shows any day at any hour.
 - The roof is a fourth walkable level (`ROOF` in `mansion-derive.ts`). A spiral stair in the sky lounge leads up
   with E, and Places has a rooftop entry. Pass a height to `insideHall` to tell the roof from the rooms below.
 - The landmark is a three-storey mansion with room to grow. Rooms, doors,
@@ -242,7 +249,7 @@ Maker Street runs east from the avenue to a small café square. Each experiment 
 - `tree-spots.ts` places the trees and keeps them off those walks, viewpoints and loungers. The tests use the same trees.
 - The empty café chairs and loungers can be sat on (`OUTSIDE_SEATS`).
 - `sea-life.ts` moves the crabs on the wet sand and the fish that leap beside the pier: three draw calls, near the beach only.
-- In the Christmas season `festive-market.tsx` adds three wooden huts with sellers, and `CAROLERS` sing beside the plaza.
+- At Christmas and New Year `festive-market.tsx` adds three wooden huts with sellers, drawn from about 70 m, and `CAROLERS` sing beside the plaza.
   The huts block the way only while they stand there.
 - Pip and Saffron wear Santa hats in the Christmas season, and Saffron waits at the middle hut (`people-cats.tsx`).
 - To add a person: `scripts/blender/people-body.py`, then `scripts/pack-person.mjs`, then an entry in `people-assets.ts`.
@@ -654,7 +661,7 @@ painted, not glass, so its seat view looks from the top of the canopy (`view`) a
 - Flying, calling the car and quick travel all work from the water and from the boat.
 - Shallow water shows caustics, the light that waves focus on the sand, and small bubbles that rise and pop. Both are in
   the water shader (`env-water.tsx`), fade out 75 m and 22 m from the camera, and add no draw calls or triangles.
-- The pond freezes over while Christmas is on, by date or from **Menu → Settings**. The ice grows from the bank
+- The pond freezes over while Christmas or New Year is on, by date or from **Menu → Settings**. The ice grows from the bank
   in about four seconds and thaws the same way (`freezes` and `pondIce`). It changes how the pond looks, not where people
   may walk. The sea and the fountain stay open, so swimming and the boat work all year.
 - The boat is one draw call, its wake a second one while it moves. Walkers and ARIA stay ashore: the navigation mesh

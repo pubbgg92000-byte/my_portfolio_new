@@ -14,10 +14,8 @@ import { FESTIVE_TREE, GATE, HALL, MARKET_HUTS, PLANTERS, PORTICO } from "./layo
 import { FLOOR_BASE, floorY } from "./mansion-rooms";
 import { isPhone } from "./quality";
 import { HOUSES } from "./quarter";
+import { type Look, LOOKS } from "./themes";
 import { useDispose } from "./use-dispose";
-
-/** Decorations go up on 1 December and come down after 6 January. */
-export const isFestive = (date: Date) => date.getMonth() === 11 || (date.getMonth() === 0 && date.getDate() <= 6);
 
 type P3 = [number, number, number];
 const rnd = (i: number, k = 1) => { const v = Math.sin(i * 91.7 + k * 47.3) * 43758.5453; return v - Math.floor(v); };
@@ -92,20 +90,28 @@ function planters() {
   return out;
 }
 
+/** Clay lamps along the rims of the stone planters, out of the way of feet. Their flames are bulbs of the light strings (see `bulbs`). */
+export function lampSpots(): { x: number; y: number; z: number }[] {
+  const rim = (p: { x: number; z: number; radius: number }, y: number, n: number) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return { x: p.x + Math.cos(a) * p.radius * .93, y, z: p.z + Math.sin(a) * p.radius * .93 }; });
+  return [...rim(FESTIVE_TREE, .9, 22), ...PLANTERS.flatMap((p) => rim(p, .7, 11))];
+}
+
 type Bulb = { p: P3; color: string; size: number };
-const WARM = ["#ffd98a", "#ffe7b0"], MIXED = ["#ff4d4d", "#ffc53d", "#4fd675", "#4da6ff", "#ffe7b0"];
+/** The light strings from lamp to lamp across the avenue, leaving the crossing clear: their z, the height of their ends and how far they sag. */
+export const AVENUE_STRINGS = [86, 126, 146, 166, 186, 206] as const, STRING_Y = 6.1, STRING_DROP = .95;
 /** Bulbs along a hanging line. */
-function swag(a: P3, b: P3, sag: number, gap: number, colors: string[], size = .07): Bulb[] {
+function swag(a: P3, b: P3, sag: number, gap: number, colors: readonly string[], size = .07): Bulb[] {
   const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]), n = Math.max(2, Math.round(len / gap));
   return Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return { p: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (b[2] - a[2]) * t] as P3, color: colors[i % colors.length], size }; });
 }
-/** Every bulb of the display: tree, columns, balcony, frieze, roof line, gate and the strings across the avenue. */
-export function bulbs(light: boolean): Bulb[] {
-  const out: Bulb[] = [], k = light ? 1.9 : 1;
+/** Every bulb of a festival: columns, balcony, frieze, roof line, gate and the strings across the avenue; in winter the tree and the market huts too, and the flames of the clay lamps where there are any. */
+export function bulbs(light: boolean, look: Look = LOOKS.christmas): Bulb[] {
+  const out: Bulb[] = [], k = light ? 1.9 : 1, WARM = look.trim, MIXED = look.strings;
+  for (const { x, y, z } of look.lamps ? lampSpots() : []) out.push({ p: [x, y + .12, z], color: "#ffb648", size: .06 });
   const turns = 11, n = Math.round(520 / k);
-  for (let i = 0; i < n; i++) { const t = (i / n) ** 1.25, a = t * turns * Math.PI * 2, r = treeRadius(t) * .97 + .06; out.push({ p: [FESTIVE_TREE.x + Math.cos(a) * r, TREE_Y + .55 + t * (TREE_H - 1.1) - r * .24, FESTIVE_TREE.z + Math.sin(a) * r], color: MIXED[i % 5], size: .085 }); }
+  if (look.winter) for (let i = 0; i < n; i++) { const t = (i / n) ** 1.25, a = t * turns * Math.PI * 2, r = treeRadius(t) * .97 + .06; out.push({ p: [FESTIVE_TREE.x + Math.cos(a) * r, TREE_Y + .55 + t * (TREE_H - 1.1) - r * .24, FESTIVE_TREE.z + Math.sin(a) * r], color: MIXED[i % 5], size: .085 }); }
   const foot = FLOOR_BASE + 1.5, top = floorY(2) - 2.3;
-  for (const x of PORTICO) { const m = Math.round(74 / k); for (let i = 0; i < m; i++) { const t = i / m, a = t * 6 * Math.PI * 2; out.push({ p: [x + Math.cos(a) * .95, foot + t * (top - foot), -1.8 + Math.sin(a) * .95], color: WARM[i % 2], size: .085 }); } }
+  for (const x of PORTICO) { const m = Math.round(74 / k); for (let i = 0; i < m; i++) { const t = i / m, a = t * 6 * Math.PI * 2; out.push({ p: [x + Math.cos(a) * .95, foot + t * (top - foot), -1.8 + Math.sin(a) * .95], color: WARM[i % WARM.length], size: .085 }); } }
   const rail = floorY(1) + 1.08;
   for (let i = 0; i < 10; i++) out.push(...swag([-15 + i * 3, rail, -1.28], [-12 + i * 3, rail, -1.28], .5, .28 * k, WARM, .085));
   const frieze = floorY(2) + 2.25;
@@ -114,11 +120,10 @@ export function bulbs(light: boolean): Bulb[] {
   for (const s of [-1, 1]) for (let i = 0; i < 7; i++) out.push(...swag([s * (18.6 + i * 4.3), eaves, -4.2], [s * (22.9 + i * 4.3), eaves, -4.2], .7, .5 * k, WARM, .13));
   // Gate: around the arch, then down each pier.
   const half = GATE.piers[2] - .6;
-  for (let i = 0; i <= 44 / k; i++) { const t = i / (44 / k); out.push({ p: [-half + 2 * half * t, 6.62 + Math.sin(t * Math.PI) * 1.7, GATE.z + .14], color: WARM[i % 2], size: .07 }); }
-  // From lamp to lamp across the avenue, leaving the crossing clear.
-  for (const z of [86, 126, 146, 166, 186, 206]) out.push(...swag([-7.4, 6.1, z], [7.4, 6.1, z], .95, .55 * k, MIXED, .1));
+  for (let i = 0; i <= 44 / k; i++) { const t = i / (44 / k); out.push({ p: [-half + 2 * half * t, 6.62 + Math.sin(t * Math.PI) * 1.7, GATE.z + .14], color: WARM[i % WARM.length], size: .07 }); }
+  for (const z of AVENUE_STRINGS) out.push(...swag([-7.4, STRING_Y, z], [7.4, STRING_Y, z], STRING_DROP, .55 * k, MIXED, .1));
   // Along the front of each market hut's roof.
-  for (const h of MARKET_HUTS) {
+  if (look.winter) for (const h of MARKET_HUTS) {
     const c = Math.cos(h.facing), s = Math.sin(h.facing), at3 = (x: number, y: number): P3 => [h.x + c * x + s * 1.56, y, h.z - s * x + c * 1.56];
     for (const k of [-1, 1]) out.push(...swag(at3(k * 1.92, 2.1), at3(0, 3.47), .02, .2 * (light ? 1.9 : 1), WARM, .055));
   }
@@ -126,8 +131,8 @@ export function bulbs(light: boolean): Bulb[] {
 }
 
 /** A bulb is a round disc that always faces the camera: two triangles, and never an edge to see. */
-function Lights() {
-  const list = useMemo(() => bulbs(isPhone()), []);
+function Lights({ look }: { look: Look }) {
+  const list = useMemo(() => bulbs(isPhone(), look), [look]);
   const mesh = useRef<InstancedMesh>(null);
   const material = useMemo(() => {
     const m = new MeshBasicMaterial({ toneMapped: false });
@@ -154,8 +159,9 @@ function Lights() {
   return <instancedMesh ref={mesh} args={[geometry, material, list.length]} />;
 }
 
-/** The fir and planters all year; baubles, gifts, snowmen, wreaths and lights in season. */
-export function Festive({ on }: { on: boolean }) {
+/** The fir and planters all year; lights at every festival; baubles, gifts, snowmen and wreaths at Christmas and New Year. */
+export function Festive({ look }: { look: Look | null }) {
+  const on = look?.winter ?? false;
   const parts = useMemo(() => {
     const light = isPhone(), { x, z } = FESTIVE_TREE;
     const solid = [...planters(), ...fir(light).map((g) => g.translate(x, 0, z))];
@@ -191,7 +197,7 @@ export function Festive({ on }: { on: boolean }) {
   return <group ref={all}>
     <mesh ref={solid} geometry={parts.solid} material={mats.solid} castShadow={!isPhone()} receiveShadow />
     {parts.star ? <mesh geometry={parts.star} material={mats.star} /> : null}
-    {on ? <Lights /> : null}
+    {look ? <Lights key={look.label} look={look} /> : null}
   </group>;
 }
 
