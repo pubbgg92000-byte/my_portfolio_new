@@ -40,7 +40,8 @@ export class CatLife {
   private playAt = 0;
   private playEnd = 0;
   private lead = false;
-  private phase = 0;
+  private curiosity = 0;
+  private switchAt = 0;
   private checkPlay = 0;
   private active = false;
   private readonly visitor = { x: 0, z: 0, floor: 0 };
@@ -76,8 +77,6 @@ export class CatLife {
     this.home = [x, y, z];
     this.body = new Walker(x, y, z, 0, .16);
     this.body.pace = .42;
-    this.playAt = 2 + offset % 3;
-    this.until = 2 + offset % 5;
     this.next = offset % 7 * .04;
   }
 
@@ -118,6 +117,11 @@ export class CatLife {
 
   private time = 0;
   tick(dt: number, nav: Nav | null, tapped: boolean) {
+    if (!this.curiosity) {
+      this.curiosity = .35 + Math.random() * .45;
+      this.playAt = 1 + Math.random() * 6;
+      this.until = .4 + Math.random() * 3;
+    }
     this.active = true;
     this.time += dt;
     const now = this.time, b = this.body, p = b.position;
@@ -130,7 +134,7 @@ export class CatLife {
     const close = !v.fly && !driveState.active && Math.abs(v.y - p.y) < .85 &&
       d < (this.following ? 7 : 4.2) && gap(this.origin, v) < 9 && nav.clear(b.at, [v.x, v.y, v.z]);
     if (close && !this.near) {
-      this.interest = now + 8;
+      this.interest = now + 4 + Math.random() * 7;
       this.notice = Math.max(this.notice, now + .72);
       this.endPlay(); b.halt();
     }
@@ -154,17 +158,20 @@ export class CatLife {
       this.mood = "sit";
     }
     if (this.partner && (now > this.playEnd || gap(p, this.partner.body.position) > 6)) this.endPlay();
-    if (!this.partner && this.mood !== "sleep" && now >= this.playAt && now >= this.checkPlay && !close) {
-      this.checkPlay = now + 1;
+    if (!this.partner && this.mood !== "sleep" && now >= this.playAt && now >= this.checkPlay && (!close || d > 2.5)) {
+      this.checkPlay = now + 1 + Math.random() * 3;
       for (const other of family) {
-        if (other === this || !other.active || other.partner || other.mood === "sleep" || other.near || other.following || other.time < other.playAt ||
+        if (other === this || !other.active || other.partner || other.mood === "sleep" || (other.near && (other.time < other.interest || gap(v, other.body.position) < 2.5)) || other.following || other.time < other.playAt ||
             Math.abs(other.body.position.y - p.y) > .5 || gap(p, other.body.position) > 5.2 ||
             !nav.clear(b.at, other.body.at)) continue;
         this.partner = other; other.partner = this;
-        this.lead = true; other.lead = false;
+        this.lead = Math.random() < .5; other.lead = !this.lead;
+        const duration = 5 + Math.random() * 7;
+        const swap = duration * (.35 + Math.random() * .3);
         for (const c of [this, other]) {
-          c.playEnd = c.time + 8;
-          c.playAt = c.time + 42;
+          c.playEnd = c.time + duration;
+          c.switchAt = c.time + swap;
+          c.playAt = c.playEnd + 10 + Math.random() * 32;
           c.body.halt(); c.next = c.time;
         }
         break;
@@ -172,13 +179,13 @@ export class CatLife {
     }
     if (this.partner) {
       const friend = this.partner.body.position, distance = gap(p, friend);
-      const chase = (this.playEnd - now > 4) === this.lead;
+      const chase = (now < this.switchAt) === this.lead;
       this.mood = "play"; b.pace = chase ? 1.05 : .68;
       b.faceTo = Math.atan2(friend.x - p.x, friend.z - p.z);
       if (chase && distance > .98) {
         this.go(nav, friend.x + (p.x - friend.x) * .78 / distance, friend.z + (p.z - friend.z) * .78 / distance);
       } else if (!chase && distance < 1.45 && b.arrived) {
-        const a = b.faceTo + 2.1;
+        const a = b.faceTo + (Math.random() < .5 ? -1 : 1) * (1.9 + Math.random());
         this.go(nav, p.x + Math.sin(a) * 1.65, p.z + Math.cos(a) * 1.65);
       } else if (chase) b.halt();
       return;
@@ -186,17 +193,23 @@ export class CatLife {
     if (this.mood === "play" || this.mood === "greet") { b.halt(); this.mood = "watch"; this.until = now + 1; }
     if (close && this.mood === "sleep") { this.mood = "sit"; this.until = now + 3; }
     if (!b.arrived || now < this.until) return;
-    b.pace = .42;
-    if (gap(this.origin, p) > 3.6 && this.go(nav, this.home[0], this.home[2])) { this.mood = "home"; return; }
-    this.phase = (this.phase + 1) % 4;
-    if (this.phase === 1 || this.phase === 3) {
-      this.mood = "sit"; this.until = now + 4 + this.offset % 3;
-    } else if (this.phase === 2 && !close) {
-      this.mood = "sleep"; this.until = now + 9 + this.offset % 4;
-    } else {
-      this.mood = "wander"; this.until = now + 3;
-      const to = nav.random(this.home, 3, Math.random);
-      if (to) this.go(nav, to[0], to[2]);
+    // Choose fresh destinations from here. Drift back toward home at the
+    // edge of the neighbourhood, without retracing a fixed patrol.
+    const roll = Math.random();
+    if (roll < this.curiosity || this.mood === "sleep") {
+      const far = gap(this.origin, p) > 6;
+      b.pace = .33 + Math.random() * .52;
+      for (let i = 0; i < 3; i++) {
+        const to = nav.random(far ? this.home : b.at, far ? 5 : 4, Math.random);
+        if (to && Math.hypot(to[0] - p.x, to[2] - p.z) > .8 && this.go(nav, to[0], to[2])) {
+          this.mood = far ? "home" : "wander";
+          this.until = now + 1;
+          return;
+        }
+      }
     }
+    if (!close) b.faceTo = Math.random() * Math.PI * 2;
+    this.mood = !close && roll > .86 ? "sleep" : Math.random() < .55 ? "sit" : "watch";
+    this.until = now + (this.mood === "sleep" ? 7 + Math.random() * 15 : 1 + Math.random() * 5);
   }
 }

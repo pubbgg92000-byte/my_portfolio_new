@@ -9,6 +9,7 @@ import { pondIce } from "./env-water";
 import { POND, random, SKILLS } from "./layout";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
+import { glade, Woodland } from "./env-beauty-woodland";
 
 const tau = Math.PI * 2;
 
@@ -84,7 +85,7 @@ function gardenMap(season: Season) {
   return map;
 }
 
-function beds(pond: boolean) {
+function beds(pond: boolean, woodland = false) {
   const pos: number[] = [], uv: number[] = [], colors: number[] = [], indices: number[] = [];
   const rand = random(pond ? 456 : 81);
   const thin = pond && isPhone();
@@ -119,7 +120,19 @@ function beds(pond: boolean) {
       indices.push(start, start + 1, start + 2, start, start + 2, start + 3);
     }
   }
-  if (pond) {
+  if (woodland) {
+    // Drifts of lupines and sedges around a winding grassy clearing.
+    for (const side of [-1, 1]) for (let i = 0; i < 23; i++) {
+      if (i === 8 || i === 9) continue;
+      const center = 14 + i * 1.6;
+      for (let j = 0; j < (isPhone() ? 9 : 16); j++) {
+        const x = center + rand() * 2 - 1;
+        const depth = rand(), z = glade(x) + side * (2 + depth * 1.9);
+        if (z < 209 || Math.hypot(x, z) > 223) continue;
+        plant(x, z, depth > .74 ? 0 : (i % 6 < 3 ? 1 : 2), .48 + depth * .64 + rand() * .28);
+      }
+    }
+  } else if (pond) {
     for (const a of [.15, .66, 1.16, 1.8, 2.42, 3.55, 4.14, 4.93, 5.68]) {
       for (let j = 0; j < 32; j++) {
         const offset = rand() - .5;
@@ -194,21 +207,25 @@ function beds(pond: boolean) {
 
 export function GardenBeds({ season }: { season: Season }) {
   const pond = useRef<Mesh>(null), garden = useRef<Mesh>(null);
+  const meadow = useMemo(() => beds(false, true), []), flowers = useRef<Mesh>(null);
   const banks = useMemo(() => beds(true), []), border = useMemo(() => beds(false), []);
   const mat = useMemo(() => new MeshBasicMaterial({
     map: gardenMap(season), alphaTest: .38, vertexColors: true, side: DoubleSide,
   }), [season]);
   useDispose(() => { mat.map?.dispose(); mat.dispose(); }, [mat]);
-  useDispose(() => { banks.geo.dispose(); border.geo.dispose(); }, [banks, border]);
+  useDispose(() => { banks.geo.dispose(); border.geo.dispose(); meadow.geo.dispose(); }, [banks, border, meadow]);
   const moon = useMemo(() => new Color("#8198bb"), []);
   useFrame(({ camera }) => {
     const near = (p: typeof POND | typeof SKILLS) => Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 64;
     if (pond.current) pond.current.visible = near(POND) && (!banks.cull || banks.cull(camera, pondIce.value > .4));
+    if (flowers.current) flowers.current.visible = Math.hypot(camera.position.x - 31, camera.position.z - 216) < 68;
     if (garden.current) garden.current.visible = near(SKILLS);
     if (!banks.cull) banks.geo.setDrawRange(0, pondIce.value > .4 ? banks.land : banks.total);
     mat.color.setScalar(1 - envState.overcast * .23).lerp(moon, envState.night);
   });
   return <group dispose={null}>
+    <Woodland season={season} />
+    <mesh ref={flowers} geometry={meadow.geo} material={mat} />
     <mesh ref={pond} geometry={banks.geo} material={mat} position={[POND.x, 0, POND.z]} />
     <mesh ref={garden} geometry={border.geo} material={mat} position={[SKILLS.x, 0, SKILLS.z]} />
   </group>;
