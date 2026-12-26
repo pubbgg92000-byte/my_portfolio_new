@@ -12,6 +12,7 @@ import type { Season } from "./climate";
 import { openDraws, take } from "./draw-budget";
 import { POND, random, type Place } from "./layout";
 import { inPicture } from "./people-view";
+import { playerState } from "./player-state";
 
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
@@ -25,6 +26,14 @@ const animals = {
   rabbit: "/models/world/wild-rabbit-v1.glb",
 };
 export const glade = (x: number) => 216 + Math.sin((x - 15) * .24) * 1.15 - Math.max(0, x - 35) * .13;
+
+/** Distance on the ground from a point to the line between the camera and the visitor. */
+export function offSightline(x: number, z: number, cam: { x: number; z: number }, visitor: { x: number; z: number }) {
+  const dx = visitor.x - cam.x, dz = visitor.z - cam.z, long = dx * dx + dz * dz;
+  // Further away than any following camera: only the camera itself counts.
+  const t = long < .01 || long > 400 ? 0 : Math.min(1, Math.max(0, ((x - cam.x) * dx + (z - cam.z) * dz) / long));
+  return Math.hypot(x - cam.x - dx * t, z - cam.z - dz * t);
+}
 
 // Only the soft branch fans, rooted to the ground like spreading mountain pine.
 // No solid trunks on the baked walking surface.
@@ -78,6 +87,8 @@ function Pines({ season }: { season: Season }) {
     }
     trees.count = n;
     trees.frustumCulled = false;
+    const box = geo.boundingBox!;
+    trees.userData = { height: h, spread: (box.max.x - box.min.x + box.max.z - box.min.z) / 4 };
     return trees;
   }, [scene, season]);
   const batch = useMemo(() => ({
@@ -95,6 +106,12 @@ function Pines({ season }: { season: Season }) {
       sphere.center.fromArray(matrix, 16 * i + 12);
       const distance = camera.position.distanceTo(sphere.center);
       if ((distance < 26) !== near || distance > 95) continue;
+      // Branches the camera would look out of, or that stand between it and the visitor, are left out.
+      if (distance < 26) {
+        const { height, spread } = grove.userData as { height: number; spread: number };
+        const wide = Math.hypot(matrix[16 * i], matrix[16 * i + 2]) * spread, top = sphere.center.y + matrix[16 * i + 5] * height;
+        if (top > camera.position.y - .4 && offSightline(sphere.center.x, sphere.center.z, camera.position, playerState) < wide) continue;
+      }
       sphere.center.y += 4;
       sphere.radius = 6 + distance * .15;
       if (!batch.clip.intersectsSphere(sphere)) continue;
