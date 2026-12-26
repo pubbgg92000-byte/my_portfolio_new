@@ -10,7 +10,7 @@ import { herd, roaming, wander } from "./beauty-wildlife";
 import { contactShade } from "./contact-shadow";
 import type { Season } from "./climate";
 import { openDraws, take } from "./draw-budget";
-import { POND, random, type Place } from "./layout";
+import { groundHeight, POND, random, type Place } from "./layout";
 import { inPicture } from "./people-view";
 import { playerState } from "./player-state";
 
@@ -156,6 +156,7 @@ function Resident({ kind, start, lane }: { kind: keyof typeof animals; start: nu
     const { body, idle, walk, mixer } = pet, p = body.position;
     const dt = Math.min(delta, .08);
     const { yaw, moving, rate } = wander(pet.life, dt, body.rotation.y);
+    p.y = groundHeight(p.x, p.z, 0) + .018;
     body.rotation.y = yaw;
     body.visible = camera.position.distanceToSquared(p) < (large ? 2500 : 900) && inPicture(camera, p.x, 0, p.z);
     if (!body.visible) return;
@@ -174,8 +175,10 @@ export function Woodland({ season }: { season: Season }) {
   useEffect(() => {
     const query = new URLSearchParams(window.location.search);
     const park = query.get("park");
-    if ((park !== "woodland" && park !== "koi" && park !== "bridge") || query.has("at") || query.has("fallback")) return;
-    const detail: Place = park === "bridge"
+    if ((park !== "garden" && park !== "woodland" && park !== "koi" && park !== "bridge") || query.has("at") || query.has("fallback")) return;
+    const detail: Place = park === "garden"
+      ? { id: "garden", label: "West garden", position: [-56.5, -20], yaw: -.29, pitch: -.18, floor: 0 }
+      : park === "bridge"
       ? { id: "bridge", label: "Brook crossing", position: [bridge.x+5, bridge.z], yaw: Math.PI/2, pitch: -.18, floor: 0 }
       : park === "koi"
       ? { id: "koi", label: "Koi pond", position: [POND.x, POND.z + POND.radius + .7], yaw: 0, pitch: -.38, floor: 0 }

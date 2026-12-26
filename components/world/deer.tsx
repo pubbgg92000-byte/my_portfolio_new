@@ -6,6 +6,7 @@ import { useEffect, useMemo } from "react";
 import { AnimationMixer, CatmullRomCurve3, type Mesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { createHerd, type DeerClip, stepHerd } from "./deer-herd";
+import { groundHeight, PLINTH, STEPS } from "./layout";
 import { MODEL_URLS } from "./model";
 import { playerState } from "./player-state";
 import { isPhone } from "./quality";
@@ -19,7 +20,20 @@ const RESTS: DeerClip[] = ["Idle", "Graze", "Look"];
 export function DeerHerd({ points }: { points: [number, number][] }) {
   const stag = useGLTF(MODEL_URLS.stag), doe = useGLTF(MODEL_URLS.doe);
   const route = useMemo(() => {
-    const curve = new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, .02, z)), true, "centripetal");
+    // Leave room for the head and antlers along the full width of the
+    // west flight. A second bend keeps the herd north of the brook rocks.
+    const west = PLINTH.minX - STEPS.west.run - 2;
+    const trail = points.flatMap(([x, z], index) => {
+      if (index === 0) return [new Vector3(x, 0, -4.2), new Vector3(-85, 0, -3.1)];
+      if (x > west && z < STEPS.west.at) return [
+        new Vector3(west - .2, 0, STEPS.west.at - 2), new Vector3(-60, 0, -39),
+      ];
+      return [new Vector3(Math.min(x, west), 0, z)];
+    });
+    // Start beside the west garden so the herd is visible from the steps.
+    const start = trail.findIndex(p => p.z < STEPS.west.at);
+    if (start > 0) trail.push(...trail.splice(0, start));
+    const curve = new CatmullRomCurve3(trail, true, "centripetal");
     curve.arcLengthDivisions = 400;
     return curve;
   }, [points]);
@@ -56,6 +70,8 @@ export function DeerHerd({ points }: { points: [number, number][] }) {
       // The body lies between its front and back legs, so it cuts corners like a real animal.
       at(d.s + .5, ahead); at(d.s - .5, behind);
       b.object.position.addVectors(ahead, behind).multiplyScalar(.5);
+      const p = b.object.position;
+      p.y = groundHeight(p.x, p.z, 0);
       b.object.rotation.y = Math.atan2(ahead.x - behind.x, ahead.z - behind.z);
       const walk = Math.min(1, d.v / .4), k = 1 - Math.exp(-3 * dt);
       b.walk.setEffectiveWeight(walk).setEffectiveTimeScale(d.v / b.natural);

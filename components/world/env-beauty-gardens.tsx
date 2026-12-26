@@ -6,7 +6,7 @@ import { Box3, BufferGeometry, type Camera, CanvasTexture, Color, DoubleSide, Dy
 import type { Season } from "./climate";
 import { envState } from "./env-state";
 import { pondIce } from "./env-water";
-import { POND, random, SKILLS } from "./layout";
+import { PLINTH, POND, random, SKILLS, STEPS } from "./layout";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
 import { glade, Woodland } from "./env-beauty-woodland";
@@ -165,6 +165,23 @@ function beds(pond: boolean, woodland = false) {
       }
     }
   }
+  // Twin scalloped borders flank the west stairs. Keep the full flight
+  // and a clear strip between the outer flowers and the deer loop.
+  if (pond) for (const side of [-1, 1]) {
+    const west = STEPS.west;
+    for (let bed = 0; bed < 5; bed++) {
+      const count = thin ? 16 : 36;
+      for (let j = 0; j < count; j++) {
+        const t = (j + rand()) / count, d = rand();
+        const edge = 2.85 + .7 * Math.sin(Math.PI * t) + .35 * Math.cos(bed);
+        const x = PLINTH.minX - .72 - d * edge;
+        const z = west.at + side * (west.half + .65 + 2.25 * (bed + t));
+        const tile = d < .17 ? 0 : d > .75 ? 2 : bed % 2 ? 2 : 1;
+        plant(x - POND.x, z - POND.z, tile, (.54 + (1 - d) * .93) * (.87 + .24 * rand()));
+      }
+    }
+    finishPatch();
+  }
   const land = indices.length;
   if (pond) for (const a of [.53, 1.23, 2.25, 3.73, 5.13]) {
     for (let j = 0; j < 27; j++) {
@@ -179,7 +196,7 @@ function beds(pond: boolean, woodland = false) {
   geo.setAttribute("color", new Float32BufferAttribute(colors, 3));
   geo.setIndex(indices);
   if (!thin) return { geo, land, total: indices.length, cull: null };
-  // Twenty patches fit in a bit mask. Compact only when visibility changes,
+  // The patches fit in a bit mask. Compact only when visibility changes,
   // keeping the shoreline in one draw even when looking across the pond.
   const index = geo.getIndex()!.setUsage(DynamicDrawUsage);
   const frustum = new Frustum(), vp = new Matrix4();
