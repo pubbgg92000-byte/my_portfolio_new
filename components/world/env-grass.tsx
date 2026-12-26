@@ -14,6 +14,7 @@ import { useFrame } from "@react-three/fiber";
 import { openings } from "./outdoors";
 import { createCone } from "./view-cone";
 import { GardenBeds } from "./env-beauty-gardens";
+import { ApproachPlanting } from "./env-beauty-approach";
 
 const BLADE: Record<Season, string> = { spring: "#8fc24c", summer: "#74a63e", autumn: "#9aa84a", winter: "#86a85a" };
 
@@ -214,6 +215,7 @@ export function GrassField({ season }: { season: Season }) {
   });
   return <>
     <GardenBeds season={season} />
+    <ApproachPlanting season={season} />
     <instancedMesh ref={el => { meshes.current[0] = el; }} args={[assets.tuft, assets.grassMat, 5000]} frustumCulled={false} />
     {assets.flowerMats.map((m, i) => <instancedMesh key={i} ref={el => { meshes.current[i + 1] = el; }} args={[assets.bloom, m, 2400]} frustumCulled={false} />)}
   </>;
