@@ -10,6 +10,7 @@ import { POND, random, SKILLS } from "./layout";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
 import { glade, Woodland } from "./env-beauty-woodland";
+import { Koi } from "./env-beauty-koi";
 
 const tau = Math.PI * 2;
 
@@ -225,6 +226,7 @@ export function GardenBeds({ season }: { season: Season }) {
   });
   return <group dispose={null}>
     <Woodland season={season} />
+    <Koi />
     <mesh ref={flowers} geometry={meadow.geo} material={mat} />
     <mesh ref={pond} geometry={banks.geo} material={mat} position={[POND.x, 0, POND.z]} />
     <mesh ref={garden} geometry={border.geo} material={mat} position={[SKILLS.x, 0, SKILLS.z]} />
