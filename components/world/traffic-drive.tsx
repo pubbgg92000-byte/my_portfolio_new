@@ -17,6 +17,7 @@ import {
   type Object3D, type PerspectiveCamera, Quaternion, Sphere, SRGBColorSpace, Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { currentCar, doorPath } from "./beauty-car-clearance";
 import { insideHall, pavedHeight, PIER, PLACES, resolvePosition } from "./layout";
 import { DRIVE_EVENT, driveState } from "./drive-state";
 import { playerState } from "./player-state";
@@ -180,7 +181,7 @@ function makeFittings() {
 /** How long the driver's body takes for each part of getting in or out (s). */
 const WALK_SPEED = 2.4, SLIDE = .55, SWING = .35;
 
-type Seq = { kind: "in" | "out"; t: number; walk: number; side: 1 | -1; from: [number, number]; onDone: (() => void) | null; woke: boolean };
+type Seq = { kind: "in" | "out"; t: number; walk: number; side: 1 | -1; path: ReturnType<typeof doorPath>; onDone: (() => void) | null; woke: boolean };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** Distance from a point to the middle line of a car (a segment 3.2 m long) in metres. */
@@ -282,8 +283,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   const hasSeat = () => !!car().seatPassenger;
 
   const beginSeq = (kind: "in" | "out", side: 1 | -1, from: [number, number], onDone: (() => void) | null = null) => {
-    const near = kind === "in" ? Math.hypot(from[0] - boardingPoints(car(), side).outside.x, from[1] - boardingPoints(car(), side).outside.z) : 0;
-    st.seq = { kind, t: 0, walk: st.reduced || kind === "out" ? 0 : Math.min(1.6, near / WALK_SPEED), side, from, onDone, woke: false };
+    const path = doorPath(car(), from, boardingPoints(car(), side).outside);
+    st.seq = { kind, t: 0, walk: st.reduced || kind === "out" ? 0 : Math.min(3, path.length / WALK_SPEED), side, path, onDone, woke: false };
   };
   const enter = (id: string = st.target, anywhere = false) => {
     if (driveState.active || (flying() && !anywhere)) return;
@@ -514,6 +515,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       window.removeEventListener("world:drive-pause", pause);
       window.removeEventListener(CAR_SIGNAL_EVENT, onSignal);
       for (const [name, run] of requests) window.removeEventListener(name, run);
+      currentCar.width = 0;
       trip.clear(); driveState.moving = false; ride.on = false; ride.to = null;
       element.removeEventListener("pointerdown", pdown);
       window.removeEventListener("pointermove", pmove);
@@ -588,7 +590,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       if (seq.kind === "in") {
         if (t < slideAt && t < seq.walk) {
           const u = smooth(t / Math.max(.01, seq.walk));
-          local = { x: lerp(seq.from[0], bp.outside.x, u), y: 0, z: lerp(seq.from[1], bp.outside.z, u), yaw: Math.atan2(bp.outside.x - seq.from[0], bp.outside.z - seq.from[1]), walking: true, sitting: false };
+          local = { ...seq.path.at(u), y: 0, walking: true, sitting: false };
         } else {
           const u = slide ? smooth((t - slideAt) / slide) : 1;
           const k = u < .5 ? u * 2 : (u - .5) * 2;
@@ -663,6 +665,9 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const sx = Math.sin(b.heading), cz = Math.cos(b.heading);
     st.own[0].x = b.x + sx * 1.3; st.own[0].z = b.z + cz * 1.3;
     st.own[1].x = b.x - sx * 1.3; st.own[1].z = b.z - cz * 1.3;
+    currentCar.x = b.x; currentCar.z = b.z; currentCar.heading = b.heading;
+    currentCar.y = st.y; currentCar.height = spec.height;
+    currentCar.width = spec.width; currentCar.length = spec.length;
     driveState.x = b.x; driveState.z = b.z; driveState.heading = b.heading; driveState.speed = active ? Math.abs(b.vf) : 0;
     driveState.throttle = active ? input.throttle : 0; driveState.slip = active ? clamp(b.slip / 4.6, 0, 1) : 0;
     driveState.electric = spec.electric;
