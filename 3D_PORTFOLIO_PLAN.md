@@ -286,6 +286,18 @@ mostly glass. Neighbours differ. Everything is one mesh; the windows, bricks and
   are drawn by `Shades` in one call; do not give a person a shade mesh of their own.
 - `<Near indoors={…}>` gives a phone inside the mansion a shorter reach for things that stand far outside.
 
+### Water that mirrors the island
+
+- [shore-panorama.ts](components/world/shore-panorama.ts) paints the towers, trees, mansion, hills and houses on a strip of
+  1024 by 192 pixels, as seen from the camera. The water shader reads the strip along the mirrored ray (`shoreOver()` in
+  `env-water.tsx`). It adds no draw call and works on phones.
+- [shore-mirror.tsx](components/world/shore-mirror.tsx) paints only near the pond or the sea, after a few steps or when the light
+  changes, and spreads one painting over several frames. A new large building outside `CITY` needs a line in `shoreThings()`.
+- People, cars and boats are not in the strip. `column()` and `row()` must match the shader; `tests/shore-mirror.spec.ts` checks.
+- The pond hides its bed only as far as it reflects (`cover`), so the koi show near the feet and the sky further out.
+- The beach material takes `tide`, the radius of the waterline: waves run up the sand and leave it dark and glossy.
+- The boards over the shops are drawn by the wall shader, one every 7.2 m, with a small lamp every 1.6 m after dark.
+
 ## Flying to a place
 
 `fly-in.ts` plans the flight for quick travel: up from the visitor, over the island, and down behind them at the new place. It

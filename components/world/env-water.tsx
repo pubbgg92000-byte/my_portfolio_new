@@ -6,6 +6,7 @@ import { AIR, SHAFTS } from "./beauty-air";
 import { NOISE, SKY_FN } from "./env-glsl";
 import { envUniforms } from "./env-state";
 import { RIDGE_FN, RIDGES } from "./ridge-shape";
+import { shoreMirror } from "./shore-panorama";
 import { useDispose } from "./use-dispose";
 
 export type WaterOptions = {
@@ -48,6 +49,14 @@ float cracks(vec2 p){
 const f1 = (n: number) => n.toFixed(1);
 /** The hills upside down in the water, worked out from their outline: a mirror without drawing the world twice. */
 const MIRROR = /* glsl */ `${RIDGE_FN}${AIR}${SHAFTS}
+uniform sampler2D uShore; uniform float uShoreOn;
+/** The island in the water: the strip painted round the camera (shore-panorama.ts), read along the mirrored ray. */
+vec3 shoreOver(vec3 dir, vec3 back, float blur){
+  if (uShoreOn < .01) return back;
+  float slope = dir.y / max(.001, length(dir.xz));
+  vec4 seen = textureLod(uShore, vec2(atan(dir.z, dir.x) / 6.28318531 + 1., slope / (1. + slope)), blur);
+  return mix(back, seen.rgb + back * (1. - seen.a), uShoreOn);
+}
 vec3 mirrored(vec3 from, vec3 dir, vec3 sky){
   if (dir.y > .3 || dot(from.xz, from.xz) > ${f1((RIDGES[0].radius - 60) ** 2)}) return sky;
   vec2 far = ridgeHit(from, dir, 1., ${f1(RIDGES[1].radius)}, ${f1(RIDGES[1].height)}), near = ridgeHit(from, dir, 0., ${f1(RIDGES[0].radius)}, ${f1(RIDGES[0].height)});
@@ -64,7 +73,7 @@ export function createWaterMaterial(o: WaterOptions) {
   Object.assign(uniforms, envUniforms, {
     uOcean: { value: null }, uWhale: { value: new Vector4(0,0,0,0) }, uImpact: { value: new Vector4(0,0,10,1) },
     uShallow: { value: new Color(o.shallow ?? "#47c7c0") }, uDeep: { value: new Color(o.deep ?? "#0b4a78") },
-    uShape: { value: new Vector3(o.centre[0], o.centre[1], o.shore) }, uSpan: { value: o.span }, uAmp: { value: o.waveAmp ?? 1 }, uOpacity: { value: o.opacity ?? 1 }, uIce: pondIce,
+    uShape: { value: new Vector3(o.centre[0], o.centre[1], o.shore) }, uSpan: { value: o.span }, uAmp: { value: o.waveAmp ?? 1 }, uOpacity: { value: o.opacity ?? 1 }, uIce: pondIce, ...shoreMirror,
   });
   return new ShaderMaterial({
     uniforms, fog: true, transparent: (o.opacity ?? 1) < 1, depthWrite: (o.opacity ?? 1) >= 1,
@@ -127,11 +136,11 @@ export function createWaterMaterial(o: WaterOptions) {
         vec3 N = normalize(vec3(-g.x, 1., -g.y));
         float fres = .03 + .97 * pow(1. - max(dot(N, V), 0.), 4.);
         vec3 R = reflect(-V, N); R.y = abs(R.y);
-        vec3 refl = mirrored(vW, R, skyColor(R) + sunShafts(R));
+        vec3 refl = shoreOver(R, mirrored(vW, R, skyColor(R) + sunShafts(R)), ${o.pond ? ".6 + dist * .02" : "1.2 + dist * .012"});
         float r = length(vW.xz - uShape.xy);
         float depth = ${o.pond ? "1. - smoothstep(0., uShape.z, r)" : "smoothstep(uShape.z, uShape.z + uSpan, r)"};
         vec3 body = mix(uShallow, uDeep, depth);
-        body *= uAmbient * 1.4 + vec3(.05);
+        body *= (uAmbient * 1.4 + vec3(.05)) * (1. - .6 * uNight); // little light comes back out of the water at night
         body += uSunColor * uSunI * .06 * (1. - depth);
         float shallows = (1. - smoothstep(.0, .75, depth)) * (1. - smoothstep(35., 75., dist));
         if (shallows > .01) {
@@ -139,7 +148,10 @@ export function createWaterMaterial(o: WaterOptions) {
           body += uShallow * uSunColor * caustics(bent) * uSunI * (1. - uOvercast * .7) * .9 * shallows;
           if (dist < 22.) body += (uAmbient + .1) * bubbles(vW.xz * 1.6) * .8 * (1. - smoothstep(12., 22., dist));
         }
-        vec3 col = mix(body, refl, clamp(fres, 0., 1.));
+        fres = clamp(fres, 0., 1.);
+        // Clear water hides its bed only as far as it reflects.
+        float cover = uOpacity + (1. - uOpacity) * fres;
+        vec3 col = (body * uOpacity * (1. - fres) + refl * fres) / cover;
         ${o.pond ? "" : `
         float crest = smoothstep(.70,.91,swell.r)*smoothstep(280.,320.,r);
         col *= 1.-.44*shadowBody;
@@ -177,7 +189,7 @@ export function createWaterMaterial(o: WaterOptions) {
         // Mist lies on the water while the sun is low, in slow drifting banks.
         float low = (uSunDir.y - .07) / .2, mist = exp(-low * low) * (1. - uOvercast * .5) * smoothstep(18., 150., dist);
         if (mist > .01) col = mix(col, uHorizon * .95 + .03, mist * .35 * smoothstep(.25, .75, eNoise(vW.xz * .022 + vec2(uTime * .03, uTime * .012))));
-        gl_FragColor = vec4(col, uOpacity);
+        gl_FragColor = vec4(col, cover);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         #include <fog_fragment>

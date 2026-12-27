@@ -10,8 +10,7 @@ import { POND } from "./layout";
 import { playerState } from "./player-state";
 import { useDispose } from "./use-dispose";
 
-// Low-cost reflection of the wooded bank. Sample its silhouette along the
-// reflected eye ray rather than rendering the city a second time.
+// Sun glitter and the rings around whoever wades in. The banks, trees and towers are in the water itself (shore-panorama.ts).
 export function PondLight() {
   const surface = useMemo(() => {
     const uniforms = { ...envUniforms, ice: pondIce, stepWave: { value: new Vector3(0,0,10) } };
@@ -40,16 +39,10 @@ export function PondLight() {
           float crest = sin(front*23.) * exp(-abs(front)*3.) * (1.-smoothstep(.1,2.,stepWave.z));
           waves += .11 * crest * offset / max(.01,d);
           vec3 r = reflect(-eye,normalize(vec3(waves.x,1.,waves.y)));
-          float b = dot(p,r.xz), a = max(.001,dot(r.xz,r.xz));
-          float dist = (sqrt(max(0.,b*b+a*(625.-dot(p,p))))-b)/a;
-          vec2 bank = p + r.xz*dist;
-          float h = 5.3 + 1.7*sin(bank.x*.84) + 1.3*cos(bank.y*1.19) + .4*sin(bank.x*5.);
-          float leaves = (1.-smoothstep(h-1.,h+1.,dist*r.y))*smoothstep(.4,2.,dist*r.y);
           float shine = pow(max(0.,dot(r,uSunDir)),160.);
           float edge = 1.-smoothstep(17.75,18.,length(p));
-          vec3 col = mix(vec3(.035,.19,.21),vec3(.016,.086,.047),leaves);
-          col += vec3(.72,.93,1.)*max(0.,crest) + uSunColor*shine;
-          float alpha = .14 + .29*leaves + .36*abs(crest) + .35*shine;
+          vec3 col = vec3(.72,.93,1.)*max(0.,crest) + uSunColor*shine;
+          float alpha = .36*abs(crest) + .35*shine;
           gl_FragColor = vec4(col*(1.-.68*uNight),edge*min(.84,alpha)*(1.-smoothstep(0.,.4,ice)));
           #include <tonemapping_fragment>
           #include <colorspace_fragment>

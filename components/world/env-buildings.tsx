@@ -220,11 +220,17 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
     room = mix(vec3(.5, .4, .3), room, crisp) * (.45 + .75 * exp(-1.1 * abs(sy - 2.4))) * step(-.05, sy);
     emis += room * vec3(1., .84, .62) * shop * mix(.12, 1., lit) * (.32 + uNight * .75);
     float band = aaRect(vec2(0., vWPos.y), vec2(-1., 3.7), vec2(1., 4.45), vec2(1., .05));
-    vec3 neon = .5 + .5 * cos(6.2831 * (vec3(0., .33, .67) + fract(seed * 5. + floor(along / 9.) * .37)));
-    neon = mix(neon * .3 + vec3(.1, .09, .07), neon, glassy); // painted boards in the old town, neon by the harbour
-    neon = mix(vec3(dot(neon, vec3(.3, .59, .11))), neon, .6);
-    albedo = mix(albedo, neon * .35, band);
-    emis += neon * band * (.1 + uNight * .95);
+    // Over each shop a painted board in a moulded frame with a gilt line, lit from above by a small lamp every 1.6 m.
+    float shopNo = floor(along / 7.2), own2 = eHash(vec2(shopNo, seed * 23.)), bx = fract(along / 7.2) * 7.2, by = vWPos.y - 3.7;
+    vec3 paint = own2 < .22 ? vec3(.035, .1, .075) : own2 < .44 ? vec3(.16, .03, .035) : own2 < .62 ? vec3(.03, .055, .11) : own2 < .8 ? vec3(.035, .035, .04) : vec3(.5, .44, .33);
+    float px = fw.x * cw, py = fw.y * ch, inset = min(min(bx, 7.2 - bx) - .12, min(by, .75 - by) - .03);
+    float plank = smoothstep(-px, px, inset), rim = plank * (1. - smoothstep(.05, .05 + max(px, py), inset)), gilt = smoothstep(.1 - py, .1, inset) * (1. - smoothstep(.125, .125 + py, inset));
+    vec3 face = mix(paint, vec3(.62, .45, .16), gilt * .8) * mix(1., 1.7, rim);
+    albedo = mix(albedo, mix(albedo * .55, face, plank), band);
+    vec2 lampAt = vec2((fract(along / 1.6) - .5) * 1.6, vWPos.y - 4.4);
+    float shine = exp(-3.2 * abs(lampAt.y)) * exp(-2.2 * lampAt.x * lampAt.x);
+    emis += (face + .02) * vec3(1., .8, .54) * band * plank * shine * uNight * 5.;
+    emis += vec3(1., .82, .55) * uNight * 1.3 * (1. - smoothstep(.05, .05 + px, abs(lampAt.x))) * (1. - smoothstep(.0, .03 + py, abs(lampAt.y + .01) - .015)) * band;
     emis += sky * shop * mix(.38, .26, glassy);
     return;
   }
@@ -315,7 +321,7 @@ function createMaterial() {
       // Lit windows glow a little (see glow.ts).
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = 1. - uGlowLevel * .35 * min(1., max(gEmis.r, max(gEmis.g, gEmis.b)));");
   };
-  mat.customProgramCacheKey = () => "facade-office";
+  mat.customProgramCacheKey = () => "facade-boards";
   return mat;
 }
 

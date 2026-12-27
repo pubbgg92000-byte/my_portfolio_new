@@ -274,14 +274,20 @@ export function ContactPier() {
   return (
     <group position={[CONTACT_BOOTH.x, 0.4, CONTACT_BOOTH.z]} rotation-y={Math.PI} {...clickable(() => openWorldPanel({ kind: "contact" }))}>
       <Batch>
-        <mesh position={[0, 1.3, -.2]} castShadow><boxGeometry args={[4.6, 2.6, 2]} /><meshStandardMaterial color="#f4ece0" /></mesh>
+        <mesh position={[0, 1.3, -.2]} castShadow><boxGeometry args={[4.6, 2.6, 2]} /><meshStandardMaterial color="#245549" /></mesh>
+        {/* The back, which boats and anybody at the end of the pier see: boards, a door and the plain rear of the sign. */}
+        {Array.from({ length: 8 }, (_, i) => <mesh key={`board${i}`} position={[0, .2 + i * .33, -1.23]}><boxGeometry args={[4.66, .3, .06]} /><meshStandardMaterial color={i % 2 ? "#2f6d62" : "#2a6258"} /></mesh>)}
+        <mesh position={[1.2, 1.02, -1.29]}><boxGeometry args={[.95, 2.04, .06]} /><meshStandardMaterial color="#8a5a35" /></mesh>
+        <mesh position={[1.52, 1, -1.34]}><boxGeometry args={[.07, .2, .06]} /><meshStandardMaterial color="#d9b25c" /></mesh>
+        <mesh position={[0, 4.3, -.36]}><boxGeometry args={[5.4, 1.6, .08]} /><meshStandardMaterial color="#8a3524" /></mesh>
+        {[-.5, .5].map((y) => <mesh key={`rail${y}`} position={[0, 4.3 + y, -.44]}><boxGeometry args={[5.2, .1, .08]} /><meshStandardMaterial color="#2c3438" /></mesh>)}
         {[-1.9, -.95, 0, .95, 1.9].map((x) => <mesh key={x} position={[x, .55, .83]}><boxGeometry args={[.86, .95, .08]} /><meshStandardMaterial color="#2f6d62" /></mesh>)}
         <mesh position={[0, 1.12, 1.02]} castShadow><boxGeometry args={[4.9, .1, .6]} /><meshStandardMaterial color="#8a5a35" /></mesh>
         {[-2.2, 2.2].map((x) => <mesh key={`post${x}`} position={[x, 1.85, .85]}><boxGeometry args={[.16, 1.5, .16]} /><meshStandardMaterial color="#8a5a35" /></mesh>)}
         {Array.from({ length: 9 }, (_, i) => <mesh key={`cloth${i}`} position={[-2.4 + i * .6, 2.78, .35]} rotation-x={0.15} castShadow><boxGeometry args={[.6, 0.12, 3.2]} /><meshStandardMaterial color={i % 2 ? "#fbf3e2" : "#c4492f"} /></mesh>)}
       </Batch>
       <mesh position={[0, 1.86, .82]}><planeGeometry args={[4.2, 1.36]} /><meshBasicMaterial color="#ffd798" toneMapped={false} /></mesh>
-      <mesh position={[0, 4.3, -0.3]}><planeGeometry args={[5.4, 1.6]} /><meshBasicMaterial map={sign} toneMapped={false} side={2} /></mesh>
+      <mesh position={[0, 4.3, -0.3]}><planeGeometry args={[5.4, 1.6]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
       {[-2.6, 2.6].map((x) => <mesh key={x} position={[x, 3.7, -0.3]}><boxGeometry args={[0.14, 2.2, 0.14]} /><meshStandardMaterial color="#2c3438" /></mesh>)}
     </group>
   );

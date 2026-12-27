@@ -31,6 +31,7 @@ export type WorldMaterialOptions = {
   grass?: boolean;          // season colouring, frost and snow
   gain?: number;            // brightness multiplier on the albedo
   hill?: boolean;           // rock on steep ground and earth on the trail, from the `hill` attribute
+  tide?: number;            // radius of the waterline: waves run up the sand from there and leave it wet
   patches?: number;         // darker repair patches (roads)
 };
 export const grassUniforms = { uTint: { value: new Color("#ffffff") }, uDry: { value: new Color("#9c8f55") }, uDryAmount: { value: 0 }, uFrost: { value: 0 }, uGrassSat: { value: 1 } };
@@ -92,12 +93,26 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         if (clouds > .01) diffuseColor.rgb *= 1. - .3 * clouds * smoothstep(.46, .64, eNoise(vWPos.xz * .027 + vec2(uTime * .08, uTime * .03)));
         float puddle = smoothstep(.46, .58, eFbm(vWPos.xz * .33 + 1.3)) * smoothstep(.25, .8, uWet);
         float wetAmt = uWet * ${wet};
-        diffuseColor.rgb *= 1. - wetAmt * (.28 + .3 * puddle);`)
+        diffuseColor.rgb *= 1. - wetAmt * (.28 + .3 * puddle);
+        ${o.tide ? `
+        // Each stretch of the beach has its own wave: up quickly, back slowly. The sand it has reached stays dark.
+        float fromSea = ${o.tide.toFixed(2)} - length(vWPos.xz), film = 0., damp = 0., lace = 0.;
+        if (fromSea > -2. && fromSea < 9.) {
+          float along = atan(vWPos.z, vWPos.x) * 14., ragged = eFbm(vWPos.xz * .5) * 1.6 + eNoise(vWPos.xz * 2.6) * .35;
+          float beat = fract(uTime * .13 + eNoise(vec2(along, 3.)) * 1.7), run = smoothstep(0., .3, beat) * (1. - smoothstep(.36, 1., beat));
+          float front = .3 + 3.4 * run + ragged - .8;
+          film = 1. - smoothstep(front - .5, front, fromSea);
+          damp = 1. - smoothstep(3., 4.8, fromSea - ragged * .8 + .8);
+          float edge = abs(fromSea - front + .1);
+          lace = (1. - smoothstep(.03, .2, edge)) * (.35 + .65 * eNoise(vWPos.xz * 9.)) + film * smoothstep(.62, .8, eFbm(vWPos.xz * 2.2 + uTime * .1)) * .5 * run;
+          diffuseColor.rgb *= 1. - .42 * damp - .12 * film;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .94, .94), clamp(lace, 0., 1.) * (1. - .5 * uNight) * .85);
+        }` : ""}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, mix(.38, .05, puddle), clamp(wetAmt * 1.3, 0., 1.));`);
+        roughnessFactor = mix(roughnessFactor, mix(.38, .05, puddle), clamp(wetAmt * 1.3, 0., 1.));${o.tide ? "roughnessFactor = mix(mix(roughnessFactor, .42, damp), .07, film * (1. - lace));" : ""}`);
   };
   // Colour and strength are uniforms: surfaces that differ only in those share one shader program.
-  mat.customProgramCacheKey = () => JSON.stringify([o.scale, o.detile, o.wet, o.vary, o.grass, o.patches, o.hill]);
+  mat.customProgramCacheKey = () => JSON.stringify([o.scale, o.detile, o.wet, o.vary, o.grass, o.patches, o.hill, o.tide]);
   return mat;
 }
 

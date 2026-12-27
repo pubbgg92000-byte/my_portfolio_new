@@ -99,11 +99,17 @@ export function PondCrossing() {
     shallow:"#52acac",deep:"#276d76",waveAmp:.68,freezes:true});
   water.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace("vec3 N = normalize", `
-      float flow = eNoise(vec2(vW.x*6.,vW.z*1.8+uTime*1.9))-.5;
+      // A flow map: quick in the middle, slow along the banks, round the posts of the bridge. The ripples are carried along
+      // it in two turns that fade into each other, so the pattern never stretches.
+      float middle = 1.-smoothstep(.3,2.2,abs(vW.x-(${bridge.x.toFixed(2)})));
+      vec2 stream = vec2(.22*sin(vW.z*.9+vW.x), -(.35+1.25*middle));
+      float turn = fract(uTime*.45), again = fract(uTime*.45+.5);
+      vec2 grain = vec2(5.,2.);
+      float flow = mix(eNoise((vW.xz-stream*turn*2.2)*grain),eNoise((vW.xz-stream*again*2.2)*grain+17.),abs(turn*2.-1.))-.5;
       g += vec2(flow*.14, .031*sin(vW.z*12.+flow*7.+uTime*5.));
-      vec3 N = normalize`).replace("gl_FragColor = vec4(col, uOpacity);", `
+      vec3 N = normalize`).replace("gl_FragColor = vec4(col, cover);", `
       float foam = smoothstep(.2,.48,flow) * (.22 + .56*smoothstep(9.,11.,vW.z));
-      gl_FragColor = vec4(col + foam*(1.-uIce)*(.14+uAmbient), uOpacity);`);
+      gl_FragColor = vec4(col + foam*(1.-uIce)*(.14+uAmbient), cover);`);
   };
   useDispose(() => {
     assets.bank.dispose(); assets.gravel.dispose();
