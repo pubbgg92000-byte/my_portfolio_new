@@ -15,7 +15,8 @@
 .world *, .fallback * { box-sizing: border-box; }
 .world button, .fallback button { font: inherit; cursor: pointer; }
 .world :is(a, button):focus-visible, .fallback :is(a, button):focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
-.canvas { position: absolute !important; inset: 0; touch-action: none; }
+/* Black, not the page: soft leaf edges leave a little transparency in the picture (see `createLeafMaterial`). */
+.canvas { position: absolute !important; inset: 0; touch-action: none; background: #000; }
 
 .brand { font-family: var(--font-geist), sans-serif; font-weight: 700; font-size: 18px; letter-spacing: 0.06em; display: flex; align-items: baseline; gap: 10px; }
 .brand small { font-size: 10px; letter-spacing: 0.24em; color: var(--muted); font-weight: 600; }

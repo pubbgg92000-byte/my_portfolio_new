@@ -53,11 +53,11 @@ const LIT = HOUSES.flatMap(({ room: r }) => r ? [new Vector4((r.minX + r.maxX) /
 function createWalls() {
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: .9 });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uDark: envUniforms.uNight, uRooms: { value: LIT } });
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aKind; varying float vKind; varying vec3 vAt; varying vec3 vFace;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvKind = aKind; vAt = position; vFace = normal;");
+    Object.assign(s.uniforms, { uDark: envUniforms.uNight, uRooms: { value: LIT }, uZenith: envUniforms.uZenith, uHorizon: envUniforms.uHorizon });
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aKind; attribute vec3 aEdge; varying vec3 vEdge; varying float vKind; varying vec3 vAt; varying vec3 vFace;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvKind = aKind; vEdge = aEdge; vAt = position; vFace = normal;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      varying float vKind; varying vec3 vAt; varying vec3 vFace; uniform float uDark; uniform vec4 uRooms[${LIT.length}]; vec3 qLight;
+      varying float vKind; varying vec3 vAt, vFace, vEdge; uniform float uDark; uniform vec3 uZenith, uHorizon; uniform vec4 uRooms[${LIT.length}]; vec3 qLight;
       ${NOISE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         qLight = vec3(0.);
@@ -72,14 +72,28 @@ function createWalls() {
           vec3 brick = mix(vec3(.42, .19, .12) * (.75 + eHash(floor(b)) * .5), vec3(.5, .44, .37), max(step(e.x, .07), step(e.y, .14)));
           diffuseColor.rgb = mix(diffuseColor.rgb, brick, bare * .9);
           diffuseColor.rgb *= mix(.72, 1., smoothstep(0., .7, vAt.y + stain * .4));
+          // Edge wear: corners lose their paint first, then the plaster under it. Shade gathers under the eaves.
+          float corner = min(vEdge.x, vEdge.y), bite = eNoise(q * vec2(2.3, 3.1)) * .65 + eNoise(q * 15.) * .35, close = smoothstep(75., 25., seen);
+          float rubbed = smoothstep(.03, -.03, corner - (bite - .3) * .34) * close, broken = smoothstep(.02, -.02, corner - (bite - .52) * .4) * close;
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .57, .48) * (.8 + fine * .35), rubbed);
+          diffuseColor.rgb = mix(diffuseColor.rgb, brick, broken);
+          diffuseColor.rgb *= mix(.6, 1., smoothstep(0., .8, vEdge.z + (stain - .5) * .3));
         } else if (vKind < 1.5) {
           vec2 t = n.x > n.z ? vec2(vAt.z / .28, vAt.y / .12) : vec2(vAt.x / .28, vAt.y / .12); vec2 f = fract(t);
           float near = smoothstep(55., 14., seen);
           diffuseColor.rgb *= mix(.92, (.62 + .5 * sin(f.x * 3.1416)) * (.8 + .25 * f.y), near) * (.82 + .36 * eHash(floor(t)) * near + .18 * eFbm(vAt.xz * .6));
         } else if (vKind > 2.5) {
-          float own = fract(vKind + .0001) / .9, on = step(.4, own);
-          diffuseColor.rgb *= .5 + .35 * smoothstep(0., 1.4, fract(vAt.y / 3.) * 3.);
-          qLight = mix(vec3(1., .6, .26), vec3(1., .74, .42), fract(own * 7.)) * on * (uDark * (.5 + .22 * eNoise(vec2(along, vAt.y) * 1.7)) + .08);
+          float own = fract(vKind + .0001) / .9, on = step(.4, own), wide = vEdge.x + vEdge.y;
+          // A pane set back in its wall: curtains inside, sky on the glass, shade from the frame above and beside it.
+          vec3 N = normalize(vFace), V = normalize(cameraPosition - vAt), R = reflect(-V, N);
+          float drawn = wide * mix(.08, .46, fract(own * 13.7)), cloth = smoothstep(.02, -.02, min(vEdge.x, vEdge.y) - drawn) * step(wide, 1.5);
+          vec3 inside = mix(vec3(.045, .05, .055), mix(vec3(.5, .43, .33), vec3(.42, .24, .2), step(.6, fract(own * 5.3))) * (.72 + .28 * sin(along * 46.)), cloth);
+          float rim = smoothstep(0., .17, vEdge.z) * smoothstep(0., .07, vEdge.x) * smoothstep(0., .07, vEdge.y);
+          float bar = step(wide, 1.5) * max(step(abs(vEdge.x - vEdge.y), .05), step(abs(vEdge.z - .51), .025)) * smoothstep(60., 30., seen);
+          float glass = (.1 + .9 * pow(1. - max(0., dot(N, V)), 4.)) * (1. - bar);
+          diffuseColor.rgb = mix(inside * (.35 + .65 * rim), vec3(.2, .13, .08), bar);
+          qLight = mix(uHorizon, uZenith, sqrt(clamp(R.y, 0., 1.))) * glass * (.45 + .55 * rim) * .8;
+          qLight += mix(vec3(1., .6, .26), vec3(1., .74, .42), fract(own * 7.)) * on * (1. - bar) * mix(1., .55, cloth) * (uDark * (.5 + .22 * eNoise(vec2(along, vAt.y) * 1.7)) + .05);
         }
         // The rooms have a lamp of their own.
         for (int i = 0; i < ${LIT.length}; i++) {
@@ -89,7 +103,7 @@ function createWalls() {
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nif (vKind > 2.5) roughnessFactor = .25;")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += qLight;");
   };
-  mat.customProgramCacheKey = () => "quarter-walls";
+  mat.customProgramCacheKey = () => "quarter-walls-worn";
   return mat;
 }
 

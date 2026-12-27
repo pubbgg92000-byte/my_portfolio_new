@@ -484,6 +484,19 @@ longer text in them.
 The style was inspired by the MIT-licensed Vengeance UI. The CSS is our own, and
 no code or dependency was taken from that project.
 
+## Leaves, worn walls and the air between
+
+- A tree is a trunk plus flat cards, each with a drawn spray of twigs and leaves (`leafTexture` in
+  [env-trees.tsx](components/world/env-trees.tsx)). A card seen from its edge fades out, or it would show as a green blade.
+  `aOpen` says how far out in the crown a point is: the heart is dark and only the outer leaves let the sun through. Bark
+  keeps its own coordinates in `aOpen` and `aRand`, so the cracks run along every limb.
+- Soft leaf edges use alpha to coverage, which leaves a little transparency in the canvas. The canvas has a black backing
+  for that reason. A blend equation would mend it too, but it cost 40% of the frame rate under the trees.
+- Houses in the Lantern Quarter carry `aEdge`: metres to both upright edges and to the top. The wall shader wears the
+  corners with it, darkens the wall under the eaves, and draws bars, curtains, shade and the sky in the windows.
+- [air.ts](components/world/air.ts) replaces the fog of three.js for the whole world: haze from 30 m on, thinner with height,
+  warmer towards the sun. It has to be imported before the first material compiles.
+
 ## Room labels
 
 Visitors can tell where they are and what each room holds in three ways. All of

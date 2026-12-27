@@ -12,12 +12,31 @@ export const ATLAS: AtlasLayout = { width: 1024, height: 576, columns: 3, count:
 
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const color = new Color();
-function paint(g: BufferGeometry, hex: string, kind = PLAIN) {
+type Extent = { minX: number; maxX: number; minZ: number; maxZ: number; h: number };
+/**
+ * Metres to the two upright edges and to the top of the face a point lies on. The wall shader wears the corners of a house
+ * with it and draws frames and curtains in windows. Surfaces without such edges are "far from any edge".
+ */
+function edges(g: BufferGeometry, own: boolean, of?: Extent) {
+  const p = g.attributes.position, n = g.attributes.normal, out = new Float32Array(p.count * 3).fill(9);
+  if (own || of) {
+    g.computeBoundingBox();
+    const b = g.boundingBox!, e = of ?? { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, h: b.max.y };
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(n.getY(i)) > .5) continue;
+      const alongZ = Math.abs(n.getX(i)) > .5, at = alongZ ? p.getZ(i) : p.getX(i);
+      out.set([at - (alongZ ? e.minZ : e.minX), (alongZ ? e.maxZ : e.maxX) - at, e.h - p.getY(i)], i * 3);
+    }
+  }
+  return new Float32BufferAttribute(out, 3);
+}
+function paint(g: BufferGeometry, hex: string, kind = PLAIN, of?: Extent) {
   const flat = g.index ? g.toNonIndexed() : g, n = flat.attributes.position.count, c = new Float32Array(n * 3);
   color.set(hex);
   for (let i = 0; i < n; i++) color.toArray(c, i * 3);
   flat.setAttribute("color", new Float32BufferAttribute(c, 3));
   flat.setAttribute("aKind", new Float32BufferAttribute(new Float32Array(n).fill(kind), 1));
+  flat.setAttribute("aEdge", edges(flat, (kind === PLASTER || kind >= PANE) && /^(Box|Plane)Geometry$/.test(g.type), of));
   flat.deleteAttribute("uv");
   return flat;
 }
@@ -66,7 +85,7 @@ export const SCREENS = [["game-1", 0], ["game-2", 1], ["game-3", 2], ["game-4", 
 
 export function buildQuarter(phone: boolean): QuarterParts {
   const r = rng(1908), shell: BufferGeometry[] = [], detail: BufferGeometry[] = [], signs: BufferGeometry[] = [], lit: BufferGeometry[] = [];
-  const put = (list: BufferGeometry[], g: BufferGeometry, hex: string, kind = PLAIN, at?: Matrix4) => { const p = paint(g, hex, kind); if (at) p.applyMatrix4(at); list.push(p); };
+  const put = (list: BufferGeometry[], g: BufferGeometry, hex: string, kind = PLAIN, at?: Matrix4, of?: Extent) => { const p = paint(g, hex, kind, of); if (at) p.applyMatrix4(at); list.push(p); };
   const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new BoxGeometry(w, h, d).translate(x, y, z);
   const pole = (r0: number, r1: number, h: number, x: number, y: number, z: number, n = 8) => new CylinderGeometry(r0, r1, h, n).translate(x, y, z);
   const board = (w: number, h: number, sign: number, m: Matrix4) => signs.push(atlasPanel(w, h, ATLAS, PICTURES + Math.floor(sign / 3), [0, (sign % 3) * 192, 1024, 192]).applyMatrix4(m));
@@ -80,12 +99,12 @@ export function buildQuarter(phone: boolean): QuarterParts {
 
   HOUSES.forEach((h, i) => {
     const cx = (h.minX + h.maxX) / 2, cz = (h.minZ + h.maxZ) / 2, w = h.maxX - h.minX, d = h.maxZ - h.minZ, shutter = SHUTTERS[Math.floor(r() * SHUTTERS.length)];
-    for (const s of solidsOf(h)) put(shell, box(s.maxX - s.minX, s.y1 - s.y0, s.maxZ - s.minZ, (s.minX + s.maxX) / 2, (s.y0 + s.y1) / 2, (s.minZ + s.maxZ) / 2), h.color, PLASTER);
+    for (const s of solidsOf(h)) put(shell, box(s.maxX - s.minX, s.y1 - s.y0, s.maxZ - s.minZ, (s.minX + s.maxX) / 2, (s.y0 + s.y1) / 2, (s.minZ + s.maxZ) / 2), h.color, PLASTER, undefined, h);
     if (h.roof === "none") { put(shell, box(w + .16, .16, d + .16, cx, h.h + .04, cz), STONE); return; }
     if (h.roof === "tile") {
       const rise = Math.min(w, d) * .2, roof = gable(w + 1, d + 1, rise + .2), ends = gable(w, d, rise);
       put(shell, roof.slopes.translate(cx, h.h - .1, cz), TILE[i % TILE.length], TILES);
-      put(shell, ends.ends.translate(cx, h.h, cz), h.color, PLASTER);
+      put(shell, ends.ends.translate(cx, h.h, cz), h.color, PLASTER, undefined, { ...h, h: 99 });
       put(shell, box(w + 1, .14, d + 1, cx, h.h - .1, cz), WOOD);
       roof.ends.dispose(); ends.slopes.dispose();
     } else {

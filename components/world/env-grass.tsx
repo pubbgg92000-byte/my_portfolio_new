@@ -171,7 +171,10 @@ function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
           vec3 pal = vShade < .25 ? vec3(1., .56, .08) : vShade < .5 ? vec3(1., .94, .79)
             : vShade < .75 ? vec3(.98, .21, .34) : vec3(.48, .32, .94);
           c = mix(c, c * pal * .82, bloom);
-        ` : "c *= uBlade * (.8 + .4 * vShade);"}
+        ` : `c *= uBlade * (.72 + .4 * vShade);
+        // Duller than paint, dry in places, and dark at the root where no light gets in: the tufts belong to the lawn they stand in.
+        c = mix(c, vec3(dot(c, vec3(.3, .59, .11))) * vec3(1.12, 1.04, .62), .38 + .22 * smoothstep(.6, 1., vShade));
+        c *= mix(mix(.5, .9, uNight), 1.06, smoothstep(0., .7, vUv.y)) * (1. + uNight * .8);`}
         c = mix(c, vec3(.85, .9, .93), uSnow * .5);
         c *= 1. - uWet * .2;
         // The lawn is lit by the moon as well; without its share the tufts turn black at night.

@@ -1,5 +1,6 @@
 "use client";
 
+import "./air";
 import { PerformanceMonitor, useGLTF, useProgress } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import Link from "next/link";

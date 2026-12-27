@@ -8,6 +8,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import type { Season } from "./climate";
 import { isPhone } from "./quality";
 import { createCone } from "./view-cone";
+import { NOISE } from "./env-glsl";
 import { envUniforms } from "./env-state";
 
 export type TreeKind = "oak" | "pine" | "palm" | "shrub";
@@ -18,20 +19,47 @@ function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b7
 
 // ---------- procedural textures (canvas, so there is nothing to download) ----------
 function leafTexture(flowering = false) {
-  const c = document.createElement("canvas"); c.width = c.height = 256;
-  const g = c.getContext("2d")!; const r = rng(5);
-  for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 130; i++) {
-    // Feather the card edges and orient the outer leaves along the spray.
-    const theta = r() * Math.PI * 2, radius = Math.sqrt(r()) * (87 + 8 * Math.sin(theta * 5));
-    const x = 128 + Math.cos(theta) * radius, y = 128 + Math.sin(theta) * radius;
-    const a = theta + (r() - .5) * 1.9, len = 10 + r() * 11, w = 4 + r() * 3;
-    const shade = [125, 180, 238][pass] + r() * 25;
+  // Drawn in a square of 256; trees get twice the pixels.
+  const fine = flowering ? 1 : 2;
+  const c = document.createElement("canvas"); c.width = c.height = 256 * fine;
+  const g = c.getContext("2d")!; const r = rng(5); g.scale(fine, fine); g.lineCap = "round";
+  const leaf = (x: number, y: number, a: number, len: number, w: number, shade: number, warm: number) => {
     g.save(); g.translate(x, y); g.rotate(a);
-    g.fillStyle = `rgb(${shade * .86},${shade},${shade * .6})`; g.strokeStyle = "rgba(40,70,25,.28)"; g.lineWidth = .8;
+    g.fillStyle = `rgb(${shade * (.86 + warm * .16)},${shade},${shade * (.52 - warm * .1)})`; g.strokeStyle = "rgba(40,70,25,.28)"; g.lineWidth = .8;
     g.beginPath(); g.moveTo(-len, 0); g.quadraticCurveTo(0, -w * 1.5, len, 0); g.quadraticCurveTo(0, w * 1.5, -len, 0); g.fill(); g.stroke();
     g.strokeStyle = "rgba(255,248,170,.36)";
     g.beginPath(); g.moveTo(-len, 0); g.lineTo(len * .65, 0); g.stroke();
     g.restore();
+  };
+  if (flowering) for (let pass = 0; pass < 3; pass++) for (let i = 0; i < 130; i++) {
+    // Feather the card edges and orient the outer leaves along the spray.
+    const theta = r() * Math.PI * 2, radius = Math.sqrt(r()) * (87 + 8 * Math.sin(theta * 5));
+    const a = theta + (r() - .5) * 1.9;
+    leaf(128 + Math.cos(theta) * radius, 128 + Math.sin(theta) * radius, a, 10 + r() * 11, 4 + r() * 3, [125, 180, 238][pass] + r() * 25, r());
+  } else {
+    // A spray of a tree: twigs from the middle, side twigs from those, leaves in pairs along each. The sky shows between
+    // the twigs, and the outline is as ragged as the twigs are long. Lower layers are darker, so each spray has depth.
+    const twig = (x: number, y: number, a: number, length: number, shade: number, side: boolean) => {
+      const bend = (r() - .5) * .9, steps = Math.round(length / 5.5);
+      g.strokeStyle = "rgb(104,104,62)"; g.lineWidth = side ? .7 : 1.2;
+      let px = x, py = y, dir = a;
+      for (let i = 1; i <= steps; i++) {
+        dir += bend / steps; const nx = px + Math.cos(dir) * 5.5, ny = py + Math.sin(dir) * 5.5;
+        g.beginPath(); g.moveTo(px, py); g.lineTo(nx, ny); g.stroke(); px = nx; py = ny;
+        if (side || i > 2) for (const s of [-1, 1]) {
+          if (r() < .14) continue;
+          const la = dir + s * (.55 + r() * .6), len = 5 + r() * 4.2, lit = shade + (r() - .5) * 62;
+          leaf(px + Math.cos(la) * len, py + Math.sin(la) * len, la, len, 2.5 + r() * 1.5, Math.min(255, lit), r());
+        }
+        if (!side && i > 3 && i % 3 === 0) for (const s of [-1, 1]) twig(px, py, dir + s * (.7 + r() * .35), (length - i * 5.5) * .45 + 9, shade, true);
+      }
+      leaf(px + Math.cos(dir) * 6, py + Math.sin(dir) * 6, dir, 8, 3.4, shade, r());
+    };
+    [118, 172, 226].forEach((shade, pass) => {
+      // Each layer starts somewhere else and its twigs do not share a point, so no star shows in the middle.
+      const cx = 128 + Math.cos(pass * 2.1 + .4) * 20, cy = 128 + Math.sin(pass * 2.1 + .4) * 20;
+      for (let k = 0; k < 6; k++) { const a = k * 1.047 + pass * .5 + r() * .5, off = 6 + r() * 22; twig(cx - Math.sin(a) * off, cy + Math.cos(a) * off, a, 54 + r() * 34, shade, false); }
+    });
   }
   // Blue marks petals for seasonal tinting in the existing foliage pass.
   if (flowering) for (const [cx, cy] of [[85, 94], [166, 142]]) {
@@ -66,6 +94,10 @@ function frondTexture() {
 // ---------- geometry builder ----------
 class Mesh3 {
   pos: number[] = []; nor: number[] = []; uv: number[] = []; rnd: number[] = []; idx: number[] = [];
+  /** How far out in the crown a point is: 0 at the heart, 1 at the tips. */
+  open: (x: number, y: number, z: number) => number = () => 1;
+  /** Bark keeps the way round the limb there instead, and the way along it in `rnd`, below -1. */
+  round = new Map<number, number>();
   vert(p: Vector3, n: Vector3, u: number, v: number, r: number) { this.pos.push(p.x, p.y, p.z); this.nor.push(n.x, n.y, n.z); this.uv.push(u, v); this.rnd.push(r); return this.pos.length / 3 - 1; }
   /** Leaf card whose normals bulge away from the canopy centre, so a flat quad shades like a clump of foliage. */
   card(c: Vector3, u: Vector3, v: Vector3, w: number, h: number, centre: Vector3, r: number) {
@@ -78,14 +110,16 @@ class Mesh3 {
   }
   tube(path: Vector3[], r0: number, r1: number, sides = 6) {
     const base = this.pos.length / 3;
+    let along = 0;
     path.forEach((p, i) => {
+      if (i) along += p.distanceTo(path[i - 1]);
       const t = i / (path.length - 1), rad = MathUtils.lerp(r0, r1, t);
       const dir = (path[Math.min(i + 1, path.length - 1)].clone().sub(path[Math.max(i - 1, 0)])).normalize();
       const side = new Vector3().crossVectors(dir, new Vector3(0, 0, 1)); if (side.lengthSq() < .01) side.set(1, 0, 0); side.normalize();
       const fwd = new Vector3().crossVectors(side, dir).normalize();
       for (let k = 0; k <= sides; k++) {
         const a = k / sides * Math.PI * 2, n = side.clone().multiplyScalar(Math.cos(a)).addScaledVector(fwd, Math.sin(a));
-        this.vert(p.clone().addScaledVector(n, rad), n, .05, .05, -1);
+        this.round.set(this.vert(p.clone().addScaledVector(n, rad), n, .05, .05, -1 - along), a);
       }
     });
     for (let i = 0; i < path.length - 1; i++) for (let k = 0; k < sides; k++) {
@@ -97,6 +131,7 @@ class Mesh3 {
     const g = new BufferGeometry();
     g.setAttribute("position", new Float32BufferAttribute(this.pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(this.nor, 3));
     g.setAttribute("uv", new Float32BufferAttribute(this.uv, 2)); g.setAttribute("aRand", new Float32BufferAttribute(this.rnd, 1)); g.setIndex(this.idx);
+    g.setAttribute("aOpen", new Float32BufferAttribute(this.rnd.map((_, i) => this.round.get(i) ?? Math.min(1, Math.max(0, this.open(this.pos[i * 3], this.pos[i * 3 + 1], this.pos[i * 3 + 2])))), 1));
     g.computeBoundingSphere(); return g;
   }
 }
@@ -113,7 +148,10 @@ export function buildTree(kind: TreeKind, seed = 1, phone = false): TreeGeometry
   if (kind === "oak") {
     const lean = V((r() - .5) * .5, 0, (r() - .5) * .5);
     trunk.tube([V(0, 0, 0), V(lean.x * .4, 1.3, lean.z * .4), V(lean.x, 2.6, lean.z), V(lean.x * 1.1, 3.6, lean.z * 1.1)], .3, .12, phone ? 5 : 7);
+    // Roots spread where the trunk meets the ground.
+    trunk.tube([V(0, -.05, 0), V(0, .16, 0), V(lean.x * .12, .5, lean.z * .12)], .5, .28, phone ? 5 : 7);
     const centre = V(lean.x, 4.7, lean.z);
+    leaves.open = (x, y, z) => (Math.hypot(x - lean.x, (y - 4.4) * 1.25, z - lean.z) - .7) / 2.5;
     const ends: Vector3[] = [V(lean.x, 5.9, lean.z)];
     for (let i = 0; i < 6; i++) {
       const a = i * 2.4 + r(), len = 1.8 + r() * 1.2, y0 = 2.3 + r() * 1.3;
@@ -121,16 +159,17 @@ export function buildTree(kind: TreeKind, seed = 1, phone = false): TreeGeometry
       // Preserve branch endpoints and the entire crown on phones.
       trunk.tube([s, s.clone().lerp(e, .5).add(V(0, .25, 0)), e], .1, .035, phone ? 3 : 5); ends.push(e);
     }
-    ends.forEach((e, k) => { const n = k === 0 ? 14 : 10; for (let i = 0; i < n; i++) {
+    ends.forEach((e, k) => { const n = Math.round((k === 0 ? 14 : 10) * (phone ? 1 : 1.9)); for (let i = 0; i < n; i++) {
       const [u, v] = randomFrame(r, .8); const c = e.clone().add(V((r() - .5) * 1.9, (r() - .2) * 1.5, (r() - .5) * 1.9));
       // Bridge each limb to the crown, leaving smaller sprays at the tips.
-      if (k && i < 3) c.lerp(centre, .46);
-      const sz = 1.52 + r() * .66;
+      if (k && i < (phone ? 3 : 6)) c.lerp(centre, .46);
+      const sz = (1.52 + r() * .66) * (phone ? 1.06 : .92);
       // Shade individual lobes as well as the whole crown.
       leaves.card(c, u, v, sz, sz, centre.clone().lerp(e, .58), r());
     } });
   } else if (kind === "pine") {
     trunk.tube([V(0, 0, 0), V(.05, 2.5, 0), V(0, 6.8, .05)], .24, .03, 6);
+    leaves.open = (x, y, z) => Math.hypot(x, z) / Math.max(.3, 1.9 * (1 - (y - 1.2) / 6.4));
     for (let t = 0; t < 8; t++) {
       const y = 1.5 + t * .72, spread = 1.9 * (1 - t / 8.6) + .2, n = phone ? 7 : 9;
       for (let i = 0; i < n; i++) {
@@ -162,6 +201,7 @@ export function buildTree(kind: TreeKind, seed = 1, phone = false): TreeGeometry
     }
   } else { // shrub: a dense clump about 1.2 x 0.9 x 0.9 m
     const centre = V(0, .35, 0);
+    leaves.open = (x, y, z) => Math.hypot(x, y - .2, z) / .75;
     // Stagger overlapping sprays around a dome. Outward-facing skirts hide
     // gaps along the planter, flatter tips catch light when viewed from above.
     for (let i = 0; i < 30; i++) {
@@ -180,41 +220,67 @@ export function buildTree(kind: TreeKind, seed = 1, phone = false): TreeGeometry
 
 // ---------- materials ----------
 const WIND_VERT = `
+  float shake = max(aRand, -1.);
   vec4 ip4 = instanceMatrix * vec4(0., 0., 0., 1.);
   float hh = max(position.y, 0.) * uSway * (aRand < 0. ? .25 : 1.);
   float ph = uTime * (1.2 + uWind * .5) + ip4.x * .21 + ip4.z * .17;
-  transformed.x += (sin(ph + position.y * .4) * .05 + sin(uTime * 2.7 + aRand * 31.) * .03) * hh * (.4 + uWind * .6) * uLeafWind;
-  transformed.z += (cos(ph * .8 + position.x * .3) * .035 + sin(uTime * 3.1 + aRand * 17.) * .02) * hh * (.4 + uWind * .6) * uLeafWind;
-  transformed.y += sin(uTime * 3.3 + aRand * 29.) * .02 * uLeafWind;`;
+  transformed.x += (sin(ph + position.y * .4) * .05 + sin(uTime * 2.7 + shake * 31.) * .03) * hh * (.4 + uWind * .6) * uLeafWind;
+  transformed.z += (cos(ph * .8 + position.x * .3) * .035 + sin(uTime * 3.1 + shake * 17.) * .02) * hh * (.4 + uWind * .6) * uLeafWind;
+  transformed.y += sin(uTime * 3.3 + shake * 29.) * .02 * uLeafWind;`;
 
-export function createLeafMaterial(map: CanvasTexture, opts: { sway: number; leafWind: number; shrub?: boolean }) {
+export function createLeafMaterial(map: CanvasTexture, opts: { sway: number; leafWind: number; shrub?: boolean; /** One surface per leaf (palm), not a card that stands for a spray. */ frond?: boolean }) {
   const mat = new MeshStandardMaterial({ map, alphaTest: .3, alphaToCoverage: true, side: DoubleSide, roughness: .85, metalness: 0 });
+  // Alpha is only there for the coverage of the soft leaf edges, but it also ends up in the canvas. The canvas therefore has a
+  // black backing (`.canvas` in world.module.css), or the white page would show round every leaf. Do not mend this with a
+  // blend equation: on tile-based graphics chips that costs 40% of the frame rate under the trees.
   const amount = { value: 1 };
   mat.userData.leafAmount = amount;
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: envUniforms.uTime, uWind: envUniforms.uWind, uNight: envUniforms.uNight, uSway: { value: opts.sway }, uLeafWind: { value: opts.leafWind }, uLeaf: amount, uSunI: envUniforms.uSunI, uSunColor: envUniforms.uSunColor });
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aRand; varying float vRand; varying vec3 vObj; uniform float uTime, uWind, uSway, uLeafWind;")
-      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvRand = aRand; vObj = position;\n${WIND_VERT}`);
-    s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vRand; varying vec3 vObj; uniform float uLeaf, uSunI, uNight; uniform vec3 uSunColor;")
+    Object.assign(s.uniforms, { uTime: envUniforms.uTime, uWind: envUniforms.uWind, uNight: envUniforms.uNight, uSway: { value: opts.sway }, uLeafWind: { value: opts.leafWind }, uLeaf: amount, uSunI: envUniforms.uSunI, uSunColor: envUniforms.uSunColor, uSunDir: envUniforms.uSunDir, uSnow: envUniforms.uSnow });
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aRand, aOpen; varying float vRand, vOpen; varying vec3 vObj; uniform float uTime, uWind, uSway, uLeafWind;")
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\nvRand = aRand; vOpen = aOpen; vObj = position;\n${WIND_VERT}`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+varying float vRand, vOpen; varying vec3 vObj; uniform float uLeaf, uSunI, uNight, uSnow; uniform vec3 uSunColor, uSunDir;
+${NOISE}`)
       .replace("#include <map_fragment>", `#include <map_fragment>\nif (vRand > uLeaf) discard;
+        ${opts.frond ? "" : `// A card seen from its edge is a flat blade, not a spray of leaves: let it fade.
+        if (vRand > -.5) diffuseColor.a *= smoothstep(.1, .42, abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))));`}
         float flowerMask = smoothstep(.08, .45, diffuseColor.b - diffuseColor.g);
         float petals = flowerMask * step(.85, uLeaf);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.55,.75,.32), flowerMask);`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         float isBark = step(vRand, -.5);
-        vec3 bark = vec3(.36, .28, .2) * (.7 + .55 * fract(sin(dot(floor(vec2((vObj.x + vObj.z) * 38., vObj.y * 4.)), vec2(12.9898, 78.233))) * 43758.5453));
+        // Bark: long plates with dark cracks between them, a little moss low down.
+        vec3 bark = vec3(0.);
+        if (isBark > .5) {
+          vec2 grain = vec2(vOpen * 3.6, (-1. - vRand) * 1.7 + vObj.x * .2);
+          float plate = eNoise(grain + eNoise(grain * vec2(.5, 1.7)) * 1.6), crack = smoothstep(.0, .3, abs(plate - .5) * 2.);
+          bark = vec3(.33, .26, .19) * (.5 + .5 * crack) * (.82 + .4 * eNoise(grain * vec2(2.7, 6.)));
+          bark = mix(bark, vec3(.2, .25, .1), .5 * smoothstep(1.5, .1, vObj.y) * smoothstep(.45, .75, eNoise(vObj.xz * 5. + vObj.y * 2.)));
+        }
         diffuseColor.rgb = mix(diffuseColor.rgb * (.8 + .35 * vRand), bark, isBark);
         // Shaded lower boughs and sunlit tips. Shrubs use a shorter height ramp.
         float crown = smoothstep(.1, ${opts.shrub ? "1." : "6."}, vObj.y);
         diffuseColor.rgb *= mix(vec3(.58,.7,.73), vec3(1.18,1.1,.95), crown) * (1. - isBark) + vec3(isBark);
+        // Little light reaches the heart of the crown.
+        diffuseColor.rgb *= mix(mix(.4, 1.06, vOpen), 1., isBark);
+        // Leaves are duller than paint.
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))), .2 * (1. - isBark));
         vec3 blossom = mix(vec3(.94,.16,.21), vec3(1.,.84,.61), smoothstep(.25,.8,vRand));
-        diffuseColor.rgb = mix(diffuseColor.rgb, blossom, petals);`)
+        diffuseColor.rgb = mix(diffuseColor.rgb, blossom, petals);
+        // Snow lies on the outer, upward sprays.
+        float settled = uSnow * (1. - isBark) * smoothstep(.25, .85, (vec4(normalize(vNormal), 0.) * viewMatrix).y) * smoothstep(.35, .8, vOpen + (vRand - .5) * .5);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .96), settled * .8);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        // Subsurface scattering: sun behind a thin leaf comes through it, yellower than the light it reflects.
+        vec3 sunV = normalize((viewMatrix * vec4(uSunDir, 0.)).xyz), eyeV = normalize(vViewPosition);
+        float through = pow(max(0., dot(-eyeV, sunV)), 3.) * .85 + max(0., -dot(normalize(vNormal), sunV)) * .22;
+        totalEmissiveRadiance += diffuseColor.rgb * vec3(1.2, 1.1, .5) * uSunColor * uSunI * through * vOpen * vOpen * .2 * (1. - isBark) * (1. - settled);
         totalEmissiveRadiance += petals * blossom * uNight * .32;
-        totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1.), vec3(.75, .85, 1.), uNight) * ((.07 + uSunI * .035) * (1. - isBark) + uNight * (.22 + .12 * isBark));`)
+        totalEmissiveRadiance += diffuseColor.rgb * mix(vec3(1.), vec3(.75, .85, 1.), uNight) * ((.07 + uSunI * .035) * (1. - isBark) + uNight * (.13 + .02 * isBark));`)
       .replace("#include <normal_fragment_begin>", "vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;");
   };
-  mat.customProgramCacheKey = () => `leaf${opts.sway}${opts.leafWind}${!!opts.shrub}`;
+  mat.customProgramCacheKey = () => `leaf${opts.sway}${opts.leafWind}${!!opts.shrub}${!!opts.frond}`;
   return mat;
 }
 
@@ -233,7 +299,7 @@ export function TreeField({ spots, season, shadows = true }: Props) {
     const leafMap = leafTexture(shrubsOnly), shrubMap = mixed ? leafTexture(true) : leafMap, frondMap = frondTexture();
     const phone = isPhone();
     const geo = { oak: [buildTree("oak", 1, phone), buildTree("oak", 2, phone)], pine: [buildTree("pine", 1, phone)], palm: [buildTree("palm", 1)], shrub: [buildTree("shrub", 1)] };
-    const mats = { oak: createLeafMaterial(leafMap, { sway: .16, leafWind: 1 }), pine: createLeafMaterial(leafMap, { sway: .06, leafWind: .5 }), palm: createLeafMaterial(frondMap, { sway: .5, leafWind: 1.6 }), shrub: createLeafMaterial(shrubMap, { shrub: true, sway: .5, leafWind: .8 }) };
+    const mats = { oak: createLeafMaterial(leafMap, { sway: .16, leafWind: 1 }), pine: createLeafMaterial(leafMap, { sway: .06, leafWind: .5 }), palm: createLeafMaterial(frondMap, { sway: .5, leafWind: 1.6, frond: true }), shrub: createLeafMaterial(shrubMap, { shrub: true, sway: .5, leafWind: .8 }) };
     return { leafMap, shrubMap, frondMap, geo, mats };
   }, [shrubsOnly, mixed]);
   useDispose(() => {
