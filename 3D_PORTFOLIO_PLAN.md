@@ -342,8 +342,11 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 - `userData.size` tells `Outdoors` how big a thing looks when its bounds say otherwise (fountain spray, boat wakes).
 - `LITE_URLS` in `model.tsx` lists the lighter models for phones, made with `scripts/simplify-model.mjs`.
 - Small parts in a `Batch`, kerbs, benches and signs cast no shadow on a phone. `PHONE_CALLS` in `draw-budget.ts` limits the optional people.
-- Sideways phone, 27 December 2026, worst frame of a full turn at 17:36, flying and on foot, 17 places: 188k triangles and 98 draw calls
+- Sideways phone, 27 December 2026, worst frame of a full turn at 17:36, flying and on foot, 17 places: 192k triangles and 98 draw calls
   (both in the entrance hall). Before these changes: 255k and 123.
+- First load: a visitor at the gate downloads nothing of the rooms. `Mansion` fetches the front rooms 4 s later, and the cats come after
+  entering. `preloadGround` and the line beside it in `world.tsx` start the first view's files side by side; add a file there when the
+  first view needs it. A sideways phone at 20 Mbit/s enters after 4.0 to 4.6 s with 7.2 MB (before: 6.9 s with 12.8 MB).
 - Trees and traffic are tested one by one against the view (`view-cone.ts`) on every device, because three.js can only
   cull a whole instanced group. Set `count` back to the full number before computing the bounds of such a group.
 - The facade is sorted by side (`sortByFace`) on every device. Sides that face away drop out of the index, with no

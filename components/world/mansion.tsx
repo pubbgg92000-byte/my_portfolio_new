@@ -13,9 +13,10 @@ import { profile } from "@/content/profile";
 import { experiments, projects } from "@/content/projects/projects";
 import { ContactShadows } from "./contact-shadow";
 import { doorsFacing, OUTER, inView, looksAway, roomsFor, roomsInSight } from "./mansion-sight";
-import { ANCHORS, FRAMES, PLACED, SHADES, mountSet, roomsFromOutside, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
+import { ANCHORS, FRAMES, PEDESTALS, PLACED, SHADES, mountSet, roomsFromOutside, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
+import { objectUrl } from "./mansion-objects";
 import { buildExterior, type Face, faceInView, porchBehind, sideOf, sortByFace } from "./mansion-exterior-geo";
-import { insideHall } from "./layout";
+import { insideHall, PLACES } from "./layout";
 import { Builder } from "./mansion-build";
 import { buildGrounds } from "./gate";
 import { Pedestals } from "./mansion-pedestals";
@@ -412,11 +413,23 @@ function buildDoorways() {
 }
 
 /* -------------------------------- root -------------------------------- */
+/** The rooms behind the front doors. */
+const FIRST_ROOMS = ["vestibule", "hall"];
 export function Mansion() {
-  const [ids, setIds] = useState<string[]>(["vestibule", "hall"]);
+  // Outside at the gate nothing of the rooms can be seen, so they do not hold up the first picture. A link to a room starts with them.
+  const [ids, setIds] = useState<string[]>(() => PLACES.find((p) => p.id === new URLSearchParams(window.location.search).get("place"))?.floor === undefined ? [] : FIRST_ROOMS);
   const [shell, setShell] = useState(ids);
-  const shellKey = useRef("vestibule,hall");
-  const key = useRef("vestibule,hall");
+  const shellKey = useRef(ids.join());
+  const key = useRef(ids.join());
+  // Fetched once the world is up, so that the front rooms are furnished by the time somebody has walked to the door.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const phone = isPhone();
+      for (const url of new Set(PLACED.filter((p) => FIRST_ROOMS.includes(p.room)).map((p) => propUrl(p.m, phone)))) useGLTF.preload(url);
+      for (const p of PEDESTALS) if (FIRST_ROOMS.includes(p.room)) useGLTF.preload(objectUrl(p.object));
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, []);
   const elapsed = useRef(1);
   getMansionMaterials();
   useFrame(({ camera }, delta) => {

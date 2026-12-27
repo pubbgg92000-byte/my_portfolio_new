@@ -129,11 +129,11 @@ export function getMansionMaterials(): MansionMaterials {
     c.fillStyle = "rgba(90,40,50,.55)"; c.fillRect(0, 0, 9, h); c.fillRect(w - 9, 0, 9, h);
   });
 
-  const marbleC = tex("/textures/museum/marble_01-color.jpg"), marbleN = tex("/textures/museum/marble_01-normal.jpg", false);
+  const marbleC = tex("/textures/museum/marble_01-color-v2.webp"), marbleN = tex("/textures/museum/marble_01-normal-v2.webp", false);
   const parquetC = tex("/textures/mansion/herringbone_parquet-color-v1.webp"), parquetN = tex("/textures/mansion/herringbone_parquet-normal-v1.webp", false);
   const velvetC = tex("/textures/mansion/velour_velvet-color-v1.webp");
   const stuccoC = tex("/textures/mansion/white_stucco-color-v1.webp"), stuccoN = tex("/textures/mansion/white_stucco-normal-v1.webp", false);
-  const woodC = tex("/textures/museum/wood_planks-color.jpg"), woodN = tex("/textures/museum/wood_planks-normal.jpg", false);
+  const woodC = tex("/textures/museum/wood_planks-color-v2.webp"), woodN = tex("/textures/museum/wood_planks-normal-v2.webp", false);
 
   cache = {
     wall: mk(stuccoC, stuccoN, 0.85), ceil: mk(stuccoC, undefined, 0.9), trim: mk(undefined, undefined, 0.5),

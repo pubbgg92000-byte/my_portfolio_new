@@ -1,6 +1,6 @@
 "use client";
 
-import { PerformanceMonitor, useProgress } from "@react-three/drei";
+import { PerformanceMonitor, useGLTF, useProgress } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import Link from "next/link";
 import dynamic from "next/dynamic";
@@ -14,6 +14,8 @@ import { Directory } from "./directory";
 import { Bloom } from "./bloom";
 import { GlbCats } from "./people-cats";
 import { Outdoors } from "./outdoors";
+import { preloadGround } from "./env-materials";
+import { ANIMATION_URL, HERO_ANIMATION_URL, PEOPLE } from "./people-assets";
 import { Guide } from "./guide";
 import { mission } from "./mission";
 import { Fireworks, MissionBeacon } from "./mission-beacon";
@@ -129,7 +131,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       </Outdoors>
       <Museum onTicket={onTicket} />
       <Guide entered={entered} />
-      <GlbCats festive={festive} />
+      {entered && <Stage delay={2200}><GlbCats festive={festive} /></Stage>}
       <SoundListener />
       {entered && <VisitorSign />}
       <Player bridge={bridge} mode={cameraMode} touring={touring} />
@@ -316,6 +318,8 @@ export function PortfolioWorld() {
   const openContact = () => openDetail({ kind: "contact" });
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);
+  // What the first view needs, side by side: people ask for their low version and their movements only once their body is there.
+  useState(() => { preloadGround(); useGLTF.preload([PEOPLE.aria.lodUrl, ANIMATION_URL.f, ANIMATION_URL.m, HERO_ANIMATION_URL]); });
   const [hidden, setHidden] = useState(false);
   const [reduced, setReduced] = useState(false);
   const [detail, setDetail] = useState<WorldPanel | null>(null);

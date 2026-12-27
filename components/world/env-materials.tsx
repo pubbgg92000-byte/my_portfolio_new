@@ -12,6 +12,9 @@ const URLS = (n: PbrName) => n === "grass"
   ? ["/textures/ground/grass-color.webp", "/textures/ground/grass-normal.webp"]
   : [`/textures/env/${n}-color.webp`, `/textures/env/${n}-normal.webp`, `/textures/env/${n}-rough.webp`];
 
+/** Asks for the ground of the first view at once. Each surface waits for the one before it when the scene asks for them one by one. */
+export const preloadGround = () => (["grass", "coast_sand_01", "concrete_pavers", "asphalt_02", "large_sandstone_blocks"] as const).forEach((n) => useTexture.preload(URLS(n)));
+
 /** Loads one CC0 PBR set (colour, normal, roughness) with repeat wrapping. */
 export function usePbr(name: PbrName) {
   const maps = useTexture(URLS(name)) as Texture[];
