@@ -225,6 +225,10 @@ supermarket, three real cars and a CC BY-NC rhino. Their replacements:
 - **Deer.** `deer-herd.ts` decides when they walk, graze and look up, and
   `deer.tsx` draws them. If a walk clip changes, update `NATURAL` so the hooves
   do not slide. Keep the path clear of tree trunks.
+- **What the dog and the deer do on top of their clips.** [pet-life.ts](components/world/pet-life.ts) bends a few bones after the
+  mixer: the dog sniffs the grass, wags wider for a visitor within 5 m and looks at them; the deer flick each ear by itself and
+  watch who comes near. `Spring` gives the overshoot and also swings the cats' tails. The legs belong to the clips, so paws and
+  hooves stay put on the ground. `tests/pet-life.spec.ts` covers the maths.
 
 The Blender scripts for the car and deer are in `scripts/blender/`.
 The original source inventory and optimization notes are in Git revision `d7070df`.
@@ -507,25 +511,24 @@ directions and checks that the roads and pier stay open.
 
 ## Glass HUD
 
-The floating controls share one glass style, defined by the `--glass*` variables
-in the "Glass HUD" block at the end of `components/world/world.module.css`.
-Change the look there rather than on single controls. The main actions use dark
-glass. The menu, places list and detail panels stay solid because people read
-longer text in them.
+Every control on every screen is the same liquid glass: `--lens`, `--lens-ink`, `--lens-soft`, `--lens-rim` for the floating
+ones, `--sheet` for the lists and the settings panel. It is set once, near the end of `components/world/world.module.css`. Add a
+new control to the first selector there instead of styling it alone. After the look come the sizes with a mouse, then for thumbs.
 
-- With a mouse, blur is used at medium and high quality. The low tier
-  (`data-plain` on `<main>`) gets a more opaque tint, on touch devices too.
-- Reduced transparency and higher contrast settings get solid backgrounds.
-  Reduced motion turns the press and entrance effects off.
-- Keep text at 4.5:1 or better over the night scene, which is the hardest case.
+- `data-tone` on `<main>` is `day` or `night` from the visitor's clock: clear glass with dark ink, or smoked glass with light ink.
+  Use `--lens-ink` and `color-mix` for hover and key caps; a fixed white or dark one disappears in the other tone.
+  `--accent` is the first colour of the festival's lights in `themes.ts` and marks whatever is switched on.
+- Cards with small print (tour, mission, messages) get a second layer, `--read`, behind the words. Words on cards and
+  lists are 12 px or more.
+- Blur is used at medium and high quality. The low tier (`data-plain` on `<main>`) gets thicker glass without blur. Reduced
+  transparency and higher contrast settings get solid backgrounds. Reduced motion turns the press and entrance effects off.
+- Keep words at 4.5:1 or better. Dark asphalt by day and lit windows by night are the hardest places.
+- The keyboard ring is white between two dark lines, so it shows on snow, on a hedge and at night.
 
 ### Controls on a phone
 
-Touch devices have their own block at the very end of the stylesheet. Every control, list and the settings panel is the same
-glass (`--lens`, `--lens-ink`, `--lens-rim`, `--sheet`), so add a new control to its first selector instead of styling it alone.
+Touch devices have their own sizes and places at the very end of the stylesheet.
 
-- `data-tone` on `<main>` is `day` or `night` from the visitor's clock: clear glass with dark ink, or smoked glass with light ink.
-  `--accent` is the first colour of the festival's lights in `themes.ts` and marks whatever is switched on.
 - Controls keep to the corners: walk and Fly on the left, map, actions and up/down on the right. The menu shows signs only; the
   words stay in the page for screen readers.
 - What is drawn is smaller than the 44 px a thumb needs, so `::after` (and `::before` on the pad and the wheel) takes touches a

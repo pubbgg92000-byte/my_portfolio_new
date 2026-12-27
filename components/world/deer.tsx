@@ -5,9 +5,10 @@ import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo } from "react";
 import { AnimationMixer, CatmullRomCurve3, type Mesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { createHerd, type DeerClip, stepHerd } from "./deer-herd";
+import { createHerd, DEER_SHY, type DeerClip, stepHerd } from "./deer-herd";
 import { groundHeight, PLINTH, STEPS } from "./layout";
 import { MODEL_URLS } from "./model";
+import { bend, DeerLife, RIGHT, sightOf, UP } from "./pet-life";
 import { playerState } from "./player-state";
 import { isPhone } from "./quality";
 
@@ -53,7 +54,8 @@ export function DeerHerd({ points }: { points: [number, number][] }) {
       a.setEffectiveWeight(0); a.time = i * 1.7;
       return a;
     };
-    return { object, mixer, walk: action("Walk"), rests: RESTS.map(action), weights: [1, 0, 0], natural: NATURAL[kind] * size };
+    const bones = ["Head_L001", "Head_R001", "Backbone002", "Head"].map((name) => object.getObjectByName(name));
+    return { object, mixer, bones, life: new DeerLife(31 + i), walk: action("Walk"), rests: RESTS.map(action), weights: [1, 0, 0], natural: NATURAL[kind] * size };
   }), [stag, doe]);
   // Started here, not above, so React's development remount starts the clips again.
   useEffect(() => {
@@ -77,6 +79,10 @@ export function DeerHerd({ points }: { points: [number, number][] }) {
       b.walk.setEffectiveWeight(walk).setEffectiveTimeScale(d.v / b.natural);
       b.rests.forEach((a, r) => { b.weights[r] += ((RESTS[r] === d.rest ? 1 : 0) - b.weights[r]) * k; a.setEffectiveWeight(b.weights[r] * (1 - walk)); });
       b.mixer.update(dt);
+      const [left, right, neck, head] = b.bones, { life } = b;
+      life.step(dt, d.rest === "Graze" && walk < .5, playerState.fly ? null : sightOf(p.x, p.z, b.object.rotation.y, playerState.x, playerState.z), DEER_SHY);
+      bend(neck, b.object, UP, life.look * .5); bend(head, b.object, UP, life.look * .5);
+      bend(left, b.object, RIGHT, life.ears[0]); bend(right, b.object, RIGHT, life.ears[1]);
     });
   });
   return <group name="deer">{bodies.map((b, i) => <primitive key={i} object={b.object} />)}</group>;

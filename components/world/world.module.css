@@ -324,7 +324,7 @@
 .signals kbd { position: absolute; right: -4px; bottom: -4px; padding: 1px 5px; border-radius: 6px; background: var(--paper); color: var(--ink); font: 700 11px var(--font-mono), monospace; }
 .signals button:disabled { cursor: default; }
 .signals button[aria-pressed="true"] { color: #ffb02e; border-color: #ffb02e; animation: indicator .72s steps(1) infinite; }
-@keyframes indicator { 50% { color: rgba(255, 255, 255, .5); } }
+@keyframes indicator { 50% { opacity: .5; } }
 @media (prefers-reduced-motion: reduce) { .signals button[aria-pressed="true"] { animation: none; } }
 .frameStats { position: absolute; top: 122px; left: 16px; z-index: 14; padding: 5px 10px; border-radius: 8px; background: rgba(16, 26, 32, .84); color: #fbf6ea; font: 600 12px/1.4 var(--font-mono), monospace; font-variant-numeric: tabular-nums; pointer-events: none; }
 .wheel, .pedals { display: none; }
@@ -399,8 +399,8 @@
 
 /*
  * Glass HUD. One recipe for everything that floats over the view: a bright top edge, a soft inner glow and a blurred
- * backdrop. The tint never drops below 66%, so dark text keeps a 4.5:1 contrast even over a black night sky.
- * Long lists, sheets and the menu stay solid, because they are for reading.
+ * backdrop. The liquid glass further down (`--lens`) is laid over it and decides how the controls look; this one still dresses
+ * the photo mode, the wardrobe and the lines people say. Long sheets stay solid, because they are for reading.
  */
 .world {
   --glass: linear-gradient(140deg, rgba(255, 255, 255, .86), rgba(250, 247, 240, .66) 48%, rgba(250, 247, 240, .78));
@@ -865,34 +865,129 @@
 }
 
 /*
- * Phones and tablets: every control is the same drop of liquid glass. Clear by day and smoked after dark (`data-tone`), with the
- * colour of the festival (`--accent`) on whatever is switched on. What is drawn is small and keeps to the corners; each button
- * takes a touch from a few pixels around it as well, so none is smaller than 44 px under a thumb.
- * Contrast: the tint keeps words at 4.5:1 over the brightest window by night and the darkest hedge by day.
+ * Every control is the same drop of liquid glass, on every screen. Clear by day and smoked after dark (`data-tone`), with the colour
+ * of the festival (`--accent`) on whatever is switched on. First how the glass looks, then its sizes with a mouse, then for thumbs.
+ */
+.world {
+  --lens: linear-gradient(145deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .5) 46%, rgba(255, 255, 255, .62));
+  --lens-ink: #14212a; --lens-soft: #33434d;
+  --lens-rim: inset 1px 1px 1px rgba(255, 255, 255, .95), inset -1px -1px 1px rgba(255, 255, 255, .55), inset 0 -5px 9px -6px rgba(255, 255, 255, .9), inset 0 5px 9px -7px rgba(20, 40, 55, .28), 0 3px 12px rgba(12, 28, 40, .18);
+  --lens-edge: rgba(255, 255, 255, .55); --lens-blur: blur(var(--blur)) saturate(1.8);
+  --blur: 14px; --read: rgba(255, 255, 255, .4);
+}
+.world[data-tone="night"] {
+  --lens: linear-gradient(145deg, rgba(48, 64, 86, .66), rgba(14, 22, 36, .58) 46%, rgba(26, 38, 56, .66));
+  --lens-ink: #fffaf0; --lens-soft: #d5dde6; --read: rgba(14, 22, 36, .3);
+  --lens-rim: inset 1px 1px 1px rgba(255, 255, 255, .5), inset -1px -1px 1px rgba(255, 255, 255, .22), inset 0 -5px 9px -6px rgba(255, 255, 255, .3), 0 3px 12px rgba(4, 8, 18, .34);
+  --lens-edge: rgba(255, 255, 255, .2); --lens-blur: blur(var(--blur)) saturate(1.7) brightness(.9);
+}
+/* The low setting does not blur the live picture, so the glass is thicker instead. */
+.world[data-plain] { --lens-blur: none; --lens: linear-gradient(145deg, rgba(255, 255, 255, .86), rgba(250, 249, 246, .74) 46%, rgba(255, 255, 255, .82)); }
+.world[data-plain][data-tone="night"] { --lens: linear-gradient(145deg, rgba(40, 54, 74, .84), rgba(14, 22, 36, .76) 46%, rgba(26, 38, 56, .82)); }
+
+.world.world.world :is(.hud .brand, .hud nav, .actionBar > button, .flyToggle, .flyPad, .ariaCard, .prompt, .roomLabel, .landHint, .missionCard, .joystick, .wheel, .pedals button, .signals button, .dashActions button, .tour, .toast, .flyNote, .pointerHint, .footer > span) {
+  --ink: var(--lens-ink); --muted: var(--lens-soft); --gold: var(--lens-ink); --line: color-mix(in srgb, var(--lens-ink) 18%, transparent);
+  color: var(--lens-ink); background: var(--lens); border: .5px solid var(--lens-edge); box-shadow: var(--lens-rim);
+  -webkit-backdrop-filter: var(--lens-blur); backdrop-filter: var(--lens-blur);
+}
+/* Cards with small print, often over dark asphalt or lit windows: a second layer behind the words. */
+.world.world.world.world :is(.tour, .toast, .missionCard, .pointerHint) { background: linear-gradient(var(--read), var(--read)), var(--lens); }
+.world :is(.tour, .roomLabel) small, .world .places h3 { font-size: 12px; }
+.world.world .visitorSlot { --paper: var(--lens); --line: var(--lens-edge); --glass-blur: var(--lens-blur); --ink: var(--lens-ink); --muted: var(--lens-soft); }
+.world.world.world :is(.missionCard p, .roomLabel, .ariaCard, .tour) small { color: var(--lens-soft); }
+.world.world .hud nav > button { color: inherit; }
+/* What to press next on a card. */
+.world.world.world :is(.ariaActions button:not(.ariaIcon), .missionCard button:not(.missionHide), .tour button:not(.ghost), .toast button) {
+  color: var(--lens-ink); background: color-mix(in srgb, var(--accent) 34%, transparent); border: 0; border-radius: 999px; box-shadow: none;
+}
+.world.world.world :is(.missionCard .missionHide, .ariaIcon, .footer > span button) { color: var(--lens-ink); background: none; border: 0; box-shadow: none; }
+.world.world.world :is(.flyToggle, .actionList, .landHint, .prompt, .dashActions, .pointerHint) kbd { color: inherit; background: color-mix(in srgb, var(--lens-ink) 13%, transparent); border: 0; box-shadow: none; }
+
+/* Switched on, or under the thumb: the colour of the season shines through. */
+.world.world.world :is(.flyToggle[aria-pressed="true"], .actionBar > button[aria-expanded="true"], .signals button[aria-pressed="true"], .dashActions button[aria-pressed="true"], .pedals .gas) { color: var(--lens-ink); background: linear-gradient(color-mix(in srgb, var(--accent) 38%, transparent), color-mix(in srgb, var(--accent) 20%, transparent)), var(--lens); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+.world.world.world .flyToggle[aria-pressed="true"] svg { color: inherit; fill: color-mix(in srgb, var(--accent) 80%, transparent); }
+.world.world :is(.flyPad button, .hud nav > button, .pedals button):active, .world.world .hud nav > button[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--lens-ink); box-shadow: none; }
+@media (hover: hover) {
+  .world.world .hud nav > button:not([aria-expanded="true"]):hover, .world.world .footer > span button:hover { background: color-mix(in srgb, var(--lens-ink) 12%, transparent); box-shadow: none; }
+  .world.world.world :is(.actionBar > button, .flyToggle, .dashActions button:enabled):hover { outline: 0; border-color: color-mix(in srgb, var(--accent) 80%, var(--lens-ink)); }
+  .world.world :is(.places, .actionList) button:not([aria-pressed="true"], [aria-disabled]):hover { background: color-mix(in srgb, var(--lens-ink) 10%, transparent); }
+}
+/* White between two dark lines: the ring shows on snow, on a hedge and at night. */
+.world.world.world :is(.hud nav, .actionBar, .flyBox, .ariaCard, .missionCard, .tour, .toast, .dashActions, .signals, .footer, .actionList, .places) :is(button, a):focus-visible, .world.world.world .prompt:focus-visible {
+  outline: 2px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 1px #14212a, 0 0 0 5px #14212a;
+}
+.world.world.world :is(.actionList, .places) :is(button, a):focus-visible { outline-offset: -4px; box-shadow: inset 0 0 0 2px #14212a, inset 0 0 0 5px #14212a; }
+
+/* Lists and settings: the same glass, thick enough to read a page on. */
+.world { --sheet: rgba(250, 250, 248, .9); --field: rgba(255, 255, 255, .8); --press: color-mix(in srgb, var(--accent) 42%, #fff); }
+.world[data-tone="night"] { --sheet: rgba(17, 26, 40, .9); --field: rgba(255, 255, 255, .1); --press: color-mix(in srgb, var(--accent) 42%, #17222f); }
+.world.world.world :is(.actionList, .places) {
+  --ink: var(--lens-ink); --muted: var(--lens-soft); --gold: var(--lens-ink); --line: color-mix(in srgb, var(--lens-ink) 16%, transparent);
+  color: var(--lens-ink); background: var(--sheet); border: .5px solid var(--lens-edge); border-radius: 20px; box-shadow: var(--lens-rim), 0 14px 34px rgba(8, 18, 28, .26);
+  -webkit-backdrop-filter: var(--lens-blur); backdrop-filter: var(--lens-blur);
+}
+.world.world .places .byCar { background: color-mix(in srgb, var(--lens-ink) 8%, transparent); }
+.world.world .places .byCar button[aria-pressed="true"], .world.world :is(.places, .actionList) button:active { background: var(--press); color: var(--lens-ink); }
+.world.world .places small, .world.world .places h3 { color: var(--lens-soft); }
+
+/* With a mouse: small, in the corners, and with their words. */
+@media not all and (pointer: coarse) {
+  .world.world .hud :is(.brand, nav) { border-radius: 999px; }
+  .world.world .hud .brand { min-height: 42px; display: inline-flex; align-items: center; padding: 0 18px; font-size: 14px; }
+  .world.world .hud nav { padding: 3px; }
+  .world.world .hud nav > button { min-height: 36px; padding-block: 0; border: 0; border-radius: 999px; }
+  .world.world .hud nav > button.gear { width: 40px; padding: 0; }
+  .world.world .flyToggle { min-height: 38px; padding: 0 9px 0 11px; font-size: 13px; }
+  .world.world .flyToggle svg { width: 18px; height: 18px; }
+  .world.world .footer > span { border-radius: 999px; }
+  .world.world .footer > span button { min-height: 34px; padding: 0 15px; border-radius: 999px; font-size: 12.5px; }
+  .world.world .actionBar > button { width: 42px; height: 42px; }
+  .world.world .actionBar svg { width: 20px; height: 20px; }
+  .world :is(.actionList kbd, .pointerHint, .pointerHint kbd, .signals kbd, .mapOpen span) { font-size: 12px; }
+  .world.world .places { top: 70px; }
+  .world.world .ariaCard { border-radius: 22px; padding: 6px 6px 6px 18px; }
+  .world.world .ariaActions button { min-height: 38px; }
+  .world.world .ariaActions .ariaIcon { width: 38px; padding: 0; border-radius: 50%; }
+  .world.world .tour { padding: 14px 16px; border-radius: 22px; }
+  .world.world .tour button { min-height: 38px; padding: 0 16px; border-radius: 999px; font-size: 13px; }
+  .world.world .dial { width: 96px; height: 96px; }
+  .world.world .dial b { font-size: 27px; }
+  .world.world .signals button { width: 46px; height: 36px; border-radius: 999px; }
+  .world.world .signals svg { width: 20px; height: 20px; }
+  .world.world.world .signals kbd { color: var(--lens-ink); background: var(--sheet); }
+  .world.world .dashActions button { min-height: 36px; padding: 0 14px 0 9px; border-radius: 999px; }
+  .world.world .dashActions kbd { display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 7px; }
+  .world.world .dashActions button:not(:has(kbd)) { padding-left: 14px; }
+}
+@media not all and (pointer: coarse) {
+  @media (min-width: 761px) and (min-height: 481px) {
+    .world.world.world .flyBox { bottom: 62px; }
+    .world.world.world .map:not(.mapLarge) { bottom: 16px; width: 116px; height: 116px; border-width: 2px; }
+    .world.world[data-tone="night"] .map:not(.mapLarge) { border-color: rgba(214, 226, 240, .6); }
+    .world.world.world .actionBar { right: 53px; bottom: 146px; }
+    .world.world .actionList { right: 52px; }
+    .world.world .actionList { max-height: calc(100svh - 240px); }
+    .world.world[data-touring] .tour { bottom: 16px; }
+    .world.world .dash { bottom: 64px; }
+  }
+  /* Room between the corners: what is said and what E does sit low in the middle. */
+  @media (min-width: 1000px) and (min-height: 481px) {
+    .world.world:not([data-touring]) :is(.prompt, .landHint) { bottom: 24px; }
+    .world.world:not([data-driving]) .ariaCard { bottom: 24px; }
+    .world.world:not([data-driving]):has(.prompt) .ariaCard { bottom: 86px; }
+    .world.world:not([data-driving]) .toast { bottom: 86px; }
+  }
+}
+
+/*
+ * For thumbs: small and in the corners. Each button takes a touch from a few pixels around it as well, so none is smaller than
+ * 44 px to press.
  */
 @media (pointer: coarse) {
   .world {
-    --lens: linear-gradient(145deg, rgba(255, 255, 255, .7), rgba(255, 255, 255, .5) 46%, rgba(255, 255, 255, .62));
-    --lens-ink: #14212a; --lens-soft: #33434d;
-    --lens-rim: inset 1px 1px 1px rgba(255, 255, 255, .95), inset -1px -1px 1px rgba(255, 255, 255, .55), inset 0 -5px 9px -6px rgba(255, 255, 255, .9), inset 0 5px 9px -7px rgba(20, 40, 55, .28), 0 3px 12px rgba(12, 28, 40, .18);
-    --lens-edge: rgba(255, 255, 255, .55); --lens-blur: blur(8px) saturate(1.8);
+    --blur: 8px;
     --edge-l: max(14px, env(safe-area-inset-left)); --edge-r: max(14px, env(safe-area-inset-right)); --edge-b: max(22px, calc(env(safe-area-inset-bottom) + 8px));
     --pad: 100px; --chart: 66px;
-  }
-  .world[data-tone="night"] {
-    --lens: linear-gradient(145deg, rgba(48, 64, 86, .66), rgba(14, 22, 36, .58) 46%, rgba(26, 38, 56, .66));
-    --lens-ink: #fffaf0; --lens-soft: #d5dde6;
-    --lens-rim: inset 1px 1px 1px rgba(255, 255, 255, .5), inset -1px -1px 1px rgba(255, 255, 255, .22), inset 0 -5px 9px -6px rgba(255, 255, 255, .3), 0 3px 12px rgba(4, 8, 18, .34);
-    --lens-edge: rgba(255, 255, 255, .2); --lens-blur: blur(8px) saturate(1.7) brightness(.9);
-  }
-  /* The low setting does not blur the live picture, so the glass is thicker instead. */
-  .world[data-plain] { --lens-blur: none; --lens: linear-gradient(145deg, rgba(255, 255, 255, .86), rgba(250, 249, 246, .74) 46%, rgba(255, 255, 255, .82)); }
-  .world[data-plain][data-tone="night"] { --lens: linear-gradient(145deg, rgba(40, 54, 74, .84), rgba(14, 22, 36, .76) 46%, rgba(26, 38, 56, .82)); }
-
-  .world.world.world :is(.hud .brand, .hud nav, .actionBar > button, .flyToggle, .flyPad, .ariaCard, .prompt, .roomLabel, .landHint, .missionCard, .joystick, .wheel, .pedals button, .signals button, .dashActions button) {
-    --ink: var(--lens-ink); --muted: var(--lens-soft); --gold: var(--lens-ink);
-    color: var(--lens-ink); background: var(--lens); border: .5px solid var(--lens-edge); box-shadow: var(--lens-rim);
-    -webkit-backdrop-filter: var(--lens-blur); backdrop-filter: var(--lens-blur);
   }
   /* Where a thumb may land: a few pixels past the edge of the glass. */
   .world :is(.hud nav > button, .actionBar > button, .flyToggle, .flyPad button, .pedals button, .signals button, .dashActions button, .ariaActions button) { position: relative; }
@@ -932,40 +1027,24 @@
   .world.world .flyPad button + button::after { inset: 0 -6px -7px; }
   .world.world .flyPad svg { width: 20px; height: 20px; }
 
-  /* Switched on, or under the thumb: the colour of the season shines through. */
-  .world.world.world :is(.flyToggle[aria-pressed="true"], .actionBar > button[aria-expanded="true"], .signals button[aria-pressed="true"], .dashActions button[aria-pressed="true"], .pedals .gas) { color: var(--lens-ink); background: linear-gradient(color-mix(in srgb, var(--accent) 38%, transparent), color-mix(in srgb, var(--accent) 20%, transparent)), var(--lens); border-color: color-mix(in srgb, var(--accent) 60%, transparent); }
-  .world.world.world .flyToggle[aria-pressed="true"] svg { color: inherit; fill: color-mix(in srgb, var(--accent) 80%, transparent); }
-  .world.world :is(.flyPad button, .hud nav > button, .pedals button):active, .world.world .hud nav > button[aria-expanded="true"] { background: color-mix(in srgb, var(--accent) 45%, transparent); color: var(--lens-ink); box-shadow: none; }
-
   /* ARIA speaks in one small line of glass. */
   .world.world .ariaCard { gap: 4px; padding: 3px 4px 3px 14px; border-radius: 18px; }
   .world.world .ariaCard p { font-size: 12px; line-height: 1.32; }
   .world.world .ariaCard strong { font-size: 12.5px; }
   .world.world .ariaActions { gap: 0; }
-  .world.world .ariaActions button { min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 12px; color: var(--lens-ink); background: color-mix(in srgb, var(--accent) 34%, transparent); }
+  .world.world .ariaActions button { min-height: 34px; padding: 0 12px; border-radius: 999px; font-size: 12px; }
   .world.world .ariaActions .ariaIcon { width: 38px; padding: 0; background: none; }
   .world.world .ariaIcon svg { width: 18px; height: 18px; }
   .world.world .prompt { min-height: 40px; padding: 0 18px; font-size: 13px; }
   .world .prompt::after { content: ""; position: absolute; inset: -4px; }
-  .world.world .visitorSlot { --paper: var(--lens); --line: var(--lens-edge); --glass-blur: var(--lens-blur); --ink: var(--lens-ink); --muted: var(--lens-soft); }
 
-  /* Lists and settings: the same glass, thick enough to read a page on. */
-  .world { --sheet: rgba(250, 250, 248, .9); --field: rgba(255, 255, 255, .8); --press: color-mix(in srgb, var(--accent) 42%, #fff); }
-  .world[data-tone="night"] { --sheet: rgba(17, 26, 40, .9); --field: rgba(255, 255, 255, .1); --press: color-mix(in srgb, var(--accent) 42%, #17222f); }
-  .world.world.world :is(.actionList, .places) {
-    --ink: var(--lens-ink); --muted: var(--lens-soft); --gold: var(--lens-ink); --line: color-mix(in srgb, var(--lens-ink) 16%, transparent);
-    color: var(--lens-ink); background: var(--sheet); border: .5px solid var(--lens-edge); border-radius: 20px; box-shadow: var(--lens-rim), 0 14px 34px rgba(8, 18, 28, .26);
-    -webkit-backdrop-filter: var(--lens-blur); backdrop-filter: var(--lens-blur);
-  }
   .world.world .places { top: 60px; right: var(--edge-r); }
-  .world.world .places .byCar { background: color-mix(in srgb, var(--lens-ink) 8%, transparent); }
-  .world.world .places .byCar button[aria-pressed="true"], .world.world :is(.places, .actionList) button:active { background: var(--press); color: var(--lens-ink); }
 
   /* The car. */
   .world.world .dash { gap: 10px; left: var(--edge-l); }
   .world.world .dial { width: 68px; height: 68px; }
   .world.world .dial b { font-size: 20px; }
-  .world.world .dial small { margin-top: 1px; font-size: 9.5px; }
+  .world.world .dial small { margin-top: 1px; font-size: 11px; }
   .world.world .signals { gap: 10px; }
   .world.world .signals button { width: 40px; height: 32px; border-radius: 999px; }
   .world.world .signals svg { width: 18px; height: 18px; }
@@ -999,7 +1078,7 @@
   .world.world .actionList { right: 52px; bottom: -80px; }
   .world.world .actionList button { min-height: 40px; font-size: 12.5px; padding-block: 0; gap: 6px; white-space: nowrap; }
 }
-@media (pointer: coarse) and (prefers-reduced-transparency: reduce), (pointer: coarse) and (prefers-contrast: more) {
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
   .world, .world[data-plain] { --sheet: #faf7f0; --lens: #faf7f0; --lens-edge: #17232b; --lens-blur: none; }
   .world[data-tone="night"], .world[data-plain][data-tone="night"] { --sheet: #101a24; --lens: #101a24; --lens-edge: #fffaf0; --lens-blur: none; }
 }
