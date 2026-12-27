@@ -73,10 +73,10 @@ function Benches() {
 const shade = contactShade();
 const matrix = new Matrix4();
 /** Everybody whose patch is drawn: each group of people hands in its list, and where it sits in the scene. */
-type Shaded = Pick<Agent, "x" | "z" | "floor"> & { /** Not drawn just now, so no shade either. */ gone?: boolean };
+type Shaded = Pick<Agent, "x" | "z" | "floor"> & { /** Not drawn just now, so no shade either. */ gone?: boolean; /** Metres across, for something smaller than a person. */ size?: number };
 const shaded = new Set<{ agents: readonly Shaded[]; anchor: { current: Group | null } }>();
-/** Most patches at once: the crowds, the people outside, the residents. */
-const SHADES = 192;
+/** Most patches at once: the crowds, the people outside, the residents, the pigeons. */
+const SHADES = 216;
 /** A soft patch under every one of these people. Real shadows stop 8 m from the camera. */
 export function CrowdShades({ agents }: { agents: readonly Shaded[] }) {
   const anchor = useRef<Group>(null);
@@ -95,7 +95,7 @@ export function Shades() {
     for (const { agents, anchor } of shaded) {
       let seen = !!anchor.current;
       for (let o = anchor.current as Group["parent"]; o && seen; o = o.parent) seen = o.visible;
-      if (seen) for (const a of agents) if (!a.gone && n < SHADES) m.setMatrixAt(n++, matrix.makeScale(.8, 1, .8).setPosition(a.x, a.floor + .035, a.z));
+      if (seen) for (const a of agents) if (!a.gone && n < SHADES) m.setMatrixAt(n++, matrix.makeScale(a.size ?? .8, 1, a.size ?? .8).setPosition(a.x, a.floor + .035, a.z));
     }
     for (const patch of patches) {
       let seen = n < SHADES;

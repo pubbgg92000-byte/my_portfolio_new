@@ -104,6 +104,27 @@ export function createSynth(context: AudioContext, out: AudioNode) {
       if (at) window.setTimeout(stop, 900);
       return stop;
     },
+    /** Birds going up together: soft claps of wings, close together at first and then apart. A gull calls as it leaves. */
+    wings(at: { x: number; z: number }, gull: boolean) {
+      const now = context.currentTime, to = placed(at.x, 2, at.z, 3), filter = context.createBiquadFilter(), gain = context.createGain();
+      filter.type = "bandpass"; filter.Q.value = .9; filter.frequency.setValueAtTime(gull ? 620 : 900, now); filter.frequency.linearRampToValueAtTime(gull ? 420 : 640, now + 1.3);
+      gain.gain.setValueAtTime(0, now);
+      for (let i = 0, t = now; i < (gull ? 7 : 16); i++) {
+        gain.gain.setValueAtTime((gull ? .16 : .3) * (1 - i / 18) * (.6 + Math.random() * .4), t); gain.gain.exponentialRampToValueAtTime(.004, t + .045);
+        t += (gull ? .13 : .055) + i * .004 + Math.random() * .02;
+      }
+      burst(filter, now, 1.5); filter.connect(gain).connect(to);
+      if (gull) for (let i = 0; i < 3; i++) {
+        const o = context.createOscillator(), g = context.createGain(), band = context.createBiquadFilter(), t = now + .15 + i * .34;
+        o.type = "sawtooth"; o.frequency.setValueAtTime(980, t); o.frequency.linearRampToValueAtTime(1320, t + .07); o.frequency.exponentialRampToValueAtTime(760, t + .28);
+        band.type = "bandpass"; band.frequency.value = 1900; band.Q.value = 1.6;
+        g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.11, t + .05); g.gain.linearRampToValueAtTime(0, t + .29);
+        o.connect(band).connect(g).connect(to); o.start(t); o.stop(t + .3);
+      }
+      const stop = () => { to.disconnect(); };
+      window.setTimeout(stop, 1900);
+      return stop;
+    },
     /** The relay of the indicators: a dry tick, a touch lower as the lamps go out. */
     tick(on: boolean) {
       const now = context.currentTime, filter = context.createBiquadFilter(), gain = context.createGain();

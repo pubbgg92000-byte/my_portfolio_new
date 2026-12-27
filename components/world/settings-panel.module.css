@@ -59,3 +59,19 @@
 .panel .pair button[aria-pressed="true"], .panel .sound button[aria-pressed="true"] { background: #172832; color: #ffe1ad; }
 .panel .sound button { min-height: 44px; }
 .panel button:enabled:active { box-shadow: inset 0 0 0 2px #bc812e; }
+
+/* On a phone the panel is of the same glass as the controls round it (world.module.css): clear by day, smoked after dark. */
+@media (pointer: coarse) {
+  .panel {
+    --ink: var(--lens-ink); --muted: var(--lens-soft); --gold: var(--accent); --line: color-mix(in srgb, var(--lens-ink) 16%, transparent);
+    background: var(--sheet); border: .5px solid var(--lens-edge); -webkit-backdrop-filter: var(--lens-blur); backdrop-filter: var(--lens-blur);
+  }
+  /* The rows slide under this one, so it is not see-through. */
+  .panel header { background: color-mix(in srgb, var(--sheet) 100%, transparent); }
+  .panel header button, .links :is(a, button), .links :is(a, button):hover { background: color-mix(in srgb, var(--lens-ink) 9%, transparent); }
+  .pick select, .pair button, .plain, .panel .sound button { background: var(--field); border-color: color-mix(in srgb, var(--lens-ink) 34%, transparent); }
+  .pick select option { color: #17232b; }
+  .panel .pair button[aria-pressed="true"], .panel .sound button[aria-pressed="true"] { background: var(--press); color: var(--ink); }
+  .switch[aria-checked="true"] i { background: color-mix(in srgb, var(--accent) 80%, #6b4a10); }
+  .panel details[open] summary { color: var(--ink); }
+}

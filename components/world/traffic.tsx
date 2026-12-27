@@ -5,6 +5,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { openDraws, take } from "./draw-budget";
 import { inPicture } from "./people-view";
+import { Birds } from "./birds";
 import { trackTraffic } from "./beauty-car-clearance";
 import { passSignal } from "./beauty-passing";
 import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -548,9 +549,8 @@ export function SkyLife() {
     <>
       {!isPhone() && <Suspense fallback={null}><Flyer name="plane" animation={false} spin={27} length={9} radius={150} height={55} speed={0.11} bank={0.32} /></Suspense>}
       <Helicopter />
+      <Birds />
       <Suspense fallback={null}>
-        {(isPhone() ? [0, 0.8] : [0, 0.4, 0.8, 1.2]).map((phase) => <Flyer key={phase} optional={1300} name="flying-bird" length={1.1} radius={40 + phase * 6} height={22 + phase * 3} speed={0.25} phase={phase} centre={[-30, 20]} bank={0.25} />)}
-        {[0, 2.1].map((phase) => <Flyer key={phase} optional={1300} name="flying-bird" length={1} radius={30} height={14} speed={0.3} phase={phase} centre={[POND.x, POND.z]} bank={0.25} />)}
         <Flyer optional={2100} draws={3} near={24} name="hummingbird" length={0.5} radius={6} height={2.2} speed={0.8} centre={[POND.x + 10, POND.z + 22]} />
       </Suspense>
       <Boats />

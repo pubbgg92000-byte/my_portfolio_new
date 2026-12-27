@@ -3,6 +3,7 @@
 import { boat } from "./afloat";
 import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, CAR_TICK_EVENT, type CarEventDetail, HOUSE_DOOR_EVENT } from "./car-events";
 import { driveState } from "./drive-state";
+import { BIRDS_EVENT, type Kind } from "./flock";
 import { insideHall, PLAZA } from "./layout";
 import { playerState } from "./player-state";
 import { listenerPose } from "./sound-listener";
@@ -76,6 +77,11 @@ export function startWorldSound(context: AudioContext, bus: AudioNode, running: 
     const d = (event as CustomEvent<{ x: number; z: number; open: boolean }>).detail;
     if (live()) spatial("door", .6, d.x, d.z, 1, () => synth.houseDoor(d.open, d));
   };
+  const onBirds = (event: Event) => {
+    const d = (event as CustomEvent<{ x: number; z: number; kind: Kind }>).detail;
+    if (live() && !insideHall(playerState.x, playerState.z, playerState.y)) spatial("birds", .6, d.x, d.z, 1.6, () => synth.wings(d, d.kind === "gull"));
+  };
+  window.addEventListener(BIRDS_EVENT, onBirds);
   window.addEventListener(HOUSE_DOOR_EVENT, onHouseDoor);
   window.addEventListener(CAR_DOOR_EVENT, onDoor);
   window.addEventListener(CAR_HORN_EVENT, onHorn);
@@ -158,6 +164,7 @@ export function startWorldSound(context: AudioContext, bus: AudioNode, running: 
     cancelAnimationFrame(frame);
     stopSteps();
     window.removeEventListener(HOUSE_DOOR_EVENT, onHouseDoor);
+    window.removeEventListener(BIRDS_EVENT, onBirds);
     window.removeEventListener(CAR_DOOR_EVENT, onDoor);
     window.removeEventListener(CAR_HORN_EVENT, onHorn);
     window.removeEventListener(CAR_TICK_EVENT, onTick);

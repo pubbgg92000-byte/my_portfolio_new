@@ -47,7 +47,7 @@ export function Joystick({ bridge }: { bridge: RefObject<PlayerBridge> }) {
   const move = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId) || !bridge.current.enabled) return;
     const box = event.currentTarget.getBoundingClientRect();
-    const reach = box.width / 2 - 26;
+    const reach = box.width / 2 - (knob.current?.offsetWidth ?? 52) / 2;
     let x = event.clientX - box.left - box.width / 2;
     let y = event.clientY - box.top - box.height / 2;
     const length = Math.hypot(x, y);
@@ -326,7 +326,7 @@ export function DriveHud() {
   const steer = (event: PointerEvent<HTMLDivElement>) => {
     if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
     const box = event.currentTarget.getBoundingClientRect();
-    const value = Math.max(-1, Math.min(1, (event.clientX - box.left - box.width / 2) / (box.width / 2 - 28)));
+    const value = Math.max(-1, Math.min(1, (event.clientX - box.left - box.width / 2) / (box.width / 2 - 26)));
     driveInput.steer = Math.abs(value) < .08 ? 0 : value;
     event.currentTarget.style.setProperty("--steer", String(value));
   };

@@ -13,6 +13,8 @@ const POSE = /* glsl */ `
   float head = smoothstep(.035,.13,p.z) * smoothstep(.095,.17,p.y);
   float tail = (1. - smoothstep(-.18,-.12,p.z)) * smoothstep(.115,.17,p.y);
   vec3 shift = vec3(0.);
+  // The tail trails behind a turn and swings past before it settles.
+  shift.x += tail * catSwing * min(max(0., -.12 - p.z) + max(0., p.y - .13), .2);
   // Seat the hips, fold the hocks forward and raise the chin.
   shift.y -= min(p.y * .77, .103) * rear * sit;
   shift.z += rear * (1. - smoothstep(.02,.15,p.y)) * .06 * sit;
@@ -48,6 +50,8 @@ const POSE = /* glsl */ `
 `;
 
 export function catPose(scene: Group, hat: Mesh, kitten: boolean, coat?: string) {
+  /** A spring at the root of the tail: how far it is bent to the side, how fast it moves, and the way the cat faced last. */
+  const swing = { value: 0 }, tail = { speed: 0, heading: Number.NaN };
   const pose = new Vector4(0, 0, 0, 0), origin = new Vector3(), axis = new Vector3();
   const owned: MeshStandardMaterial[] = [];
   function prepare(source: MeshStandardMaterial, body: boolean) {
@@ -60,9 +64,10 @@ export function catPose(scene: Group, hat: Mesh, kitten: boolean, coat?: string)
     m.customProgramCacheKey = () => tint ? "cat-coat" : "cat";
     m.onBeforeCompile = (s) => {
       s.uniforms.catPose = { value: pose };
+      s.uniforms.catSwing = swing;
       s.uniforms.catOrigin = { value: origin };
       s.uniforms.catAxis = { value: axis };
-      s.vertexShader = "uniform vec4 catPose; uniform vec3 catOrigin, catAxis;\n" +
+      s.vertexShader = "uniform vec4 catPose; uniform vec3 catOrigin, catAxis; uniform float catSwing;\n" +
         s.vertexShader.replace("#include <project_vertex>", POSE + "\n#include <project_vertex>");
       if (tint) {
         // Only replace the dark blue base fur. Leave pupils, stripes, socks and eyes alone.
@@ -85,6 +90,14 @@ export function catPose(scene: Group, hat: Mesh, kitten: boolean, coat?: string)
       const t = time + life.offset, still = body.stride < .08;
       const blend = 1 - Math.exp(-dt * (still ? 4 : 12));
       origin.copy(position);
+      const turned = Number.isNaN(tail.heading) ? 0 : Math.atan2(Math.sin(body.heading - tail.heading), Math.cos(body.heading - tail.heading));
+      tail.heading = body.heading;
+      const rest = Math.max(-1.6, Math.min(1.6, -turned / Math.max(dt, .001) * .7));
+      // Damped to about a third of critical, in short steps: it overshoots once or twice.
+      for (let left = Math.min(dt, .1); left > 0; left -= .016) {
+        const h = Math.min(left, .016);
+        tail.speed += ((rest - swing.value) * 70 - tail.speed * 6) * h; swing.value += tail.speed * h;
+      }
       axis.set(Math.sin(body.heading), Math.cos(body.heading), scale * (kitten ? .66 : 1));
       pose.x += (Number(still && mood === "sit") - pose.x) * blend;
       pose.y += (Number(still && mood === "sleep") - pose.y) * blend;

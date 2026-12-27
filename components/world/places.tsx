@@ -1,6 +1,7 @@
 "use client";
 
 import { Batch } from "./batch";
+import { boothInterior } from "./booth-interior";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { type BufferGeometry, CanvasTexture, Color, CylinderGeometry, type Group, InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry, SRGBColorSpace, TorusGeometry } from "three";
@@ -271,10 +272,16 @@ export function ContactPier() {
     ["LET’S BUILD SOMETHING", 72, "#fff6e8", 700, 6],
     [profile.email, 40, "#ffe2c4", 600],
   ]), []);
+  const inside = useMemo(boothInterior, []);
+  useDispose(() => { inside.dispose(); }, [inside]);
   return (
     <group position={[CONTACT_BOOTH.x, 0.4, CONTACT_BOOTH.z]} rotation-y={Math.PI} {...clickable(() => openWorldPanel({ kind: "contact" }))}>
       <Batch>
-        <mesh position={[0, 1.3, -.2]} castShadow><boxGeometry args={[4.6, 2.6, 2]} /><meshStandardMaterial color="#245549" /></mesh>
+        {/* A shell, open at the window, round what boothInterior() puts inside. */}
+        <mesh position={[0, 1.3, -1.16]} castShadow><boxGeometry args={[4.6, 2.6, .08]} /><meshStandardMaterial color="#245549" /></mesh>
+        {[-2.26, 2.26].map((x) => <mesh key={`side${x}`} position={[x, 1.3, -.2]} castShadow><boxGeometry args={[.08, 2.6, 2]} /><meshStandardMaterial color="#245549" /></mesh>)}
+        <mesh position={[0, 2.59, -.2]} castShadow><boxGeometry args={[4.6, .06, 2]} /><meshStandardMaterial color="#245549" /></mesh>
+        <mesh position={[0, .55, .765]} castShadow><boxGeometry args={[4.6, 1.1, .07]} /><meshStandardMaterial color="#245549" /></mesh>
         {/* The back, which boats and anybody at the end of the pier see: boards, a door and the plain rear of the sign. */}
         {Array.from({ length: 8 }, (_, i) => <mesh key={`board${i}`} position={[0, .2 + i * .33, -1.23]}><boxGeometry args={[4.66, .3, .06]} /><meshStandardMaterial color={i % 2 ? "#2f6d62" : "#2a6258"} /></mesh>)}
         <mesh position={[1.2, 1.02, -1.29]}><boxGeometry args={[.95, 2.04, .06]} /><meshStandardMaterial color="#8a5a35" /></mesh>
@@ -286,7 +293,7 @@ export function ContactPier() {
         {[-2.2, 2.2].map((x) => <mesh key={`post${x}`} position={[x, 1.85, .85]}><boxGeometry args={[.16, 1.5, .16]} /><meshStandardMaterial color="#8a5a35" /></mesh>)}
         {Array.from({ length: 9 }, (_, i) => <mesh key={`cloth${i}`} position={[-2.4 + i * .6, 2.78, .35]} rotation-x={0.15} castShadow><boxGeometry args={[.6, 0.12, 3.2]} /><meshStandardMaterial color={i % 2 ? "#fbf3e2" : "#c4492f"} /></mesh>)}
       </Batch>
-      <mesh position={[0, 1.86, .82]}><planeGeometry args={[4.2, 1.36]} /><meshBasicMaterial color="#ffd798" toneMapped={false} /></mesh>
+      <mesh geometry={inside}><meshBasicMaterial vertexColors /></mesh>
       <mesh position={[0, 4.3, -0.3]}><planeGeometry args={[5.4, 1.6]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
       {[-2.6, 2.6].map((x) => <mesh key={x} position={[x, 3.7, -0.3]}><boxGeometry args={[0.14, 2.2, 0.14]} /><meshStandardMaterial color="#2c3438" /></mesh>)}
     </group>

@@ -6,7 +6,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Settings, Compass, Route } from "lucide-react";
-import { type ReactNode, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type ReactNode, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { profile } from "@/content/profile";
 import { projects } from "@/content/projects/projects";
 import { City } from "./city";
@@ -102,6 +102,9 @@ function worldTime() {
 
 type Panel = "directory" | "credits" | "ticket" | "places" | "models" | "detail" | null;
 type Credit = { file: string; title: string; author: string; source: string; license: string };
+
+/** The glass of the phone controls is clear by day and smoked after dark. */
+const hudTone = (time: Date) => { const h = time.getHours() + time.getMinutes() / 60; return h >= 6.75 && h < 17.25 ? "day" : "night"; };
 
 function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, season, weather, wind, theme, cameraMode, tier, onSlow }: { theme: Theme | null; touring: boolean; shooting: boolean; tier: QualityTier; onSlow: () => void; bridge: React.RefObject<PlayerBridge>; onTicket: () => void; entered: boolean; onReady: () => void; time: Date; season: Season; weather: Weather; wind: number; cameraMode: CameraMode }) {
   const hour = time.getHours() + time.getMinutes() / 60 + time.getSeconds() / 3600;
@@ -486,7 +489,8 @@ export function PortfolioWorld() {
   };
   goRef.current = travel;
   return (
-    <main ref={main} tabIndex={-1} className={styles.world} data-touring={tourStep !== null || undefined} data-driving={driving || undefined} data-riding={tripMode === "riding" || undefined} data-photo={shooting || undefined} data-plain={tier === "low" || undefined}>
+    <main ref={main} tabIndex={-1} className={styles.world} data-touring={tourStep !== null || undefined} data-driving={driving || undefined} data-riding={tripMode === "riding" || undefined} data-photo={shooting || undefined} data-plain={tier === "low" || undefined}
+      data-tone={hudTone(time)} style={{ "--accent": theme ? LOOKS[theme].strings[0] : "#ffc97f" } as CSSProperties}>
       <Canvas
         className={styles.canvas} onPointerDown={() => setSettings(null)} shadows="percentage" dpr={1} gl={{ antialias: true, powerPreference: "high-performance" }}
         frameloop={hidden || panel !== null ? "never" : "always"}

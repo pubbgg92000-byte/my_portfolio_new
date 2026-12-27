@@ -255,6 +255,11 @@ Maker Street runs east from the avenue to a small café square. Each experiment 
 - At Christmas and New Year `festive-market.tsx` adds three wooden huts with sellers, drawn from about 70 m, and `CAROLERS` sing beside the plaza.
   The huts block the way only while they stand there.
 - Pip and Saffron wear Santa hats in the Christmas season, and Saffron waits at the middle hut (`people-cats.tsx`).
+- `flock.ts` flies three flocks: pigeons on the plaza, gulls on the pier's handrail, starlings over the pond. In the air each bird
+  keeps apart, flies the way its neighbours fly and stays with them, round a wandering point. `TREE` lists the reasons to go up or
+  come down in order of weight (frightened, night, rested, tired). Pigeons and gulls rest after dark and starlings hide in the reeds.
+  `bird-shape.ts` builds the bodies at real size, and `birds.tsx` beats and folds the wings in the vertex shader: one draw
+  call for each flock in the picture. A landing spot needs `clear()` ground; `tests/flock.spec.ts` checks every one.
 - To add a person: `scripts/blender/people-body.py`, then `scripts/pack-person.mjs`, then an entry in `people-assets.ts`.
 - `/3d?at=x,y,z,yaw,pitch` (development only) pins the camera and puts the visitor just behind it.
 
@@ -508,11 +513,23 @@ Change the look there rather than on single controls. The main actions use dark
 glass. The menu, places list and detail panels stay solid because people read
 longer text in them.
 
-- Blur is used only on devices with a mouse at medium or high quality. Touch
-  devices and the low tier (`data-plain` on `<main>`) get a more opaque tint.
+- With a mouse, blur is used at medium and high quality. The low tier
+  (`data-plain` on `<main>`) gets a more opaque tint, on touch devices too.
 - Reduced transparency and higher contrast settings get solid backgrounds.
   Reduced motion turns the press and entrance effects off.
 - Keep text at 4.5:1 or better over the night scene, which is the hardest case.
+
+### Controls on a phone
+
+Touch devices have their own block at the very end of the stylesheet. Every control, list and the settings panel is the same
+glass (`--lens`, `--lens-ink`, `--lens-rim`, `--sheet`), so add a new control to its first selector instead of styling it alone.
+
+- `data-tone` on `<main>` is `day` or `night` from the visitor's clock: clear glass with dark ink, or smoked glass with light ink.
+  `--accent` is the first colour of the festival's lights in `themes.ts` and marks whatever is switched on.
+- Controls keep to the corners: walk and Fly on the left, map, actions and up/down on the right. The menu shows signs only; the
+  words stay in the page for screen readers.
+- What is drawn is smaller than the 44 px a thumb needs, so `::after` (and `::before` on the pad and the wheel) takes touches a
+  few pixels around it. Standing at the gate the controls cover 9% of the screen; before, 13%.
 
 The style was inspired by the MIT-licensed Vengeance UI. The CSS is our own, and
 no code or dependency was taken from that project.
@@ -647,8 +664,8 @@ images are cached for a year. `/3d` also lists the projects as structured data.
   calls a second. ARIA's body is counted; her cast shadow, each resident (body first, shadows after) and the dog ask `take()`
   and go without when the frame is full: 142 draw calls on a desktop, 185,000 triangles on a phone. A resident who does
   not fit in full detail on a phone is drawn in low detail before being left out. The strollers and the people standing
-  about outside (`Visitor` in `people.tsx`) are counted within 30 m and ask beyond it; the birds ask last (`Flyer` in
-  `traffic.tsx`). Whoever is mounted first asks first.
+  about outside (`Visitor` in `people.tsx`) are counted within 30 m and ask beyond it; the birds ask last (`birds.tsx`, and
+  `Flyer` in `traffic.tsx`). Whoever is mounted first asks first.
 - The worst frame of a place depends on where the visitor has been: `Near` holds what it has shown until 1.2 radii, and
   rooms stay loaded. Measure a place on arrival and again after the terrace and the pavilion.
 - `Shades` in `people.tsx` draws the soft patch under every group of people in one instanced mesh for the whole world;
@@ -808,7 +825,7 @@ Every sound is made in the browser with the Web Audio API; there are no audio fi
 
 Steps come from the heel strikes of the animation; in first person a stride timer stands in (0.72 m walking, 1.1 m
 running). Nothing plays while standing, flying or driving. Other people's steps are heard within 12 m, four at most. The
-nearest three ambient cars hum. Levels were set without listening and need a pass by ear.
+nearest three ambient cars hum. Birds that go up together clap their wings, and a gull calls (`BIRDS_EVENT`). Levels were set without listening and need a pass by ear.
 
 Sound is off on a first visit. `N`, the button in the settings or the one in the car's panel turns it on, and only then is
 an `AudioContext` made; turning it off closes it. A hidden tab suspends the context and showing the tab again wakes it
@@ -961,7 +978,8 @@ Midnight in the museum grounds and the kitten at the Maker Street café. Midnigh
 SnowDesk app (MIT, no third-party parts): `scripts/blender/cats/build_cat.py` turns a copy of the source into one mesh
 of about 5,000 triangles with a `Walk` clip of morph targets. Sources, licence and every change are in
 `public/models/animals/CREDITS.md`. A cat asks nothing of the draw budget beyond its own one or two draws; add a new one
-to `PLACED` and give it a home that the navigation mesh covers.
+to `PLACED` and give it a home that the navigation mesh covers. The tail hangs on a damped spring in `beauty-cat-pose.ts`: it
+trails behind a turn and swings past before it settles.
 
 ## Queue of 25 December 2026
 
