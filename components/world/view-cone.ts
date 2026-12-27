@@ -1,5 +1,15 @@
 import type { Camera, PerspectiveCamera } from "three";
 
+/** The widest picture that still sees as far to the sides as its lens asks for: a desktop window, a little over 16:10. */
+const WIDEST = 1.66;
+/**
+ * The vertical field of view for a lens on a screen of this shape. A phone held sideways is more than twice as wide as it is
+ * high; with the same vertical angle it would see 100° from side to side, bend what stands at the edges and draw a quarter more
+ * of the world. There the angle from side to side is kept instead. Wide desktop windows (16:9, 16:10) are left as they are.
+ */
+export const lensFor = (fov: number, aspect: number) =>
+  aspect < 1.9 ? fov : Math.atan(Math.tan(fov * Math.PI / 360) * WIDEST / aspect) * 360 / Math.PI;
+
 /**
  * A cheap "could this be on screen?" test for instanced objects, which three.js can only cull as a whole group.
  * It works on the ground plane, with a margin wide enough for a fast turn between two checks.

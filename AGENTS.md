@@ -84,7 +84,7 @@ dependencies need to be installed. Choose checks that cover the change.
 | Scope | Verification |
 | --- | --- |
 | Documentation only | Verify local links, paths, commands and claims against the repository. Run `git diff --check` and inspect new files as well as tracked changes. |
-| Application code | Run `npm run typecheck`, `npm run lint`, `npm run build` and then `npm test`. Playwright uses a production server on port 3999 and installed Chrome locally. |
+| Application code | Run `npm run typecheck`, `npm run lint`, `npm run build` and then `npm test`. Playwright uses a production server on port 3999 and installed Chrome locally. If another session holds that port, set `PORT`. |
 | World movement or rigs | Run `node --experimental-strip-types scripts/check-world-motion.mjs`. Test the affected interaction in WebGL and check `/3d?fallback=1` separately. Playwright only covers the directory for this route. |
 | Loading or performance | With the built app running on port 3999, run `LH_RUNS=2 npm run lighthouse`. Check WebGL performance separately for world changes. |
 

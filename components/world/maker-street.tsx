@@ -16,6 +16,7 @@ import { clickToOpen, openWorldPanel } from "./places";
 import { isPhone } from "./quality";
 import { bodyFont, displayFont } from "./textures";
 import { useDispose } from "./use-dispose";
+import { Squares } from "./squares";
 
 /* Every shop comes from `experiments`: its picture hangs in the window and its name is over the door. The whole street is
    five meshes (walls, pictures and signs, lit glass, paving, plants), so more shops cost triangles but no draw calls. */
@@ -172,7 +173,7 @@ export function MakerStreet({ season }: { season: Season }) {
   // Glass is dim by day and warm after dark.
   useFrame(() => { mats.lit.color.copy(NIGHT).multiplyScalar(.2 + envUniforms.uNight.value * 1.05); });
   return <group>
-    <mesh geometry={parts.solid} material={mats.solid} castShadow={!isPhone()} receiveShadow />
+    <Squares side={16} geometry={parts.solid} material={mats.solid} castShadow={!isPhone()} receiveShadow />
     <mesh geometry={parts.pictures} material={mats.pictures} onClick={click} onPointerOver={open.onPointerOver} onPointerOut={open.onPointerOut} />
     <mesh geometry={parts.lit} material={mats.lit} />
     <mesh geometry={parts.paving} material={paving} receiveShadow />

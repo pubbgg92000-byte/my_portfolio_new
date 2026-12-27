@@ -29,6 +29,7 @@ import {
   collideCircles, DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveInput, driveObstacles, exitBeside, newBody, STEP, stepDrive, terrainY, worldFromLayout,
 } from "./traffic-drive-physics";
 import { type BakedVehicle, bakeVehicle, batchShapes, buildLuxury, useDeferredDispose } from "./traffic-vehicles";
+import { lensFor } from "./view-cone";
 import type { TrafficSim } from "./traffic-sim";
 import { type Ahead, freeStop, HILL_STOPS, HOME, kerbNear, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
 import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, tripProgress, type Trip } from "./car-trip";
@@ -236,7 +237,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     body: newBody(HOME.x, HOME.z, HOME.heading),
     cur: HOME_CAR as string,
     keys: new Set<string>(),
-    near: false, label: "", target: HOME_CAR as string, parkAt: 0, warm: false, driving: false, paused: false, fov: 62, near0: .1,
+    near: false, label: "", target: HOME_CAR as string, parkAt: 0, warm: false, driving: false, paused: false, fov: 57, near0: .1,
     /** The autopilot, the bay it is heading for, the place beyond it and the traffic it watches. */
     auto: null as Pilot | null, stop: null as Stop | null, ahead: [] as Ahead[],
     camYaw: HOME.heading as number, look: { yaw: 0, pitch: 0, drag: false, last: -10 },
@@ -295,7 +296,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     if (toCar(playerState.x, playerState.z, at) > 6 && !anywhere) return;
     if (id !== st.cur) makeCurrent(id);
     st.auto = null; st.leaveNext = null; trip.clear();
-    st.fov = (camera as PerspectiveCamera).fov; st.near0 = (camera as PerspectiveCamera).near;
+    st.near0 = (camera as PerspectiveCamera).near;
     st.camYaw = st.body.heading; st.ready = false;
     st.look.yaw = st.look.pitch = 0;
     driveState.active = true; driveState.exit = null; driveState.electric = car().electric;
@@ -432,7 +433,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     st.body.vx = 0; st.body.vz = 0; st.body.vf = 0; st.body.vl = 0;
     driveState.active = false; driveState.speed = 0;
     const cam = camera as PerspectiveCamera;
-    cam.fov = st.fov; cam.near = st.near0; cam.updateProjectionMatrix();
+    cam.fov = lensFor(st.fov, cam.aspect); cam.near = st.near0; cam.updateProjectionMatrix();
     st.near = true; // force the next frame to re-evaluate and re-send the prompt
     setPrompt(false, false);
     setWhereabouts(st.cur, { x: st.body.x, z: st.body.z, heading: st.body.heading, y: st.y });
@@ -847,7 +848,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       cam.position.copy(st.w);
       st.e.set(-st.look.pitch, Math.PI + st.look.yaw, 0, "YXZ");
       cam.quaternion.setFromRotationMatrix(st.a.extractRotation(st.world)).multiply(st.q.setFromEuler(st.e));
-      const fovT = 65;
+      const fovT = lensFor(65, cam.aspect);
       if (Math.abs(cam.fov - fovT) > .05) { cam.fov += (fovT - cam.fov) * Math.min(1, dt * 6); cam.updateProjectionMatrix(); }
       st.ready = false;
       return;
@@ -880,7 +881,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     camera.position.copy(st.v).lerp(st.w, st.pull);
     st.look3.set(b.x + Math.sin(b.heading) * (1.5 + speed * 0.06), st.y + 1.2 + st.look.pitch * 2, b.z + Math.cos(b.heading) * (1.5 + speed * 0.06));
     camera.lookAt(st.look3);
-    const fovT = st.fov + (st.reduced ? 0 : Math.min(speed, 28) / 28 * 10);
+    const fovT = lensFor(st.fov + (st.reduced ? 0 : Math.min(speed, 28) / 28 * 10), cam.aspect);
     if (Math.abs(cam.fov - fovT) > 0.05) { cam.fov += (fovT - cam.fov) * Math.min(1, dt * 4); cam.updateProjectionMatrix(); }
   });
 

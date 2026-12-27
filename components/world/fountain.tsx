@@ -12,6 +12,7 @@ import { PLAZA } from "./layout";
 import { isPhone } from "./quality";
 import { useWaterMaterial } from "./env-water";
 import { canvasTexture, rippleTexture } from "./textures";
+const SPRAY = { size: .42 };
 
 const STONE = "#dcc6a0";
 const STONE_DARK = "#b9a98c";
@@ -89,7 +90,8 @@ function Droplets({ jets, perJet, life, size, opacity, additive = false }: { jet
     material.uniforms.uTime.value = clock.elapsedTime;
     material.uniforms.uScale.value = viewport.height * gl.getPixelRatio() * 0.5;
   });
-  return <points geometry={geometry} material={material} frustumCulled={false} />;
+  // Fine spray: not worth a draw call from the other end of the avenue (see `counts` in outdoors.tsx).
+  return <points geometry={geometry} material={material} frustumCulled={false} userData={SPRAY} />;
 }
 
 /* ---------- Stone shapes ---------- */

@@ -28,6 +28,8 @@ import { AmbientTraffic, type Car } from "./traffic-sim";
 import { createCone } from "./view-cone";
 import { isPhone, QUALITY_EVENT, type QualityTier, worldQuality } from "./quality";
 import { useDispose } from "./use-dispose";
+/** A wake is a flat sheet of 26 by 56 m; from the side it shows as little as something this size. */
+const WAKE = { size: 2.4 };
 
 /** Road surface height used by env-roads. */
 export const ROAD_Y = 0.1;
@@ -441,7 +443,7 @@ function Boats() {
         const geo = rig.geos[b.kind];
         return (
           <group key={i} ref={(el) => { refs.current[i] = el; }}>
-            <mesh geometry={rig.wakeGeo} material={rig.wakeMat} position={[0, 0.2, -geo.length / 2 - 24]} renderOrder={3} />
+            <mesh userData={WAKE} geometry={rig.wakeGeo} material={rig.wakeMat} position={[0, 0.2, -geo.length / 2 - 24]} renderOrder={3} />
             <group ref={(el) => { bob.current[i] = el; }}>
               <mesh geometry={geo.boat} material={rig.paint} castShadow />
             </group>

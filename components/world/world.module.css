@@ -836,3 +836,29 @@
   .world :is(.welcomeActions, .actionBar, .flyPad, .tour div, .hud nav) > button:enabled:active,
   .world .flyToggle:active { transform: scale(.96); }
 }
+
+/* On foot or in the air on a sideways phone: controls keep to the corners, so the middle belongs to the view.
+   Left: name, room, Fly, thumb pad. Right: menu, actions, map with the jump button beside it. ARIA speaks along the bottom edge. */
+@media (pointer: coarse) and (max-height: 480px) {
+  .world:not([data-driving]) {
+    --left: max(16px, env(safe-area-inset-left));
+    --right: max(16px, env(safe-area-inset-right));
+  }
+  .world:not([data-driving]) .joystick { left: var(--left); bottom: 16px; width: 112px; height: 112px; }
+  .world:not([data-driving]) .flyBox { left: var(--left); bottom: 140px; }
+  .world:not([data-driving], [data-touring]) .roomLabel { display: block; top: 72px; left: var(--left); max-width: 200px; padding: 7px 12px; }
+  .world:not([data-driving], [data-touring]) .roomLabel[hidden] { display: none; }
+  .world:not([data-driving]) .roomLabel span { display: none; }
+  .world:not([data-driving]) .map:not(.mapLarge) { right: var(--right); bottom: 16px; width: 88px; height: 88px; }
+  .world:not([data-driving]) .actionBar { right: calc(var(--right) + 20px); bottom: 116px; }
+  .world:not([data-driving]) .flyPad { right: calc(var(--right) + 100px); bottom: 16px; }
+  .world:not([data-driving]) .ariaCard {
+    top: auto; bottom: 12px; left: calc(var(--left) + 126px); right: calc(var(--right) + 158px); transform: none;
+    flex-wrap: nowrap; width: auto; max-width: none; padding: 4px 4px 4px 14px;
+  }
+  .world:not([data-driving]) .ariaCard > div:first-child { flex: 1; min-width: 0; }
+  .world:not([data-driving]) .ariaCard .ariaActions { flex: none; }
+  .world:not([data-driving]) .ariaCard p { font-size: 13px; }
+  .world:not([data-driving], [data-touring]) .prompt { bottom: 16px; }
+  .world:not([data-driving], [data-touring]):has(.ariaCard) .prompt { bottom: 78px; }
+}

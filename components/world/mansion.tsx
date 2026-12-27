@@ -4,8 +4,9 @@ import { useGLTF, useTexture } from "@react-three/drei";
 import { type ThreeEvent, useFrame, useThree } from "@react-three/fiber";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
+  BatchedMesh,
   type BufferGeometry, type Group, type InstancedMesh, type MeshBasicMaterial, type MeshPhysicalMaterial, type Material, type Mesh, type PointLight, type Object3D,
-  Box3, BoxGeometry, Frustum, PlaneGeometry, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color, Uint32BufferAttribute,
+  Box3, BoxGeometry, Frustum, PlaneGeometry, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { profile } from "@/content/profile";
@@ -32,6 +33,7 @@ import { WARDROBE } from "./wardrobe";
 import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
 import { useWallNotes, type WallNote } from "./guestbook-store";
 import { useDispose } from "./use-dispose";
+import { cutSquares } from "./squares";
 
 /** Draw calls and triangles this component tree adds, readable as window.__mansionStats for performance checks. */
 const stats = new Map<string, [number, number]>();
@@ -51,47 +53,43 @@ const geoOf = (id: string) => {
 function clearGeoCache() {
   for (const g of roomGeoCache.values()) for (const geo of Object.values(g)) geo.dispose();
   roomGeoCache.clear();
+  pieceCache.clear();
 }
 
-/** Lets a mesh made of several rooms draw only some of them: the corners of those rooms are moved to the front of its list. */
-function sortByRoom(g: BufferGeometry, ids: string[], tris: number[]) {
-  const total = trisOf(g) * 3, all = g.index ? Uint32Array.from(g.index.array) : Uint32Array.from({ length: total }, (_, i) => i);
-  const index = new Uint32BufferAttribute(all.slice(), 1);
-  g.setIndex(index);
-  let shown = ids.join();
-  return (rooms: Set<string>) => {
-    const key = ids.filter((id) => rooms.has(id)).join();
-    if (key === shown) return;
-    shown = key;
-    let from = 0, n = 0;
-    ids.forEach((id, i) => {
-      const part = all.subarray(from, from += tris[i] * 3);
-      if (rooms.has(id)) { (index.array as Uint32Array).set(part, n); n += part.length; }
-    });
-    index.needsUpdate = true;
-    g.setDrawRange(0, n);
-  };
+/** The walls, floors and ceilings of a room in pieces of a few metres, so that those behind the camera can be left out. Kept with the room. */
+const pieceCache = new Map<string, BufferGeometry[]>();
+function piecesOf(id: string, k: string) {
+  const key = `${id}/${k}`;
+  let pieces = pieceCache.get(key);
+  if (!pieces) pieceCache.set(key, pieces = cutSquares(geoOf(id)[k], 8));
+  return pieces;
 }
-/** Merge the geometry of every mounted room into one mesh per material, so any number of rooms costs the same draw calls. */
+/** Every mounted room in one mesh per material, so any number of rooms costs the same draw calls. Only the pieces in view, of the rooms in sight, are drawn. */
 function MergedShell({ ids }: { ids: string[] }) {
   const mats = getMansionMaterials();
   const merged = useMemo(() => {
     const keys = new Set<string>();
     for (const id of ids) for (const k of Object.keys(geoOf(id))) keys.add(k);
-    const out: [string, BufferGeometry, (rooms: Set<string>) => void][] = [];
-    for (const k of keys) {
-      const from = ids.filter((id) => geoOf(id)[k]), list = from.map((id) => geoOf(id)[k]);
-      const g = list.length === 1 ? list[0].clone() : mergeGeometries(list, false);
-      if (g) { g.computeBoundingSphere(); out.push([k, g, sortByRoom(g, from, list.map(trisOf))]); }
+    return [...keys].map((k) => {
+      const pieces = ids.filter((id) => geoOf(id)[k]).flatMap((id) => piecesOf(id, k).map((g) => ({ id, g })));
+      const sum = (of: (g: BufferGeometry) => number) => pieces.reduce((n, { g }) => n + of(g), 0), corners = sum((g) => g.index!.count);
+      const mesh = new BatchedMesh(pieces.length, sum((g) => g.attributes.position.count), corners, mats[k] ?? mats.trim);
+      for (const { g } of pieces) mesh.addInstance(mesh.addGeometry(g));
+      mesh.sortObjects = false; mesh.frustumCulled = false; mesh.renderOrder = k === "glow" ? 3 : 0;
+      return { k, mesh, rooms: pieces.map(({ id }) => id), tris: corners / 3 };
+    });
+  }, [ids, mats]);
+  useFrame(({ camera }) => {
+    const seen = roomsFor(camera);
+    for (const { mesh, rooms } of merged) {
+      let any = false;
+      rooms.forEach((id, i) => { const on = seen.has(id); any ||= on; mesh.setVisibleAt(i, on); });
+      mesh.visible = any;
     }
-    return out;
-  }, [ids]);
-  useFrame(({ camera }) => { const rooms = roomsFor(camera); for (const [, , show] of merged) show(rooms); });
-  useDispose(() => merged.forEach(([, g]) => g.dispose()), [merged]);
-  useStats("shell", merged.length, merged.reduce((n, [, g]) => n + trisOf(g), 0));
-  return <>{merged.map(([k, g]) => (
-    <mesh key={k} geometry={g} material={mats[k] ?? mats.trim} renderOrder={k === "glow" ? 3 : 0} matrixAutoUpdate={false} />
-  ))}</>;
+  });
+  useDispose(() => merged.forEach(({ mesh }) => mesh.dispose()), [merged]);
+  useStats("shell", merged.length, merged.reduce((n, { tris }) => n + tris, 0));
+  return <>{merged.map(({ k, mesh }) => <primitive key={k} object={mesh} />)}</>;
 }
 
 function Exterior() {

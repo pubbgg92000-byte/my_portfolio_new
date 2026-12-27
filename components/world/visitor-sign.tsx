@@ -9,6 +9,7 @@ import { bodyFont, displayFont } from "./textures";
 import { useCity, useFallbackSources } from "./visitor-counter";
 import { type City, VISITOR_SIGN, visitsNote, WORDS } from "./visitor-count";
 import { useDispose } from "./use-dispose";
+import { isPhone } from "./quality";
 
 /** The board in metres, and how far away it is still drawn (it reads from about 15 m; beyond this nobody can see it anyway). */
 const W = 3.4, H = 2.2, POST = 1.1, SEEN_WITHIN = 70;
@@ -54,7 +55,7 @@ export function VisitorSign() {
   });
   return (
     <group ref={group} position={[x, y, z]} rotation={[0, facing, 0]}>
-      <mesh geometry={rig.plinth} material={rig.stone} castShadow />
+      <mesh geometry={rig.plinth} material={rig.stone} castShadow={!isPhone()} />
       <mesh geometry={rig.board} material={rig.face} position={[0, POST + H / 2 + .1, 0]} castShadow={false} />
     </group>
   );

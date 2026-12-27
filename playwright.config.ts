@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const port = 3999;
+// Another port keeps a run apart from a server that is already on 3999.
+const port = Number(process.env.PORT ?? 3999);
 // Locally reuse the installed Google Chrome; CI installs Playwright's Chromium.
 const channel = process.env.CI ? undefined : "chrome";
 

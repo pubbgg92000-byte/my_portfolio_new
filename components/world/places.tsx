@@ -3,7 +3,7 @@
 import { Batch } from "./batch";
 import { type ThreeEvent, useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { type Group, type Mesh, type MeshStandardMaterial } from "three";
+import { type BufferGeometry, CanvasTexture, Color, CylinderGeometry, type Group, InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry, SRGBColorSpace, TorusGeometry } from "three";
 import { type Experiment, experiments, projects } from "@/content/projects/projects";
 import { profile } from "@/content/profile";
 import { merge } from "./env-geom";
@@ -19,7 +19,10 @@ import { Near } from "./model";
 import { type AtlasCell, type AtlasLayout, atlasPanel, coverPicture, fitText, signPicture, usePictureAtlas } from "./picture-atlas";
 import { bodyFont, displayFont, textTexture } from "./textures";
 import { useDispose } from "./use-dispose";
-import { glowRef } from "./glow";
+import { glowing, glowRef } from "./glow";
+import { isPhone } from "./quality";
+
+const WHITE = new Color("#ffffff");
 
 export type WorldPanel =
   | { kind: "project" | "experiment"; slug: string }
@@ -150,22 +153,56 @@ export function ProjectAvenue() {
 
 /* ---------- Skills Garden: one glowing pillar per skill group behind the museum ---------- */
 
-function SkillPillar({ index }: { index: number }) {
-  const group = profile.skillGroups[index];
-  const { x, z, rotation } = SKILLS.pillars[index];
-  const ring = useRef<Mesh>(null);
-  const board = useMemo(() => textTexture(640, 420, INK, [
-    [group.title.toUpperCase(), 64, CREAM, 700, 6],
-    ...group.items.map((item) => [item, 30, "#d5dee2", 500] as [string, number, string, number]),
-  ]), [group]);
+/** Size of one skills board in the shared picture, in pixels. */
+const SKILL_BOARD = { width: 640, height: 420 };
+/** All pillars together: one draw call for the stone, one for the rings and one for the boards. The whole garden shows through the house from the front hall. */
+function SkillPillars() {
+  const kit = useMemo(() => {
+    const { width, height } = SKILL_BOARD, n = profile.skillGroups.length, canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = height * n;
+    const context = canvas.getContext("2d")!, d = new Object3D(), panels: BufferGeometry[] = [];
+    const stone = new InstancedMesh(new CylinderGeometry(.7, .9, 4.4, 6), new MeshStandardMaterial({ color: "#efeae0" }), n);
+    // The colour of each ring carries its brightness, so that every one can pulse in its own time.
+    const glow = new MeshStandardMaterial({ color: "#9fe3ff", emissive: "#5fd0ff", emissiveIntensity: 1 });
+    glow.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;"); };
+    glow.customProgramCacheKey = () => "skill-ring";
+    glowing(glow);
+    const rings = new InstancedMesh(new TorusGeometry(.95, .12, 10, 32), glow, n);
+    profile.skillGroups.forEach((group, i) => {
+      const { x, z, rotation } = SKILLS.pillars[i];
+      const text = textTexture(width, height, INK, [[group.title.toUpperCase(), 64, CREAM, 700, 6], ...group.items.map((item) => [item, 30, "#d5dee2", 500] as [string, number, string, number])]);
+      context.drawImage(text.image as HTMLCanvasElement, 0, i * height); text.dispose();
+      const panel = new PlaneGeometry(4.4, 2.9), uv = panel.attributes.uv;
+      for (let k = 0; k < uv.count; k++) uv.setY(k, 1 - (i + 1 - uv.getY(k)) / n);
+      panels.push(panel.translate(0, 3, .95).rotateY(rotation).translate(x, 0, z));
+      d.rotation.set(0, rotation, 0);
+      d.position.set(x, 2.2, z); d.updateMatrix(); stone.setMatrixAt(i, d.matrix);
+      d.position.set(x, 4.55, z); d.updateMatrix(); rings.setMatrixAt(i, d.matrix); rings.setColorAt(i, WHITE);
+    });
+    stone.castShadow = !isPhone();
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace; map.anisotropy = 4;
+    return { stone, rings, boards: merge(panels), map };
+  }, []);
+  useDispose(() => {
+    for (const mesh of [kit.stone, kit.rings]) { mesh.geometry.dispose(); (mesh.material as MeshStandardMaterial).dispose(); mesh.dispose(); }
+    kit.boards.dispose(); kit.map.dispose();
+  }, [kit]);
+  const shade = useMemo(() => new Color(), []);
   useFrame(({ clock }) => {
-    if (ring.current) (ring.current.material as MeshStandardMaterial).emissiveIntensity = 0.6 + Math.sin(clock.elapsedTime * 2 + index) * 0.4;
+    for (let i = 0; i < kit.rings.count; i++) kit.rings.setColorAt(i, shade.setScalar(.6 + Math.sin(clock.elapsedTime * 2 + i) * .4));
+    kit.rings.instanceColor!.needsUpdate = true;
   });
+  const open = (event: ThreeEvent<MouseEvent>) => {
+    event.stopPropagation();
+    const far = SKILLS.pillars.map(({ x, z }) => Math.hypot(x - event.point.x, z - event.point.z));
+    openWorldPanel({ kind: "skill", index: far.indexOf(Math.min(...far)) });
+  };
   return (
-    <group position={[x, 0, z]} rotation-y={rotation} {...clickable(() => openWorldPanel({ kind: "skill", index }))}>
-      <mesh position-y={2.2} castShadow><cylinderGeometry args={[0.7, 0.9, 4.4, 6]} /><meshStandardMaterial color="#efeae0" /></mesh>
-      <mesh ref={ring} position-y={4.55}><torusGeometry args={[0.95, 0.12, 10, 32]} /><meshStandardMaterial ref={glowRef} color="#9fe3ff" emissive="#5fd0ff" emissiveIntensity={0.8} /></mesh>
-      <mesh position={[0, 3, 0.95]}><planeGeometry args={[4.4, 2.9]} /><meshBasicMaterial map={board} toneMapped={false} /></mesh>
+    <group onClick={open} onPointerOver={boardClick.onPointerOver} onPointerOut={boardClick.onPointerOut}>
+      <primitive object={kit.stone} />
+      <primitive object={kit.rings} />
+      <mesh geometry={kit.boards}><meshBasicMaterial map={kit.map} toneMapped={false} /></mesh>
     </group>
   );
 }
@@ -179,7 +216,7 @@ export function SkillsGarden() {
         <mesh rotation-x={-Math.PI / 2} position={[SKILLS.x, 0.05, SKILLS.z]} receiveShadow><circleGeometry args={[SKILLS.radius + 5, 48]} /><primitive object={paving} attach="material" /></mesh>
         <mesh position={[SKILLS.x, 0.45, SKILLS.z + 10]} rotation-x={-0.5}><boxGeometry args={[6, 1, 0.3]} /><meshStandardMaterial color={INK} /></mesh>
         <mesh position={[SKILLS.x, 0.47, SKILLS.z + 10.17]} rotation-x={-0.5}><planeGeometry args={[5.7, 0.89]} /><meshBasicMaterial map={sign} toneMapped={false} /></mesh>
-        {profile.skillGroups.map((g, i) => <SkillPillar key={g.title} index={i} />)}
+        <SkillPillars />
       </group>
     </Near>
   );

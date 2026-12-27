@@ -9,6 +9,7 @@ import { NOISE } from "./env-glsl";
 import { envUniforms } from "./env-state";
 import { crest, RIDGE_FOOT, RIDGES } from "./ridge-shape";
 import { useDispose } from "./use-dispose";
+import { Squares } from "./squares";
 
 const SEGMENTS = 220, ROWS = 7;
 const wave = (a: number, k: number, p: number) => Math.sin(a * k + p);
@@ -76,5 +77,5 @@ export function Ridge() {
     return m;
   }, []);
   useDispose(() => { geometry.dispose(); material.dispose(); }, [geometry, material]);
-  return <mesh geometry={geometry} material={material} frustumCulled={false} matrixAutoUpdate={false} />;
+  return <Squares geometry={geometry} material={material} side={200} matrixAutoUpdate={false} />;
 }

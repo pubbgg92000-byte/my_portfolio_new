@@ -27,6 +27,7 @@ import { seasonStore } from "./env-state";
 import { useDispose } from "./use-dispose";
 import { NatureDetails } from "./terrain";
 import { ContactPier, ExperimentStands, JourneyWalk, Lighthouse, ProjectAvenue, SkillsGarden } from "./places";
+import { roadPlanting } from "./env-roads";
 
 function Pavilion() {
   const sign = useMemo(() => textTexture(1024, 160, "#16222b", [["EXPERIMENTS PAVILION", 70, "#9fe3ff", 700, 10]]), []);
@@ -34,7 +35,7 @@ function Pavilion() {
     <group position={[62, 0, -22]}>
       <mesh position-y={0.3} receiveShadow><cylinderGeometry args={[13, 13.5, 0.6, 48]} /><meshStandardMaterial color="#e2ddd2" /></mesh>
       <mesh position-y={5.6}><cylinderGeometry args={[10, 10, 10, 48, 1, true]} /><meshStandardMaterial color="#9cc6d6" metalness={0.5} roughness={0.1} transparent opacity={0.55} /></mesh>
-      <mesh position-y={11.1} castShadow><cylinderGeometry args={[12, 11, 1, 48]} /><meshStandardMaterial color="#26323a" metalness={0.4} roughness={0.4} /></mesh>
+      <mesh position-y={11.1} castShadow={!isPhone()}><cylinderGeometry args={[12, 11, 1, 48]} /><meshStandardMaterial color="#26323a" metalness={0.4} roughness={0.4} /></mesh>
       <mesh position={[0, 12.6, 0]} rotation-y={Math.PI / 4}><planeGeometry args={[14, 2.2]} /><meshBasicMaterial map={sign} toneMapped={false} side={2} /></mesh>
       {/* The stands and their six pictures (a draw each) are behind glass: nothing to read from the plaza, 80 m away. */}
       <Near x={62} z={-22} radius={55}><ExperimentStands /></Near>
@@ -116,7 +117,8 @@ function Exhibits() {
   const phone = useMemo(isPhone, []);
   return (
     <>
-      <Near x={82} z={50} radius={110}>
+      {/* On a phone the aircraft are under twenty pixels high from any further off. */}
+      <Near x={82} z={50} radius={phone ? 84 : 110}>
         <Helipad x={73} z={49} />
         <Model name="helicopter" height={3.4} animation={false} position={[73, 0.08, 49]} rotation-y={-0.6} shadows={!phone} />
         <Plinth x={92} z={52} width={12} depth={10} label="VINTAGE PLANE" />
@@ -191,11 +193,12 @@ function StreetFurniture({ season }: { season: Season }) {
       soil.push(place(boxAt(2.9, .06, 1.6, 4, .79, 0), side, z));
       for (let k = 0; k < 4; k++) { const lx = 4 + (k % 2 ? .75 : -.75), lz = k < 2 ? -.4 : .4; spots.push({ x: side * 12 + side * lz, z: z - side * lx, s: .6 + (k % 3) * .08, kind: "shrub", rot: k, y: .8 }); }
     }
+    spots.push(...roadPlanting());
     return { furniture: merge([painted(merge(wood), "#a8703f"), painted(merge(metal), "#2b3a3d"), painted(merge(stone), "#ddd3c0"), painted(merge(soil), "#4a3a2c")]), spots };
   }, []);
   useEffect(() => () => furniture.dispose(), [furniture]);
   return <>
-    <mesh geometry={furniture} castShadow receiveShadow><meshStandardMaterial vertexColors roughness={.85} /></mesh>
+    <mesh geometry={furniture} castShadow={!isPhone()} receiveShadow><meshStandardMaterial vertexColors roughness={.85} /></mesh>
     <TreeField spots={spots} season={season} shadows={false} />
   </>;
 }

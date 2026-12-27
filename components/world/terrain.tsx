@@ -21,6 +21,7 @@ import { Ripples } from "./ripples";
 import { Surface } from "./surface";
 import { isPhone } from "./quality";
 import { treeSpots, trunks } from "./tree-spots";
+import { Squares } from "./squares";
 
 export const SUN: [number, number, number] = [120, 160, 90];
 
@@ -141,9 +142,9 @@ export function Terrain({ season = "summer", frozen = false }: { night?: boolean
     <group>
       <Ocean />
       <Ripples />
-      <mesh geometry={beach} receiveShadow material={sand} />
+      <Squares geometry={beach} receiveShadow material={sand} side={60} />
       <mesh rotation-x={-Math.PI / 2} position-y={0} receiveShadow material={grass}><shapeGeometry args={[lawn, 64]} /></mesh>
-      <Roads season={season} />
+      <Roads />
       <mesh rotation-x={-Math.PI / 2} position={[PLAZA.x, 0.06, PLAZA.z]} receiveShadow material={paving}><circleGeometry args={[PLAZA.radius, 64]} /></mesh>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.05, 6]} receiveShadow material={forecourt}><planeGeometry args={[80, 20]} /></mesh>
       <mesh rotation-x={-Math.PI / 2} position={[POND.x, 0, POND.z]} receiveShadow material={sand} geometry={basin} />

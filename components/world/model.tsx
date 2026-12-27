@@ -4,6 +4,7 @@ import { useAnimations, useGLTF } from "@react-three/drei";
 import { type ThreeElements, useFrame } from "@react-three/fiber";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { jumpWatch } from "./fly-in";
+import { isPhone } from "./quality";
 import { Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, MeshStandardMaterial, type Object3D, SRGBColorSpace, type Texture, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -49,6 +50,13 @@ export const MODEL_URLS = {
 } as const;
 
 export type ModelName = keyof typeof MODEL_URLS;
+
+/** Copies for phones with about half the triangles or fewer, made by scripts/simplify-model.mjs. */
+const LITE_URLS: Partial<Record<ModelName, string>> = {
+  helicopter: `${WORLD}/helicopter-lite-v1.glb`,
+  plane: `${WORLD}/plane-lite-v1.glb`,
+  museum: `${WORLD}/museum-lite-v1.glb`,
+};
 
 /**
  * Per-model clean-up for downloads that ship extra scenery.
@@ -262,7 +270,7 @@ type ModelProps = Omit<ThreeElements["group"], "scale"> & {
 
 /** Loads a model, sits it on y=0, centres it and scales it to real-world metres. */
 export function Model({ name, height, length, animation, timeScale = 1, shadows = false, tint, spin = 0, ...group }: ModelProps) {
-  const { scene, animations } = useGLTF(MODEL_URLS[name]);
+  const { scene, animations } = useGLTF((isPhone() && LITE_URLS[name]) || MODEL_URLS[name]);
   const root = useRef<Group>(null);
   const { object, far, turn, scale, offset } = useMemo(() => {
     let copy: Object3D = clone(scene);

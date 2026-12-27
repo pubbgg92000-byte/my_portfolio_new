@@ -1,8 +1,8 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useMemo, useRef } from "react";
-import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SRGBColorSpace, type Mesh } from "three";
+import { useMemo } from "react";
+import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SRGBColorSpace } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CITY, type Part } from "./city-forms";
 import { NOISE, SKY_FN } from "./env-glsl";
@@ -11,6 +11,7 @@ import { BUILDINGS } from "./layout";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
 import { glowing, glowLevel } from "./glow";
+import { Squares } from "./squares";
 
 /** Shop signs of the main blocks, in Telugu with the English under it. None of them is a real business. */
 const NAMES: [telugu: string, english: string][] = [
@@ -215,11 +216,10 @@ export function FacadeBuildings() {
   const material = useMemo(createMaterial, []);
   const atlas = useMemo(signAtlas, []);
   const signMat = useMemo(() => glowing(new MeshStandardMaterial({ map: atlas, emissiveMap: atlas, emissive: new Color("#ffffff"), emissiveIntensity: .4, roughness: .5 }), 0.4), [atlas]);
-  const mesh = useRef<Mesh>(null);
   useFrame(() => { signMat.emissiveIntensity = .35 + envUniforms.uNight.value * 1.5; });
   useDispose(() => { geometry.dispose(); signs?.dispose(); material.dispose(); signMat.dispose(); atlas.dispose(); }, [geometry, signs, material, signMat, atlas]);
   return <>
-    <mesh ref={mesh} geometry={geometry} material={material} castShadow={!isPhone()} receiveShadow />
-    {signs && <mesh geometry={signs} material={signMat} />}
+    <Squares geometry={geometry} material={material} castShadow={!isPhone()} receiveShadow />
+    {signs && <Squares geometry={signs} material={signMat} />}
   </>;
 }

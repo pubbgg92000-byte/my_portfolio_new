@@ -23,6 +23,7 @@ import { toast } from "./secrets";
 import { displayFont } from "./textures";
 import { useDispose } from "./use-dispose";
 import { createCone } from "./view-cone";
+import { Squares } from "./squares";
 
 const TELUGU = '"Telugu Sangam MN", "Kohinoor Telugu", "Noto Sans Telugu", "Nirmala UI", sans-serif';
 const CELLS: AtlasCell[] = [
@@ -202,7 +203,7 @@ export function Quarter({ season }: { season: Season }) {
   const walls = useMemo(createWalls, []);
   useDispose(() => { [parts.shell, parts.detail, parts.signs, parts.lit, parts.paving].forEach((g) => g.dispose()); walls.dispose(); }, [parts, walls]);
   return <group>
-    <mesh geometry={parts.shell} material={walls} castShadow={!isPhone()} receiveShadow />
+    <Squares side={16} geometry={parts.shell} material={walls} castShadow={!isPhone()} receiveShadow />
     <Near x={QUARTER.x} z={QUARTER.z} radius={isPhone() ? 66 : 84}><Details parts={parts} walls={walls} season={season} /></Near>
     <Discoveries />
   </group>;

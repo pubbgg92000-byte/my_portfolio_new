@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
 import { type BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, type Group, type InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry } from "three";
-import { boxAt, cylAt, merge, ribbon, ringPoints } from "./env-geom";
+import { boxAt, cylAt, merge, painted, ribbon, ringPoints } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { signal } from "./env-state";
 import { bayAt, KERB_BAYS } from "./car-route";
@@ -12,16 +12,24 @@ import { COAST, COAST_GAP, coastLine } from "./coast-road";
 import { AVENUE, AVENUE_WALL, CROSSING, MAKER_STREET, MEDIAN, hillMouth, medianOpen, RING, RING_LANES, ringMiddle, SURFACE, U_TURNS } from "./layout";
 import { QUARTER } from "./quarter";
 import type { Season } from "./climate";
-import { TreeField, type TreeSpot } from "./env-trees";
+import type { TreeSpot } from "./env-trees";
+import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
+import { Squares } from "./squares";
 
 const ROAD_Y = SURFACE.road;
 const nearAvenue = (pad: number) => (x: number, z: number) => Math.abs(x) < AVENUE.width / 2 + pad && z > 0;
 /** Z of the zebra crossing and its stop lines on the avenue, just north of the ring road. */
 export const ZEBRA = CROSSING;
 
-function useMarkMaterial(color: string, emissive: number) {
-  const m = useMemo(() => new MeshStandardMaterial({ color, roughness: .55, emissive: color, emissiveIntensity: emissive, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }), [color, emissive]);
+/** Road paint of every colour: the colour is kept per corner, and the paint glows faintly in its own colour. */
+function useMarkMaterial() {
+  const m = useMemo(() => {
+    const paint = new MeshStandardMaterial({ vertexColors: true, roughness: .55, emissive: "#ffffff", emissiveIntensity: .11, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    paint.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;"); };
+    paint.customProgramCacheKey = () => "road-paint";
+    return paint;
+  }, []);
   useDispose(() => m.dispose(), [m]);
   return m;
 }
@@ -113,11 +121,11 @@ function coastStrip(offset: number, width: number, y: number, dash = false) {
 }
 const coastMarks = () => [coastStrip(0, .14, COAST.y + .012, true), ...[-1, 1].map((s) => coastStrip(s * (COAST.width / 2 - .3), .14, COAST.y + .012))];
 
-export function Roads({ season }: { season: Season }) {
+export function Roads() {
   const asphalt = useWorldMaterial("asphalt_02", { scale: .3, detile: true, wet: .95, patches: .22, vary: .22, normalScale: 1.1, gain: 1.25, color: "#c9ccd0" });
   const pavers = useWorldMaterial("concrete_pavers", { scale: .55, wet: .7, vary: .25, gain: 2.1, color: "#ddd8cc" });
   const concrete = useWorldMaterial("large_sandstone_blocks", { scale: .35, wet: .5, vary: .3, gain: 1.5, color: "#e4dccb" });
-  const white = useMarkMaterial("#f3f1e8", .1), yellow = useMarkMaterial("#f2c230", .14);
+  const paint = useMarkMaterial();
   const g = useMemo(() => {
     const gap = medianOpen, gapWide = nearAvenue(1.5);
     const edge = RING.roadWidth / 2 - .5;
@@ -127,8 +135,7 @@ export function Roads({ season }: { season: Season }) {
       asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0), new PlaneGeometry(AVENUE.width, AVENUE.to - AVENUE.from).rotateX(-Math.PI / 2).translate(AVENUE.x, ROAD_Y, (AVENUE.from + AVENUE.to) / 2), coastStrip(0, COAST.width, COAST.y), ...bayFloors(), mouth()]),
       stone: merge([ribbon(0, MEDIAN.half * 2, ROAD_Y, .3, { skip: gap }), avenueWalls()]),
       paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { skip: cut, at: RING.roadWidth / 2 + 1.35 }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { skip: cut, at: -RING.roadWidth / 2 - 1.35 }), ...bayEnds(), avenueKerbs(), footpaths()]),
-      white: merge([avenueMarks(), ...coastMarks(), ...bayMarks(), ribbon(RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ...uTurnMarks()]),
-      medianLines: merge([ribbon(.95, .12, ROAD_Y + .012, 0, { skip: gap }), ribbon(-.95, .12, ROAD_Y + .012, 0, { skip: gap })]),
+      marks: merge([painted(merge([avenueMarks(), ...coastMarks(), ...bayMarks(), ribbon(RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ...uTurnMarks()]), "#f3f1e8"), painted(merge([ribbon(.95, .12, ROAD_Y + .012, 0, { skip: gap }), ribbon(-.95, .12, ROAD_Y + .012, 0, { skip: gap })]), "#f2c230")]),
     };
   }, []);
   useDispose(() => Object.values(g).forEach(x => x.dispose()), [g]);
@@ -142,28 +149,27 @@ export function Roads({ season }: { season: Season }) {
   }, [manholes]);
   useFrame(({ camera }) => { if (holes.current) holes.current.visible = camera.position.y < 25 && manholes.some(([x, z]) => Math.hypot(camera.position.x - x, camera.position.z - z) < 60); });
 
-  const planting = useMemo(() => {
-    const spots: TreeSpot[] = [];
-    const pts = ringPointsForPlanting();
-    for (const p of pts) spots.push({ x: p.x, z: p.z, s: .62, kind: "shrub", sx: 1.5, rot: Math.atan2(p.tx, p.tz) + Math.PI / 2, y: ROAD_Y + .3 });
-    for (const side of [-1, 1]) for (const [from, to] of [[AVENUE.from + 2, ZEBRA.stopNorth - 5], [RING.halfDepth + RING.roadWidth / 2 + 4, COAST_GAP.from - 1.5]]) {
-      for (let z = from; z < to; z += 2.6) if (Math.abs(z - (side < 0 ? QUARTER.street.z : MAKER_STREET.z)) > (side < 0 ? 5.6 : 6.4)) spots.push({ x: side * (AVENUE.width / 2 + 2.35), z, s: .7, kind: "shrub", sx: 1.7, rot: Math.PI / 2, y: .78 });
-    }
-    return spots;
-  }, []);
 
   return <group>
-    <mesh geometry={g.asphalt} material={asphalt} receiveShadow />
-    <mesh geometry={g.stone} material={concrete} castShadow receiveShadow />
-    <mesh geometry={g.paving} material={pavers} receiveShadow />
-    <mesh geometry={g.white} material={white} />
-    <mesh geometry={g.medianLines} material={yellow} />
+    <Squares geometry={g.asphalt} material={asphalt} receiveShadow />
+    <Squares geometry={g.stone} material={concrete} castShadow={!isPhone()} receiveShadow />
+    <Squares geometry={g.paving} material={pavers} receiveShadow />
+    <Squares geometry={g.marks} material={paint} />
     <instancedMesh ref={holes} args={[undefined, undefined, manholes.length]}><cylinderGeometry args={[.42, .42, .016, 14]} /><meshStandardMaterial color="#3a3d40" metalness={.7} roughness={.45} /></instancedMesh>
-    <TreeField spots={planting} season={season} shadows={false} />
     <AvenueSignals />
   </group>;
 }
 
+/** The shrubs along the median and the avenue. Drawn by <StreetFurniture>, in one batch with its own. */
+export function roadPlanting() {
+  const spots: TreeSpot[] = [];
+  const pts = ringPointsForPlanting();
+  for (const p of pts) spots.push({ x: p.x, z: p.z, s: .62, kind: "shrub", sx: 1.5, rot: Math.atan2(p.tx, p.tz) + Math.PI / 2, y: ROAD_Y + .3 });
+  for (const side of [-1, 1]) for (const [from, to] of [[AVENUE.from + 2, ZEBRA.stopNorth - 5], [RING.halfDepth + RING.roadWidth / 2 + 4, COAST_GAP.from - 1.5]]) {
+    for (let z = from; z < to; z += 2.6) if (Math.abs(z - (side < 0 ? QUARTER.street.z : MAKER_STREET.z)) > (side < 0 ? 5.6 : 6.4)) spots.push({ x: side * (AVENUE.width / 2 + 2.35), z, s: .7, kind: "shrub", sx: 1.7, rot: Math.PI / 2, y: .78 });
+  }
+  return spots;
+}
 function ringPointsForPlanting() {
   return ringPoints().filter((p, i) => i % 3 === 0 && !medianOpen(p.x, p.z, 2));
 }
@@ -209,7 +215,7 @@ function AvenueSignals() {
   });
   useDispose(() => { poles.dispose(); lights.dispose(); }, [poles, lights]);
   return <group ref={root}>
-    <mesh geometry={poles} castShadow><meshStandardMaterial color="#2b3236" roughness={.5} metalness={.5} /></mesh>
+    <mesh geometry={poles} castShadow={!isPhone()}><meshStandardMaterial color="#2b3236" roughness={.5} metalness={.5} /></mesh>
     <mesh geometry={lights}><meshBasicMaterial vertexColors toneMapped={false} /></mesh>
   </group>;
 }

@@ -6,7 +6,7 @@
  */
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, type ReactNode } from "react";
-import { Sphere, type Group, type InstancedMesh, type Mesh, type Object3D, type SkinnedMesh } from "three";
+import { type BatchedMesh, Sphere, type Group, type InstancedMesh, type Mesh, type Object3D, type SkinnedMesh } from "three";
 import { flying, jumpWatch } from "./fly-in";
 import { DOORS, WALLS, roomAt } from "./mansion-derive";
 import { isPhone } from "./quality";
@@ -128,7 +128,10 @@ function seen(mesh: Mesh, gaps: Gap[], house: Gap | null, x: number, y: number, 
   if (!own) { if (!mesh.geometry.boundingSphere) mesh.geometry.computeBoundingSphere(); return true; }
   sphere.copy(own).applyMatrix4(mesh.matrixWorld);
   // Skinned and swaying meshes move past their resting bounds.
-  const r = sphere.radius * 1.3 + 0.5, { x: cx, y: cy, z: cz } = sphere.center, d = Math.hypot(cx - x, cz - z);
+  return ballSeen(sphere, sphere.radius * 1.3 + 0.5, gaps, house, x, y, z);
+}
+function ballSeen({ center: { x: cx, y: cy, z: cz } }: Sphere, r: number, gaps: Gap[], house: Gap | null, x: number, y: number, z: number) {
+  const d = Math.hypot(cx - x, cz - z);
   if (!(d > r)) return true;
   const a = Math.atan2(cx - x, cz - z), w = Math.asin(r / d);
   if (gaps.some((g) => Math.abs(turn(a - g.angle)) < g.half + w)) return true;
@@ -150,6 +153,11 @@ function counts(mesh: Mesh, cone: ReturnType<typeof createCone>, y: number, spec
   if (bone) {
     const e = bone.matrixWorld.elements;
     return cone.sees(e[12], e[14], 4) && (mesh.userData.size ?? 0.75) > least * cone.distance(e[12], e[14]);
+  }
+  // A thing that reaches further than it shows, or a cloud of points, says for itself how big it looks.
+  if (mesh.userData.size) {
+    const e = mesh.matrixWorld.elements;
+    return mesh.userData.size > least * Math.hypot(cone.distance(e[12], e[14]), e[13] - y);
   }
   // Points, sky and other things that manage their own bounds.
   if (!mesh.isMesh || !mesh.frustumCulled) return true;
@@ -177,7 +185,9 @@ export function Outdoors({ children, windows = false }: { children: ReactNode; w
     const visit = (o: Object3D) => {
       if ("isBone" in o) return;
       const m = o as Mesh;
-      if (m.geometry) { if (counts(m, s.cone, y, speck) && (!cull || seen(m, gaps, house, x, y, z))) m.layers.enable(0); else m.layers.disable(0); }
+      const squares = m.userData.squares as Sphere[] | undefined;
+      if (squares) squares.forEach((ball, i) => { sphere.copy(ball).applyMatrix4(m.matrixWorld); (o as BatchedMesh).setVisibleAt(i, !cull || ballSeen(sphere, sphere.radius + .5, gaps, house, x, y, z)); });
+      else if (m.geometry) { if (counts(m, s.cone, y, speck) && (!cull || seen(m, gaps, house, x, y, z))) m.layers.enable(0); else m.layers.disable(0); }
       for (const child of o.children) visit(child);
     };
     visit(group);

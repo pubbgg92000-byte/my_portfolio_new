@@ -26,6 +26,7 @@ import { Human, type HumanControl, newControl } from "./people-human";
 import { type Env, MOVE, castArm, clearPivot, shoulderRoom, damp, dampAngle, newBody, stepBody } from "./people-player";
 import { playerState } from "./player-state";
 import { isPhone } from "./quality";
+import { lensFor } from "./view-cone";
 import { pointAhead, ZOOM, zoomPush, zoomStep, zoomTurn } from "./zoom-point";
 
 export type CameraMode = "first" | "third" | "aerial";
@@ -535,7 +536,7 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
       pitch.current = MathUtils.clamp(pitch.current, -1.4, 1.4);
       stepFly(f, { forward: MathUtils.clamp(forward, -1, 1), strafe: MathUtils.clamp(strafe, -1, 1), lift: MathUtils.clamp(lift, -1, 1), yaw: yaw.current, pitch: pitch.current }, delta);
       flyPose(camera as PerspectiveCamera, pitch.current);
-      const cam = camera as PerspectiveCamera, lens = shooting ? photo.fov : r.baseFov;
+      const cam = camera as PerspectiveCamera, lens = shooting ? photo.fov : lensFor(r.baseFov, cam.aspect);
       if (Math.abs(cam.fov - lens) > .02) { cam.fov = damp(cam.fov, lens, 8, delta); cam.updateProjectionMatrix(); }
       r.fov = ARM.fov; r.snap = true;
       if (inspect) { camera.position.set(inspect[0], inspect[1], inspect[2]); camera.rotation.set(inspect[4], inspect[3], 0, "YXZ"); }
@@ -677,7 +678,8 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
       const wantFov = shooting ? PHOTO.fov : !state.reducedMotion && sprint && b.speed > 3 ? ARM.sprintFov : ARM.fov;
       r.fov = damp(r.fov || ARM.fov, wantFov, 6, delta);
       const cam = camera as PerspectiveCamera;
-      if (Math.abs(cam.fov - r.fov) > .02) { cam.fov = r.fov; cam.updateProjectionMatrix(); }
+      const lens = shooting ? r.fov : lensFor(r.fov, cam.aspect);
+      if (Math.abs(cam.fov - lens) > .02) { cam.fov = lens; cam.updateProjectionMatrix(); }
       if (avatar.current) {
         avatar.current.visible = true;
         // In the water the body lies forward about its shoulders, which stay at the surface.
@@ -698,7 +700,7 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
       camera.position.set(b.x, head, b.z);
       camera.rotation.set(pitch.current, yaw.current, 0, "YXZ");
       const cam = camera as PerspectiveCamera;
-      const lens = shooting ? photo.fov : r.baseFov;
+      const lens = shooting ? photo.fov : lensFor(r.baseFov, cam.aspect);
       if (Math.abs(cam.fov - lens) > .02) { cam.fov = damp(cam.fov, lens, 8, delta); cam.updateProjectionMatrix(); }
       r.fov = ARM.fov;
       if (avatar.current) avatar.current.visible = false;

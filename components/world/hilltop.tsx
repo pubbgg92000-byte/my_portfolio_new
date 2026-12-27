@@ -4,7 +4,7 @@
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { AdditiveBlending, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Group, type InstancedMesh, type Mesh, MeshBasicMaterial, type MeshStandardMaterial, Object3D, PlaneGeometry, SRGBColorSpace } from "three";
+import { AdditiveBlending, type BatchedMesh, BufferGeometry, CanvasTexture, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Group, type InstancedMesh, type Mesh, MeshBasicMaterial, type MeshStandardMaterial, Object3D, PlaneGeometry, SRGBColorSpace } from "three";
 import { merge } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { envState } from "./env-state";
@@ -20,6 +20,7 @@ import { clickToOpen, openWorldPanel } from "./places";
 import { isPhone } from "./quality";
 import { textTexture } from "./textures";
 import { useDispose } from "./use-dispose";
+import { Squares } from "./squares";
 
 const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
 
@@ -54,12 +55,12 @@ export function HillGround() {
   const geometry = useMemo(groundGeometry, []);
   useDispose(() => geometry.dispose(), [geometry]);
   // In front of the mansion a phone's narrow view shows none of the hills behind it.
-  const mesh = useRef<Mesh>(null), phone = useMemo(isPhone, []);
+  const mesh = useRef<BatchedMesh>(null), phone = useMemo(isPhone, []);
   useFrame(({ camera, size }) => {
     const { x, y, z } = camera.position;
     if (phone && mesh.current) mesh.current.visible = !(size.height > size.width && z > 15 && Math.abs(x) < 20 && y < 14);
   });
-  return <mesh ref={mesh} geometry={geometry} material={material} receiveShadow matrixAutoUpdate={false} />;
+  return <Squares ref={mesh} geometry={geometry} material={material} receiveShadow matrixAutoUpdate={false} />;
 }
 
 const TRIM = "#d6c7a4", IRON = "#1d2a27", BRASS = "#d9a64a";

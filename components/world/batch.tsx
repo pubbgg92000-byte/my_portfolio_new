@@ -6,6 +6,7 @@
  */
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import { Float32BufferAttribute, Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, type BufferGeometry, type Material } from "three";
+import { isPhone } from "./quality";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 
 const plain = (m: Material | Material[]): m is MeshStandardMaterial | MeshBasicMaterial =>
@@ -19,16 +20,16 @@ export function Batch({ children }: { children: ReactNode }) {
     group.updateWorldMatrix(true, true);
     const inverse = new Matrix4().copy(group.matrixWorld).invert();
     const sets = new Map<string, { material: Material; cast: boolean; receive: boolean; list: BufferGeometry[] }>();
-    const hidden: Mesh[] = [];
+    const hidden: Mesh[] = [], phone = isPhone(); // on a phone these small parts cast no shadow, which also lets more of them share a mesh
     source.traverse((o) => {
       const mesh = o as Mesh;
       if (!mesh.isMesh || "isInstancedMesh" in mesh || "isSkinnedMesh" in mesh || !plain(mesh.material)) return;
-      const m = mesh.material, s = m as MeshStandardMaterial;
-      const key = [m.type, m.side, m.toneMapped, s.roughness, s.metalness, s.emissive?.getHex(), s.emissiveIntensity, mesh.castShadow, mesh.receiveShadow].join();
+      const m = mesh.material, s = m as MeshStandardMaterial, cast = mesh.castShadow && !phone;
+      const key = [m.type, m.side, m.toneMapped, s.roughness, s.metalness, s.emissive?.getHex(), s.emissiveIntensity, cast, mesh.receiveShadow].join();
       let set = sets.get(key);
       if (!set) {
         const material = m.clone(); material.color.set("#ffffff"); material.vertexColors = true;
-        sets.set(key, (set = { material, cast: mesh.castShadow, receive: mesh.receiveShadow, list: [] }));
+        sets.set(key, (set = { material, cast, receive: mesh.receiveShadow, list: [] }));
       }
       const flat = mesh.geometry.index ? mesh.geometry.toNonIndexed() : mesh.geometry.clone();
       flat.applyMatrix4(new Matrix4().multiplyMatrices(inverse, mesh.matrixWorld));
