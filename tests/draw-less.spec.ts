@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BoxGeometry, type BufferGeometry, PerspectiveCamera, PlaneGeometry, Vector3 } from "three";
 import { draws, LIMIT, openDraws, PERSON, sharpFits } from "../components/world/draw-budget";
-import { createPatch } from "../components/world/env-grass";
+import { createPatch, PER_CELL } from "../components/world/env-grass";
 import { buildExterior, type Face, faceInView, porchBehind, sortByFace } from "../components/world/mansion-exterior-geo";
 import { roomsFromOutside } from "../components/world/mansion-derive";
 import { through } from "../components/world/outdoors";
@@ -82,10 +82,10 @@ test("grass is drawn in front of the camera only, and thins evenly", () => {
   camera.position.set(33, 2, -71); camera.rotation.set(0, .8, 0); camera.updateMatrixWorld(); cone.aim(camera);
   const full = patch.update(cone, 33, -71, 1), ids = [...(patch.ids.array as Float32Array).slice(0, full)];
   expect(full).toBeGreaterThan(500);
-  expect(full).toBeLessThan(2800);
+  expect(full, "of the whole field").toBeLessThan(100 * PER_CELL.grass * .56);
   expect(new Set(ids).size).toBe(full);
   // Every cell whose centre is in the picture is there.
-  const size = 4, wrap = (v: number, c: number) => c + (((v - c + 20) % 40) + 40) % 40 - 20, have = new Set(ids.map((i) => Math.floor(i / 50)));
+  const size = 4, wrap = (v: number, c: number) => c + (((v - c + 20) % 40) + 40) % 40 - 20, have = new Set(ids.map((i) => Math.floor(i / PER_CELL.grass)));
   for (let i = 0; i < 100; i++) {
     const x = wrap((i % 10 + .5) * size, 33), z = wrap((Math.floor(i / 10) + .5) * size, -71);
     const d = Math.hypot(x - 33, z + 71), ahead = ((x - 33) * -Math.sin(.8) + (z + 71) * -Math.cos(.8)) / d;

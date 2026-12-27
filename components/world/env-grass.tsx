@@ -43,9 +43,9 @@ function flowerTexture() {
   }
   const t = new CanvasTexture(c); t.colorSpace = SRGBColorSpace; return t;
 }
-/** Random yaw keeps two crossed planes readable on phones. */
-function tuftGeometry(w: number, h: number): BufferGeometry {
-  const angles = isPhone() ? [0, Math.PI / 2] : [0, Math.PI / 3, -Math.PI / 3];
+/** Random yaw keeps two crossed planes readable. Grass has more tufts rather than more planes; flowers get three on computers. */
+function tuftGeometry(w: number, h: number, full = false): BufferGeometry {
+  const angles = !full || isPhone() ? [0, Math.PI / 2] : [0, Math.PI / 3, -Math.PI / 3];
   const planes = angles.map(a => { const p = new PlaneGeometry(w, h); p.translate(0, h / 2, 0); p.rotateY(a); return p; });
   const g = mergeGeometries(planes)!; planes.forEach(p => p.dispose()); return g;
 }
@@ -86,7 +86,7 @@ float growMask(vec2 p){
 
 type Kind = "grass" | "flower";
 const CELLS = 10;
-const PER_CELL: Record<Kind, number> = { grass: 50, flower: 24 };
+export const PER_CELL: Record<Kind, number> = { grass: 76, flower: 24 };
 const RADIUS: Record<Kind, number> = { grass: 20, flower: 18 };
 
 /** Picks the cells that can be on screen and lists the ids of their tufts, so nothing behind the camera is drawn. */
@@ -146,7 +146,7 @@ function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
           keep *= max(bed * 1.75, smoothstep(.56, .72, patchTone) * step(h1(cell + 8.), .7) * 1.2);
         ` : "keep *= step(dens, .9);"}
         float fade = 1. - smoothstep(uRadius * .72, uRadius, dist);
-        float sc = (${kind === "flower" ? ".7 + h1(id + 9.) * .5" : ".6 + h1(id + 9.) * .9"}) * fade * step(h1(id + 13.) + .002, keep) * uSeasonGrow * (1. - uSnow * .9);
+        float sc = (${kind === "flower" ? ".7 + h1(id + 9.) * .5" : "(.5 + h1(id + 9.) * .75) * mix(.6, 1.35, smoothstep(.25, .8, eNoise(w * .28 + 9.)))"}) * fade * step(h1(id + 13.) + .002, keep) * uSeasonGrow * (1. - uSnow * .9);
         float a = h1(id + 5.) * 6.2831;
         vec3 p = position; p.xz = mat2(cos(a), -sin(a), sin(a), cos(a)) * p.xz;
         float bend = uv.y * uv.y;
@@ -172,9 +172,9 @@ function makeMaterial(kind: Kind, map: CanvasTexture, radius: number) {
             : vShade < .75 ? vec3(.98, .21, .34) : vec3(.48, .32, .94);
           c = mix(c, c * pal * .82, bloom);
         ` : `c *= uBlade * (.72 + .4 * vShade);
-        // Duller than paint, dry in places, and dark at the root where no light gets in: the tufts belong to the lawn they stand in.
+        // Duller than paint, dry in places, and at the root the colour of the lawn they stand in.
         c = mix(c, vec3(dot(c, vec3(.3, .59, .11))) * vec3(1.12, 1.04, .62), .38 + .22 * smoothstep(.6, 1., vShade));
-        c *= mix(mix(.5, .9, uNight), 1.06, smoothstep(0., .7, vUv.y)) * (1. + uNight * .8);`}
+        c *= mix(mix(.74, .95, uNight), 1.06, smoothstep(0., .7, vUv.y)) * (1. + uNight * .8);`}
         c = mix(c, vec3(.85, .9, .93), uSnow * .5);
         c *= 1. - uWet * .2;
         // The lawn is lit by the moon as well; without its share the tufts turn black at night.
@@ -194,7 +194,7 @@ export function GrassField({ season }: { season: Season }) {
     const blade = bladeTexture(), flower = flowerTexture();
     const grassMat = makeMaterial("grass", blade, RADIUS.grass);
     const flowerMats = [makeMaterial("flower", flower, RADIUS.flower)];
-    const patches = [createPatch("grass"), createPatch("flower")], tuft = tuftGeometry(.46, .27), bloom = tuftGeometry(.55, .55);
+    const patches = [createPatch("grass"), createPatch("flower")], tuft = tuftGeometry(.46, .27), bloom = tuftGeometry(.55, .55, true);
     tuft.setAttribute("aId", patches[0].ids); bloom.setAttribute("aId", patches[1].ids);
     return { blade, flower, grassMat, flowerMats, patches, tuft, bloom, cone: createCone() };
   }, []);
@@ -211,18 +211,18 @@ export function GrassField({ season }: { season: Season }) {
     // Seen through a door, grass is a few pixels: phones skip it indoors.
     const show = !phone || !openings(x, y, z);
     // Density follows the quality tier: low keeps about a third of the tufts.
-    const density = phone ? .15 : worldQuality.tier === "low" ? .33 : worldQuality.tier === "medium" ? .66 : 1;
+    const density = phone ? (i: number) => (i ? .15 : .1) : () => worldQuality.tier === "low" ? .33 : worldQuality.tier === "medium" ? .66 : 1;
     if (show) assets.cone.aim(camera);
     meshes.current.forEach((m, i) => {
       if (!m) return;
-      if (show) m.count = assets.patches[i].update(assets.cone, x, z, density);
+      if (show) m.count = assets.patches[i].update(assets.cone, x, z, density(i));
       m.visible = show && m.count > 0;
     });
   });
   return <>
     <GardenBeds season={season} />
     <ApproachPlanting season={season} />
-    <instancedMesh ref={el => { meshes.current[0] = el; }} args={[assets.tuft, assets.grassMat, 5000]} frustumCulled={false} />
+    <instancedMesh ref={el => { meshes.current[0] = el; }} args={[assets.tuft, assets.grassMat, CELLS * CELLS * PER_CELL.grass]} frustumCulled={false} />
     {assets.flowerMats.map((m, i) => <instancedMesh key={i} ref={el => { meshes.current[i + 1] = el; }} args={[assets.bloom, m, 2400]} frustumCulled={false} />)}
   </>;
 }

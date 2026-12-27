@@ -31,3 +31,13 @@ test("blocks stay on their lots, on the ground and under the height the flights 
     expect(Math.min(...parts.filter((p) => p.wall).map((p) => p.y - p.h / 2))).toBe(0);
   });
 });
+
+test("tall stepped towers end in a spire, and every flat top has a stone ledge", () => {
+  let spires = 0;
+  CITY.forEach(({ form, parts }, i) => {
+    const b = BUILDINGS[i], top = Math.max(...parts.map((p) => p.y + p.h / 2)), walls = parts.filter((p) => p.wall);
+    if (form === "stepped" && b.height > 34) { spires++; expect(top).toBeGreaterThan(b.height + 7); expect(parts.some((p) => p.shape === "tank")).toBe(false); }
+    if (form !== "house") for (const w of walls) expect(parts.some((p) => p.trim && p.x === w.x && p.z === w.z && p.y > w.y + w.h / 2 - .01)).toBe(true);
+  });
+  expect(spires).toBeGreaterThanOrEqual(3);
+});

@@ -1,6 +1,6 @@
 // Turns the plan in quarter.ts into geometry: a shell that is always there, and details for visitors who are close.
 import { BoxGeometry, BufferAttribute, BufferGeometry, CircleGeometry, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, IcosahedronGeometry, Matrix4, OctahedronGeometry, PlaneGeometry, RingGeometry, TorusGeometry } from "three";
-import { merge } from "./env-geom";
+import { edges, type Extent, merge } from "./env-geom";
 import { atlasPanel, type AtlasLayout } from "./picture-atlas";
 import { BANYAN, BENCH, DOOR_H, FITTINGS, HOUSES, type House, laneAt, LANES, QUARTER, QUARTER_BENCHES, ROOM_H, roomIn, type Side, SIGN, SIGNS, solidsOf } from "./quarter";
 
@@ -12,24 +12,6 @@ export const ATLAS: AtlasLayout = { width: 1024, height: 576, columns: 3, count:
 
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const color = new Color();
-type Extent = { minX: number; maxX: number; minZ: number; maxZ: number; h: number };
-/**
- * Metres to the two upright edges and to the top of the face a point lies on. The wall shader wears the corners of a house
- * with it and draws frames and curtains in windows. Surfaces without such edges are "far from any edge".
- */
-function edges(g: BufferGeometry, own: boolean, of?: Extent) {
-  const p = g.attributes.position, n = g.attributes.normal, out = new Float32Array(p.count * 3).fill(9);
-  if (own || of) {
-    g.computeBoundingBox();
-    const b = g.boundingBox!, e = of ?? { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, h: b.max.y };
-    for (let i = 0; i < p.count; i++) {
-      if (Math.abs(n.getY(i)) > .5) continue;
-      const alongZ = Math.abs(n.getX(i)) > .5, at = alongZ ? p.getZ(i) : p.getX(i);
-      out.set([at - (alongZ ? e.minZ : e.minX), (alongZ ? e.maxZ : e.maxX) - at, e.h - p.getY(i)], i * 3);
-    }
-  }
-  return new Float32BufferAttribute(out, 3);
-}
 function paint(g: BufferGeometry, hex: string, kind = PLAIN, of?: Extent) {
   const flat = g.index ? g.toNonIndexed() : g, n = flat.attributes.position.count, c = new Float32Array(n * 3);
   color.set(hex);

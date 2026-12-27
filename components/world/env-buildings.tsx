@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SRGBColorSpace } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CITY, type Part } from "./city-forms";
+import { edges } from "./env-geom";
 import { NOISE, SKY_FN } from "./env-glsl";
 import { envUniforms } from "./env-state";
 import { BUILDINGS } from "./layout";
@@ -71,11 +72,12 @@ function buildGeometry(light: boolean) {
       // Phones leave out what is only a few pixels wide.
       if (light && !part.wall && part.shape === "box" && Math.max(Math.abs(part.w), part.h, part.d) < 3) continue;
       const g = shapeOf(part).translate(part.x, part.y, part.z), n = g.attributes.position.count;
+      g.setAttribute("aEdge", edges(g, part.wall || !!part.trim));
       g.deleteAttribute("uv"); color.set(part.color).multiplyScalar(part.wall ? tone : 1);
       g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n }, () => [color.r, color.g, color.b]).flat(), 3));
       g.setAttribute("aSeed", new Float32BufferAttribute(new Array(n).fill(seed), 1));
-      // 0..3 is the dress of a wall, 9 is plain.
-      g.setAttribute("aKind", new Float32BufferAttribute(new Array(n).fill(part.wall ? dress : 9), 1));
+      // 0..3 is the dress of a wall, 8 is a ledge, 9 is plain.
+      g.setAttribute("aKind", new Float32BufferAttribute(new Array(n).fill(part.wall ? dress : part.trim ? 8 : 9), 1));
       parts.push(g);
     }
   });
@@ -105,7 +107,13 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   glass = 0.; emis = vec3(0.); albedo = base;
   float grime = eFbm(vWPos.xz * .15 + vWPos.y * .05) * .5 + eNoise(vWPos.xz * 1.5 + vWPos.y * .7) * .2;
   albedo *= .86 + grime * .3;
-  if (vKind > 8.) { albedo *= .85 + eNoise(vWPos.xz * 3.) * .2; return; }
+  if (vKind > 7.5 && vKind < 8.5 && abs(N.y) < .5) {
+    // A stone ledge: a row of dentils under the lip, and the shade between them.
+    float at = (abs(N.x) > .5 ? vWPos.z : vWPos.x) / .62, w = fwidth(at) * 1.2, gone = smoothstep(.12, .42, w);
+    float tooth = mix(smoothstep(.0, w + .02, abs(fract(at) - .5) - .2), .55, gone), row = smoothstep(.22, .27, vEdge.z);
+    albedo *= mix(1.08, mix(.62, .97, 1. - tooth), row) * (.85 + eNoise(vWPos.xz * 3.) * .2); return;
+  }
+  if (vKind > 7.5) { albedo *= .85 + eNoise(vWPos.xz * 3.) * .2; return; }
   if (abs(N.y) > .5) { albedo = vec3(.28, .29, .3) * (.8 + grime * .4); return; }
   float along = abs(N.x) > .5 ? vWPos.z : vWPos.x;
   float dress = floor(vKind + .5), glassy = step(.5, dress) * step(dress, 1.5), brick = step(1.5, dress) * step(dress, 2.5), fins = step(2.5, dress);
@@ -126,25 +134,55 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
     vec2 e = fract(q); float joint = max(step(e.x, .06), step(e.y, .14));
     albedo *= 1. + bricks * (mix((eHash(floor(q)) - .5) * .3, .35, joint));
   }
+  // How the wall has aged: shade under the ledge, rain running down from it, dirt where the street splashes.
+  float away = length(uCam - vWPos), corner = min(vEdge.x, vEdge.y), near = 1. - smoothstep(35., 95., away);
+  albedo *= mix(.62, 1., smoothstep(0., 1.5, vEdge.z)) * mix(.74, 1., smoothstep(0., 1.3, vWPos.y + grime));
+  albedo *= 1. - .2 * (1. - glassy) * smoothstep(.5, .9, eNoise(vec2(along * 2.3, vWPos.y * .12))) * (1. - smoothstep(0., 14., vEdge.z));
+  // Limestone cladding: big blocks with fine joints, and corner stones that alternate long and short.
+  float stone = (1. - glassy) * (1. - brick);
+  vec2 block = vec2(along / 1.5, vWPos.y / .75); block.x += .5 * step(.5, fract(block.y * .5));
+  vec2 bw = fwidth(block) * 1.1, be = min(fract(block), 1. - fract(block));
+  float joint = 1. - min(smoothstep(0., bw.x + .008, be.x), smoothstep(0., bw.y + .016, be.y));
+  albedo *= 1. + stone * near * ((eHash(floor(block) + seed) - .5) * .11 - joint * .2);
+  float course = vWPos.y / .6, quoin = (1. - glassy) * (1. - smoothstep(-.03, .03, corner - mix(.42, .78, step(.5, fract(course * .5)))));
+  float qj = smoothstep(0., fwidth(course) + .03, min(fract(course), 1. - fract(course)));
+  albedo = mix(albedo, mix(vec3(.6, .55, .46), albedo * 1.12, stone) * (.9 + .2 * eHash(vec2(floor(course), seed))) * mix(1., mix(.7, 1., qj), near), quoin * .9);
+  // Edge wear on the corner itself.
+  float chipped = (1. - glassy) * near * smoothstep(.02, -.02, corner - (eNoise(vWPos.xz * 3. + vWPos.y * 4.3) * .6 + eNoise(vWPos.zx * 17. + vWPos.y * 13.) * .4 - .5) * .3);
+  albedo = mix(albedo, vec3(.5, .46, .4) * (.7 + grime * .5), chipped * .8);
   if (vWPos.y < 4.6) {
     // ground floor: shopfront glass between piers, neon fascia above
     float pier = smoothstep(.02, .06, abs(fract((along + seed * 17.) / 2.4) - .5) - .06 + .05);
     float shop = aaRect(vec2(fract((along + seed * 17.) / 2.4), vWPos.y), vec2(.08, .35), vec2(.92, 3.55), fw * vec2(1., 1.));
     glass = shop; albedo = mix(albedo * .85, vec3(.03, .045, .055), shop);
     float lit = step(.28, eHash(vec2(floor((along + seed * 17.) / 2.4), seed * 9.)));
-    emis += vec3(1., .78, .5) * shop * lit * (.25 + uNight * 1.6) * (.6 + .4 * smoothstep(3.5, .4, vWPos.y));
+    // Behind the glass: shelves of goods on the back wall, a counter, a lamp above. The ray is followed 2.2 m into the shop.
+    vec3 into = V * min(2.2 / max(.2, dot(N, V)), 5.);
+    float sx = along - (abs(N.x) > .5 ? into.z : into.x), sy = vWPos.y - into.y, crisp = 1. - smoothstep(.05, .3, fwidth(sx) * 2.);
+    vec2 item = vec2(sx / .27, sy / .58); float own = eHash(floor(item) + seed * 7.), tall = .3 + .5 * fract(own * 9.);
+    float board = step(fract(item.y), .08), goods = step(.1, fract(item.x)) * step(fract(item.y), tall) * step(.18, own) * step(.7, sy) * step(sy, 2.6);
+    vec3 room = mix(vec3(.62, .5, .36), (.38 + .3 * cos(6.2831 * (own * 3. + vec3(0., .12, .25)))) * vec3(1.1, .95, .8), goods);
+    room = mix(room, vec3(.3, .2, .13), max(board, step(sy, .7)));
+    room = mix(vec3(.5, .4, .3), room, crisp) * (.45 + .75 * exp(-1.1 * abs(sy - 2.4))) * step(-.05, sy);
+    emis += room * vec3(1., .84, .62) * shop * mix(.12, 1., lit) * (.32 + uNight * .75);
     float band = aaRect(vec2(0., vWPos.y), vec2(-1., 3.7), vec2(1., 4.45), vec2(1., .05));
     vec3 neon = .5 + .5 * cos(6.2831 * (vec3(0., .33, .67) + fract(seed * 5. + floor(along / 9.) * .37)));
     neon = mix(neon * .3 + vec3(.1, .09, .07), neon, glassy); // painted boards in the old town, neon by the harbour
+    neon = mix(vec3(dot(neon, vec3(.3, .59, .11))), neon, .6);
     albedo = mix(albedo, neon * .35, band);
-    emis += neon * band * (.12 + uNight * 1.4);
-    emis += sky * shop * .6;
+    emis += neon * band * (.1 + uNight * .95);
+    emis += sky * shop * .38;
     return;
   }
   vec2 lo = mix(mix(mix(vec2(.16, .2), vec2(.02, .26), glassy), vec2(.27, .2), brick), vec2(.2, .14), fins);
   vec2 hi = mix(mix(mix(vec2(.84, .8), vec2(.98, .97), glassy), vec2(.73, .82), brick), vec2(.8, .9), fins);
   float win = aaRect(f, lo, hi, fw);
-  float inner = aaRect(f, lo + vec2(.03, .035), hi - vec2(.03, .035), fw);
+  // The glass sits back in the wall. Behind the opening the ray meets it a little further on, and what it meets before that
+  // is the side, the sill or the head of the opening. (Parallax for one flat step, so no search through a height map.)
+  float set = mix(.3, .07, glassy);
+  vec2 back2 = -vec2(abs(N.x) > .5 ? V.z : V.x, V.y) * min(set / max(.12, dot(N, V)), .9) / vec2(cw, ch) * (1. - far);
+  vec2 g = f + back2;
+  float inner = aaRect(g, lo + vec2(.03, .035), hi - vec2(.03, .035), fw) * win, frame2 = aaRect(g, lo, hi, fw) * win;
   // Stone lintels over the windows of brick houses; pale uprights between those of the finned ones.
   albedo = mix(albedo, vec3(.72, .66, .56), brick * aaRect(f, vec2(.22, .82), vec2(.78, .92), fw) * (1. - far));
   albedo = mix(albedo, min(albedo * 1.3 + .05, vec3(1.)), fins * (1. - aaRect(f, vec2(.13, -1.), vec2(.87, 2.), fw)));
@@ -152,7 +190,15 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   float sill = aaRect(f, vec2(.12, .12), vec2(.88, .2), fw);
   albedo = mix(albedo, albedo * 1.1 + .04, sill * (1. - glassy) * (1. - fins));
   albedo = mix(albedo, albedo * .72, slab);
-  albedo = mix(albedo, vec3(.04, .055, .07), win);
+  vec3 reveal = albedo * mix(.5, 1.05, smoothstep(lo.y + .02, lo.y - .02, g.y)) * mix(1., .6, smoothstep(hi.y - .02, hi.y + .02, g.y));
+  albedo = mix(albedo, reveal, win);
+  albedo = mix(albedo, mix(vec3(.04, .055, .07), vec3(.16, .15, .14), stone), frame2);
+  // A sash bar, and blinds drawn to a different height in each window.
+  float sash = (1. - glassy) * inner * (1. - far) * max(1. - smoothstep(.0, fw.y + .008, abs(g.y - mix(lo.y, hi.y, .55)) - .008), 1. - smoothstep(.0, fw.x + .006, abs(g.x - .5) - .006));
+  float drop = fract(hsh * 41.), blind = (1. - glassy * .6) * step(.35, drop) * smoothstep(-.01, .01, g.y - mix(hi.y, lo.y, (drop - .35) * 1.1)) * inner;
+  albedo = mix(albedo, vec3(.42, .39, .33) * (.88 + .12 * sin(g.y * 150.) * (1. - smoothstep(.004, .012, fw.y))), blind * .85);
+  albedo = mix(albedo, vec3(.2, .19, .17), sash);
+  inner *= 1. - .72 * blind; inner *= 1. - sash;
   glass = inner;
   float shade = .55 + .45 * smoothstep(.76, .45, f.y) * (.7 + .3 * smoothstep(.2, .45, f.x) * smoothstep(.8, .55, f.x));
   float lit = step(.62, hsh) * (1. - far * .3);
@@ -163,11 +209,11 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   float room = 1.;
   if (inner * detail > .01) {
     vec2 ray = -vec2(abs(N.x) > .5 ? V.z : V.x, V.y) / vec2(cw, ch);
-    vec2 edge = mix(f, 1. - f, step(vec2(0.), ray));
+    vec2 edge = mix(g, 1. - g, step(vec2(0.), ray));
     vec2 travel = edge / max(abs(ray), vec2(.0001));
     float depth = mix(2.6, 4.4, fract(hsh * 17.)) / max(.01, dot(N, V));
     float t = min(depth, min(travel.x, travel.y));
-    vec2 hit = f + ray * t;
+    vec2 hit = g + ray * t;
     float back = step(depth, t);
     float ceiling = step(travel.y, t) * step(0., ray.y);
     float lampX = mix(.27, .73, fract(hsh * 23.));
@@ -180,7 +226,7 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
     albedo += inner * detail * light * vec3(.075,.061,.047);
   }
   emis += sky * inner * shade * (.7 + .3 * hsh) * (1. - .42 * detail);
-  emis += warm * room * inner * lit * (.04 + uNight * 1.7) * (.6 + .4 * smoothstep(.2, .7, f.y));
+  emis += warm * room * inner * lit * (.04 + uNight * (.75 + .5 * fract(hsh * 11.))) * (.6 + .4 * smoothstep(.2, .7, f.y));
   float bal = step(.82, eHash(id + 3.3 + seed)) * step(.5, fract(floorNo * .5 + .25)) * step(dress, .5);
   float rail = aaRect(f, vec2(.05, .1), vec2(.95, .42), fw) * bal;
   float bars = step(.5, fract(f.x * 14.));
@@ -193,10 +239,10 @@ function createMaterial() {
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0 });
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, envUniforms, { uGlowLevel: glowLevel });
-    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSeed; attribute float aKind; varying float vSeed; varying float vKind; varying vec3 vWPos; varying vec3 vWN;")
-      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSeed = aSeed; vKind = aKind; vWPos = position; vWN = normal;");
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSeed; attribute float aKind; attribute vec3 aEdge; varying vec3 vEdge; varying float vSeed; varying float vKind; varying vec3 vWPos; varying vec3 vWN;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvEdge = aEdge; vSeed = aSeed; vKind = aKind; vWPos = position; vWN = normal;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      varying float vSeed; varying float vKind; varying vec3 vWPos; varying vec3 vWN; uniform vec3 uCam; uniform float uGlowLevel;
+      varying vec3 vEdge; varying float vSeed; varying float vKind; varying vec3 vWPos; varying vec3 vWN; uniform vec3 uCam; uniform float uGlowLevel;
       ${NOISE}${SKY_FN}${FACADE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         float gMask; vec3 gEmis; vec3 gAlb; facade(gAlb, gMask, gEmis, diffuseColor.rgb, vSeed); diffuseColor.rgb = gAlb;`)
@@ -206,7 +252,7 @@ function createMaterial() {
       // Lit windows glow a little (see glow.ts).
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = 1. - uGlowLevel * .35 * min(1., max(gEmis.r, max(gEmis.g, gEmis.b)));");
   };
-  mat.customProgramCacheKey = () => "facade";
+  mat.customProgramCacheKey = () => "facade-deep";
   return mat;
 }
 

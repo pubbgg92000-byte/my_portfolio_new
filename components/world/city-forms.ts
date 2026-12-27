@@ -5,7 +5,7 @@ import { BUILDINGS } from "./layout";
 export type Part = {
   shape: "box" | "roof" | "tank" | "awning";
   x: number; y: number; z: number; w: number; h: number; d: number;
-  color: string; /** Walls get windows; everything else is plain. */ wall: boolean;
+  color: string; /** Walls get windows; everything else is plain. */ wall: boolean; /** A stone ledge, drawn with a row of dentils. */ trim?: boolean;
 };
 export type Form = "slab" | "stepped" | "corner" | "twin" | "podium" | "house";
 /** How the walls look: windows in rows, glass bands, brick with small windows, or upright fins. */
@@ -44,9 +44,9 @@ export const CITY: Block[] = (() => {
       [form, dress] = choose(b.height, b.x < 0, r);
     }
     const tint = TINTS[dress][Math.floor(r() * TINTS[dress].length)], trim = dress === 2 ? "#cdbfa8" : "#8d949a", parts: Part[] = [], { width: W, depth: D, height: H } = b;
-    const add = (shape: Part["shape"], x: number, y: number, z: number, w: number, h: number, d: number, color: string, wall = false) => parts.push({ shape, x: b.x + x, y, z: b.z + z, w, h, d, color, wall });
+    const add = (shape: Part["shape"], x: number, y: number, z: number, w: number, h: number, d: number, color: string, wall = false, ledge = false) => parts.push({ shape, x: b.x + x, y, z: b.z + z, w, h, d, color, wall, ...(ledge ? { trim: true } : {}) });
     /** A block with a ledge round its top. */
-    const body = (x: number, z: number, w: number, d: number, from: number, to: number) => { add("box", x, (from + to) / 2, z, w, to - from, d, tint, true); add("box", x, to + .35, z, w + .5, .7, d + .5, trim); };
+    const body = (x: number, z: number, w: number, d: number, from: number, to: number) => { add("box", x, (from + to) / 2, z, w, to - from, d, tint, true); add("box", x, to + .35, z, w + .5, .7, d + .5, trim, false, true); };
     /** What stands on a flat roof: a stair head, air conditioning, and here and there a tank, a garden or a mast. */
     const roof = (x: number, z: number, w: number, d: number, y: number, extra: boolean) => {
       const spot = (room: number) => [x + (r() - .5) * (w - room), z + (r() - .5) * (d - room)] as const;
@@ -60,12 +60,20 @@ export const CITY: Block[] = (() => {
     };
     if (form === "house") {
       const eaves = Math.min(H, 15);
-      add("box", 0, eaves / 2, 0, W, eaves, D, tint, true); add("box", 0, eaves + .15, 0, W + .7, .5, D + .7, trim);
+      add("box", 0, eaves / 2, 0, W, eaves, D, tint, true); add("box", 0, eaves + .15, 0, W + .7, .5, D + .7, trim, false, true);
       add("roof", 0, eaves + .4, 0, W + .9, Math.min(5.4, W * .3), D + .9, TILES[Math.floor(r() * TILES.length)]);
       add("box", W * .22, eaves + 4, D * .28, 1.3, 4.2, 1.3, "#8a4a3a");
     } else if (form === "stepped") {
       const a = H * (.45 + r() * .1), c = H * (.75 + r() * .08);
-      body(0, 0, W, D, 0, a); body(0, 0, W * .76, D * .76, a, c); body(0, 0, W * .5, D * .5, c, H); roof(0, 0, W * .5, D * .5, H, true);
+      body(0, 0, W, D, 0, a); body(0, 0, W * .76, D * .76, a, c); body(0, 0, W * .5, D * .5, c, H);
+      const flat = parts.length; roof(0, 0, W * .5, D * .5, H, true); // always asked, so that the blocks after this one keep their looks
+      if (H > 34) {
+        parts.length = flat;
+        // Art Deco: the setbacks go on above the roof and end in a spire.
+        const stone = dress === 1 ? "#c3ccd0" : "#ddd3c0";
+        [[.34, 2.6], [.22, 2.2], [.11, 1.5]].reduce((y, [size, tall]) => { add("box", 0, y + tall / 2, 0, Math.max(3, W * size), tall, Math.max(3, D * size) * (size < .2 ? .5 : 1), stone); return y + tall; }, H + .7);
+        add("box", 0, H + 7.2, 0, .24, 1.2, .24, "#8d949a");
+      }
     } else if (form === "corner") {
       const s = r() < .5 ? -1 : 1, low = H * (.5 + r() * .2);
       body(0, D * .25 * s, W, D * .5, 0, H); body(W * .25, -D * .25 * s, W * .5, D * .5, 0, low);

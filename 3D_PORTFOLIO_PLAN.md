@@ -265,6 +265,13 @@ bands, brick or upright fins). West of the ring road is the old town, mostly bri
 mostly glass. Neighbours differ. Everything is one mesh; the windows, bricks and shop fronts are drawn by the shader in
 `env-buildings.tsx`. The lots, colliders and heights stay in `layout.ts`.
 
+- Walls carry `aEdge` (`edges()` in [env-geom.ts](components/world/env-geom.ts)): metres to both upright edges and to the top.
+  The shader uses it for corner stones, chipped corners, shade under the ledge and rain marks. Ledges (`trim`) get dentils.
+- Windows sit back in the wall by one parallax step, with a sash bar and blinds at different heights. Shop windows show
+  shelves 2.2 m behind the glass. All of it is drawn on the same flat boxes and fades before it could shimmer.
+- Stepped towers above 34 m end in an Art Deco spire. Keep the calls to `r()` in `city-forms.ts` in their order: one more or
+  one less changes the colours of every block after it.
+
 ## Flying to a place
 
 `fly-in.ts` plans the flight for quick travel: up from the visitor, over the island, and down behind them at the new place. It
@@ -494,7 +501,7 @@ no code or dependency was taken from that project.
   for that reason. A blend equation would mend it too, but it cost 40% of the frame rate under the trees.
 - Houses in the Lantern Quarter carry `aEdge`: metres to both upright edges and to the top. The wall shader wears the
   corners with it, darkens the wall under the eaves, and draws bars, curtains, shade and the sky in the windows.
-- [air.ts](components/world/air.ts) replaces the fog of three.js for the whole world: haze from 30 m on, thinner with height,
+- [air.ts](components/world/air.ts) replaces the fog of three.js for the whole world: haze from 20 m on, thinner with height,
   warmer towards the sun. It has to be imported before the first material compiles.
 
 ## Room labels

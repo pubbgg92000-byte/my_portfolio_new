@@ -60,3 +60,21 @@ export function ribbon(offset: number, width: number, y0: number, height: number
   g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
   g.setIndex(idx); return g;
 }
+export type Extent = { minX: number; maxX: number; minZ: number; maxZ: number; h: number };
+/**
+ * Metres to the two upright edges and to the top of the face a point lies on. The wall shader wears the corners of a house
+ * with it and draws frames and curtains in windows. Surfaces without such edges are "far from any edge".
+ */
+export function edges(g: BufferGeometry, own: boolean, of?: Extent) {
+  const p = g.attributes.position, n = g.attributes.normal, out = new Float32Array(p.count * 3).fill(9);
+  if (own || of) {
+    g.computeBoundingBox();
+    const b = g.boundingBox!, e = of ?? { minX: b.min.x, maxX: b.max.x, minZ: b.min.z, maxZ: b.max.z, h: b.max.y };
+    for (let i = 0; i < p.count; i++) {
+      if (Math.abs(n.getY(i)) > .5) continue;
+      const alongZ = Math.abs(n.getX(i)) > .5, at = alongZ ? p.getZ(i) : p.getX(i);
+      out.set([at - (alongZ ? e.minZ : e.minX), (alongZ ? e.maxZ : e.maxX) - at, e.h - p.getY(i)], i * 3);
+    }
+  }
+  return new Float32BufferAttribute(out, 3);
+}
