@@ -18,7 +18,7 @@ import { driveState } from "./drive-state";
 import { FLY, type Glide, glideAt, glideSeconds, landingSpot, loadMove, MOVE_EVENT, MOVE_REQUEST, type MoveMode, type MoveRequest, newFly, saveMove, smooth, stepFly, takeOffSpot, vantageSpot } from "./fly";
 import { blockedAt, type Flight, flightAt, flying, planFlight, restingCamera, type View, viewTrack } from "./fly-in";
 import { giveWay, hero, photo, relax, standSpot, zoomPhoto } from "./hero-actions";
-import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition, SEA_LEVEL, SEA_REACH, vaultAhead } from "./layout";
+import { EYE_HEIGHT, PLACES, type Place, groundHeight, insideHall, resolvePosition, SEA_LEVEL, SEA_REACH, soleHeight, vaultAhead } from "./layout";
 import { ROOF } from "./mansion-derive";
 import { movementDelta } from "./motion";
 import { HERO_ID } from "./people-assets";
@@ -689,11 +689,11 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
         else if (boat.aboard) avatar.current.rotation.set(waves.pitch, b.heading, waves.roll, "YXZ");
         const dist = Math.hypot(camera.position.x - b.x, camera.position.y - (b.y + 1.5), camera.position.z - b.z);
         const c = control.current;
-        c.speed = afloat ? 0 : b.speed; c.air = !b.grounded; c.opacity = MathUtils.clamp((dist - .9) / .35, 0, 1);
+        c.speed = afloat ? 0 : b.speed; c.air = !b.grounded; c.grounded = !afloat && !boat.aboard; c.opacity = MathUtils.clamp((dist - .9) / .35, 0, 1);
         c.sit = !!hero.seat || boat.aboard; c.gesture = hero.gesture;
         c.look = shooting && hero.gesture !== "phone" ? camera.position : null;
         // The sun does not reach indoors, so a soft patch keeps the feet on the floor there. It stays down during a jump.
-        if (blob.current) { blob.current.visible = inside; blob.current.position.y = b.floor - b.y + .035; }
+        if (blob.current) { blob.current.visible = inside; blob.current.position.y = (b.grounded ? soleHeight(b.x, b.z, b.floor) : b.floor) - b.y + .035; }
       }
     } else {
       camera.position.set(b.x, head, b.z);

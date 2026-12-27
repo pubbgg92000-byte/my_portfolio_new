@@ -61,7 +61,7 @@ export function Guide({ entered }: { entered: boolean }) {
   const waveUntil = useRef(0);
   const speed = useRef(0);
   const heading = useRef(Math.PI);
-  const control = useRef<HumanControl>(newControl());
+  const control = useRef<HumanControl>({ ...newControl(), grounded: true });
   const phone = useRef(isPhone());
   const shadeMesh = useRef<Group>(null);
   const calm = useRef(false);

@@ -35,7 +35,7 @@ if (vMapUv.x < .5 && vMapUv.y < .5) {
   diffuseColor.rgb = mix(diffuseColor.rgb, uTint * shade * shade, uCloth.y > .5 ? warm : neutral);
 }`);
   };
-  m.customProgramCacheKey = () => "person-outfit-2";
+  m.customProgramCacheKey = () => "person-outfit-3";
   made.set(outfit, m);
   return m;
 }

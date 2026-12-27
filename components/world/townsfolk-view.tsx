@@ -45,7 +45,7 @@ function One({ person }: { person: Person }) {
     c.hidden = v.hidden; c.lod = v.lod; c.far = v.far; c.shadow = v.shadow;
     g.visible = !c.hidden;
     g.position.set(b.x, b.floor, b.z); g.rotation.y = b.heading;
-    c.speed = b.stride; c.gesture = b.gesture; c.sit = b.sit; c.look = b.look;
+    c.speed = b.stride; c.gesture = b.gesture; c.sit = b.sit; c.look = b.look; c.grounded = true;
     const now = !c.hidden && v.d < 13 && person.line ? person.line.text : "";
     if (now !== words) setWords(now);
   });

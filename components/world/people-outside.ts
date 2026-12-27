@@ -8,7 +8,7 @@ import { glanceUp } from "./people-cars";
 import type { Agent, Hazard, PlayerInfo, Pt, Site } from "./people-crowd";
 
 /** What the renderer needs to know about anybody. */
-export type Body = Pick<Agent, "id" | "person" | "outfit" | "x" | "z" | "heading" | "stride" | "gesture" | "sit" | "look" | "floor"> & { /** Both hands hold a book. */ holding?: boolean; /** Left out of the picture just now (draw-budget.ts). */ gone?: boolean };
+export type Body = Pick<Agent, "id" | "person" | "outfit" | "x" | "z" | "heading" | "stride" | "gesture" | "sit" | "look" | "floor"> & { /** Both hands hold a book. */ holding?: boolean; /** Has a watering can: 0 level, 1 pouring. */ pour?: number; /** Left out of the picture just now (draw-budget.ts). */ gone?: boolean };
 type Box = [x0: number, z0: number, x1: number, z1: number];
 const cast = (list: [PersonId, number][]): Look[] => list.map(([person, outfit]) => ({ person, outfit }));
 
@@ -54,7 +54,7 @@ export type Posed = Look & {
   /** What they look at when nobody is near. */ look?: [number, number, number];
   /** They do this now and then: seconds on, seconds off. */ act?: { gesture: HumanGesture; on: number; off: number };
   /** Height above the ground of what they stand or sit on. */ up?: number;
-  prop?: "rod" | "book";
+  prop?: "rod" | "book" | "can";
 };
 const side = Math.PI / 2;
 /** Chairs at the café tables, facing the table. The kiosk draws three at each (maker-street.tsx). */
@@ -103,6 +103,8 @@ export const POSED_SITES: PosedSite[] = [
   ] },
   { id: "cinema", at: [-66, 196], reach: 24, people: [rest(0, "leo", 0, [-66.5, 3, 202.8], true)] },
   { id: "banyan", at: [BANYAN.x, BANYAN.z], reach: 40, people: [rest(2, "omar", 4, [-90, 1.2, 174])] },
+  // Waters the borders beside the west steps, clear of the path of the deer.
+  { id: "gardener", at: [-55.4, -19.7], people: [{ person: "omar", outfit: 3, x: -55.4, z: -19.7, facing: side, look: [-53.4, .3, -19.7], prop: "can", phone: true }] },
   { id: "summit", at: [fire.x, fire.z], people: [
     { person: "nina", outfit: 0, x: fire.x - 2.3, z: fire.z + 1, facing: Math.atan2(2.3, -1), act: { gesture: "talk", on: 5, off: 6 }, look: [fire.x - 1.4, 28.6, fire.z - 1.9], phone: true },
     { person: "omar", outfit: 3, x: fire.x - 1.4, z: fire.z - 1.9, facing: Math.atan2(1.4, 1.9), act: { gesture: "talk", on: 4, off: 8 }, look: [fire.x - 2.3, 28.6, fire.z + 1] },
@@ -126,7 +128,12 @@ export const MARKET_SELLERS: PosedSite = {
   }),
 };
 
-export const posedBody = (p: Posed, id: number): Body => ({ id, person: p.person, outfit: p.outfit, x: p.x, z: p.z, heading: p.facing, stride: 0, gesture: "none", sit: !!p.sit, look: null, floor: groundHeight(p.x, p.z, 0) + (p.up ?? 0), holding: p.prop === "book" });
+export const posedBody = (p: Posed, id: number): Body => ({ id, person: p.person, outfit: p.outfit, x: p.x, z: p.z, heading: p.facing, stride: 0, gesture: "none", sit: !!p.sit, look: null, floor: groundHeight(p.x, p.z, 0) + (p.up ?? 0), holding: p.prop === "book", pour: p.prop === "can" ? 0 : undefined });
+/** How far the can is tipped: nine seconds of water, then four of rest. */
+export function pouring(time: number) {
+  const t = ((time % 13) + 13) % 13, ease = (v: number) => { const k = Math.min(1, Math.max(0, v)); return k * k * (3 - 2 * k); };
+  return ease(t / 1.1) * (1 - ease((t - 9) / .8));
+}
 /** People at a table or side by side take turns to talk, and everybody looks up at a visitor who comes close. */
 export function stepPosed(site: PosedSite, bodies: Body[], time: number, visitor: PlayerInfo) {
   // Flying is not standing there: nobody looks up from a chat for a camera at 3 m, but now and then at one low overhead.
@@ -135,6 +142,7 @@ export function stepPosed(site: PosedSite, bodies: Body[], time: number, visitor
     const b = bodies[i], near = player && Math.hypot(player.x - p.x, player.z - p.z) < 3.2;
     const act = p.act, beat = act ? (time + i * 3.7) % (act.on + act.off) : Infinity;
     b.gesture = act && beat < act.on ? act.gesture : "none";
+    if (p.prop === "can") b.pour = pouring(time);
     b.look = near ? { x: player.x, y: player.y ?? 1.7, z: player.z } : p.look ? { x: p.look[0], y: p.look[1], z: p.look[2] } : null;
     if (visitor && visitor.height !== undefined) {
       const up = glanceUp(i + site.id.length * 3, time, Math.hypot(visitor.x - p.x, visitor.z - p.z), visitor.height);

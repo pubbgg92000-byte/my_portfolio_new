@@ -4,7 +4,7 @@ import { Shape, Path, type BufferGeometry } from "three";
 import { Builder } from "./mansion-build";
 import { emptyFurniture, FRAMES, ANCHORS, PEDESTALS, PLACED, RAILS, WALLS, ceilingY, centre, type Rail, type WallSeg } from "./mansion-derive";
 import { PEDESTAL_TOP } from "./mansion-objects";
-import { PROPS, STAIRS, STOREY, THEMES, floorY, type Room, type Stair } from "./mansion-rooms";
+import { FLIGHT_STEPS, flightTop, PROPS, STAIRS, STOREY, THEMES, floorY, type Room, type Stair } from "./mansion-rooms";
 
 const lerpHex = (a: string, b: string, t: number) => {
   const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
@@ -266,10 +266,10 @@ export function addRail(B: Builder, rl: Rail, y0: number, trim: string) {
 /** A straight flight: flush treads and risers, plaster stringers and soffit, a continuous gilded handrail and balusters. */
 function addFlight(B: Builder, st: Stair, trim: string) {
   const [x0, z0, x1, z1] = st.rect;
-  const sy = floorY(st.floor), L = z1 - z0, steps = 26, rise = STOREY / steps;
+  const sy = floorY(st.floor), L = z1 - z0, steps = FLIGHT_STEPS;
   const zAt = (t: number) => (st.dir === "n" ? z1 - L * t : z0 + L * t);
   const ramp = (t: number) => sy + STOREY * t;
-  const topOf = (i: number) => (i === steps - 1 ? sy + STOREY : sy + rise * (i + 0.5));
+  const topOf = (i: number) => sy + flightTop(i);
   const sgn = st.dir === "n" ? -1 : 1; // z direction of climbing
   const mx = (x0 + x1) / 2;
   for (let i = 0; i < steps; i++) {

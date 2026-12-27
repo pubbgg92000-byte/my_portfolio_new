@@ -400,7 +400,7 @@
 /*
  * Glass HUD. One recipe for everything that floats over the view: a bright top edge, a soft inner glow and a blurred
  * backdrop. The liquid glass further down (`--lens`) is laid over it and decides how the controls look; this one still dresses
- * the photo mode, the wardrobe and the lines people say. Long sheets stay solid, because they are for reading.
+ * the lines people say. Long sheets stay solid, because they are for reading.
  */
 .world {
   --glass: linear-gradient(140deg, rgba(255, 255, 255, .86), rgba(250, 247, 240, .66) 48%, rgba(250, 247, 240, .78));
@@ -520,7 +520,7 @@
 .world .shutter { width: 70px; height: 70px; border-radius: 50%; border: 5px solid #fffaf0; background: var(--coral); box-shadow: 0 0 0 2px rgba(15, 28, 35, .5); }
 .shutter:active { transform: scale(.93); }
 .photoCard { position: absolute; inset: 0; margin: auto; width: min(760px, calc(100% - 24px)); height: max-content; max-height: calc(100% - 24px); padding: 12px 12px 14px; border-radius: 18px; background: #faf7f0; box-shadow: 0 30px 80px rgba(15, 28, 35, .5); pointer-events: auto; }
-.photoCard img { display: block; width: 100%; max-height: calc(100vh - 150px); object-fit: contain; border-radius: 10px; background: #17232b; }
+.photoCard img { display: block; width: 100%; max-height: calc(100vh - 150px); object-fit: contain; border-radius: 10px; }
 .photoCard div { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
 .photoCard :is(button, a) { display: inline-flex; align-items: center; background: transparent; color: var(--ink); border-color: rgba(23, 35, 43, .25); text-decoration: none; }
 .photoCard a { background: var(--ink); color: #fbf6ea; }
@@ -930,6 +930,25 @@
 .world.world .places .byCar button[aria-pressed="true"], .world.world :is(.places, .actionList) button:active { background: var(--press); color: var(--lens-ink); }
 .world.world .places small, .world.world .places h3 { color: var(--lens-soft); }
 
+/* The wardrobe and the card of a finished photo are sheets too; what floats over the picture in photo mode is clear glass. */
+.world.world.world :is(.wardrobe, .photoCard) {
+  --ink: var(--lens-ink); --muted: var(--lens-soft); --gold: var(--lens-ink); --line: color-mix(in srgb, var(--lens-ink) 20%, transparent);
+  color: var(--lens-ink); background: var(--sheet); border: .5px solid var(--lens-edge); box-shadow: var(--lens-rim), 0 18px 44px rgba(8, 18, 28, .3);
+  -webkit-backdrop-filter: var(--lens-blur); backdrop-filter: var(--lens-blur);
+}
+.world.world.world .wardrobe button:not(.swatches button), .world.world.world .photoCard :is(button, a) { color: var(--lens-ink); background: var(--field); border: 1px solid var(--line); }
+.world.world.world .wardrobe :is(header, footer, .pieces) button, .world.world.world .photoCard :is(button, a) { border-radius: 999px; }
+.world.world.world .wardrobe :is(header button, button[aria-pressed="true"]):not(.swatches button), .world.world.world .photoCard a { background: var(--press); border-color: color-mix(in srgb, var(--accent) 70%, var(--lens-ink)); }
+.world.world.world .wardrobe .swatches button[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--sheet), 0 0 0 5px var(--lens-ink); }
+.world.world .eachVisit input { accent-color: color-mix(in srgb, var(--accent) 80%, #6b4a10); }
+.world.world.world :is(.photoPoses button, .photoMain button:not(.shutter)) {
+  color: var(--lens-ink); background: linear-gradient(var(--read), var(--read)), var(--lens); border: .5px solid var(--lens-edge); box-shadow: var(--lens-rim); -webkit-backdrop-filter: var(--lens-blur); backdrop-filter: var(--lens-blur);
+}
+.world.world.world .photoPoses button[aria-pressed="true"] { background: linear-gradient(color-mix(in srgb, var(--accent) 38%, transparent), color-mix(in srgb, var(--accent) 20%, transparent)), linear-gradient(var(--read), var(--read)), var(--lens); }
+.world.world .photoBar { background: none; }
+.world.world .shutter { border-color: #fff; background: radial-gradient(circle at 36% 28%, #e8705a, var(--coral) 62%); box-shadow: 0 0 0 1px rgba(15, 28, 35, .45), 0 4px 16px rgba(8, 18, 28, .35); }
+.world.world.world :is(.photoBar, .photoCard, .wardrobe) :is(button, a):focus-visible { outline: 2px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 1px #14212a, 0 0 0 5px #14212a; }
+
 /* With a mouse: small, in the corners, and with their words. */
 @media not all and (pointer: coarse) {
   .world.world .hud :is(.brand, nav) { border-radius: 999px; }
@@ -945,6 +964,9 @@
   .world.world .actionBar svg { width: 20px; height: 20px; }
   .world :is(.actionList kbd, .pointerHint, .pointerHint kbd, .signals kbd, .mapOpen span) { font-size: 12px; }
   .world.world .places { top: 70px; }
+  .world.world :is(.photoPoses button, .photoMain button:not(.shutter)) { min-height: 38px; min-width: 38px; padding: 0 15px; font-size: 13px; }
+  .world.world .photoMain button:not(.shutter, .photoClose) { padding: 0; }
+  .world.world .shutter { width: 60px; height: 60px; border-width: 4px; }
   .world.world .ariaCard { border-radius: 22px; padding: 6px 6px 6px 18px; }
   .world.world .ariaActions button { min-height: 38px; }
   .world.world .ariaActions .ariaIcon { width: 38px; padding: 0; border-radius: 50%; }

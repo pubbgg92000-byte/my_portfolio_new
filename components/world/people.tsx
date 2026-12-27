@@ -51,7 +51,7 @@ export function Visitor({ agent, ground = false }: { agent: Body; ground?: boole
     g.visible = !c.hidden;
     g.position.set(agent.x, y, agent.z);
     g.rotation.y = agent.heading;
-    c.speed = agent.stride; c.gesture = agent.gesture; c.sit = agent.sit; c.look = agent.look; c.holding = agent.holding;
+    c.speed = agent.stride; c.gesture = agent.gesture; c.sit = agent.sit; c.look = agent.look; c.holding = agent.holding; c.pour = agent.pour; c.grounded = ground;
   });
   return <group ref={root}><Suspense fallback={null}><Human person={agent.person} outfit={agent.outfit} control={control} shadows /></Suspense></group>;
 }

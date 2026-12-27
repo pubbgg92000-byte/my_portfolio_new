@@ -48,6 +48,6 @@ if (uWorn.x > .5 && vMapUv.x < .5 && vMapUv.y < .5) {
   diffuseColor.rgb = mix(diffuseColor.rgb, dressed, max(1. - red, tie));
 }`);
   };
-  material.customProgramCacheKey = () => "hero-dress-2";
+  material.customProgramCacheKey = () => "hero-dress-3";
   paint();
 }

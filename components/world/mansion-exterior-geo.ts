@@ -3,7 +3,7 @@ import { type BufferGeometry, CylinderGeometry, LatheGeometry, Path, Shape, Uint
 import { Builder } from "./mansion-build";
 import { addRail, ROTUNDA_DOME } from "./mansion-room-geo";
 import { RAILS, TOWERS, WALLS, wallSpans, type WallSeg } from "./mansion-derive";
-import { LOGGIA, PLINTH, PORTICO, STEPS } from "./layout";
+import { LOGGIA, PLINTH, PORTICO, STEP_RISERS, STEPS, stepTop } from "./layout";
 import { nameLetters } from "./name-letters";
 import { ROOF } from "./mansion-derive";
 import { FLOOR_BASE, STOREY, floorY } from "./mansion-rooms";
@@ -37,10 +37,10 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
     const run = (z: number, half: number) => rail(Math.min(side * half, side * 50), z, Math.max(side * half, side * 50), z);
     run(2, F.half + 1.4); run(-54, STEPS.back.half);
   }
-  const RISERS = 18;
+  const RISERS = STEP_RISERS;
   const steps = (centre: number, width: number, run: number, dir: "s" | "n" | "w") => {
     for (let i = 0; i < RISERS; i++) {
-      const h = (P * (RISERS - i)) / RISERS, d = run / RISERS, out = (i + .5) * d;
+      const h = stepTop(i), d = run / RISERS, out = (i + .5) * d;
       if (dir === "s") B.box("stone", centre, h / 2, PLINTH.maxZ + out, width, h, d, "#fffaf0", 3);
       else if (dir === "n") B.box("stone", centre, h / 2, PLINTH.minZ - out, width, h, d, "#fffaf0", 3);
       else B.box("stone", PLINTH.minX - out, h / 2, centre, d, h, width, "#fffaf0", 3);
@@ -48,6 +48,8 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
       if (dir === "s") { B.box("velvet", 0, h + .012, PLINTH.maxZ + out, 5.2, .024, d, "#9c1c2c"); B.box("velvet", 0, h - P / RISERS / 2 + .01, PLINTH.maxZ + out + d / 2 + .012, 5.2, P / RISERS, .024, "#7d1422"); B.box("gold", 0, h + .035, PLINTH.maxZ + out - d / 2 + .03, 5.3, .035, .035, GOLD); }
     }
   };
+  // The last half step up to the plinth, under the carpet.
+  B.box("velvet", 0, P - P / RISERS / 4 + .012, PLINTH.maxZ + .012, 5.2, P / RISERS / 2 + .024, .024, "#7d1422");
   steps(0, F.half * 2, F.run, "s"); steps(0, STEPS.back.half * 2, STEPS.back.run, "n"); steps(STEPS.west.at, STEPS.west.half * 2, STEPS.west.run, "w");
   B.box("velvet", 0, P + .02, -2.4, 5.2, .024, 8.8, "#9c1c2c");
   for (const x of [-2.5, 2.5]) B.box("gold", x, P + .034, -2.4, .07, .01, 8.8, GOLD);

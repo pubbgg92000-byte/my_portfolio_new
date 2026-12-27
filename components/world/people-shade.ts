@@ -3,9 +3,16 @@
 // skin, a soft edge on cloth, a sheen along the hair, and enough reflected light that a face in the shade stays a face.
 // It costs no texture, no triangle and no draw.
 import type { Material, WebGLProgramParametersWithUniforms } from "three";
+import { trailing } from "./people-lag";
 
-export function alive(shader: Pick<WebGLProgramParametersWithUniforms, "fragmentShader">) {
+export function alive(shader: Pick<WebGLProgramParametersWithUniforms, "fragmentShader" | "vertexShader">, /** A shirt to the knees. */ long = false) {
+  trailing(shader, long);
   shader.fragmentShader = shader.fragmentShader
+    // The clear pixels between the strands of the hair strips are black, and the edge of every strand is mixed with them.
+    .replace("#include <color_fragment>", `#include <color_fragment>
+#ifdef USE_MAP
+if (vMapUv.x < .5 && vMapUv.y > .5) diffuseColor.rgb /= clamp(diffuseColor.a, .5, 1.);
+#endif`)
     // Skin is told apart by hue, over the whole atlas: the head has its own tile and the hands lie in the body's.
     .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
 vec3 pTone = pow(max(diffuseColor.rgb, vec3(0.)), vec3(1. / 2.2));
@@ -19,7 +26,12 @@ roughnessFactor = mix(roughnessFactor, .5, pSkin);`)
     .replace("#include <opaque_fragment>", `
 {
   vec3 pView = normalize(vViewPosition);
-  float pFace = clamp(dot(normal, pView), 0., 1.), pEdge = pow(1. - pFace, 3.);
+  float pFace = clamp(dot(normal, pView), 0., 1.);
+#ifdef USE_MAP
+  // A strip of hair is flat: seen from the side all of it would shine like an edge, a grey band on dark hair.
+  if (vMapUv.x < .5 && vMapUv.y > .5) { pFace = max(pFace, .8); outgoingLight -= reflectedLight.indirectSpecular * .75; }
+#endif
+  float pEdge = pow(1. - pFace, 3.);
   vec3 pSky = reflectedLight.indirectDiffuse;
   vec3 pSun = reflectedLight.directDiffuse;
   float pLit = dot(pSun, vec3(.3, .59, .11)) / max(dot(diffuseColor.rgb, vec3(.3, .59, .11)), .02);
@@ -42,8 +54,15 @@ const done = new WeakSet<Material>();
 export function shaded<M extends Material>(m: M): M {
   if (done.has(m)) return m;
   done.add(m);
-  m.onBeforeCompile = alive;
-  m.customProgramCacheKey = () => "person-alive";
+  m.onBeforeCompile = (shader) => alive(shader);
+  m.customProgramCacheKey = () => "person-alive-2";
+  m.needsUpdate = true;
+  return m;
+}
+/** The same for a kurta, whose hem swings further. */
+export function shadedLong<M extends Material>(m: M): M {
+  m.onBeforeCompile = (shader) => alive(shader, true);
+  m.customProgramCacheKey = () => "person-alive-long";
   m.needsUpdate = true;
   return m;
 }

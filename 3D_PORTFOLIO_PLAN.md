@@ -229,6 +229,14 @@ supermarket, three real cars and a CC BY-NC rhino. Their replacements:
   mixer: the dog sniffs the grass, wags wider for a visitor within 5 m and looks at them; the deer flick each ear by itself and
   watch who comes near. `Spring` gives the overshoot and also swings the cats' tails. The legs belong to the clips, so paws and
   hooves stay put on the ground. `tests/pet-life.spec.ts` covers the maths.
+- **What people do on top of their clips.** `Human` runs these after the mixer, for people drawn in full only.
+  [people-feet.ts](components/world/people-feet.ts) puts each sole on the ground that is drawn: `soleHeight` in `layout.ts` gives the
+  tread, `groundHeight` the slope the body follows, and a foot rests on the highest thing under it. A new stair needs its treads in
+  `soleHeight`, drawn from the same function (`stepTop`, `flightTop`). Pass `grounded` to a new person. No clip moves the bone that
+  carries the body, and the visitor's bodies name it differently, so use `hipsOf`.
+  [people-lag.ts](components/world/people-lag.ts) lets loose hair, hems and the back come after a turn. The numbers travel in a
+  spare bone, number 80. [watering-can.ts](components/world/watering-can.ts) is the gardener's can and its water: `prop: "can"` in
+  `people-outside.ts`. `tests/people-body.spec.ts` covers all three.
 
 The Blender scripts for the car and deer are in `scripts/blender/`.
 The original source inventory and optimization notes are in Git revision `d7070df`.
@@ -514,6 +522,7 @@ directions and checks that the roads and pier stay open.
 Every control on every screen is the same liquid glass: `--lens`, `--lens-ink`, `--lens-soft`, `--lens-rim` for the floating
 ones, `--sheet` for the lists and the settings panel. It is set once, near the end of `components/world/world.module.css`. Add a
 new control to the first selector there instead of styling it alone. After the look come the sizes with a mouse, then for thumbs.
+The wardrobe, photo mode and the card of a finished photo use it too.
 
 - `data-tone` on `<main>` is `day` or `night` from the visitor's clock: clear glass with dark ink, or smoked glass with light ink.
   Use `--lens-ink` and `color-mix` for hover and key caps; a fixed white or dark one disappears in the other tone.

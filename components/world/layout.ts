@@ -8,7 +8,7 @@ import { HILL_BOXES, HILL_CAR_POSTS, HILL_POSTS, hillHeight, SUMMIT } from "./hi
 import { CatmullRomCurve3, Vector3 } from "three";
 
 import { COLLIDERS, FRAMES, MANSION_OUTLINE, ROOF, floorsAt, rampHeight } from "./mansion-derive";
-import { FLOOR_BASE, STAIRS, STOREY, floorY } from "./mansion-rooms";
+import { FLIGHT_STEPS, flightTop, FLOOR_BASE, STAIRS, STOREY, floorY } from "./mansion-rooms";
 import { BANYAN, HOUSES, QUARTER, QUARTER_BOXES, QUARTER_LAMPS } from "./quarter";
 
 export const ISLAND_RADIUS = 236;
@@ -77,6 +77,10 @@ export const STEPS = { front: { half: 15, run: 6.4 }, back: { half: 8, run: 5.2 
 const inPlinth = (x: number, z: number) => x > PLINTH.minX && x < PLINTH.maxX && z > PLINTH.minZ && z < PLINTH.maxZ;
 const storeyOf = (previous: number) => Math.max(0, Math.min(3, Math.round((previous - FLOOR_BASE) / STOREY)));
 
+/** The outside steps are this many; they are drawn centred on the slope that `groundHeight` gives, the top one flush below the plinth. */
+export const STEP_RISERS = 18;
+/** Top of outside step `i`, counted from the plinth down. */
+export const stepTop = (i: number) => FLOOR_BASE * (STEP_RISERS - i - .5) / STEP_RISERS;
 /** Walkable surface height: floors, landings and continuous stair ramps of the mansion, plinth and steps, pier deck, hills. */
 /** Height of the sea, and of the sand: level where people walk, then sloping under the water. */
 export const SEA_LEVEL = -.35;
@@ -165,6 +169,23 @@ export function groundHeight(x: number, z: number, previous: number = FLOOR_BASE
   let best = surfaces[0];
   for (const h of surfaces) if (Math.abs(h - previous) < Math.abs(best - previous)) best = h;
   return best;
+}
+
+/** Where a sole rests: `groundHeight`, but on stairs the tread that is drawn there (with its carpet) and not the slope through them. */
+export function soleHeight(x: number, z: number, previous: number = FLOOR_BASE) {
+  const h = groundHeight(x, z, previous), tread = (out: number, run: number) => stepTop(Math.min(STEP_RISERS - 1, Math.floor(out / run * STEP_RISERS)));
+  if (h <= 0) return h;
+  const front = z - PLINTH.maxZ, back = PLINTH.minZ - z, west = PLINTH.minX - x;
+  if (Math.abs(x) < STEPS.front.half && front > 0 && front < STEPS.front.run) return tread(front, STEPS.front.run) + (Math.abs(x) < 2.6 ? .024 : 0);
+  if (Math.abs(x) < STEPS.back.half && back > 0 && back < STEPS.back.run) return tread(back, STEPS.back.run);
+  if (Math.abs(z - STEPS.west.at) < STEPS.west.half && west > 0 && west < STEPS.west.run) return tread(west, STEPS.west.run);
+  for (const st of STAIRS) {
+    const r = rampHeight(st, x, z);
+    if (r === null || Math.abs(r - h) > .01) continue;
+    const mid = (st.rect[0] + st.rect[2]) / 2, wide = st.rect[2] - st.rect[0];
+    return floorY(st.floor) + flightTop(Math.min(FLIGHT_STEPS - 1, Math.floor((r - floorY(st.floor)) / STOREY * FLIGHT_STEPS))) + (Math.abs(x - mid) < wide * .275 ? .024 : 0);
+  }
+  return h;
 }
 
 export type Place = { upper?: boolean; floor?: number; pitch?: number; id: string; label: string; position: [number, number]; yaw: number; description?: string };

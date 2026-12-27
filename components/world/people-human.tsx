@@ -7,9 +7,13 @@ import { type AnimationAction, AnimationMixer, type Bone, BoxGeometry, Group, Ma
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 import { ANIMATION_URL, CLIPS, type ClipName, CYCLE, GESTURE_CLIP, HERO_ANIMATION_URL, type HumanGesture, PEOPLE, type PersonId, gait } from "./people-assets";
 import { createFace } from "./people-face";
+import { createFeet, hipsOf } from "./people-feet";
+import { addLagBone, Lag } from "./people-lag";
+import { bend, RIGHT } from "./pet-life";
+import { createCan } from "./watering-can";
 import { dressHero } from "./hero-dress";
 import { dressed } from "./people-outfit";
-import { shaded } from "./people-shade";
+import { shaded, shadedLong } from "./people-shade";
 import { type AttireId, ATTIRES, wardrobe } from "./wardrobe";
 import { stepLanded, stepsHeard } from "./steps";
 
@@ -31,6 +35,10 @@ export type HumanControl = {
   shadow?: boolean;
   /** Both hands hold something open in front of the chest, such as a song book. */
   holding?: boolean;
+  /** Stands on the ground of the world (`groundHeight`), so each foot finds its own step, kerb or slope. */
+  grounded?: boolean;
+  /** Holds a watering can: 0 level, 1 pouring. */
+  pour?: number;
   /** Skip animation entirely (character is out of range). */
   hidden?: boolean;
   /** Mid-jump: the stride pose is held loosely. */
@@ -42,7 +50,7 @@ export const newControl = (): HumanControl => ({ speed: 0, gesture: "none", look
 
 const GESTURES = new Set<ClipName>(["Wave", "Present", "Talk", "Look", "Clap", "Cheer", "Phone"]);
 const v2 = new Vector3(), v3 = new Vector3(), v4 = new Vector3(), q4 = new Quaternion();
-const v1 = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion(), UP = new Vector3(0, 1, 0);
+const v1 = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion(), UP = new Vector3(0, 1, 0), FORWARD = new Vector3(0, 0, 1);
 
 /** Turn a bone so that its child lies in a world direction from it. */
 function aim(bone: Bone, child: Object3D, direction: Vector3) {
@@ -73,7 +81,7 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     if (m.isSkinnedMesh) {
       m.frustumCulled = false; m.castShadow = shadows; m.receiveShadow = false;
       if (unique) { m.material = Array.isArray(m.material) ? m.material.map((x) => x.clone()) : m.material.clone(); owned.push(...(Array.isArray(m.material) ? m.material : [m.material])); }
-      if (unique) (Array.isArray(m.material) ? m.material : [m.material]).forEach(own === "suit" ? dressHero : shaded);
+      if (unique) (Array.isArray(m.material) ? m.material : [m.material]).forEach(own === "suit" ? dressHero : own === "kurta" ? shadedLong : shaded);
     }
   });
   let body = null as SkinnedMesh | null;
@@ -120,10 +128,15 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
   const head = root.getObjectByName("Bip01_Head") as Bone | undefined;
   const neck = root.getObjectByName("Bip01_Neck") as Bone | undefined;
   const phone = actions.Phone ? holdPhone(root) : null;
+  let can: ReturnType<typeof createCan> | null = null;
   // Children have the same bones on shorter legs, so they take more steps for the same speed.
-  const hips = root.getObjectByName("Bip01"), legs = hips ? hips.position.y / (gender === "f" ? .923 : .895) : 1, size = legs < .9 ? legs : 1;
+  const hips = hipsOf(root), legs = hips ? hips.position.y / (gender === "f" ? .923 : .895) : 1, size = legs < .9 ? legs : 1;
   const face = createFace(root, Math.random());
+  const feet = createFeet(root, legs < .9 ? legs : 1), lag = new Lag(), spine = root.getObjectByName("Bip01_Spine1");
+  let trail = null as ReturnType<typeof addLagBone> | null;
+  if (body) { const g = hiGeometry!; if (!g.boundingBox) g.computeBoundingBox(); trail = addLagBone(body.skeleton, g.boundingBox!.max.y); }
   const arms = (["L", "R"] as const).map((side) => ({ out: side === "L" ? 1 : -1, upper: root.getObjectByName(`Bip01_${side}_UpperArm`) as Bone | undefined, fore: root.getObjectByName(`Bip01_${side}_Forearm`) as Bone | undefined, hand: root.getObjectByName(`Bip01_${side}_Hand`) as Bone | undefined }));
+  const fingers = [1, 2, 3, 4].map((n) => [n, `${n}1`, `${n}2`].map((k) => root.getObjectByName(`Bip01_R_Finger${k}`) as Bone | undefined));
   /** Point both arms at a book: elbows by the ribs, hands together in front of the chest. Works for any height. */
   function hold() {
     root.updateMatrixWorld(true);
@@ -133,6 +146,25 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
       aim(upper, fore, v2.set(.1 * out, -.95, .28).applyQuaternion(q4));
       aim(fore, hand, v2.set(-.42 * out, .3, .85).applyQuaternion(q4));
     }
+  }
+  /** The right arm hangs a little forward with the can by its top handle and swings it slowly over the bed. */
+  function water(step: number, pour: number, far: boolean) {
+    const { upper, fore, hand } = arms[1];
+    if (!upper || !fore || !hand) return;
+    can ??= createCan(root);
+    root.updateWorldMatrix(true, true);
+    root.getWorldQuaternion(q4);
+    const sweep = Math.sin(age * .7) * .32 * pour;
+    aim(upper, fore, v2.set(-.3 + sweep * .2, -.92, .22 + pour * .1).applyQuaternion(q4));
+    aim(fore, hand, v2.set(.02 + sweep * .5, -.74 + pour * .1, .66).applyQuaternion(q4));
+    // The palm looks at the body: the fingers go under the handle, which runs forward, and come up on its other side.
+    for (const [bone, next, tip] of fingers) {
+      if (!bone || !next || !tip) continue;
+      aim(bone, next, v2.set(.55, -.83, .1).applyQuaternion(q4));
+      aim(next, tip, v2.set(.9, .4, .1).applyQuaternion(q4));
+    }
+    (fingers[1][0] ?? hand).getWorldPosition(v2); root.worldToLocal(v2); v2.x += .024 * legs; v2.y -= .012 * legs;
+    can.update(step, age, v2, sweep, pour, far);
   }
   // Light until the first update says otherwise: a group that has just appeared is drawn once before that.
   if (body) { setLod(true); body.castShadow = false; }
@@ -183,7 +215,15 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     if (near) face.before();
     mixer.update(step);
     if (near) face.after(step, age, c.speaking ?? (still && (c.gesture === "talk" || c.gesture === "present" || c.gesture === "surprised")), !!c.look || c.gesture === "wave", c.gesture === "laugh" || c.gesture === "surprised" ? c.gesture : null);
+    if (near && trail) {
+      const e = root.matrixWorld.elements;
+      lag.step(step, Math.atan2(e[8], e[10]), c.sit ? 0 : c.speed, phase);
+      trail(lag.x, lag.z);
+      if (!c.sit) { bend(spine, root, FORWARD, lag.roll); bend(spine, root, RIGHT, lag.pitch); }
+    }
     if (c.holding) hold();
+    if (c.pour !== undefined) water(step, c.pour, !!c.far);
+    if (near) feet.update(step, !!c.grounded && !c.sit && !c.air);
     if (phone) phone.visible = weights.Phone > .5;
     if (head && neck) {
       let wantYaw = 0, wantPitch = 0;
@@ -206,7 +246,7 @@ export function createHuman(scene: Object3D, clips: import("three").AnimationCli
     }
   }
   function dispose() {
-    mixer.stopAllAction(); mixer.uncacheRoot(root);
+    mixer.stopAllAction(); mixer.uncacheRoot(root); can?.dispose();
     for (const m of owned) m.dispose();
     // Each copy has its own bone texture on the graphics card.
     root.traverse((o) => (o as SkinnedMesh).skeleton?.dispose());

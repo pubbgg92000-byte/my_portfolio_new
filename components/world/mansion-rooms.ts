@@ -299,6 +299,9 @@ const WALL_ART: Record<string, Exhibit[]> = {
 };
 for (const r of ROOMS) if (WALL_ART[r.id]) r.exhibits = [...(r.exhibits ?? []), ...WALL_ART[r.id]];
 
+/** Steps in a flight, and the top of step `i` above its foot: centred on the slope, the last one flush with the floor. */
+export const FLIGHT_STEPS = 26;
+export const flightTop = (i: number) => (i === FLIGHT_STEPS - 1 ? STOREY : STOREY / FLIGHT_STEPS * (i + .5));
 /**
  * Two mirrored double staircases in the rotunda. Each side has a flight from the ground floor up to the first-floor
  * landing, and a second flight (next to it) from that landing up to the second floor. `dir` is the climbing direction.
