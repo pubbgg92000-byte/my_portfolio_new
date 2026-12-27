@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import "../components/world/car-route"; // cuts the parking bays out of the pavement
+import { coastLine, onCoastRoad } from "../components/world/coast-road";
 import { CROSSING, pavedHeight, SURFACE } from "../components/world/layout";
 import { lampHeads, streetLamps } from "../components/world/env-lamps";
 import { QUARTER } from "../components/world/quarter";
@@ -19,13 +20,16 @@ test("a wet lawn mirrors no lamp, and the roads and squares do", () => {
     // Half a metre in from every edge, the ground that shines has to be paved.
     if (shines(x, z) < .5) continue;
     checked++;
-    if (pavedHeight(x, z) < SURFACE.footpath && !(Math.abs(x) < 42 && z < 17) && !onLanternStreet(x, z)) grass++;
+    if (pavedHeight(x, z) < SURFACE.footpath && !(Math.abs(x) < 42 && z < 17) && !onLanternStreet(x, z) && !onCoastRoad(x, z)) grass++;
   }
   expect(checked).toBeGreaterThan(1000);
   expect(grass / checked, "share of it that is lawn: the corners beside the avenue").toBeLessThan(.01);
   for (const [x, z] of [[66, 84], [60, -70], [-40, 90], [40, 140]]) expect(shines(x, z), `lawn at ${x}, ${z}`).toBeLessThan(0);
   for (const [x, z] of [[0, 100], [0, 200], [120, 0], [0, -112], [0, 30], [50, 192], [-50, 172]]) expect(shines(x, z), `paving at ${x}, ${z}`).toBeGreaterThan(1);
   expect(WET_SHINE).not.toMatch(/NaN|undefined/);
+  // The coast road all the way round, and neither side of it (in the south the avenue crosses it and a square touches it).
+  for (const [x, z] of coastLine(3)) expect(shines(x, z), `coast road at ${x}, ${z}`).toBeGreaterThan(2);
+  for (const side of [-9, 9]) for (const [x, z] of coastLine(3, side)) if (z < 120) expect(shines(x, z), `beside it at ${x}, ${z}`).toBeLessThan(0);
 });
 
 test("a car shows white from the front and red from behind", () => {

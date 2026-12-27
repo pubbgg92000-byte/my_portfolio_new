@@ -1,28 +1,29 @@
 import type { SignalLamp } from "./env-state";
-import { COAST_GAP } from "./coast-road";
+import { COAST, COAST_GAP, COAST_GLSL, coastDistance } from "./coast-road";
 import { NOISE } from "./env-glsl";
 import { AVENUE, CROSSING, MAKER_STREET, PLAZA, RING, ringDistance } from "./layout";
 import { QUARTER } from "./quarter";
 
-/** Ground that shines when it is wet: [x0, z0, x1, z1] and [x, z, radius]. The ring road is added below. Lawn never mirrors a lamp. */
+/** Ground that shines when it is wet: [x0, z0, x1, z1] and [x, z, radius]. The ring road and the coast road are added below. Lawn never mirrors a lamp. */
 const STRIPS = [
   [-AVENUE.width / 2 - 2.1, AVENUE.from - 6, AVENUE.width / 2 + 2.1, AVENUE.to],
   [-40, 2, 40, 16],
   [MAKER_STREET.from - 3, MAKER_STREET.z - MAKER_STREET.halfWidth - 1.1, MAKER_STREET.to, MAKER_STREET.z + MAKER_STREET.halfWidth + 1.1],
   [QUARTER.street.to, QUARTER.street.z - QUARTER.street.half, QUARTER.street.from, QUARTER.street.z + QUARTER.street.half],
 ], ROUNDS = [[PLAZA.x, PLAZA.z, PLAZA.radius], [MAKER_STREET.square.x, MAKER_STREET.square.z, MAKER_STREET.square.radius]];
-const RING_HALF = RING.roadWidth / 2 + 2.6;
+const RING_HALF = RING.roadWidth / 2 + 2.6, /** Inside this circle there is no coast road. */ INLAND = 190;
 /** The same rule as the shader, for the tests: how far a point lies inside ground that shines (m, negative outside). */
-export const shines = (x: number, z: number) => Math.max(RING_HALF - Math.abs(ringDistance(x, z)),
+export const shines = (x: number, z: number) => Math.max(RING_HALF - Math.abs(ringDistance(x, z)), Math.hypot(x, z) > INLAND ? COAST.width / 2 - Math.abs(coastDistance(x, z)) : -Infinity,
   ...STRIPS.map(([x0, z0, x1, z1]) => Math.min(x - x0, x1 - x, z - z0, z1 - z)), ...ROUNDS.map(([cx, cz, r]) => r - Math.hypot(x - cx, z - cz)));
 const n = (v: number) => v.toFixed(2);
-const SHINES = /* glsl */ `
+const SHINES = /* glsl */ `${COAST_GLSL}
 float offRing(vec2 g){
   vec2 q = abs(g) - vec2(${n(RING.halfWidth - RING.corner)}, ${n(RING.halfDepth - RING.corner)});
   return abs(length(max(q, 0.)) + min(max(q.x, q.y), 0.) - ${n(RING.corner)});
 }
 float shines(vec2 g){
-  float d = ${n(RING_HALF)} - offRing(g);
+  float d = ${n(RING_HALF)} - offRing(g), afar = length(g);
+  if (afar > ${n(INLAND)}) d = max(d, ${n(COAST.width / 2)} - abs(afar - coastRadius(g)));
   ${STRIPS.map(([x0, z0, x1, z1]) => `d = max(d, min(min(g.x - (${n(x0)}), ${n(x1)} - g.x), min(g.y - (${n(z0)}), ${n(z1)} - g.y)));`).join("\n  ")}
   ${ROUNDS.map(([x, z, r]) => `d = max(d, ${n(r)} - distance(g, vec2(${n(x)}, ${n(z)})));`).join("\n  ")}
   return smoothstep(0., .5, d);

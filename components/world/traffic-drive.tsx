@@ -99,7 +99,7 @@ function makeRig(baked: BakedVehicle, flip: boolean, tint?: string) {
     material.envMapIntensity = flip ? 1.2 : Math.max(1, material.envMapIntensity); material.forceSinglePass = true;
     if (tint && source.name === "PAINT") material.color.multiply(new Color(tint));
     if (/HEADLIGHTS|LAMP_HEAD/.test(source.name)) { material.emissive = new Color("#ffe6b0"); material.emissiveIntensity = 0; lamps.push(glowing(material, 0.8)); }
-    else if (/lamps|LAMP_TAIL/.test(source.name)) { material.emissive = new Color("#ff2a18"); material.emissiveIntensity = 0; tails.push(glowing(material, 0.6)); }
+    else if (/lamps|LAMP_TAIL/.test(source.name)) { material.emissive = new Color("#ff0402"); material.emissiveIntensity = 0; tails.push(glowing(material, 0.6)); }
     const batch = batchShapes(shapes.map((q) => q.geometry), material, shapes.map(() => 1), !isPhone() && !/GLASS|HEADLIGHTS|LAMP|lamps|MIRRORS|TRIM|INTERIOR/.test(source.name));
     // The parts stay within a fixed distance of the car, so the car can be culled as a whole.
     batch.mesh.frustumCulled = true; batch.mesh.perObjectFrustumCulled = false; batch.mesh.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 3);
@@ -746,7 +746,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     driveState.braking = clamp(st.brake, 0, 1);
     if (rig) {
       rig.lamps.forEach((m) => { m.emissiveIntensity = lightsOn ? 1.6 + night : 0.1; });
-      rig.tails.forEach((m) => { m.emissiveIntensity = (lightsOn ? 1.0 : 0.15) + st.brake * 2.6; });
+      rig.tails.forEach((m) => { m.emissiveIntensity = (lightsOn ? .6 : .15) + st.brake * .65; });
       // Lamps, glass and what is behind the glass are a pixel or two from this far away, and in the dark the glow on the road still shows.
       const near = Math.hypot(camera.position.x - b.x, camera.position.z - b.z) < 70;
       for (const { mesh, material } of rig.batches) if (/HEADLIGHTS|LAMP|lamps|GLASS|INTERIOR/.test(material.name)) mesh.visible = near;

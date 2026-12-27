@@ -271,7 +271,9 @@ ${NOISE}`)
         // Snow lies on the outer, upward sprays.
         float settled = uSnow * (1. - isBark) * smoothstep(.25, .85, (vec4(normalize(vNormal), 0.) * viewMatrix).y) * smoothstep(.35, .8, vOpen + (vRand - .5) * .5);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .96), settled * .8);`)
-      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>${opts.frond ? `
+        // A palm stands against the night sky with no other tree behind it: at night its crown is dark and nearly without colour.
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .59, .11))) * vec3(.42, .5, .55), uNight * .8 * (1. - isBark));` : ""}
         // Subsurface scattering: sun behind a thin leaf comes through it, yellower than the light it reflects.
         vec3 sunV = normalize((viewMatrix * vec4(uSunDir, 0.)).xyz), eyeV = normalize(vViewPosition);
         float through = pow(max(0., dot(-eyeV, sunV)), 3.) * .85 + max(0., -dot(normalize(vNormal), sunV)) * .22;

@@ -107,7 +107,7 @@ function avenueWalls() {
 
 /** A flat strip along the coast road, `offset` metres outwards from its middle. The avenue lies on top of it where they cross. */
 function coastStrip(offset: number, width: number, y: number, dash = false) {
-  const a = coastLine(dash ? 1.5 : 2, offset - width / 2), b = coastLine(dash ? 1.5 : 2, offset + width / 2), n = a.length, pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
+  const step = dash ? 1.5 : 1, a = coastLine(step, offset - width / 2), b = coastLine(step, offset + width / 2), n = a.length, pos: number[] = [], uv: number[] = [], nor: number[] = [], idx: number[] = [];
   for (let i = 0; i < n; i++) {
     const j = (i + 1) % n;
     if (dash && i % 2 || y > COAST.y && Math.abs(a[i][0]) < AVENUE.width / 2 + 3 && a[i][1] > 0) continue;

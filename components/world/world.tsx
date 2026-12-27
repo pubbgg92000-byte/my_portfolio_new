@@ -146,7 +146,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       {entered && <><Hosts /><Townsfolk hour={hour} /><IndoorPeople /><Shades /><MissionBeacon paused={touring || shooting} /><HiddenStars paused={touring || shooting} /><WorkRings paused={touring || shooting} /><Fireworks /></>}
       {entered && <Outdoors>
         <Stage delay={300}><City /></Stage>
-        <Stage delay={1400}><Traffic /></Stage>
+        <Stage delay={1400}><Traffic entered={entered} /></Stage>
         <Stage delay={2400}><SkyLife /></Stage>
       </Outdoors>}
     </>

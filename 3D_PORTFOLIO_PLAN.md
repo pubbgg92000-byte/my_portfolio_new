@@ -46,6 +46,7 @@ performance targets. See the [README](README.md) for setup and
   this light, and the low tier goes without it. A new indoor surface gets it through `withFill` in `mansion-materials.ts`.
 - Street lamps ([env-lamps.tsx](components/world/env-lamps.tsx)) lay light on the road and on the kerb or divider beside it, in one draw call.
   It must lie on the ground: laid higher, it covers the feet of whoever stands in it.
+- [lighthouse-beam.tsx](components/world/lighthouse-beam.tsx) is the turning light of the lighthouse: one soft cone that fades with distance, off by day.
 - [wet-lights.ts](components/world/wet-lights.ts) puts lamps, car lights and traffic signals in the wet road, drawn out towards the visitor
   (`wetStreak`, `wetShine`). `shines` lists the ground that mirrors; a new street goes in `STRIPS`, or it stays dull. Lawn never does.
 - `Outdoors` hides what stands behind the house by its bounds. Anything a shader spreads round the camera or over the island needs
@@ -897,7 +898,9 @@ badge or logo; `public/models/vehicles/CARS-CREDITS.md` says how each was made.
 
 - **Models.** `scripts/blender/cars/build.py` builds each car in headless Blender (`.blend` sources stay in ignored
   `assets-src/`), `check.py` measures it and `pack.sh` writes three files per car to `public/models/vehicles/`: the full
-  model, `-lod` and `-far`. The JSON beside them carries the measurements the code needs in metres: seats, the driver's
+  model, `-lod` and `-far`. `node scripts/cars-near.mjs` then cuts `-near` (about 5,500 triangles, 75 KB) from the full
+  model: `ModelFleet` fetches these once a passing car comes within 70 m and draws them for the two nearest cars, in the
+  batches that are there already, so they cost no draw call (`traffic-near.ts`). The JSON beside them carries the measurements the code needs in metres: seats, the driver's
   eye, the steering wheel, doors, roof heights and the triangle count.
 - **Seat view.** The camera sits at the driver's head bone (`DriverRig.eye`), so the roof, the mirror, the wheel and the
   dashboard are where a driver sees them. The hands hold the wheel through two-bone arm IK and turn with it.

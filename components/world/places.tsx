@@ -18,6 +18,7 @@ import { museumObject, type ObjectKey } from "./mansion-objects";
 import { floorY } from "./mansion-rooms";
 import { Near } from "./model";
 import { type AtlasCell, type AtlasLayout, atlasPanel, coverPicture, fitText, signPicture, usePictureAtlas } from "./picture-atlas";
+import { LighthouseBeam } from "./lighthouse-beam";
 import { bodyFont, displayFont, textTexture } from "./textures";
 import { useDispose } from "./use-dispose";
 import { glowing, glowRef } from "./glow";
@@ -303,8 +304,6 @@ export function ContactPier() {
 /* ---------- Lighthouse Point: striped tower with a rotating beam ---------- */
 
 export function Lighthouse() {
-  const beam = useRef<Group>(null);
-  useFrame((_, delta) => { if (beam.current) beam.current.rotation.y += delta * 0.8; });
   return (
     <group position={[LIGHTHOUSE.x, 0, LIGHTHOUSE.z]}>
       <Batch>
@@ -320,9 +319,7 @@ export function Lighthouse() {
       <mesh position-y={24.6}><coneGeometry args={[1.9, 1.6, 16]} /><meshStandardMaterial color="#2c3438" /></mesh>
       </Batch>
       <mesh position-y={22.6}><sphereGeometry args={[0.7, 16, 12]} /><meshBasicMaterial ref={glowRef} color="#fff3c4" toneMapped={false} /></mesh>
-      <group ref={beam} position-y={22.6}>
-        <mesh position={[0, 0, 14]} rotation-x={-Math.PI / 2}><coneGeometry args={[3.2, 28, 20, 1, true]} /><meshBasicMaterial color="#fff6d6" transparent opacity={0.16} depthWrite={false} toneMapped={false} /></mesh>
-      </group>
+      <LighthouseBeam />
     </group>
   );
 }

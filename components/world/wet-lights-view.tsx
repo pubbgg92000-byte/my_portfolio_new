@@ -5,7 +5,7 @@ import { useMemo } from "react";
 import { AdditiveBlending, DynamicDrawUsage, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial } from "three";
 import { currentCar } from "./beauty-car-clearance";
 import { driveState } from "./drive-state";
-import { SURFACE } from "./layout";
+import { pavedHeight, SURFACE } from "./layout";
 import { envState, envUniforms, signal } from "./env-state";
 import { EVERYWHERE } from "./outdoors";
 import type { Car } from "./traffic-sim";
@@ -52,7 +52,7 @@ export function WetLights({ cars }: { cars: readonly Car[] }) {
     const lit = envState.night > .12 || envState.overcast > .65, road = SURFACE.road + .02;
     kit.start();
     if (Math.hypot(eye.x, eye.z - 98) < FAR) signalLights(signal.cars, eye, road, kit.put);
-    if (driveState.moving) carLights({ x: driveState.x, z: driveState.z, heading: driveState.heading, width: currentCar.width || 1.8, length: currentCar.length || 4.4, brake: driveState.braking, lit }, eye, road, kit.put);
+    if (driveState.moving) carLights({ x: driveState.x, z: driveState.z, heading: driveState.heading, width: currentCar.width || 1.8, length: currentCar.length || 4.4, brake: driveState.braking, lit }, eye, pavedHeight(driveState.x, driveState.z) + .02, kit.put);
     for (const c of cars) if (Math.hypot(c.x - eye.x, c.z - eye.z) < FAR) carLights({ x: c.x, z: c.z, heading: c.heading, width: c.width, length: c.length, brake: c.brake, lit }, eye, road, kit.put);
     kit.end();
   });
