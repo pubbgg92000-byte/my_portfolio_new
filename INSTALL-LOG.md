@@ -102,3 +102,19 @@ Nothing else was installed for the seven briefs, the observatory, the audits, th
 Sounds are synthesised in the browser (`AUDIO-CREDITS.md`); the cars and the two new cats are original work
 (`public/models/vehicles/CARS-CREDITS.md`, `public/models/animals/CREDITS.md`). No paid asset, no key and no
 non-commercial licence was added.
+
+## 27 December 2026 · Design skills and find-skills
+
+Installed for Claude Code in the global folder `~/.claude/skills/`, not in this repository, with the `skills` command line
+tool 1.12.2 (telemetry switched off) from local copies that were read first. Nothing here ships with the site.
+
+| Skill | Source and commit | Licence | Note |
+| --- | --- | --- | --- |
+| `find-skills` | vercel-labs/skills `cf40f6e` | MIT | Instructions only. It searches the public directory and never installs without a yes. |
+| `ui-ux-pro-max` | nextlevelbuilder/ui-ux-pro-max-skill `6232af2` | MIT | Local tables and a Python search. The scripts that are used make no network calls. |
+| `impeccable` | pbakaus/impeccable `6e77654` | Apache-2.0 | Its launcher downloads a program (checked by SHA-256) the first time it runs. The program has not been downloaded or run; the written guidance works without it. |
+| `design-taste-frontend` | Leonxlnx/taste-skill `033b4aa` | MIT | Installed without its `Stop` hook, which would have run a script at the end of every turn. Updating the skill brings the hook back. 139 MB. |
+| `taste-copywriting` | Leonxlnx/taste-skill `033b4aa` | MIT | Instructions only. |
+
+- **Not installed.** `VoltAgent/awesome-design-md` (`990a5dc`, MIT) is a collection of `DESIGN.md` files that describe other
+  companies' sites. It has no skill to install; it is a reference to read when a style is wanted.
