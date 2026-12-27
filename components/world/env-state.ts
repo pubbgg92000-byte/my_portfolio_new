@@ -14,7 +14,7 @@ export const envState = {
 
 /** Uniform objects shared by every patched world material (one object, updated once per frame). */
 export const envUniforms = {
-  uWet: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 }, uWind: { value: 1 },
+  uWet: { value: 0 }, /** Drops falling now, 0 to 1; the ground stays wet longer. */ uRain: { value: 0 }, uSnow: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 }, uWind: { value: 1 },
   uSunI: { value: 1 }, uSunDir: { value: new Vector3(0, 1, 0) }, uSunColor: { value: new Color() },
   uZenith: { value: new Color() }, uHorizon: { value: new Color() }, uAmbient: { value: new Color() },
   uCam: { value: new Vector3() }, uMoonDir: { value: new Vector3(0, -1, 0) }, uOvercast: { value: 0 }, uHdr: { value: 6 }, uTimeSky: { value: 0 },
@@ -57,7 +57,7 @@ export function computeSky(hour: number, weather: Weather) {
   s.hemiGround.set("#5f6b4c").multiplyScalar(.35 + .65 * s.day); s.hemiGround.lerp(tmp.set("#3b4a6e"), s.night * .6);
   return s;
 }
-export const sunIntensity = () => (.9 + 2.2 * smooth(-.02, .4, envState.elevation)) * (1 - envState.overcast * .6) * smooth(-.07, .02, envState.elevation);
+export const sunIntensity = () => (.9 + 2.2 * smooth(-.02, .4, envState.elevation)) * (1 - envState.overcast * .6) * (1 - .62 * smooth(.55, .85, envState.overcast)) * smooth(-.07, .02, envState.elevation);
 export const moonIntensity = () => 1.25 * envState.night * (1 - envState.overcast * .5);
 
 /** Avenue signal lamps. The vehicles agent calls setAvenueSignal; the poles at the zebra crossing read it. */

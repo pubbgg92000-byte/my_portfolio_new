@@ -15,8 +15,9 @@ import { ContactShadows } from "./contact-shadow";
 import { doorsFacing, OUTER, inView, looksAway, roomsFor, roomsInSight } from "./mansion-sight";
 import { ANCHORS, FRAMES, PEDESTALS, PLACED, SHADES, mountSet, roomsFromOutside, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
 import { objectUrl } from "./mansion-objects";
-import { buildExterior, type Face, faceInView, porchBehind, sideOf, sortByFace } from "./mansion-exterior-geo";
-import { insideHall, PLACES } from "./layout";
+import { buildExterior, type Face, faceInView, FAR, porchBehind, sideOf, sortByFace } from "./mansion-exterior-geo";
+import { GATE, insideHall, PLACES } from "./layout";
+import { PAVILION } from "./gate-place";
 import { Builder } from "./mansion-build";
 import { buildGrounds } from "./gate";
 import { Pedestals } from "./mansion-pedestals";
@@ -35,6 +36,7 @@ import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
 import { useWallNotes, type WallNote } from "./guestbook-store";
 import { useDispose } from "./use-dispose";
 import { cutSquares } from "./squares";
+import { WindowLight } from "./window-light";
 
 /** Draw calls and triangles this component tree adds, readable as window.__mansionStats for performance checks. */
 const stats = new Map<string, [number, number]>();
@@ -93,6 +95,8 @@ function MergedShell({ ids }: { ids: string[] }) {
   return <>{merged.map(({ k, mesh }) => <primitive key={k} object={mesh} />)}</>;
 }
 
+const picture = new Frustum(), toPicture = new Matrix4();
+const GATE_BOX = new Box3(new Vector3(-GATE.fenceTo - 1, 0, GATE.z - 6), new Vector3(GATE.fenceTo + 1, 13, GATE.z + 2)), PAVILION_BALL = new Sphere(new Vector3(PAVILION.at[0], 2.5, PAVILION.at[2]), 4.2);
 function Exterior() {
   const mats = getMansionMaterials();
   const phone = useMemo(isPhone, []);
@@ -129,8 +133,13 @@ function Exterior() {
       east: x > 51 ? looksAway(camera, 1, 0) : x < 44 && looksAway(camera, -1, 0), west: x < -51 ? looksAway(camera, -1, 0) : x > -44 && looksAway(camera, 1, 0),
       terrace: z > -50 && looksAway(camera, 0, 1),
     };
+    // The gate and the pavilion stand by themselves, so they are left out whenever their own box is outside the picture.
+    picture.setFromProjectionMatrix(toPicture.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    behind.gate = !picture.intersectsBox(GATE_BOX); behind.pavilion = !picture.intersectsSphere(PAVILION_BALL);
+    // Measured to the middle of the front, so the walls are a little nearer than this from the side.
+    const near = Math.hypot(x, camera.position.y, z + 6) < FAR;
     const inward = porchBehind(z, look[10], look[9]), doorway = inward && Math.abs(x) < .9;
-    for (const { k, show } of parts) show?.((face) => (k === "fresco" && face === "roof") || !behind[sideOf(face)] && !(doorway && sideOf(face) === "front") && !(inward && face === "porch") && faceInView(face, camera.position));
+    for (const { k, show } of parts) show?.((face) => (k === "fresco" && face === "roof") || !behind[sideOf(face)] && !(doorway && sideOf(face) === "front") && !(inward && face === "porch") && faceInView(face, camera.position), near);
   });
   return <>
     <group>{parts.map(({ k, geometry }) => (
@@ -488,7 +497,7 @@ export function Mansion() {
   const shades = useMemo(() => SHADES.filter((s) => ids.includes(s.room)), [ids]);
   return (
     <group>
-      <Exterior />
+      <Exterior /><WindowLight />
       <SpiralStair />
       <EntranceDoors />
       <group ref={interior}>

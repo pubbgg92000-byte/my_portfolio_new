@@ -337,10 +337,13 @@ function addBookcase(B: Builder, px: number, y0: number, pz: number, rot: number
   const sx = Math.round(Math.sin(rot)), cx = Math.round(Math.cos(rot));
   // Local (u across, w forward) to world.
   const wx = (u: number, w: number) => px + cx * u + sx * w, wz = (u: number, w: number) => pz - sx * u + cx * w;
-  const bx = (key: string, u: number, y: number, w: number, bw: number, bh: number, bd: number, c: string) => {
+  const bx = (key: string, u: number, y: number, w: number, bw: number, bh: number, bd: number, c: string, omit = "") => {
     const cxw = wx(u, w), czw = wz(u, w);
-    if (turned) B.box(key, cxw, y0 + y, czw, bd, bh, bw, c); else B.box(key, cxw, y0 + y, czw, bw, bh, bd, c);
+    if (turned) B.box(key, cxw, y0 + y, czw, bd, bh, bw, c, 2, omit); else B.box(key, cxw, y0 + y, czw, bw, bh, bd, c, 2, omit);
   };
+  /** The world's name for a side of the bookcase, for `omit`. */
+  const side = (du: number, dw: number) => { const x = cx * du + sx * dw, z = -sx * du + cx * dw; return x > .5 ? "+x" : x < -.5 ? "-x" : z > .5 ? "+z" : "-z"; };
+  const unseen = `-y ${side(0, -1)}`, left = side(-1, 0), right = side(1, 0);
   const wood = "#7a5030", dark = "#4a2f1c";
   bx("wood", 0, H / 2, -0.02, W, H, 0.06, dark);
   for (const s of [-1, 1]) bx("wood", s * (W / 2 - 0.04), H / 2, D / 2, 0.08, H, D, wood);
@@ -354,13 +357,20 @@ function addBookcase(B: Builder, px: number, y0: number, pz: number, rot: number
   for (let k = 0; k < shelves; k++) {
     const base = 0.175 + k * gap;
     let u = -W / 2 + 0.12;
+    const row: { u: number; w: number; h: number; d: number; c: string }[] = [];
     while (u < W / 2 - 0.14) {
       const bw = 0.035 + rnd() * 0.04, bh = gap * (0.55 + rnd() * 0.38), bd = 0.26 + rnd() * 0.16;
       if (u + bw > W / 2 - 0.1) break;
       if (rnd() < 0.05) { u += 0.18 + rnd() * 0.2; continue; }
       const c = pal[Math.floor(rnd() * pal.length)];
-      bx("trim", u + bw / 2, base + bh / 2, D / 2 + 0.04 + (0.34 - bd) / 2, bw, bh, bd, c);
+      row.push({ u, w: bw, h: bh, d: bd, c });
       u += bw + 0.004;
     }
+    // The spines are flush, so only the top and what stands above the next book can be seen. A library has two thousand books.
+    row.forEach((b, i) => {
+      const covered = (n?: { u: number; w: number; h: number }) => !!n && n.h >= b.h && Math.min(Math.abs(b.u - n.u - n.w), Math.abs(n.u - b.u - b.w)) < .01;
+      const omit = `${unseen}${covered(row[i - 1]) ? ` ${left}` : ""}${covered(row[i + 1]) ? ` ${right}` : ""}`;
+      bx("trim", b.u + b.w / 2, base + b.h / 2, D / 2 + 0.04 + (0.34 - b.d) / 2, b.w, b.h, b.d, b.c, omit);
+    });
   }
 }

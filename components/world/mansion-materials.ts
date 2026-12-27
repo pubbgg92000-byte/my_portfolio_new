@@ -4,6 +4,7 @@ import {
   RepeatWrapping, SRGBColorSpace, TextureLoader, type Material, type Texture,
 } from "three";
 import { glowing } from "./glow";
+import { WINDOW_LIGHT, windowUniforms } from "./window-light";
 
 /** Indoor fill: lifts every interior surface so rooms stay readable at any hour. Driven by the Mansion component. */
 export const mansionFill = { value: 0.4 };
@@ -35,13 +36,14 @@ let cache: MansionMaterials | null = null;
 
 function withFill(m: MeshStandardMaterial) {
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uMansionFill = mansionFill;
-    shader.fragmentShader = "uniform float uMansionFill;\n" + shader.fragmentShader.replace(
+    shader.uniforms.uMansionFill = mansionFill; Object.assign(shader.uniforms, windowUniforms);
+    shader.vertexShader = "varying vec3 vRoom;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vRoom = (modelMatrix * vec4(transformed, 1.)).xyz;");
+    shader.fragmentShader = `uniform float uMansionFill; varying vec3 vRoom;${WINDOW_LIGHT}\n` + shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
-      "#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uMansionFill;",
+      "#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uMansionFill;\n  if (uWinN > 0) { float wBeam = max(dot(inverseTransformDirection(normal, viewMatrix), uBeamDir), 0.); if (wBeam > 0.) totalEmissiveRadiance += diffuseColor.rgb * uBeam * wBeam * windowLight(vRoom); }",
     );
   };
-  m.customProgramCacheKey = () => "mansion-fill";
+  m.customProgramCacheKey = () => "mansion-fill-2";
   return m;
 }
 

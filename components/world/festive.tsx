@@ -204,6 +204,8 @@ export function Festive({ look }: { look: Look | null }) {
 const SPAN = 46, RISE = 26;
 /** The rooms of the Lantern Quarter, which the snow stays out of too. */
 const INDOORS = HOUSES.flatMap(({ room: r }) => r ? [` || p.y < 4. && p.x > ${r.minX.toFixed(1)} && p.x < ${r.maxX.toFixed(1)} && p.z > ${r.minZ.toFixed(1)} && p.z < ${r.maxZ.toFixed(1)}`] : []).join("");
+/** GLSL: true where a point `p` of falling snow or rain would be under a roof. */
+export const DRY = `(p.x > ${(HALL.minX - 1).toFixed(1)} && p.x < ${(HALL.maxX + 1).toFixed(1)} && p.z > ${(HALL.minZ - 1).toFixed(1)} && p.z < -.4 && p.y < ${(floorY(3) + .4).toFixed(1)}${INDOORS})`;
 /** Soft snow, moved entirely on the graphics card. Flakes wrap round the camera and stay out of the house. */
 export function Snowfall({ wind }: { wind: number }) {
   const points = useMemo(() => {
@@ -220,7 +222,7 @@ export function Snowfall({ wind }: { wind: number }) {
           vec3 p = position + vec3(uTime * uWind * 1.1 + sin(t * .9 + aSeed * 40.) * .6, -t * 1.5, cos(t * .7 + aSeed * 60.) * .6);
           vec3 base = vec3(cameraPosition.x - ${SPAN / 2}., max(cameraPosition.y - 12., 0.), cameraPosition.z - ${SPAN / 2}.);
           p = base + mod(p - base, vec3(${SPAN}., ${RISE}., ${SPAN}.));
-          bool house = p.x > ${(HALL.minX - 1).toFixed(1)} && p.x < ${(HALL.maxX + 1).toFixed(1)} && p.z > ${(HALL.minZ - 1).toFixed(1)} && p.z < -.4 && p.y < ${(floorY(3) + .4).toFixed(1)}${INDOORS};
+          bool house = ${DRY};
           vec4 mv = viewMatrix * vec4(p, 1.);
           gl_Position = house ? vec4(2., 2., 2., 1.) : projectionMatrix * mv;
           gl_PointSize = clamp((.055 + aSeed * .075) * uScale / max(-mv.z, .5), 1., 26.);

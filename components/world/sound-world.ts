@@ -1,5 +1,6 @@
 // Puts the sounds of the world together: feet, the visitor's car, passing traffic and the listener's ears.
 // Everything here runs only while `running()` says the world is being looked at, and `stop()` takes it all down again.
+import { envUniforms } from "./env-state";
 import { boat } from "./afloat";
 import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, CAR_TICK_EVENT, type CarEventDetail, HOUSE_DOOR_EVENT } from "./car-events";
 import { driveState } from "./drive-state";
@@ -93,7 +94,7 @@ export function startWorldSound(context: AudioContext, bus: AudioNode, running: 
   const bed = synth.driveBed();
   const bedSettings = { power: 0, electric: false, speed: 0, throttle: 0, squeal: 0, pitch: 0, level: 0, whinePitch: 0, whineLevel: 0, rumble: 0, tyre: 0, wind: 0 };
   const hums = Array.from({ length: TRAFFIC_VOICES }, () => synth.trafficHum());
-  const water = synth.fountain(PLAZA.x, PLAZA.z), humD = new Float32Array(TRAFFIC_VOICES);
+  const water = synth.fountain(PLAZA.x, PLAZA.z), rain = synth.rain(), humD = new Float32Array(TRAFFIC_VOICES);
   const humAt = new Int32Array(TRAFFIC_VOICES).fill(-1), humX = new Float32Array(TRAFFIC_VOICES), humZ = new Float32Array(TRAFFIC_VOICES);
   const chosen = new Int32Array(TRAFFIC_VOICES), chosenD = new Float32Array(TRAFFIC_VOICES);
 
@@ -156,7 +157,9 @@ export function startWorldSound(context: AudioContext, bus: AudioNode, running: 
     bed.update(s);
     traffic(step);
     // Behind the walls and shut doors the water is a murmur; from 60 m away there is nothing.
-    water.set(dist(PLAZA.x, PLAZA.z) > 60 ? 0 : insideHall(listenerPose.x, listenerPose.z, listenerPose.y) ? .05 : .3);
+    const indoors = insideHall(listenerPose.x, listenerPose.z, listenerPose.y), falling = envUniforms.uRain.value;
+    water.set(dist(PLAZA.x, PLAZA.z) > 60 ? 0 : indoors ? .05 : .3);
+    rain.set(falling * (indoors ? .004 : .05), falling * (indoors ? .035 : .07));
   };
   frame = requestAnimationFrame(tick);
 
@@ -170,7 +173,7 @@ export function startWorldSound(context: AudioContext, bus: AudioNode, running: 
     window.removeEventListener(CAR_TICK_EVENT, onTick);
     window.removeEventListener(CAR_BUMP_EVENT, onBump);
     window.removeEventListener(CAR_POWER_EVENT, onPower);
-    bed.stop(); water.stop();
+    bed.stop(); water.stop(); rain.stop();
     for (const hum of hums) hum.stop();
     voices.length = 0;
   };

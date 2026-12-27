@@ -92,6 +92,19 @@ export function createSynth(context: AudioContext, out: AudioNode) {
       source.buffer = noise; source.loop = true; source.connect(high).connect(low).connect(gain).connect(to); source.start();
       return { set(level: number) { gain.gain.setTargetAtTime(level, context.currentTime, .4); }, stop() { try { source.stop(); } catch { /* already stopped */ } to.disconnect(); } };
     },
+    /** Rain all round: a soft hiss and a lower patter. Under a roof the hiss goes and the patter stays. */
+    rain() {
+      const parts = ([["highpass", 2600], ["bandpass", 620]] as const).map(([type, f]) => {
+        const source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain();
+        source.buffer = noise; source.loop = true; source.playbackRate.value = type === "bandpass" ? .7 : 1; filter.type = type; filter.frequency.value = f; filter.Q.value = .5; gain.gain.value = 0;
+        source.connect(filter).connect(gain).connect(out); source.start();
+        return { source, gain };
+      });
+      return {
+        set(hiss: number, patter: number) { [hiss, patter].forEach((v, i) => parts[i].gain.gain.setTargetAtTime(v, context.currentTime, .6)); },
+        stop() { for (const { source, gain } of parts) { try { source.stop(); } catch { /* already stopped */ } gain.disconnect(); } },
+      };
+    },
     /** A thud on a kerb or a crash; `strength` is 0 to 1. */
     bump(strength: number, at: { x: number; z: number } | null) {
       const now = context.currentTime, to = at ? placed(at.x, .5, at.z, 3) : out, s = Math.min(1, Math.max(.05, strength));

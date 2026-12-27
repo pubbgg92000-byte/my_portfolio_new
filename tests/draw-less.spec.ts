@@ -3,8 +3,10 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { BoxGeometry, type BufferGeometry, PerspectiveCamera, PlaneGeometry, Vector3 } from "three";
 import { draws, LIMIT, openDraws, PERSON, sharpFits } from "../components/world/draw-budget";
 import { createPatch, PER_CELL } from "../components/world/env-grass";
-import { buildExterior, type Face, faceInView, porchBehind, sortByFace } from "../components/world/mansion-exterior-geo";
+import { buildExterior, type Face, faceInView, porchBehind, sortByFace, TINY } from "../components/world/mansion-exterior-geo";
 import { roomsFromOutside } from "../components/world/mansion-derive";
+import { PAVILION } from "../components/world/gate-place";
+import { GATE } from "../components/world/layout";
 import { through } from "../components/world/outdoors";
 import { createCone } from "../components/world/view-cone";
 
@@ -44,9 +46,10 @@ test("nothing outside the house is hidden with a side", () => {
   // A fence panel in line with the west wall, but far in front of it.
   const wall = new BoxGeometry(.2, 4, 4).translate(-47.6, 2, -25), fence = new BoxGeometry(.2, 2, 4).translate(-47.6, 1, 66);
   const both = mergeGeometries([wall, fence])!, show = sortByFace(both, wall.index!.count);
-  show((f: Face) => f === "porch");
+  // The fence goes with the gate, which is hidden by its own place in the picture and not by a side of the house.
+  show((f: Face) => f === "gate");
   expect(drawn(both)).toBe(12);
-  show((f: Face) => f === "west" || f === "porch");
+  show((f: Face) => f === "west" || f === "gate");
   expect(drawn(both)).toBe(24);
 });
 
@@ -113,4 +116,27 @@ test("somebody close by is drawn in low detail when the frame is full, never lef
   fill(LIMIT.triangles + 5_000, 2);
   expect(sharpFits()).toBe(false);
   expect(draws.spent, "counted all the same").toEqual({ calls: 1, triangles: PERSON.plain });
+});
+
+test("from far away only the tiny stonework goes", () => {
+  const { stone } = buildExterior(true), show = sortByFace(stone);
+  show(() => true); const all = triangles(stone, stone.drawRange.count);
+  show(() => true, false); const far = triangles(stone, stone.drawRange.count), kept = new Set(far);
+  expect(far.length).toBeLessThan(all.length * .9);
+  const size = (t: string) => { const [a, b, c] = t.split(" ").map((v) => new Vector3(...(v.split(",").map(Number) as [number, number, number]))); return Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)); };
+  expect(far.every((t) => size(t) > TINY - .01)).toBe(true);
+  expect(all.filter((t) => !kept.has(t)).every((t) => size(t) < TINY + .01)).toBe(true);
+  show(() => true); expect(triangles(stone, stone.drawRange.count), "back again from close by").toEqual(all);
+});
+
+test("the gate and the pavilion have a face of their own, and the roof rails go once the visitor is inside", () => {
+  for (const face of ["gate", "pavilion"] as const) expect(faceInView(face, { x: 0, y: 4, z: -20 })).toBe(true);
+  expect(faceInView("front rail", { x: 0, y: 4, z: -20 })).toBe(false);
+  expect(faceInView("front rail", { x: 0, y: 4, z: 60 })).toBe(true);
+  // A gate post, a pavilion and a tree-high thing between them, all after the triangles of the house.
+  const wall = new BoxGeometry(4, 4, .2).translate(0, 4, -6.4), post = new BoxGeometry(1, 4, 1).translate(6, 2, GATE.z), bower = new BoxGeometry(2, 3, 2).translate(PAVILION.at[0], 1.5, PAVILION.at[2]);
+  const g = mergeGeometries([wall, post, bower])!, show = sortByFace(g, wall.index!.count);
+  show((f) => f === "gate"); expect(drawn(g)).toBe(12);
+  show((f) => f === "pavilion"); expect(drawn(g)).toBe(12);
+  show(() => true); expect(drawn(g)).toBe(36);
 });

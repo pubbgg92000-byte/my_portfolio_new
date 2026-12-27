@@ -6,6 +6,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { BoxGeometry, type BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Matrix4, MeshBasicMaterial, PlaneGeometry, RingGeometry, SphereGeometry, CanvasTexture, Color, InstancedBufferAttribute, InstancedMesh, Object3D, ShaderMaterial } from "three";
 import { HALL } from "./layout";
 import { Snowfall } from "./festive";
+import { Rain } from "./rain";
 import { isPhone } from "./quality";
 import { PETALS } from "./themes";
 import { floorY } from "./mansion-rooms";
@@ -62,10 +63,10 @@ function Clouds({ weather, wind, hour }: { weather: Weather; wind: number; hour:
   return <instancedMesh key={puffs} ref={mesh} args={[undefined, material, puffs]} frustumCulled={false}><planeGeometry args={[1, 1]} /></instancedMesh>;
 }
 
-function Particles({ kind, wind, colors }: { kind: "rain" | "leaves" | "petals"; wind: number; colors: readonly string[] }) {
+function Particles({ kind, wind, colors }: { kind: "leaves" | "petals"; wind: number; colors: readonly string[] }) {
   const ref = useRef<InstancedMesh>(null);
   const dummy = useMemo(() => new Object3D(), []);
-  const count = kind === "rain" ? 650 : isPhone() ? 140 : 240;
+  const count = isPhone() ? 140 : 240;
   useLayoutEffect(() => {
     const m = ref.current, c = new Color();
     if (!m) return;
@@ -76,19 +77,19 @@ function Particles({ kind, wind, colors }: { kind: "rain" | "leaves" | "petals";
     if (!ref.current) return;
     const t = clock.elapsedTime;
     for (let i = 0; i < count; i++) {
-      const fall = kind === "rain" ? 22 : kind === "petals" ? .9 : 1.4;
+      const fall = kind === "petals" ? .9 : 1.4;
       const x = ((i * 17.31 + t * wind * 1.8) % 70) - 35;
       const y = 32 - ((i * 3.71 + t * fall) % 32);
       dummy.position.set(camera.position.x + x, y, camera.position.z + ((i * 23.19) % 70) - 35);
-      dummy.rotation.set(kind === "rain" ? 0 : t + i, i, kind === "rain" ? -.12 * wind : Math.sin(t + i));
-      dummy.scale.set(kind === "rain" ? .025 : .12, kind === "rain" ? .8 : .12, kind === "rain" ? .12 : kind === "petals" ? .015 : .035);
+      dummy.rotation.set(t + i, i, Math.sin(t + i));
+      dummy.scale.set(.12, .12, kind === "petals" ? .015 : .035);
       // Weather stays outside the roof footprint, even when the camera enters the hall.
       if (dummy.position.x > HALL.minX - 1 && dummy.position.x < HALL.maxX + 1 && dummy.position.z > HALL.minZ - 1 && dummy.position.z < HALL.maxZ + 1 && y < floorY(3) + .4) dummy.scale.setScalar(0);
       dummy.updateMatrix(); ref.current.setMatrixAt(i, dummy.matrix);
     }
     ref.current.instanceMatrix.needsUpdate = true;
   });
-  return <instancedMesh ref={ref} args={[undefined, undefined, count]} frustumCulled={false}><boxGeometry /><meshBasicMaterial transparent opacity={kind === "rain" ? .5 : .85} /></instancedMesh>;
+  return <instancedMesh ref={ref} args={[undefined, undefined, count]} frustumCulled={false}><boxGeometry /><meshBasicMaterial transparent opacity={.85} /></instancedMesh>;
 }
 
 const WHITE = "#e8ece9";
@@ -177,14 +178,15 @@ export function ClockTower({ time }: { time: Date }) {
   </group>;
 }
 
-const RAIN = ["#a4c7df"], LEAVES = ["#cd803c"];
+const LEAVES = ["#cd803c"];
 /** `falling`: a festival's own colours in the air, in place of the leaves or petals of the season. */
 export function Climate({ time, season, weather, wind, falling }: { time: Date; season: Season; weather: Weather; wind: number; falling?: readonly string[] }) {
   const hour = time.getHours() + time.getMinutes() / 60;
   envUniforms.uWind.value = .5 + wind * .8;
   return <>
-    <Clouds hour={hour} weather={weather} wind={wind} />
-    {weather === "rain" && <Particles kind="rain" wind={wind} colors={RAIN} />}
+    {/* When it rains the sky itself is closed: see `rainDeck` in env-sky.tsx. */}
+    {weather !== "rain" && <Clouds hour={hour} weather={weather} wind={wind} />}
+    {weather === "rain" && <Rain wind={wind} />}
     {weather === "snow" && <Snowfall wind={wind} />}
     {season === "autumn" && !falling && weather !== "snow" && <Particles kind="leaves" wind={wind} colors={LEAVES} />}
     {(falling || season === "spring") && (weather === "clear" || weather === "cloudy") && <Particles kind="petals" wind={wind} colors={falling ?? PETALS} />}

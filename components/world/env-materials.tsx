@@ -58,8 +58,11 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         #endif`);
     const wet = (o.wet ?? 0).toFixed(3);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec3 vWPos;${o.hill ? "varying vec2 vHill;" : ""} uniform float uWet, uSnow, uNight, uTime, uOvercast; uniform vec3 uTint, uDry; uniform float uDryAmount, uFrost, uGrassSat;
-      ${NOISE}`)
+      varying vec3 vWPos;${o.hill ? "varying vec2 vHill;" : ""} uniform float uWet, uRain, uSnow, uNight, uTime, uOvercast; uniform vec3 uTint, uDry; uniform float uDryAmount, uFrost, uGrassSat;
+      ${NOISE}${o.wet ? `
+      // Rings of falling drops: each square of a grid has one drop at a time, at its own place and moment. Returns the slope.
+      vec2 drops(vec2 p, float t){ vec2 sum = vec2(0.); for (int k = 0; k < 2; k++) { vec2 c = floor(p), h = vec2(eHash(c + 3.1), eHash(c + 7.7)); float age = fract(t + h.x * 9.), d; vec2 f = fract(p) - .3 - .4 * vec2(eHash(c + floor(t + h.x * 9.)), h.y); d = length(f);
+        float w = d - age * .42; sum += f / max(d, .02) * sin(w * 60.) * smoothstep(.07, .0, abs(w)) * (1. - age); p = p * 1.37 + 5.3; t *= 1.13; } return sum; }` : ""}`)
       .replace("#include <map_fragment>", `
         vec4 tA = texture2D(map, vMapUv);
         ${o.detile ? `vec4 tB = texture2D(map, mat2(.8,-.6,.6,.8) * vMapUv * .31 + vec2(.31,.7));
@@ -110,6 +113,14 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         }` : ""}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         roughnessFactor = mix(roughnessFactor, mix(.38, .05, puddle), clamp(wetAmt * 1.3, 0., 1.));${o.tide ? "roughnessFactor = mix(mix(roughnessFactor, .42, damp), .07, film * (1. - lace));" : ""}`);
+    if (o.wet) s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        // Standing water lies flat over the grain of the ground, and shows every drop.
+        float water = puddle * clamp(wetAmt * 1.2, 0., 1.);
+        if (water > .01) {
+          float close = 1. - smoothstep(9., 22., length(vViewPosition));
+          normal = normalize(mix(normal, nonPerturbedNormal, water * .92));
+          if (close * uRain > .01) { vec2 slope = drops(vWPos.xz * 2.6, uTime * 1.5) * close * uRain * water * .3; normal = normalize(normal + mat3(viewMatrix) * vec3(slope.x, 0., slope.y)); }
+        }`);
   };
   // Colour and strength are uniforms: surfaces that differ only in those share one shader program.
   mat.customProgramCacheKey = () => JSON.stringify([o.scale, o.detile, o.wet, o.vary, o.grass, o.patches, o.hill, o.tide]);

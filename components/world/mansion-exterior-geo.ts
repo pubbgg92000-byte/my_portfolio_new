@@ -3,7 +3,8 @@ import { type BufferGeometry, CylinderGeometry, LatheGeometry, Path, Shape, Uint
 import { Builder } from "./mansion-build";
 import { addRail, ROTUNDA_DOME } from "./mansion-room-geo";
 import { RAILS, TOWERS, WALLS, wallSpans, type WallSeg } from "./mansion-derive";
-import { LOGGIA, PLINTH, PORTICO, STEP_RISERS, STEPS, stepTop } from "./layout";
+import { PAVILION } from "./gate-place";
+import { GATE, LOGGIA, PLINTH, PORTICO, STEP_RISERS, STEPS, stepTop } from "./layout";
 import { nameLetters } from "./name-letters";
 import { ROOF } from "./mansion-derive";
 import { FLOOR_BASE, STOREY, floorY } from "./mansion-rooms";
@@ -413,7 +414,7 @@ export function buildExterior(light = false): Record<string, BufferGeometry> {
 const PEEK = { front: 30, back: 30, west: 6, east: 6 }, STANDS_OUT = { front: 2.1, back: 2.1, west: 1.4, east: 1.4 };
 type Wall = "front" | "back" | "west" | "east";
 /** A side of the house, the railing on the roof above it, or one of the parts that stand by themselves. */
-export type Face = Wall | `${Wall} rail` | "terrace" | "porch" | "roof";
+export type Face = Wall | `${Wall} rail` | "terrace" | "porch" | "roof" | "gate" | "pavilion";
 /** The side a face belongs to. */
 export const sideOf = (face: Face) => face.replace(" rail", "") as Exclude<Face, `${Wall} rail`>;
 const EDGE = { front: -6.4, back: -49.6, west: -47.6, east: 47.6 };
@@ -427,25 +428,29 @@ export const PORCH_LINE = -5.5;
 export const porchBehind = (z: number, back: number, up: number) => z < PORCH_LINE && back > .85 && Math.abs(up) < .3;
 /** True when that side of the house can be seen. From high up the far railings show across the roof, but the far walls never do. Indoors, window frames show from within. */
 export const faceInView = (face: Face, at: { x: number; y: number; z: number }) => {
-  if (face === "porch") return true;
+  if (face === "porch" || face === "gate" || face === "pavilion") return true;
   // The rail behind the house stands clear of it, so it is hidden only from squarely in front.
   if (face === "terrace") return at.y > 12 || at.z < 0 || Math.abs(at.x) > 40;
   const inside = FACES.every((f) => beyond(f, at.x, at.z) < 0);
   // Under a ceiling there is no roof or dome to see.
   if (face === "roof") return !inside || at.y > TOP - 1;
   const side = sideOf(face) as Wall;
+  // The rails of the roof stand above that ceiling as well.
+  if (inside && side !== face && at.y < TOP - 1) return false;
   return side !== face && at.y > 19 || beyond(side, at.x, at.z) > (inside ? -24 : -PEEK[side]);
 };
 
+export const TINY = .45, FAR = 210;
 /**
  * Sorts the first `count` corners of a merged facade by side, so the sides that face away can be left out without extra
  * draw calls. Whatever stands clear of the walls (the portico, steps and balconies), or comes
- * after `count` has no side and is always drawn. The function it returns draws only the sides that pass the test.
+ * after `count` has no side and is always drawn. The function it returns draws only the sides that pass the test, and with
+ * `tiny` off it leaves out every triangle smaller than `TINY`: from `FAR` metres away they are less than a pixel.
  */
 export function sortByFace(geometry: BufferGeometry, count = Infinity) {
   const at = geometry.attributes.position, source = geometry.index, total = source ? source.count : at.count;
   const corner = (i: number) => (source ? source.getX(i) : i);
-  const lists = new Map<Face | null, number[]>([[null, []], ["terrace", []], ["porch", []], ["roof", []], ...FACES.flatMap((f) => [[f, []], [`${f} rail`, []]] as [Face, number[]][])]);
+  const lists = new Map<Face | null, number[]>([[null, []], ["terrace", []], ["porch", []], ["roof", []], ["gate", []], ["pavilion", []], ...FACES.flatMap((f) => [[f, []], [`${f} rail`, []]] as [Face, number[]][])]);
   for (let i = 0; i < total; i += 3) {
     const tri = [corner(i), corner(i + 1), corner(i + 2)];
     let best: Face | null = null, close = .9;
@@ -467,20 +472,31 @@ export function sortByFace(geometry: BufferGeometry, count = Infinity) {
       }
       if (small && Math.max(...z) < -53.5 && Math.max(...y) < FLOOR_BASE + 1.3) best = "terrace";
     }
+    if (!best && i >= count && tri.every((k) => at.getZ(k) > GATE.z - 6)) best = "gate";
+    if (!best && i >= count && tri.every((k) => Math.hypot(at.getX(k) - PAVILION.at[0], at.getZ(k) - PAVILION.at[2]) < 4)) best = "pavilion";
     if (!best && tri.every((k) => at.getZ(k) > PORCH_LINE)) best = "porch";
     if (!best && i < count && tri.every((k) => at.getY(k) > TOP - .1)) best = "roof";
     lists.get(best)!.push(...tri);
   }
-  const sides = [...lists].map(([face, list]) => ({ face, corners: new Uint32Array(list) }));
+  const edge = (a: number, b: number) => Math.hypot(at.getX(a) - at.getX(b), at.getY(a) - at.getY(b), at.getZ(a) - at.getZ(b));
+  const sides = [...lists].map(([face, list]) => {
+    // Larger triangles first, so that the tiny ones can be cut off at the end.
+    const large: number[] = [], small: number[] = [];
+    for (let i = 0; i < list.length; i += 3) {
+      const [a, b, c] = [list[i], list[i + 1], list[i + 2]];
+      (Math.max(edge(a, b), edge(b, c), edge(c, a)) < TINY ? small : large).push(a, b, c);
+    }
+    return { face, large: large.length, corners: new Uint32Array([...large, ...small]) };
+  });
   const index = new Uint32BufferAttribute(new Uint32Array(total), 1);
   geometry.setIndex(index);
   let shown: string | null = null;
-  return (visible: (face: Face) => boolean) => {
-    const now = sides.filter((s) => s.corners.length && (!s.face || visible(s.face))), key = now.map((s) => s.face).join();
+  return (visible: (face: Face) => boolean, tiny = true) => {
+    const now = sides.filter((s) => s.corners.length && (!s.face || visible(s.face))), key = `${tiny} ${now.map((s) => s.face).join()}`;
     if (key === shown) return;
     shown = key;
     let n = 0;
-    for (const s of now) { (index.array as Uint32Array).set(s.corners, n); n += s.corners.length; }
+    for (const s of now) { const part = tiny ? s.corners : s.corners.subarray(0, s.large); (index.array as Uint32Array).set(part, n); n += part.length; }
     index.needsUpdate = true;
     geometry.setDrawRange(0, n);
   };

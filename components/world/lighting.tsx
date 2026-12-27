@@ -33,6 +33,7 @@ export function Lighting({ hour, weather, shadows }: { hour: number; weather: We
     const dt = Math.min(delta, .1);
     const wetGoal = s.weather === "rain" ? 1 : 0;
     s.wetness += (wetGoal - s.wetness) * Math.min(1, dt * (wetGoal > s.wetness ? .25 : .03));
+    u.uRain.value += ((s.weather === "rain" ? 1 : 0) - u.uRain.value) * Math.min(1, dt * .8);
     s.snow += ((s.weather === "snow" ? 1 : 0) - s.snow) * Math.min(1, dt * .15);
     u.uWet.value = Math.max(s.wetness, s.night * .2 * (1 - s.overcast * .5)); u.uSnow.value = s.snow; u.uNight.value = s.night; u.uTime.value = clock.elapsedTime;
     u.uSunI.value = sunIntensity(); u.uSunDir.value.copy(s.sunDir); u.uSunColor.value.copy(s.sunColor); u.uZenith.value.copy(s.zenith); u.uHorizon.value.copy(s.horizon);

@@ -36,6 +36,16 @@ performance targets. See the [README](README.md) for setup and
   [season-decor.tsx](components/world/season-decor.tsx) adds flags and greetings, a powder pattern on the plaza, clay
   lamps, kites by day and fireworks after dark (never for reduced motion). Visitors choose a festival, or none, under
   **Settings → More settings**. `/3d?date=2027-10-29&hour=20` shows any day at any hour.
+- [rain.tsx](components/world/rain.tsx) draws rain as thin streaks round the camera and splashes on the ground near it, both moved by the shader.
+  `DRY` in `festive.tsx` is the roof test that rain and snow share: anything else that falls must use it (`tests/rain.spec.ts`).
+  `uRain` is how hard it falls now and `uWet` how wet the ground is, which lasts longer. While it rains, `rainDeck` in `env-sky.tsx`
+  closes the sky, wet materials get puddles with rings, and `rain()` in `sound-synth.ts` plays, quieter indoors.
+- [window-light.tsx](components/world/window-light.tsx) lets the sun or the moon in through the windows of the room the camera is in, without a
+  light source or a shadow map. Each point of a wall or floor looks back along the beam and asks whether it passes through a window
+  from `WALLS`, so patches and glazing bars land where they should. Thin sheets show the beams in the air. Furniture does not block
+  this light, and the low tier goes without it. A new indoor surface gets it through `withFill` in `mansion-materials.ts`.
+- Street lamps ([env-lamps.tsx](components/world/env-lamps.tsx)) lay light on the ground and, on a wet road, a reflection drawn out towards the
+  visitor, in one draw call. A lamp that stands on a raised pavement needs `kerb: true`, or the pavement hides its light.
 - The roof is a fourth walkable level (`ROOF` in `mansion-derive.ts`). A spiral stair in the sky lounge leads up
   with E, and Places has a rooftop entry. Pass a height to `insideHall` to tell the roof from the rooms below.
 - The landmark is a three-storey mansion with room to grow. Rooms, doors,
@@ -392,8 +402,8 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 - `userData.size` tells `Outdoors` how big a thing looks when its bounds say otherwise (fountain spray, boat wakes).
 - `LITE_URLS` in `model.tsx` lists the lighter models for phones, made with `scripts/simplify-model.mjs`.
 - Small parts in a `Batch`, kerbs, benches and signs cast no shadow on a phone. `PHONE_CALLS` in `draw-budget.ts` limits the optional people.
-- Sideways phone, 27 December 2026, worst frame of a full turn at 17:36, flying and on foot, 17 places: 192k triangles and 98 draw calls
-  (both in the entrance hall). Before these changes: 255k and 123.
+- Sideways phone, 27 December 2026, worst frame of a full turn at 17:36, flying and on foot, 18 places: 184k triangles (museum) and 97 draw calls
+  (dock); the city at 21:00 is 185k and rain at the gate 158k. Before these changes: 255k and 123.
 - First load: a visitor at the gate downloads nothing of the rooms. `Mansion` fetches the front rooms 4 s later, and the cats come after
   entering. `preloadGround` and the line beside it in `world.tsx` start the first view's files side by side; add a file there when the
   first view needs it. A sideways phone at 20 Mbit/s enters after 4.0 to 4.6 s with 7.2 MB (before: 6.9 s with 12.8 MB).
@@ -402,6 +412,9 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 - The facade is sorted by side (`sortByFace`) on every device. Sides that face away drop out of the index, with no
   extra draw calls. Anything outside the house must come after the `count` it is given, or it can vanish with a side.
   Railings on the roof are sorted apart (`front rail` and so on), because they show across the roof from high up when the walls below them do not.
+  The gate and the pavilion behind `count` have faces of their own (`gate`, `pavilion`), hidden when their box is outside the picture.
+  From `FAR` metres away, triangles smaller than `TINY` are left out too: they would be less than a pixel.
+- Books on a shelf have no bottom, no back and no side that a neighbour covers (`addBookcase`). They were 21,000 triangles in the library.
 - `jumpWatch` in `fly-in.ts` makes the timed checks (`Outdoors`, `Near`, the mansion) run at once when the camera cuts to
   another place. Without it, one place's details are drawn for a moment on top of the next one's.
 - Grass is a square of cells that wraps round the camera (`createPatch`). Only the cells in view are drawn.
