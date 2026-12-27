@@ -10,7 +10,7 @@ import { Swimmer } from "./swimmer";
 import { aria } from "./mission";
 import { inView } from "./mansion-sight";
 import { cameraBlocked } from "./camera-walls";
-import { contactShade } from "./contact-shadow";
+import { Patch } from "./contact-shadow";
 import { currentCar, inParkedCar, outsideCar } from "./beauty-car-clearance";
 import { exitView } from "./car-walk";
 import { AutoMove } from "./auto-move";
@@ -49,7 +49,6 @@ const seatedEnv: Env = { ...env, blocked: (x, y, z, radius, floor) => !(hero.sea
 const ARM = { pivot: 1.55, shoulder: .35, outdoor: 5, indoor: 3, min: 2.2, max: 7, radius: .28, margin: .2, fov: 57, sprintFov: 62, pitchLo: -35 * Math.PI / 180, pitchHi: 55 * Math.PI / 180 };
 /** Photo mode sees further up and down, and looks at the chest instead of over the shoulder. */
 const PHOTO = { pivot: 1.32, fov: 42, pitchLo: -1.1, pitchHi: .75 };
-const shade = contactShade();
 const ground = new Plane(new Vector3(0, 1, 0), 0);
 const ray = new Raycaster();
 const hit = new Vector3();
@@ -93,7 +92,7 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
   const walkTo = useRef<{ x: number; z: number; stuck: number } | null>(null);
   const rig = useRef({ yaw: start.yaw, pitch: -.12, pivot: new Vector3(), arm: .8, shoulder: 0, zoom: ARM.outdoor, snap: true, fov: 60, baseFov: (camera as PerspectiveCamera).fov || 60 });
   const lastMode = useRef<string>(mode);
-  const blob = useRef<Mesh>(null);
+  const blob = useRef<Group>(null);
   const seated = useRef<typeof hero.seat>(null);
   const boatAsked = useRef(false);
   const lookedAt = useRef(-10);
@@ -714,7 +713,7 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
     {mode === "aerial" && <OrbitControls makeDefault zoomToCursor enabled={bridge.current.enabled} target={[0, 0, 0]} minDistance={30} maxDistance={650} maxPolarAngle={Math.PI / 2 - .05} />}
     <group ref={avatar} visible={false}>
       {mode === "third" && <Suspense fallback={null}><Human person={HERO_ID} control={control} unique shadows hero /><Swimmer body={avatar} /></Suspense>}
-      <mesh ref={blob} geometry={shade.geometry} material={shade.material} visible={false} scale={[.85, 1, .85]} dispose={null} />
+      <Patch ref={blob} visible={false} scale={[.85, 1, .85]} />
     </group>
   </>;
 }

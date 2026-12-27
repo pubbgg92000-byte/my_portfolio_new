@@ -156,7 +156,7 @@ export function Hilltop({ festive }: { festive?: boolean }) {
   const { table, telescope } = HILLTOP, season = useMemo(() => festive ?? isFestive(new Date()), [festive]);
   return <>
     <Stonework />
-    <Near x={SUMMIT.x} z={SUMMIT.z} radius={150}><Boulders /><HillRoadAndObservatory festive={season} /></Near>
+    <Near x={SUMMIT.x} z={SUMMIT.z} radius={150} indoors={80}><Boulders /><HillRoadAndObservatory festive={season} /></Near>
     <Near x={SUMMIT.x} z={SUMMIT.z} radius={75}>
       <Campfire />
       <Model name="picnic-table" length={2.2} animation={false} position={[table.x, SUMMIT.y, table.z]} rotation-y={table.turn} />

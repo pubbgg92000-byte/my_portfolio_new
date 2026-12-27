@@ -3,7 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useMemo, useRef, useState } from "react";
 import type { Group } from "three";
-import { contactShade } from "./contact-shadow";
+import { Patch } from "./contact-shadow";
 import { roomsDrawn } from "./mansion-state";
 import { floorY } from "./mansion-rooms";
 import { roomAt } from "./mansion-derive";
@@ -50,7 +50,6 @@ function Wing({ site, phone }: { site: IndoorSite; phone: boolean }) {
   </>;
 }
 
-const shade = contactShade();
 function Seated({ index, phone }: { index: number; phone: boolean }) {
   const { seat, person, outfit } = AUDIENCE[index], at = THEATRE_SEATS[seat];
   const root = useRef<Group>(null), control = useRef<HumanControl>({ ...newControl(), sit: true });
@@ -70,7 +69,7 @@ function Seated({ index, phone }: { index: number; phone: boolean }) {
   return (
     <group ref={root} position={[at.x, at.floor, at.z]} rotation-y={at.facing}>
       <Suspense fallback={null}><Human person={person} outfit={outfit} control={control} /></Suspense>
-      <mesh geometry={shade.geometry} material={shade.material} position={[0, .03, .45]} scale={[.6, 1, .6]} dispose={null} />
+      <Patch position={[0, .035, .45]} scale={[.6, 1, .6]} />
     </group>
   );
 }

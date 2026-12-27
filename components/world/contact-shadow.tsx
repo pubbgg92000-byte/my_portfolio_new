@@ -1,7 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { DataTexture, Euler, type InstancedMesh, LinearFilter, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, RGBAFormat, Vector3 } from "three";
+import { type Ref, useImperativeHandle, useLayoutEffect, useMemo, useRef } from "react";
+import { DataTexture, Euler, type Group, type InstancedMesh, LinearFilter, Matrix4, MeshBasicMaterial, PlaneGeometry, Quaternion, RGBAFormat, Vector3 } from "three";
 
 const SIZE = 64;
 let shared: { geometry: PlaneGeometry; material: MeshBasicMaterial } | null = null;
@@ -19,6 +19,16 @@ export function contactShade() {
   const geometry = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
   const material = new MeshBasicMaterial({ color: "#1c130c", map, transparent: true, opacity: .5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
   return (shared = { geometry, material });
+}
+
+/** Patches that move with one person: marks in the scene, all drawn together by `Shades` in people.tsx. */
+export const patches = new Set<Group>();
+/** The patch under one person or animal. Costs no draw call of its own; hidden with the group it stands in. */
+export function Patch({ ref, visible = true, position = [0, .035, 0], scale }: { ref?: Ref<Group | null>; visible?: boolean; position?: [number, number, number]; scale: [number, number, number] }) {
+  const mark = useRef<Group>(null);
+  useImperativeHandle(ref, () => mark.current!, []);
+  useLayoutEffect(() => { const m = mark.current!; patches.add(m); return () => { patches.delete(m); }; }, []);
+  return <group ref={mark} visible={visible} position={position} scale={scale} />;
 }
 
 export type Shade = { x: number; y: number; z: number; w: number; d: number; rotY: number };

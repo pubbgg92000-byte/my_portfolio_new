@@ -4,7 +4,7 @@ import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useRef, useState } from "react";
 import { MathUtils, type Group } from "three";
-import { contactShade } from "./contact-shadow";
+import { Patch } from "./contact-shadow";
 import { HOSTS, type Host } from "./hosts";
 import { useSharedCrowd } from "./people";
 import type { PersonId } from "./people-assets";
@@ -13,7 +13,6 @@ import { canSee } from "./people-view";
 import { playerState } from "./player-state";
 import styles from "./world.module.css";
 
-const shade = contactShade();
 
 function HostPerson({ host, person }: { host: Host; person: PersonId }) {
   const [state, setState] = useState<"away" | "near" | "talking">("away");
@@ -39,7 +38,7 @@ function HostPerson({ host, person }: { host: Host; person: PersonId }) {
   return (
     <group ref={root} position={[host.x, host.y, host.z]} rotation-y={host.yaw}>
       <Suspense fallback={null}><Human person={person} control={control} /></Suspense>
-      <mesh geometry={shade.geometry} material={shade.material} position-y={.03} scale={[.85, 1, .85]} dispose={null} />
+      <Patch scale={[.85, 1, .85]} />
       {state === "talking" ? <Html position={[0, 2.02, 0]} center zIndexRange={[5, 0]}><span className={styles.hostLine}>{host.line}</span></Html> : null}
     </group>
   );

@@ -25,7 +25,7 @@ export function skyColor(hour: number) { return computeSky(hour, "clear").horizo
 
 function cloudColor(hour: number, weather: Weather) {
   const state = computeSky(hour, weather);
-  const c = new Color("#f4f3ee").lerp(new Color("#ffb98a"), state.golden * .7).lerp(new Color("#3a4666"), state.night * .85);
+  const c = new Color("#f4f3ee").lerp(new Color("#ffb98a"), state.golden * .7).lerp(new Color("#2b3c74"), state.night * .95).lerp(new Color("#7d92c4"), state.blue * .7);
   return c.lerp(new Color("#7f8b98"), weather === "rain" ? .55 : weather === "snow" ? .3 : 0).getStyle();
 }
 
@@ -45,7 +45,7 @@ function Clouds({ weather, wind, hour }: { weather: Weather; wind: number; hour:
     uniforms: { uMap: { value: texture }, uColor: { value: new Color() }, uOpacity: { value: .65 }, uShift: { value: 0 } },
     transparent: true, depthWrite: false, fog: false,
     vertexShader: "varying vec2 vUv; uniform float uShift; attribute vec3 aSize; void main(){ vUv = uv; vec4 c = modelViewMatrix * instanceMatrix * vec4(uShift, 0., 0., 1.); c.xy += position.xy * aSize.xy; gl_Position = projectionMatrix * c; }",
-    fragmentShader: "varying vec2 vUv; uniform sampler2D uMap; uniform vec3 uColor; uniform float uOpacity; void main(){ vec4 t = texture2D(uMap, vUv); gl_FragColor = vec4(uColor, t.a * uOpacity); }",
+    fragmentShader: "varying vec2 vUv; uniform sampler2D uMap; uniform vec3 uColor; uniform float uOpacity; void main(){ vec4 t = texture2D(uMap, vUv); gl_FragColor = vec4(uColor * mix(.8, 1.06, vUv.y), t.a * uOpacity);\n#include <colorspace_fragment>\n}",
   }), [texture]);
   useLayoutEffect(() => {
     const m = mesh.current; if (!m) return;

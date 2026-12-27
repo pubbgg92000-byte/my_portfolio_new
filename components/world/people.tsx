@@ -6,7 +6,7 @@ import { DynamicDrawUsage, type Group, type InstancedMesh, Matrix4 } from "three
 import { Human, type HumanControl, newControl } from "./people-human";
 import { Batch } from "./batch";
 import { count, openDraws, PERSON, sharpFits, take } from "./draw-budget";
-import { contactShade } from "./contact-shadow";
+import { contactShade, patches } from "./contact-shadow";
 import type { Body } from "./people-outside";
 import { inPicture } from "./people-view";
 import { type Agent, BENCHES, corridorsFor, createCrowd, type Hazard, MAKER_SITE, stepCrowd } from "./people-crowd";
@@ -96,6 +96,11 @@ export function Shades() {
       let seen = !!anchor.current;
       for (let o = anchor.current as Group["parent"]; o && seen; o = o.parent) seen = o.visible;
       if (seen) for (const a of agents) if (!a.gone && n < SHADES) m.setMatrixAt(n++, matrix.makeScale(.8, 1, .8).setPosition(a.x, a.floor + .035, a.z));
+    }
+    for (const patch of patches) {
+      let seen = n < SHADES;
+      for (let o: Group["parent"] = patch; o && seen; o = o.parent) seen = o.visible;
+      if (seen) { patch.updateWorldMatrix(true, false); m.setMatrixAt(n++, patch.matrixWorld); }
     }
     m.count = n; m.instanceMatrix.needsUpdate = true;
   });

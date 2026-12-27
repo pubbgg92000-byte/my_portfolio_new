@@ -171,7 +171,7 @@ export function City() {
         <Model name="tower-building" height={LANDMARKS.tower.height} position={[LANDMARKS.tower.x, 0, LANDMARKS.tower.z]} rotation-y={LANDMARKS.tower.rotation} />
         <Model name="simple-building" height={LANDMARKS.simple.height} position={[LANDMARKS.simple.x, 0, LANDMARKS.simple.z]} rotation-y={LANDMARKS.simple.rotation} />
       </Near>
-      <Near x={62} z={-22} radius={85}><Pavilion /></Near>
+      <Near x={62} z={-22} radius={85} indoors={30}><Pavilion /></Near>
       <Visitors />
       <OutsidePeople />
     <SeaLife />

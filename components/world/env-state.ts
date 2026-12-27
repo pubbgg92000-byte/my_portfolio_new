@@ -6,7 +6,7 @@ const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math
 
 export const envState = {
   hour: 13, weather: "cloudy" as Weather, wetness: 0, snow: 0,
-  night: 0, day: 1, golden: 0, overcast: 0, elevation: 1,
+  night: 0, day: 1, golden: 0, blue: 0, overcast: 0, elevation: 1,
   sunDir: new Vector3(0, 1, 0), moonDir: new Vector3(0, -1, 0),
   zenith: new Color("#2a6fd0"), horizon: new Color("#9fc8ec"), sunColor: new Color("#fff4e0"),
   hemiSky: new Color(), hemiGround: new Color(), moonColor: new Color("#9db2f0"),
@@ -21,6 +21,8 @@ export const envUniforms = {
 };
 
 const DAY_ZENITH = new Color("#2a6fd0"), DAY_HORIZON = new Color("#a6cdec"), GOLD_ZENITH = new Color("#4c6db0"), GOLD_HORIZON = new Color("#ff9a58");
+/** Twenty minutes after sunset: a deep, even blue overhead and a paler one along the horizon. */
+const BLUE_ZENITH = new Color("#12367f"), BLUE_HORIZON = new Color("#6d8fce");
 const NIGHT_ZENITH = new Color("#0b1634"), NIGHT_HORIZON = new Color("#34457a"), DAY_SUN = new Color("#fff3df"), GOLD_SUN = new Color("#ff9f52");
 const GREY = new Color("#8d99a5"), tmp = new Color();
 const OVERCAST = { clear: 0, cloudy: .5, rain: .85, snow: .36 } as const;
@@ -34,12 +36,14 @@ export function computeSky(hour: number, weather: Weather) {
   const el = s.sunDir.y;
   s.elevation = el;
   s.day = smooth(-.08, .32, el);
-  s.golden = Math.exp(-Math.pow((el - .07) / .2, 2));
+  // The orange goes with the sun; the blue hour follows it.
+  s.golden = Math.exp(-Math.pow((el - .07) / .2, 2)) * smooth(-.15, -.02, el);
+  s.blue = Math.exp(-Math.pow((el + .135) / .07, 2));
   s.night = 1 - smooth(-.2, -.02, el);
   s.overcast = OVERCAST[weather];
   s.hour = hour; s.weather = weather;
-  s.zenith.copy(NIGHT_ZENITH).lerp(DAY_ZENITH, s.day).lerp(GOLD_ZENITH, s.golden * .6);
-  s.horizon.copy(NIGHT_HORIZON).lerp(DAY_HORIZON, s.day).lerp(GOLD_HORIZON, s.golden * .85);
+  s.zenith.copy(NIGHT_ZENITH).lerp(DAY_ZENITH, s.day).lerp(GOLD_ZENITH, s.golden * .6).lerp(BLUE_ZENITH, s.blue * .9);
+  s.horizon.copy(NIGHT_HORIZON).lerp(DAY_HORIZON, s.day).lerp(GOLD_HORIZON, s.golden * .85).lerp(BLUE_HORIZON, s.blue * .85);
   const oc = s.overcast;
   if (oc > 0) {
     tmp.copy(GREY).multiplyScalar(.12 + .88 * s.day * (weather === "rain" ? .72 : 1));

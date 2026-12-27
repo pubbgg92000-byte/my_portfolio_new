@@ -5,7 +5,7 @@ import { useFrame } from "@react-three/fiber";
 import { type RefObject, useEffect, useMemo, useRef } from "react";
 import { AnimationMixer, CylinderGeometry, type Group, Mesh, MeshStandardMaterial, type SkinnedMesh, Vector3 } from "three";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { contactShade } from "./contact-shadow";
+import { Patch } from "./contact-shadow";
 import { MODEL_URLS } from "./model";
 import type { Walk } from "./people-outside";
 import { inPicture } from "./people-view";
@@ -14,12 +14,11 @@ import { useDispose } from "./use-dispose";
 /** The trot in dog-v1.glb covers this many metres a second at normal speed, so the paws do not slide. */
 const TROT = 1.04;
 const UP = new Vector3(0, 1, 0), hand = new Vector3(), collar = new Vector3(), along = new Vector3();
-const shade = contactShade();
 
 /** A dog that trots beside its owner on a lead. */
 export function Dog({ walk, shown }: { walk: Pick<Walk, "bodies" | "dog">; /** Whether the frame has room for it (draw-budget.ts). */ shown?: RefObject<boolean> }) {
   const gltf = useGLTF(MODEL_URLS.dog);
-  const root = useRef<Group>(null), lead = useRef<Mesh>(null), patch = useRef<Mesh>(null);
+  const root = useRef<Group>(null), lead = useRef<Mesh>(null), patch = useRef<Group>(null);
   const scene = useMemo(() => {
     const copy = clone(gltf.scene) as Group;
     copy.traverse((o) => { if ((o as Mesh).isMesh) { o.castShadow = true; o.frustumCulled = false; } });
@@ -61,6 +60,6 @@ export function Dog({ walk, shown }: { walk: Pick<Walk, "bodies" | "dog">; /** W
   return <>
     <group ref={root}><primitive object={scene} dispose={null} /></group>
     <mesh ref={lead} geometry={rope.geometry} material={rope.material} />
-    <mesh ref={patch} geometry={shade.geometry} material={shade.material} scale={[.6, 1, .8]} dispose={null} />
+    <Patch ref={patch} scale={[.6, 1, .8]} />
   </>;
 }

@@ -20,8 +20,10 @@ vec3 skyColor(vec3 d){
   float clear = 1. - uOvercast * .75;
   // The same low-sun scattering is sampled by the sea's reflection ray.
   float dusk = (1. - smoothstep(.04,.32,abs(uSunDir.y-.055))) * clear;
-  vec3 band = mix(vec3(.43,.17,.29), vec3(1.5,.38,.09), s*s);
-  col = mix(col, band, dusk * .55 * (1.-smoothstep(.03,.48,h)));
+  // Once the sun is down the far side of the sky turns blue, and only a low band over the sunset stays warm.
+  float after = smoothstep(.0,-.12,uSunDir.y);
+  vec3 band = mix(mix(vec3(.43,.17,.29), vec3(.13,.24,.56), after), vec3(1.5,.38,.09), s*s);
+  col = mix(col, band, dusk * .55 * (1.-smoothstep(.03,mix(.48,.26,after),h)));
   col += vec3(1.,.46,.12) * dusk * pow(s,16.) * exp(-h*6.);
   col += uSunColor * (pow(s, 6.) * .18 + pow(s, 48.) * .38 + pow(s, 400.) * .6) * clear;
   col += uSunColor * smoothstep(.99965, .99985, s) * uHdr * clear;

@@ -3,10 +3,10 @@
 import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { type Camera, MathUtils, type Group, type Mesh } from "three";
+import { type Camera, MathUtils, type Group } from "three";
 import { Aria, type Company, greeting, placeFor } from "./aria-mind";
 import { ariaVoice } from "./aria-voice";
-import { contactShade } from "./contact-shadow";
+import { Patch } from "./contact-shadow";
 import { count, openDraws, PERSON, take } from "./draw-budget";
 import { driveState } from "./drive-state";
 import { ride } from "./ride";
@@ -31,7 +31,6 @@ const SPEED = 3;
 const ACCEL = 3.2;
 /** ARIA walks only the last few metres of each leg, so she is in view when the visitor arrives. */
 const APPROACH = 6;
-const shade = contactShade();
 /** The visitor, whom she walks round. */
 const around: Round[] = [{ x: 0, z: 0, radius: .4, reach: 1.25 }];
 /** Metres from the visitor when she walks up to them at the start. */
@@ -64,7 +63,7 @@ export function Guide({ entered }: { entered: boolean }) {
   const heading = useRef(Math.PI);
   const control = useRef<HumanControl>(newControl());
   const phone = useRef(isPhone());
-  const shadeMesh = useRef<Mesh>(null);
+  const shadeMesh = useRef<Group>(null);
   const calm = useRef(false);
   useEffect(() => {
     const q = matchMedia("(prefers-reduced-motion: reduce)"), set = () => { calm.current = q.matches; };
@@ -275,7 +274,7 @@ export function Guide({ entered }: { entered: boolean }) {
   return (
     <group ref={body} name="aria" position={[TOUR[0].robot[0], 0, TOUR[0].robot[1]]}>
       <Suspense fallback={null}><Human person="aria" control={control} shadows /></Suspense>
-      {phone.current ? <mesh ref={shadeMesh} geometry={shade.geometry} material={shade.material} position-y={.035} scale={[.8, 1, .8]} dispose={null} /> : null}
+      {phone.current ? <Patch ref={shadeMesh} scale={[.8, 1, .8]} /> : null}
       {nearby && (touring || !following) && <Html position={[0, 2.0, 0]} occlude center zIndexRange={[5, 0]}>
         {touring ? <span className={styles.guideTag}>ARIA</span> :
           <button type="button" className={styles.guideTag} onClick={() => window.dispatchEvent(new CustomEvent("world:tour-start"))}>ARIA · Start tour</button>}

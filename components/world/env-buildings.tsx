@@ -101,6 +101,55 @@ function buildSigns() {
 }
 
 const FACADE = /* glsl */ `
+uniform vec3 uAmbient; uniform float uSunI;
+/** What a glass wall mirrors: the row of houses across the street, with their windows, and the sky over their roofs. */
+vec3 mirrored(vec3 sky, vec3 R, vec3 N, vec3 T, float seed, vec2 px, float away){
+  float t = 42. / max(.1, dot(R, N)); vec3 q = vWPos + R * t;
+  float u = dot(q, T) / 17. + seed * 5., own = floor(u), v = fract(u), tall = 9. + 40. * eHash(vec2(own, seed * 3.));
+  float soft = clamp(px.y * 1.5 * (away + t) / away, .05, 4.);
+  float house = (1. - smoothstep(tall - soft, tall + soft, q.y)) * smoothstep(.02, .05, v) * (1. - smoothstep(.95, .98, v));
+  house *= 1. - smoothstep(170., 215., length(q.xz)); // past the last street there is only the sea
+  vec3 stone = mix(vec3(.6, .5, .38), vec3(.36, .43, .5), step(.5, eHash(vec2(own, 7.))));
+  vec3 col = stone * (uAmbient * .8 + uSunColor * uSunI * .3 * max(0., dot(-N, uSunDir)));
+  vec2 w = vec2(v * 17. / 2.6, q.y / 3.6), wf = fract(w), blur = px * (away + t) / away / vec2(2.6, 3.6);
+  float pane = step(.27, wf.x) * step(wf.x, .73) * step(.25, wf.y) * step(wf.y, .78) * (1. - .7 * step(abs(wf.x - .5), .035)), hour = eHash(floor(w) + own), clear = 1. - smoothstep(.25, .7, max(blur.x, blur.y));
+  col = mix(col, uHorizon * .3, mix(.3, pane, clear) * .7);
+  col += vec3(1., .72, .42) * uNight * mix(.05, pane * step(.68, hour) * (.15 + 1.1 * fract(hour * 37.)) * mix(1., .45, step(mix(.3, .8, fract(hour * 91.)), wf.y)), clear) * .6;
+  vec3 street = vec3(.2, .23, .18) * uAmbient * 1.2;
+  col = mix(street, col, smoothstep(-soft, soft, q.y));
+  return mix(sky, mix(col, uHorizon, .12), max(house, smoothstep(soft, -soft, q.y)));
+}
+/** An open office behind the pane: ceiling with light panels, desks with screens by the window, a back wall 7 m in. pos is in metres from the slab. */
+vec3 office(vec2 pos, vec3 V, vec3 N, vec3 T, float own, float on, vec3 lamp){
+  float inward = max(.05, dot(N, V)), side = -dot(V, T), up = -V.y;
+  float reach = 7. / inward, level = up > 0. ? (3.42 - pos.y) / up : (pos.y - .36) / max(.0001, -up), t = min(reach, level);
+  vec3 hit = vec3(pos.x + side * t, pos.y + up * t, inward * t);
+  vec3 day = uAmbient * .22 * exp(-hit.z * .4), light = lamp * on * .36 + day, col;
+  if (level < reach && up > 0.) {
+    vec2 tile = abs(fract(vec2(hit.x / 1.2, hit.z / .6)) - .5);
+    float panel = step(abs(fract(hit.x / 2.4) - .5), .26) * step(abs(fract(hit.z / 2.4 + .25) - .5), .11);
+    col = vec3(.62, .62, .6) * (1. - .25 * step(.47, max(tile.x, tile.y))) * light + lamp * panel * on * 1.7;
+  } else if (level < reach) col = vec3(.16, .17, .2) * light * 1.3;
+  else {
+    float bay = hit.x / 3.1 + own, kind = eHash(vec2(floor(bay), own * 11.)), x = fract(bay);
+    vec3 wall = mix(vec3(.66, .63, .57), vec3(.3, .36, .4), step(.7, kind));
+    float door = step(.3, x) * step(x, .62) * step(hit.y, 2.5) * step(kind, .4), board = step(.16, x) * step(x, .84) * step(1.25, hit.y) * step(hit.y, 2.35) * step(.4, kind);
+    wall = mix(wall, vec3(.24, .16, .1), door);
+    wall = mix(wall, .35 + .3 * cos(6.2831 * (kind * 5. + vec3(0., .3, .6))), board);
+    col = wall * light * (.75 + .5 * smoothstep(1.2, 3.4, hit.y));
+  }
+  // Desks side by side, 1.5 m from the glass; screens on them, and at some somebody still at work.
+  float near = 1.5 / inward; vec2 desk = vec2(pos.x + side * near, pos.y + up * near - .36);
+  if (near < t && desk.y < 1.5) {
+    float at = desk.x / 1.9, seat = floor(at), x = (fract(at) - .5) * 1.9, who = eHash(vec2(seat, own * 17.));
+    float body = step(length(vec2((x + .1) / .21, (desk.y - .82) / .34)), 1.) + step(length(vec2((x + .1) / .095, (desk.y - 1.27) / .125)), 1.);
+    col = mix(col, vec3(.05, .045, .05) + light * .12, min(1., body) * step(.66, who) * step(.5, on));
+    float screen = step(abs(x - .42), .27) * step(abs(desk.y - 1.), .16);
+    col = mix(col, vec3(.02) + vec3(.25, .45, .75) * on * .5 * step(.25, fract(who * 7.)), screen);
+    col = mix(col, vec3(.42, .34, .26) * light * mix(.45, 1.1, step(.69, desk.y)), step(desk.y, .74) * step(abs(x), .86));
+  }
+  return col;
+}
 float aaRect(vec2 f, vec2 a, vec2 b, vec2 w){ vec2 m = smoothstep(a - w, a + w, f) * (1. - smoothstep(b - w, b + w, f)); return m.x * m.y; }
 void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float seed){
   vec3 N = normalize(vWN);
@@ -124,8 +173,13 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   float floorNo = id.y;
   vec3 V = normalize(uCam - vWPos);
   float fres = .1 + .9 * pow(1. - max(dot(N, V), 0.), 3.);
-  vec3 R = reflect(-V, N);
-  vec3 sky = skyColor(R) * (.35 + .65 * fres);
+  // No two panes hang quite alike, so a reflection breaks from one to the next.
+  vec3 T = abs(N.x) > .5 ? vec3(0., 0., 1.) : vec3(1., 0., 0.);
+  vec2 lean = glassy * (1. - far) * ((vec2(eHash(id + seed * 3.1), eHash(id + seed * 5.7)) - .5) * .045 + (f - .5) * vec2(.02, .03));
+  vec3 R = reflect(-V, normalize(N + T * lean.x + vec3(0., lean.y, 0.)));
+  vec3 sky = skyColor(R);
+  if (glassy > .5) sky = mirrored(sky, R, N, T, seed, fw * vec2(cw, ch), length(uCam - vWPos));
+  sky *= (mix(.35, .55, glassy) + mix(.65, .45, glassy) * fres) * mix(vec3(1.), vec3(.74, .93, 1.06), glassy * (1. - fres)); // a cool coating, which head-on tints what it mirrors
   float hsh = eHash(id + seed * 13.);
   // Brick courses, gone before they could shimmer.
   float bricks = brick * (1. - smoothstep(6., 34., length(uCam - vWPos)));
@@ -171,7 +225,7 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
     neon = mix(vec3(dot(neon, vec3(.3, .59, .11))), neon, .6);
     albedo = mix(albedo, neon * .35, band);
     emis += neon * band * (.1 + uNight * .95);
-    emis += sky * shop * .38;
+    emis += sky * shop * mix(.38, .26, glassy);
     return;
   }
   vec2 lo = mix(mix(mix(vec2(.16, .2), vec2(.02, .26), glassy), vec2(.27, .2), brick), vec2(.2, .14), fins);
@@ -207,7 +261,16 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   // Resolve only nearby panes and leave the original reflection at grazing angles.
   float detail = (1. - smoothstep(.025, .09, max(fw.x, fw.y))) * (1. - fres);
   float room = 1.;
-  if (inner * detail > .01) {
+  if (glassy > .5) {
+    // Offices are lit by the zone, a few bays of one floor at a time; the light over a single desk stays on now and then.
+    float zone = eHash(vec2(floor(id.x / 4. + seed * 9.), id.y + seed * 21.)), on = max(step(.6, zone), step(.92, hsh)) * (.55 + .45 * fract(zone * 57.)) * smoothstep(.0, .35, uNight);
+    vec3 lamp = mix(mix(vec3(1., .8, .56), vec3(.8, .91, 1.), step(.62, fract(zone * 13.))), vec3(1., .64, .34), step(.8, fract(zone * 31.)));
+    float close = 1. - smoothstep(.05, .17, max(fw.x, fw.y));
+    vec3 seen = lamp * on * (.26 + .5 * smoothstep(.35, .95, f.y)) * (.75 + .5 * hsh);
+    if (close * inner > .01) seen = mix(seen, office(vec2((id.x + g.x) * cw, g.y * ch), V, N, T, seed + floor(id.x / 4.) * .37 + id.y * .13, on, lamp), close);
+    albedo = mix(albedo, vec3(.018, .026, .03), inner);
+    emis += (sky * shade + seen * (1. - .75 * fres)) * inner;
+  } else if (inner * detail > .01) {
     vec2 ray = -vec2(abs(N.x) > .5 ? V.z : V.x, V.y) / vec2(cw, ch);
     vec2 edge = mix(g, 1. - g, step(vec2(0.), ray));
     vec2 travel = edge / max(abs(ray), vec2(.0001));
@@ -225,8 +288,8 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
     room = mix(1., light, detail);
     albedo += inner * detail * light * vec3(.075,.061,.047);
   }
-  emis += sky * inner * shade * (.7 + .3 * hsh) * (1. - .42 * detail);
-  emis += warm * room * inner * lit * (.04 + uNight * (.75 + .5 * fract(hsh * 11.))) * (.6 + .4 * smoothstep(.2, .7, f.y));
+  emis += (1. - glassy) * sky * inner * shade * (.7 + .3 * hsh) * (1. - .42 * detail);
+  emis += (1. - glassy) * warm * room * inner * lit * (.04 + uNight * (.75 + .5 * fract(hsh * 11.))) * (.6 + .4 * smoothstep(.2, .7, f.y));
   float bal = step(.82, eHash(id + 3.3 + seed)) * step(.5, fract(floorNo * .5 + .25)) * step(dress, .5);
   float rail = aaRect(f, vec2(.05, .1), vec2(.95, .42), fw) * bal;
   float bars = step(.5, fract(f.x * 14.));
@@ -252,7 +315,7 @@ function createMaterial() {
       // Lit windows glow a little (see glow.ts).
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = 1. - uGlowLevel * .35 * min(1., max(gEmis.r, max(gEmis.g, gEmis.b)));");
   };
-  mat.customProgramCacheKey = () => "facade-deep";
+  mat.customProgramCacheKey = () => "facade-office";
   return mat;
 }
 

@@ -25,6 +25,7 @@ import { trip } from "./car-trip";
 import { Model, type ModelName } from "./model";
 import { bakeVehicle, batchShapes, boatMaterial, buildBoat, buildHelicopter, type BoatKind, carMaterials, PAINTS } from "./traffic-vehicles";
 import { AmbientTraffic, type Car } from "./traffic-sim";
+import { remember, type Trail, TRAIL } from "./traffic-trail";
 import { createCone } from "./view-cone";
 import { isPhone, QUALITY_EVENT, type QualityTier, worldQuality } from "./quality";
 import { useDispose } from "./use-dispose";
@@ -195,13 +196,14 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
     const poolMat = new MeshBasicMaterial({ map: glowTex, color: "#ffffff", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
     const mk = (g: BufferGeometry, m: MeshBasicMaterial | MeshStandardMaterial, n: number) => { const im = new InstancedMesh(g, m, Math.max(1, n)); im.frustumCulled = false; im.count = n; return im; };
     const shadows = mk(plane, shadowMat as unknown as MeshStandardMaterial, sim.cars.length);
-    // Light on the road: in front of every car first, then behind every car.
-    const pools = mk(plane, poolMat as unknown as MeshStandardMaterial, sim.cars.length * 2);
+    // Light on the road: in front of every car first, then behind every car, then the pieces of the trails.
+    const pools = mk(plane, poolMat as unknown as MeshStandardMaterial, sim.cars.length * (2 + TRAIL.pieces));
+    const trails: Trail[] = sim.cars.map(() => ({ x: new Float32Array(TRAIL.pieces), z: new Float32Array(TRAIL.pieces), n: 0 }));
     pools.setColorAt(0, new Color());
     const flat = [shadows, pools];
     const springs: Spring[] = sim.cars.map(() => ({ pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0 }));
     shared.poses = sim.cars.map(() => ({ base: new Matrix4(), body: new Matrix4() }));
-    return { plane, glowTex, shadowMat, poolMat, shadows, pools, flat, springs };
+    return { plane, glowTex, shadowMat, poolMat, shadows, pools, flat, springs, trails };
   }, [sim, shared]);
 
   useEffect(() => {
@@ -219,7 +221,7 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
 
   const t = useMemo<Tmp & { obs: { x: number; z: number; radius: number }[]; keep: { x: number; z: number }[]; end: { x: number; z: number } }>(() => ({ a: new Matrix4(), b: new Matrix4(), m: new Matrix4(), c: new Color(), obs: [], keep: [], end: { x: 0, z: 0 } }), []);
 
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const dt = Math.min(delta, 0.05);
     // Obstacles: the visitor on foot, plus anything the drivable car publishes.
     t.obs.length = 0;
@@ -258,6 +260,25 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
       t.m.multiplyMatrices(t.a, t.b); rig.pools.setMatrixAt(sim.cars.length + i, t.m);
       t.c.setRGB(1, 0.08, 0.05).multiplyScalar(clamp((on ? 0.18 : 0) + c.brake * 0.55, 0, 1));
       rig.pools.setColorAt(sim.cars.length + i, t.c);
+      const trail = rig.trails[i], first = sim.cars.length * 2 + i * TRAIL.pieces;
+      let px = pose.base.elements[12], pz = pose.base.elements[14];
+      remember(trail, px, pz);
+      const far = clamp((Math.hypot(camera.position.x - px, camera.position.y, camera.position.z - pz) - 24) / 34, 0, 1);
+      const strength = on ? far * clamp(night * 1.6, .25, 1) * clamp(c.v / 7, 0, 1) : 0;
+      for (let k = 0; k < TRAIL.pieces; k++) {
+        const there = strength > .01 && k < trail.n, qx = there ? trail.x[k] : px, qz = there ? trail.z[k] : pz, dx = px - qx, dz = pz - qz, long = Math.hypot(dx, dz);
+        // Drawn at the height of the lamps, and longer than the gap, so the pieces run into each other.
+        if (!there || long < .05) t.m.makeScale(0, 0, 0);
+        else {
+          t.a.makeRotationY(Math.atan2(dx, dz)).setPosition((px + qx) / 2, ROAD_Y + .62, (pz + qz) / 2);
+          t.b.makeScale(1.7, 1, long * 1.9); t.m.multiplyMatrices(t.a, t.b);
+          const toward = clamp(.5 + 1.6 * (dx * (camera.position.x - qx) + dz * (camera.position.z - qz)) / (long * Math.hypot(camera.position.x - qx, camera.position.y, camera.position.z - qz)), 0, 1);
+          t.c.setRGB(.9 + toward * .3, .06 + toward * .98, .03 + toward * .77).multiplyScalar(strength * (1 - k / TRAIL.pieces) ** 1.3 * 1.25);
+          rig.pools.setColorAt(first + k, t.c);
+        }
+        rig.pools.setMatrixAt(first + k, t.m);
+        px = qx; pz = qz;
+      }
     });
     for (const m of rig.flat) {
       m.instanceMatrix.needsUpdate = true;

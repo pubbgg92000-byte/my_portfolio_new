@@ -271,6 +271,20 @@ mostly glass. Neighbours differ. Everything is one mesh; the windows, bricks and
   shelves 2.2 m behind the glass. All of it is drawn on the same flat boxes and fades before it could shimmer.
 - Stepped towers above 34 m end in an Art Deco spire. Keep the calls to `r()` in `city-forms.ts` in their order: one more or
   one less changes the colours of every block after it.
+- Glass towers mirror a made-up street 42 m away (`mirrored()`), with every pane hung slightly askew so the picture breaks at
+  the frames. After dark `office()` follows the view into the room behind: ceiling panels, desks, screens, a back wall 7 m in.
+  Offices are lit a few bays of a floor at a time. Beyond about 100 m both fade to an average.
+
+### Blue hour and light trails
+
+- `envState.blue` peaks some 30 minutes after sunset (and before sunrise): deep blue overhead, pale blue along the horizon, and
+  a low warm band over the place where the sun went down. `golden` ends with the sun.
+- Moving cars leave light trails after dark, seen from about 25 m and further: white coming, red going
+  ([traffic-trail.ts](components/world/traffic-trail.ts)). They are part of the instanced light pools, so they add no draw call.
+- Clouds are drawn by their own shader; it ends with `colorspace_fragment`, without which night clouds turn nearly black.
+- `<Patch>` in [contact-shadow.tsx](components/world/contact-shadow.tsx) is the soft shade under one person or animal. All of them
+  are drawn by `Shades` in one call; do not give a person a shade mesh of their own.
+- `<Near indoors={…}>` gives a phone inside the mansion a shorter reach for things that stand far outside.
 
 ## Flying to a place
 

@@ -4,6 +4,7 @@ import { useAnimations, useGLTF } from "@react-three/drei";
 import { type ThreeElements, useFrame } from "@react-three/fiber";
 import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { jumpWatch } from "./fly-in";
+import { insideHall } from "./layout";
 import { isPhone } from "./quality";
 import { Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, MeshStandardMaterial, type Object3D, SRGBColorSpace, type Texture, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -350,7 +351,8 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
  * Mounts children once the camera comes within `radius` metres of (x, z), and hides them again well
  * outside it. Keeps far models off the network and out of the draw list.
  */
-export function Near({ x, z, radius, children }: { x: number; z: number; radius: number; children: ReactNode }) {
+/** `indoors` is the radius for a phone inside the mansion, where a doorway shows little of what stands far outside. */
+export function Near({ x, z, radius: open, indoors = open, children }: { x: number; z: number; radius: number; indoors?: number; children: ReactNode }) {
   const [near, setNear] = useState(false);
   const root = useRef<Group>(null);
   const elapsed = useRef(Math.random() * .3);
@@ -359,6 +361,7 @@ export function Near({ x, z, radius, children }: { x: number; z: number; radius:
     if ((elapsed.current += delta) < .3 && !watch.far(camera.position)) return;
     elapsed.current = 0; watch.mark(camera.position);
     const distance = Math.hypot(camera.position.x - x, camera.position.y, camera.position.z - z);
+    const radius = indoors !== open && isPhone() && insideHall(camera.position.x, camera.position.z, camera.position.y) ? indoors : open;
     if (!near) { if (distance < radius) setNear(true); return; }
     if (root.current) root.current.visible = distance < radius * (root.current.visible ? 1.2 : 1);
   });
