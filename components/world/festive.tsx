@@ -13,6 +13,7 @@ import { glowing } from "./glow";
 import { FESTIVE_TREE, GATE, HALL, MARKET_HUTS, PLANTERS, PORTICO } from "./layout";
 import { FLOOR_BASE, floorY } from "./mansion-rooms";
 import { isPhone } from "./quality";
+import { EVERYWHERE } from "./outdoors";
 import { HOUSES } from "./quarter";
 import { type Look, LOOKS } from "./themes";
 import { useDispose } from "./use-dispose";
@@ -232,7 +233,7 @@ export function Snowfall({ wind }: { wind: number }) {
         uniform float uNight; varying float vFade;
         void main() { float d = length(gl_PointCoord - .5); gl_FragColor = vec4(mix(vec3(1.), vec3(.82, .88, 1.), uNight), smoothstep(.5, .12, d) * .92 * vFade); }`,
     });
-    const p = new Points(g, m); p.frustumCulled = false; return p;
+    const p = new Points(g, m); p.frustumCulled = false; p.userData = EVERYWHERE; return p;
   }, []);
   useDispose(() => { points.geometry.dispose(); (points.material as ShaderMaterial).dispose(); }, [points]);
   useFrame(({ gl, size }) => { const u = (points.material as ShaderMaterial).uniforms; u.uScale.value = size.height * gl.getPixelRatio() * .9; u.uWind.value = wind; });

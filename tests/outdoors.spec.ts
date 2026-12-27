@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { openings, shadowOfHouse } from "../components/world/outdoors";
+import { EVERYWHERE, openings, seen, shadowOfHouse } from "../components/world/outdoors";
+import { Mesh, PlaneGeometry } from "three";
 import { FLOOR_BASE } from "../components/world/mansion-rooms";
 
 const EYE = FLOOR_BASE + 1.7;
@@ -29,4 +30,12 @@ test("in the front doorway the whole street is in sight, but not the garden behi
     for (const a of z > -7 ? [-1.5, -.7, 0, .8, 1.5] : [-.7, 0, .8]) expect(sees(gaps, a), `towards ${a} from ${z}`).toBe(true);
     expect(sees(gaps, Math.atan2(63 + 1, -87 - z)), "the pavilion").toBe(false);
   }
+});
+
+test("rain and lamp light show behind the house, where a small thing in front of it does not", () => {
+  const thing = new Mesh(new PlaneGeometry(1, 1)), at = [-60, 1.8, -112] as const, house = shadowOfHouse(...at);
+  thing.geometry.computeBoundingSphere();
+  expect(seen(thing, [], house, ...at)).toBe(false);
+  thing.userData = EVERYWHERE;
+  expect(seen(thing, [], house, ...at)).toBe(true);
 });

@@ -44,8 +44,12 @@ performance targets. See the [README](README.md) for setup and
   light source or a shadow map. Each point of a wall or floor looks back along the beam and asks whether it passes through a window
   from `WALLS`, so patches and glazing bars land where they should. Thin sheets show the beams in the air. Furniture does not block
   this light, and the low tier goes without it. A new indoor surface gets it through `withFill` in `mansion-materials.ts`.
-- Street lamps ([env-lamps.tsx](components/world/env-lamps.tsx)) lay light on the ground and, on a wet road, a reflection drawn out towards the
-  visitor, in one draw call. A lamp that stands on a raised pavement needs `kerb: true`, or the pavement hides its light.
+- Street lamps ([env-lamps.tsx](components/world/env-lamps.tsx)) lay light on the road and on the kerb or divider beside it, in one draw call.
+  It must lie on the ground: laid higher, it covers the feet of whoever stands in it.
+- [wet-lights.ts](components/world/wet-lights.ts) puts lamps, car lights and traffic signals in the wet road, drawn out towards the visitor
+  (`wetStreak`, `wetShine`). `shines` lists the ground that mirrors; a new street goes in `STRIPS`, or it stays dull. Lawn never does.
+- `Outdoors` hides what stands behind the house by its bounds. Anything a shader spreads round the camera or over the island needs
+  `userData = EVERYWHERE`, or it vanishes there. Rain, snow and lamp light did.
 - The roof is a fourth walkable level (`ROOF` in `mansion-derive.ts`). A spiral stair in the sky lounge leads up
   with E, and Places has a rooftop entry. Pass a height to `insideHall` to tell the roof from the rooms below.
 - The landmark is a three-storey mansion with room to grow. Rooms, doors,

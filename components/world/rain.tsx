@@ -8,6 +8,7 @@ import { envUniforms } from "./env-state";
 import { DRY } from "./festive";
 import { groundHeight, insideHall } from "./layout";
 import { mulberry32 } from "./people-crowd";
+import { EVERYWHERE } from "./outdoors";
 import { playerState } from "./player-state";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
@@ -16,16 +17,16 @@ const SPAN = 34, RISE = 20;
 /** Seconds a splash lasts. */
 const LIFE = .34;
 
-function streaks(count: number) {
+function streaks(count: number, gain: number) {
   const rand = mulberry32(5), g = new InstancedBufferGeometry(), at = new Float32Array(count * 4);
   for (let i = 0; i < at.length; i++) at[i] = rand();
   g.setAttribute("position", new Float32BufferAttribute([-.5, 0, 0, .5, 0, 0, .5, 1, 0, -.5, 0, 0, .5, 1, 0, -.5, 1, 0], 3));
   g.setAttribute("aAt", new InstancedBufferAttribute(at, 4)); g.instanceCount = count;
   const m = new Mesh(g, new ShaderMaterial({
     transparent: true, depthWrite: false, side: 2,
-    uniforms: { uTime: envUniforms.uTime, uNight: envUniforms.uNight, uHorizon: envUniforms.uHorizon, uWind: { value: 1 }, uPixel: { value: .002 } },
+    uniforms: { uTime: envUniforms.uTime, uNight: envUniforms.uNight, uHorizon: envUniforms.uHorizon, uWind: { value: 1 }, uPixel: { value: .002 }, uGain: { value: gain } },
     vertexShader: /* glsl */ `
-      attribute vec4 aAt; uniform float uTime, uWind, uPixel; varying vec3 vRain;
+      attribute vec4 aAt; uniform float uTime, uWind, uPixel, uGain; varying vec3 vRain;
       void main() {
         vec3 size = vec3(${SPAN}., ${RISE}., ${SPAN}.), fall = vec3(uWind * 1.7, -(8.5 + aAt.w * 2.5), uWind * .6);
         vec3 base = vec3(cameraPosition.x - ${SPAN / 2}., max(cameraPosition.y - 8., -.5), cameraPosition.z - ${SPAN / 2}.);
@@ -36,8 +37,8 @@ function streaks(count: number) {
         vec3 along = normalize(fall), side = normalize(cross(along, p - cameraPosition));
         p += along * position.y * (.28 + .3 * aAt.w) + side * position.x * wide;
         gl_Position = dry ? vec4(2., 2., 2., 1.) : projectionMatrix * viewMatrix * vec4(p, 1.);
-        // Thinner than a pixel is drawn a pixel wide and fainter, so that nothing flickers.
-        vRain = vec3(position.xy, min(1., real / wide * 1.8) * smoothstep(.5, 1.8, away) * (1. - smoothstep(11., 17., away)));
+        // Thinner than a pixel is drawn a pixel wide and fainter, so that nothing flickers. A phone has few pixels, so there it stays stronger.
+        vRain = vec3(position.xy, min(1., real / wide * uGain) * smoothstep(.5, 1.8, away) * (1. - smoothstep(11., 17., away)));
       }`,
     fragmentShader: /* glsl */ `
       uniform float uNight; uniform vec3 uHorizon; varying vec3 vRain;
@@ -48,7 +49,7 @@ function streaks(count: number) {
         #include <colorspace_fragment>
       }`,
   }));
-  m.frustumCulled = false; m.renderOrder = 4;
+  m.frustumCulled = false; m.renderOrder = 4; m.userData = EVERYWHERE;
   return m;
 }
 
@@ -81,12 +82,12 @@ function splashes(count: number) {
         #include <colorspace_fragment>
       }`,
   }));
-  m.frustumCulled = false; m.renderOrder = 4;
+  m.frustumCulled = false; m.renderOrder = 4; m.userData = EVERYWHERE;
   return { m, at };
 }
 
 export function Rain({ wind }: { wind: number }) {
-  const parts = useMemo(() => { const phone = isPhone(); return { rain: streaks(phone ? 1100 : 3000), ...splashes(phone ? 110 : 280) }; }, []);
+  const parts = useMemo(() => { const phone = isPhone(); return { rain: streaks(phone ? 1500 : 3000, phone ? 3.4 : 1.8), ...splashes(phone ? 110 : 280) }; }, []);
   const rand = useMemo(() => mulberry32(11), []);
   useDispose(() => { for (const mesh of [parts.rain, parts.m]) { mesh.geometry.dispose(); (mesh.material as ShaderMaterial).dispose(); } }, [parts]);
   useFrame(({ camera, clock, size, gl }) => {

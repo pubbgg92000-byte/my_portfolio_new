@@ -7,6 +7,7 @@ import { openDraws, take } from "./draw-budget";
 import { inPicture } from "./people-view";
 import { Birds } from "./birds";
 import { trackTraffic } from "./beauty-car-clearance";
+import { WetLights } from "./wet-lights-view";
 import { passSignal } from "./beauty-passing";
 import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -577,6 +578,7 @@ export function Traffic() {
   return (
     <>
       <Fleet sim={sim} shared={shared} />
+      <WetLights cars={sim.cars} />
       <Safe><Suspense fallback={null}><ModelFleet sim={sim} shared={shared} far={tier === "low" || isPhone()} /></Suspense></Safe>
       <Safe><Suspense fallback={null}><DriveCar sim={sim} /></Suspense></Safe>
     </>

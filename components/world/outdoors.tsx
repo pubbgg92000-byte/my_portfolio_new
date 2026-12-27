@@ -120,7 +120,10 @@ export function behindHouse(cx: number, cy: number, cz: number, r: number, x: nu
   return t !== null && y + ((cy + r - y) / (d - r)) * t * d <= HOUSE.top;
 }
 
-function seen(mesh: Mesh, gaps: Gap[], house: Gap | null, x: number, y: number, z: number) {
+/** Marks what a shader spreads round the camera or over the whole island (rain, lamp light): its own bounds say nothing about where it shows. */
+export const EVERYWHERE = { everywhere: true };
+export function seen(mesh: Mesh, gaps: Gap[], house: Gap | null, x: number, y: number, z: number) {
+  if (mesh.userData.everywhere) return true;
   const many = isMany(mesh);
   // Moving fleets opt out of culling because their stored bounds go stale.
   if (many && !mesh.frustumCulled) return true;

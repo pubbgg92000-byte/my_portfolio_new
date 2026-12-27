@@ -6,7 +6,7 @@ export type PersonSpec = { id: PersonId; name: string; gender: Gender; url: stri
 
 const base = "/models/people/";
 export const PEOPLE: Record<PersonId, PersonSpec> = {
-  aria: { id: "aria", name: "ARIA", gender: "f", url: base + "aria-v3.glb", lodUrl: base + "aria-lod-v3.glb" },
+  aria: { id: "aria", name: "ARIA", gender: "f", url: base + "aria-v4.glb", lodUrl: base + "aria-lod-v4.glb" },
   maya: { id: "maya", name: "Maya", gender: "f", url: base + "maya-v3.glb", lodUrl: base + "maya-lod-v3.glb" },
   elena: { id: "elena", name: "Elena", gender: "f", url: base + "elena-v3.glb", lodUrl: base + "elena-lod-v3.glb" },
   daniel: { id: "daniel", name: "Daniel", gender: "m", url: base + "daniel-v3.glb", lodUrl: base + "daniel-lod-v3.glb" },
