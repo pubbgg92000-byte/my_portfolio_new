@@ -1,5 +1,6 @@
-import { type BufferGeometry, CylinderGeometry, SphereGeometry } from "three";
+import { type BufferGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from "three";
 import { boxAt, cylAt, merge, painted } from "./env-geom";
+import { STREET_PIECES } from "./back-streets";
 import { type Piece, PIECE_SIZE, PIECES, WALK_TOP } from "./terrace";
 
 const IRON = "#1a1c1e";
@@ -24,6 +25,17 @@ const BUILD: Record<Piece["kind"], (phone: boolean) => BufferGeometry[]> = {
   bench: () => [...[-.18, 0, .18].map((x) => part(boxAt(.14, .05, 1.9, x, .46, 0), "#7c5233")), ...[.68, .88].map((y) => part(boxAt(.05, .13, 1.9, -.27, y, 0), "#7c5233")), ...[-1, 1].flatMap((s) => [part(boxAt(.5, .05, .06, 0, .42, s * .72), IRON), part(boxAt(.05, .44, .06, .2, .22, s * .72), IRON), part(boxAt(.05, .95, .06, -.24, .48, s * .72), IRON)])],
   tub: () => [part(cylAt(.28, .2, .5, 0, .25, 0, 10), "#9a5636"), part(new SphereGeometry(.34, 8, 6).scale(1, .9, 1).translate(0, .72, 0), "#4d6b35"), ...[0, 1, 2, 3, 4].map((k) => part(new SphereGeometry(.08, 5, 4).translate(Math.cos(k * 1.26) * .25, .84 + (k % 2) * .1, Math.sin(k * 1.26) * .25), k % 2 ? "#d8a33a" : "#c4553a"))],
   board: () => [-1, 1].flatMap((s) => [part(boxAt(.04, .95, .6, 0, 0, 0).rotateZ(s * .22).translate(s * .13, .5, 0), "#5a3a22"), part(boxAt(.02, .75, .48, s * .025, .02, 0).rotateZ(s * .22).translate(s * .13, .5, 0), "#15201c"), ...[.16, .04, -.08].map((y, i) => part(boxAt(.01, .035, .34 - i * .07, s * .038, y, 0).rotateZ(s * .22).translate(s * .13, .5, 0), "#e3dcc8"))]),
+  skip: () => [part(boxAt(1.15, .95, 2.05, 0, .62, 0), "#2c5140"), part(boxAt(1.22, .09, 2.1, 0, 1.12, 0).rotateZ(.07), "#1c2a24"), ...[-1, 1].flatMap((s) => [part(boxAt(.05, .8, .07, .6, .62, s * .55), "#234234"), part(boxAt(.5, .07, .07, .1, .78, s * 1.02), IRON), part(cylAt(.08, .08, .08, .4, .08, s * .8, 8), IRON), part(cylAt(.08, .08, .08, -.4, .08, s * .8, 8), IRON)])],
+  // Three boxes for newspapers and leaflets in a row.
+  news: () => ["#9c3127", "#2a4a72", "#c9a13a"].flatMap((hex, k) => { const z = (k - 1) * .53; return [part(boxAt(.42, .62, .46, 0, .78, z), hex), part(boxAt(.02, .3, .34, .215, .9, z), "#cfd2cc"), part(boxAt(.02, .05, .3, .22, .62, z), "#e8e4d8"), part(boxAt(.1, .46, .1, 0, .24, z), IRON), part(boxAt(.34, .04, .36, 0, .02, z), IRON)]; }),
+  phone: () => [part(boxAt(.86, .08, .86, 0, .04, 0), "#6d7275"), part(boxAt(.9, .34, .9, 0, 2.3, 0), "#22497a"), part(boxAt(.92, .05, .92, 0, 2.49, 0), "#b9bdbf"), ...[-1, 1].flatMap((a) => [-1, 1].map((b) => part(boxAt(.05, 2.1, .05, a * .41, 1.1, b * .41), "#9aa0a3"))),
+    part(boxAt(.05, 1.2, .8, -.41, 1.5, 0), "#5e666b"), ...[-1, 1].map((b) => part(boxAt(.7, .5, .03, 0, .6, b * .41), "#7f888d")), part(boxAt(.2, .5, .3, -.28, 1.5, 0), "#15181a"), part(boxAt(.08, .24, .07, -.15, 1.52, -.17), "#050606"), part(boxAt(.34, .04, .5, -.24, 1.1, 0), "#9aa0a3")],
+  crates: () => [[0, 0, .1], [.02, .36, .06], [-.02, .72, .12]].map(([x, y, z]) => part(boxAt(.6, .33, .5, x, y + .17, z - .4), y ? "#3b6ea0" : "#a5793f")).concat([[0, 0], [.03, .3]].map(([x, y]) => part(boxAt(.7, .28, .58, x, y + .14, .3), y ? "#b98d55" : "#a07644")), [part(boxAt(.5, .06, .4, .02, .63, .3), "#6d8a3c")]),
+  hoop: () => [part(cylAt(.09, .1, 3.3, 0, 1.65, 0, 8), "#5d6468"), part(boxAt(.1, .1, 1.25, 0, 3.25, .6), "#5d6468"), part(boxAt(1.8, 1.05, .05, 0, 3.4, 1.22), "#e4e3dc"), part(boxAt(.6, .04, .02, 0, 3.62, 1.255), "#b8392b"), part(boxAt(.6, .04, .02, 0, 3.17, 1.255), "#b8392b"), ...[-1, 1].map((s) => part(boxAt(.04, .49, .02, s * .3, 3.4, 1.255), "#b8392b")),
+    part(new TorusGeometry(.23, .015, 5, 14).rotateX(Math.PI / 2).translate(0, 3.05, 1.5), "#c4472d"), ...Array.from({ length: 10 }, (_, k) => part(boxAt(.012, .42, .012, 0, 0, 0).rotateX(-.2).translate(0, 2.84, .19).rotateY(k * Math.PI / 5).translate(0, 0, 1.5), "#e9e6da"))],
+  // A cart with a striped parasol; whoever sells is off for a coffee.
+  cart: () => [part(boxAt(.85, .75, 1.7, 0, .75, 0), "#c9cccb"), part(boxAt(.95, .05, 1.85, 0, 1.15, 0), "#e6e7e4"), part(boxAt(.02, .42, 1.5, .435, .78, 0), "#b8392b"), part(boxAt(.02, .1, 1.3, .45, .82, 0), "#f2d9a0"), part(boxAt(.4, .3, .6, -.1, 1.32, -.5), "#8f979a"), part(boxAt(.35, .22, .5, -.05, 1.28, .35), "#d8a23a"),
+    ...[-1, 1].flatMap((s) => [part(new TorusGeometry(.24, .035, 5, 12).rotateY(Math.PI / 2).translate(s * .44, .28, .45), IRON), part(boxAt(.05, .4, .05, s * .36, .2, -.7), IRON)]), part(cylAt(.025, .025, 1.3, 0, 1.8, .1, 6), "#dfe2e2"), ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => part(new ConeGeometry(1.05, .42, 2, 1, false, k * Math.PI / 4, Math.PI / 4).translate(0, 2.5, .1), k % 2 ? "#f0e7d2" : "#c03a2c"))],
 };
-/** Everything on the pavement of the town houses but the trees, for the mesh of the street furniture. */
-export const terraceFurniture = (phone: boolean) => PIECES.map((p) => merge(BUILD[p.kind](phone)).rotateY(p.side * p.x > 0 && p.x > 0 ? 0 : Math.PI).translate(p.x, WALK_TOP, p.z));
+/** Everything on the pavements of the city but the trees, for the mesh of the street furniture. */
+export const terraceFurniture = (phone: boolean) => [...PIECES, ...STREET_PIECES].map((p) => merge(BUILD[p.kind](phone)).rotateY((p.front ?? Math.sign(p.x)) > 0 ? 0 : Math.PI).translate(p.x, WALK_TOP, p.z));

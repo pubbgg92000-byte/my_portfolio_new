@@ -908,6 +908,19 @@ Eight lots beside the ring road (|x| = 150) hold rows of four houses each: brick
 - A new piece goes in `PIECES` with its size in `PIECE_SIZE`; its collider and its line in the solid audit follow from that. Run
   `npm run navmesh` afterwards. `tests/terrace.spec.ts` checks that doors, walks and pieces stay clear of each other.
 
+## Back streets
+
+Every city block stands on a raised pavement, with 4 m lanes of asphalt between the blocks. [`back-streets.ts`](components/world/back-streets.ts)
+holds the numbers: `SLABS` (a kerb all round), `STRIPS` (the same paving without one), `LANES`, `STREET_PIECES` and the ball court on two
+empty lots of the old town. The lanes are for walking; no traffic uses them.
+
+- `back-street-geom.ts` draws the ground into the road, paving and paint meshes of `env-roads.tsx`, so it costs no draw call.
+- `layout.ts` reads heights (`backStreetAt`) and colliders from the same file, `env-grass.tsx` where no tufts grow (`BARE`).
+- The pieces share `Piece`, `PIECE_SIZE` and the builders in `terrace-furniture.ts` with the town houses: skips, news boxes, phone
+  booths, crates, a food cart and the hoops are new. The fence is `FENCE` in `city-forms.ts`; phones draw its posts and rails only.
+- The lots are listed by hand because `layout.ts` imports this file. `tests/back-streets.spec.ts` fails when a block has no pavement,
+  when two pieces of ground overlap, or when something blocks a lane. Run `npm run navmesh` after a change.
+
 ## Ambient traffic
 
 `AmbientTraffic` in `traffic-sim.ts` gives each car somewhere to go: it arrives at the far end of the avenue, drives to a

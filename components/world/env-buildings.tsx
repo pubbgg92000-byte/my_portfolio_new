@@ -4,7 +4,7 @@ import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
 import { BoxGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SRGBColorSpace } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { CITY, type Part } from "./city-forms";
+import { CITY, FENCE, type Part } from "./city-forms";
 import { edges } from "./env-geom";
 import { NOISE, SKY_FN } from "./env-glsl";
 import { grassUniforms } from "./env-materials";
@@ -71,7 +71,7 @@ function shapeOf({ shape, w, h, d }: Part): BufferGeometry {
 /** One merged mesh for the whole city: walls with windows and shops, and everything on the roofs. */
 function buildGeometry(light: boolean) {
   const parts: BufferGeometry[] = [], r = rng(77), color = new Color();
-  CITY.forEach(({ dress, parts: list }) => {
+  [...CITY, { dress: 0, parts: FENCE }].forEach(({ dress, parts: list }) => {
     const seed = r(), tone = .95 + r() * .12;
     for (const part of list) {
       // Phones leave out what is only a few pixels wide.
@@ -81,8 +81,8 @@ function buildGeometry(light: boolean) {
       g.deleteAttribute("uv"); color.set(part.color).multiplyScalar(part.wall ? tone : 1);
       g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n }, () => [color.r, color.g, color.b]).flat(), 3));
       g.setAttribute("aSeed", new Float32BufferAttribute(new Array(n).fill(part.seed ?? seed), 1));
-      // 0..4 is the dress of a wall, 8 is a ledge, 9 is plain, 10 an iron railing.
-      g.setAttribute("aKind", new Float32BufferAttribute(new Array(n).fill(part.wall ? dress : part.trim ? 8 : part.rail ? 10 : 9), 1));
+      // 0..4 is the dress of a wall, 8 is a ledge, 9 is plain, 10 an iron railing, 11 woven wire.
+      g.setAttribute("aKind", new Float32BufferAttribute(new Array(n).fill(part.wall ? dress : part.trim ? 8 : part.wire ? 11 : part.rail ? 10 : 9), 1));
       parts.push(g);
     }
   });
@@ -174,6 +174,14 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
     // Iron bars with a rail above and below them. The treads of a ladder are bars that lie down.
     float at = abs(N.y) > .3 ? length(vec2(vWPos.z, vWPos.y)) : abs(N.x) > .5 ? vWPos.z : vWPos.x, w = fwidth(at / .13);
     #ifdef RAILINGS
+      if (vKind > 10.5) {
+        // Diamonds of wire. Too far off to tell the wires apart, every third dot stays, then every fifth.
+        vec2 q = vec2(at + vWPos.y, at - vWPos.y) / .11, fq = fwidth(q); q = abs(fract(q) - .5);
+        float px = max(fq.x, fq.y), wire = step(.5 - max(.045, px * .5), max(q.x, q.y));
+        vec2 dot_ = floor(gl_FragCoord.xy); float every = px > .5 ? 5. : 3.;
+        if (px > .24 ? mod(dot_.x + 2. * dot_.y, every) > .5 : wire < .5) discard;
+        return;
+      }
       if (abs(fract(at / .13) - .5) > mix(.16, .5, smoothstep(.5, 1.2, w)) && vEdge.z > .06 && vEdge.z < .96 && fract((vEdge.z - .06) / .42) > .1) discard;
     #endif
     return;

@@ -9,6 +9,7 @@ import { useWorldMaterial } from "./env-materials";
 import { signal } from "./env-state";
 import { bayAt, KERB_BAYS } from "./car-route";
 import { PLACE } from "./street-parking";
+import { backLanes, backPavement, courtFloor, courtMarks } from "./back-street-geom";
 import { FRONT, WALK_FROM, WALK_TOP, WALKS } from "./terrace";
 import { HILL_ROAD, HILL_ROAD_WIDTH } from "./hill-road";
 import { COAST, COAST_GAP, coastLine } from "./coast-road";
@@ -161,10 +162,10 @@ export function Roads() {
     const cut = (x: number, z: number) => gapWide(x, z) || !!bayAt(x, z, 1.3) || hillMouth(x, z);
     return {
       // One mesh per surface: every extra mesh is an extra draw call from almost anywhere outdoors.
-      asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0, { street: "road" }), ...avenueRoad(), coastRoad(), ...[...bayFloors(), mouth()].map((x) => streetAt(x, (px, pz) => [px, -1, pz]))]),
+      asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0, { street: "road" }), ...avenueRoad(), coastRoad(), ...[...bayFloors(), mouth()].map((x) => streetAt(x, (px, pz) => [px, -1, pz])), ...backLanes(), courtFloor()]),
       stone: merge([ribbon(0, MEDIAN.half * 2, ROAD_Y, .3, { skip: gap }), avenueWalls()]),
-      paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { street: "pavement", skip: cut, at: RING.roadWidth / 2 + 1.35 }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { street: "pavement", skip: cut, at: -RING.roadWidth / 2 - 1.35 }), ...bayEnds().map((x) => streetAt(x, besideRoad)), streetAt(avenueKerbs(), besideRoad), ...terraceWalks(), streetAt(footpaths(), (px, pz) => [Math.abs(px) - 7.28, 0, pz])]),
-      marks: merge([painted(merge([avenueMarks(), ...coastMarks(), ...bayMarks(), ribbon(RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ...uTurnMarks()]), "#f3f1e8"), painted(merge([ribbon(.95, .12, ROAD_Y + .012, 0, { skip: gap }), ribbon(-.95, .12, ROAD_Y + .012, 0, { skip: gap })]), "#f2c230")]),
+      paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { street: "pavement", skip: cut, at: RING.roadWidth / 2 + 1.35 }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { street: "pavement", skip: cut, at: -RING.roadWidth / 2 - 1.35 }), ...bayEnds().map((x) => streetAt(x, besideRoad)), streetAt(avenueKerbs(), besideRoad), ...terraceWalks(), ...backPavement(), streetAt(footpaths(), (px, pz) => [Math.abs(px) - 7.28, 0, pz])]),
+      marks: merge([painted(merge([avenueMarks(), ...coastMarks(), ...bayMarks(), ribbon(RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ...uTurnMarks()]), "#f3f1e8"), painted(merge([ribbon(.95, .12, ROAD_Y + .012, 0, { skip: gap }), ribbon(-.95, .12, ROAD_Y + .012, 0, { skip: gap })]), "#f2c230"), ...courtMarks()]),
     };
   }, []);
   useDispose(() => Object.values(g).forEach(x => x.dispose()), [g]);

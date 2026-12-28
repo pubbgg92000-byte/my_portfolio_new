@@ -2,6 +2,7 @@ import type { TreeSpot } from "./env-trees";
 import { onCoastRoad } from "./coast-road";
 import { hillFree, hillHeight, PINES } from "./hills";
 import { ISLAND_RADIUS, OBSTACLES, POND, PROJECT_SLOTS, RING, random } from "./layout";
+import { STREET_PIECES } from "./back-streets";
 import { PIECES, WALK_TOP } from "./terrace";
 import { LOUNGERS, OUTINGS, OUTSIDE_SITES, POSED_SITES } from "./people-outside";
 
@@ -63,7 +64,7 @@ export function treeSpots(phone: boolean): TreeSpot[] {
     if (Math.abs(x) < 12 && z > 200 || Math.abs(x) > 110 && Math.abs(z) < 30) continue;
     list.push({ x, z, kind: "palm", s: .85 + next() * .5 });
   }
-  // Street trees in front of the town houses, each in its bed.
-  PIECES.filter((p) => p.kind === "pit").forEach((p, i) => { if (!phone || i % 2) list.push({ x: p.x, z: p.z, kind: "oak", s: .82 + (i * 5 % 4) * .05, y: WALK_TOP }); });
+  // Street trees in front of the town houses and round the ball court, each in its bed.
+  [...PIECES, ...STREET_PIECES].filter((p) => p.kind === "pit").forEach((p, i) => { if (!phone || i % 2) list.push({ x: p.x, z: p.z, kind: "oak", s: .82 + (i * 5 % 4) * .05, y: WALK_TOP }); });
   return list.filter((t) => !inClearing(t) && !inTheWay(t) && !onCoastRoad(t.x, t.z, 2.2) && (hillHeight(t.x, t.z) < .05 || t.kind === "pine" && hillFree(t.x, t.z, 1.4))).map((t) => ({ ...t, y: t.y ?? hillHeight(t.x, t.z) - (t.z < -125 ? .15 : 0) }));
 }

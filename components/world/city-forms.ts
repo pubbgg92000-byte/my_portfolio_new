@@ -1,5 +1,6 @@
 // The shape and dress of each city block. Pure data (no three.js): env-buildings.tsx draws it, tests/city-forms.spec.ts checks it.
 import { BUILDINGS } from "./layout";
+import { COURT, FENCES } from "./back-streets";
 import { doorAt, FRONT, HOUSE, houseHeight, type Terrace, TERRACES, WALK_TOP, YARD } from "./terrace";
 
 /**
@@ -10,7 +11,7 @@ export type Part = {
   shape: "box" | "roof" | "tank" | "cone" | "awning" | "flight" | "handrail";
   x: number; y: number; z: number; w: number; h: number; d: number;
   color: string; /** Walls get windows; everything else is plain. */ wall: boolean; /** A stone ledge, drawn with a row of dentils. */ trim?: boolean;
-  /** An iron railing: a thin box with gaps between its bars. */ rail?: boolean; /** Drawn on phones too, however small. */ keep?: boolean; /** Its own seed, instead of the one of the block. */ seed?: number;
+  /** An iron railing: a thin box with gaps between its bars. */ rail?: boolean; /** The same, of woven wire. */ wire?: boolean; /** Drawn on phones too, however small. */ keep?: boolean; /** Its own seed, instead of the one of the block. */ seed?: number;
 };
 export type Form = "slab" | "stepped" | "corner" | "twin" | "podium" | "house" | "terrace";
 /** How the walls look: windows in rows, glass bands, brick with small windows, upright fins, or a row of town houses. */
@@ -148,3 +149,13 @@ export const CITY: Block[] = (() => {
   BUILDINGS.forEach((b, i) => { const row = b.was && TERRACES.find((t) => t.z === b.z && t.side === Math.sign(b.x)); if (row) made[i] = { form: "terrace", dress: 4, parts: terrace(row, b.x, b.width) }; });
   return made;
 })();
+
+/** The fence round the ball court (back-streets.ts): posts, a tube along the top and the bottom, and the wire. */
+export const FENCE: Part[] = FENCES.flatMap((f): Part[] => {
+  const w = f.maxX - f.minX, d = f.maxZ - f.minZ, x = (f.minX + f.maxX) / 2, z = (f.minZ + f.maxZ) / 2, H = COURT.fence, long = w > d, n = Math.round(Math.max(w, d) / 3.3), steel = "#59615f", base = { color: steel, wall: false };
+  const tube = (y: number): Part => ({ ...base, shape: "box", x, y: WALK_TOP + y, z, w: long ? w : .06, h: .06, d: long ? .06 : d, keep: true });
+  return [
+    tube(H), tube(.08), { ...base, shape: "box", x, y: WALK_TOP + H / 2, z, w: long ? w : .02, h: H, d: long ? .02 : d, wire: true, rail: true },
+    ...Array.from({ length: n + 1 }, (_, k): Part => ({ ...base, shape: "box", x: long ? f.minX + k / n * w : x, y: WALK_TOP + H / 2, z: long ? z : f.minZ + k / n * d, w: .08, h: H, d: .08, keep: true })),
+  ];
+});

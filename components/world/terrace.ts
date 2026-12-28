@@ -54,8 +54,8 @@ export const WALKS: readonly Rect[] = TERRACES.map((t) => ({ x: t.side * (WALK_F
 export const onTerraceWalk = (x: number, z: number) => Math.abs(x) > WALK_FROM && Math.abs(x) < FRONT && WALKS.some((w) => Math.sign(w.x) === Math.sign(x) && Math.abs(z - w.z) <= w.d / 2);
 
 /** What stands on that pavement. `pit` is a street tree in a bed with a low iron fence. */
-export type Piece = { kind: "pit" | "bin" | "post box" | "hydrant" | "bench" | "tub" | "board"; x: number; z: number; /** Facing the houses (1) or the road. */ side: 1 | -1 };
-export const PIECE_SIZE: Record<Piece["kind"], [w: number, d: number]> = { pit: [1.7, 2], bin: [.56, .56], "post box": [.56, .62], hydrant: [.34, .34], bench: [.62, 1.9], tub: [.6, .6], board: [.6, .66] };
+export type Piece = { kind: "pit" | "bin" | "post box" | "hydrant" | "bench" | "tub" | "board" | "skip" | "news" | "phone" | "crates" | "cart" | "hoop"; x: number; z: number; /** Facing the houses (1) or the road. */ side: 1 | -1; /** The way it faces along x, instead of `side`. */ front?: 1 | -1 };
+export const PIECE_SIZE: Record<Piece["kind"], [w: number, d: number]> = { pit: [1.7, 2], skip: [1.25, 2.1], news: [.5, 1.6], phone: [.9, .9], crates: [.8, 1.3], cart: [1.15, 2.2], hoop: [.3, .3], bin: [.56, .56], "post box": [.56, .62], hydrant: [.34, .34], bench: [.62, 1.9], tub: [.6, .6], board: [.6, .66] };
 export const PIECES: readonly Piece[] = TERRACES.flatMap(({ side, z, houses }, i) => {
   const at = (kind: Piece["kind"], out: number, along: number): Piece => ({ kind, x: side * out, z: z + along, side });
   const list = [at("pit", 134.6, -8.2), at("pit", 134.6, 7.4), at("bin", 134, -4.6 + (i % 3)), at(i % 2 ? "bench" : "post box", 134.2, 2.4), at("hydrant", 133.7, 11.4)];

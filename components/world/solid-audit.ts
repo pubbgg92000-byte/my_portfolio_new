@@ -5,6 +5,7 @@
  * the colliders, so that a collider that is too big, too small or missing shows up. Adding a thing later is one line in
  * SOLID_SOURCES or FREE_SOURCES: the entrance trees, the porch cars, the observatory.
  */
+import { FENCES, STREET_PIECES } from "./back-streets";
 import { PIECE_SIZE, PIECES, YARDS } from "./terrace";
 import { PARKED as STANDING, STREET_CARS } from "./street-parking";
 import { boulders, bridge, stones } from "./beauty-pond";
@@ -130,6 +131,11 @@ export const SOLID_SOURCES: Record<string, () => Solid[]> = {
   "town houses": () => [
     ...YARDS.map((y, i) => one(`yard-${i}`, "front yard", box(y.x, y.z, y.w, y.d))),
     ...PIECES.map((p, i) => one(`piece-${i}`, p.kind, box(p.x, p.z, ...PIECE_SIZE[p.kind]))),
+  ],
+  // back-streets.ts: the furniture of the lanes, and the wire fence of the ball court.
+  "back streets": () => [
+    ...STREET_PIECES.map((p, i) => one(`street-piece-${i}`, p.kind, box(p.x, p.z, ...PIECE_SIZE[p.kind]))),
+    ...FENCES.map((f, i) => one(`court-fence-${i}`, "court fence", box((f.minX + f.maxX) / 2, (f.minZ + f.maxZ) / 2, f.maxX - f.minX, f.maxZ - f.minZ))),
   ],
   // street-parking.ts: the cars along the kerbs, a hand narrower than their mirrors and rounded at the corners.
   "street cars": () => STANDING.map((c, i) => one(`street-car-${i}`, "parked car", box(c.x, c.z, STREET_CARS[c.model].width - .1, STREET_CARS[c.model].length - .3, c.heading))),
