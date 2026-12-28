@@ -25,6 +25,7 @@ import { POND } from "./layout";
 import { painted } from "./env-geom";
 import { trip } from "./car-trip";
 import { Model, type ModelName } from "./model";
+import { PARKED, STREET_CARS } from "./street-parking";
 import { bakeVehicle, batchShapes, boatMaterial, buildBoat, buildHelicopter, type BoatKind, carMaterials, PAINTS, plainWheel, turnWheel } from "./traffic-vehicles";
 import { AmbientTraffic, type Car } from "./traffic-sim";
 import { remember, type Trail, TRAIL } from "./traffic-trail";
@@ -39,6 +40,17 @@ const WAKE = { size: 2.4 };
 export const ROAD_Y = 0.1;
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
 
+/** The dark under a car: full nearly out to the sills, soft at the edge. */
+function underTexture() {
+  const c = document.createElement("canvas"); c.width = 64; c.height = 128;
+  const g = c.getContext("2d")!, image = g.createImageData(64, 128);
+  for (let y = 0; y < 128; y++) for (let x = 0; x < 64; x++) {
+    const dx = Math.max(0, Math.abs(x - 31.5) / 32 - .55) / .45, dy = Math.max(0, Math.abs(y - 63.5) / 64 - .76) / .24, t = Math.max(0, 1 - Math.hypot(dx, dy));
+    image.data.fill(255, (y * 64 + x) * 4, (y * 64 + x) * 4 + 3); image.data[(y * 64 + x) * 4 + 3] = 255 * t * t * (3 - 2 * t);
+  }
+  g.putImageData(image, 0, 0);
+  return new CanvasTexture(c);
+}
 function radialTexture(stretch = 1) {
   const c = document.createElement("canvas");
   c.width = c.height = 64;
@@ -92,7 +104,10 @@ const MODELS = [
   { id: "grand-tourer", length: 4.758, width: 1.918, wheelbase: 2.8, wheelRadius: 0.35, seat: [-0.36, 0.34, -0.56], roof: 1.298, wheel: [0.72, 0.02] },
   { id: "saloon", length: 5.108, width: 1.905, wheelbase: 3.05, wheelRadius: 0.36, seat: [-0.37, 0.46, -0.28], roof: 1.433, wheel: [0.84, 0.3] },
   { id: "roadster", length: 4.404, width: 1.838, wheelbase: 2.55, wheelRadius: 0.34, seat: [-0.36, 0.3, -0.42], roof: 1.08, wheel: [0.68, 0.16] },
+  ...STREET_CARS,
 ] as const;
+/** The first of the ordinary cars, which have no full model: their finest file for a phone is the plain one of the desktops. */
+const ORDINARY = MODELS.length - STREET_CARS.length;
 const modelUrl = (id: string, level: "far" | "lod" | "near") => `/models/vehicles/${id}-${level}-v1.glb`;
 
 type Pose = { base: Matrix4; body: Matrix4 };
@@ -105,7 +120,7 @@ type Tmp = { a: Matrix4; b: Matrix4; m: Matrix4; c: Color };
  */
 function useTrafficSim(tier: QualityTier) {
   return useMemo(() => {
-    const order = [0, 1, 2, 3, 1, 0, 3, 2, 2, 3, 0, 1];
+    const order = [4, 1, 5, 8, 0, 7, 2, 6, 3, 4, 8, 0];
     const count = tier === "low" || isPhone() ? 6 : 12;
     const cars = Array.from({ length: count }, (_, k) => {
       const type = order[k % order.length], sp = MODELS[type];
@@ -165,7 +180,7 @@ function poseCar(c: Car, sp: Spring, i: number, dt: number, lag: number, pose: P
 }
 
 /** Wheel matrix: stays on the road, front pair steers, all spin by distance / radius. */
-function wheelMatrix(out: Matrix4, c: Car, pose: Pose, hub: [number, number, number], front: boolean, t: Tmp) {
+function wheelMatrix(out: Matrix4, c: { steer: number; distance: number; wheelRadius: number }, pose: Pose, hub: [number, number, number], front: boolean, t: Tmp) {
   out.multiplyMatrices(pose.base, turnWheel(t.a, hub, front ? c.steer : 0, c.distance / c.wheelRadius));
 }
 
@@ -177,6 +192,14 @@ function lighting() {
 
 /** `poses` are written by Fleet every frame; `ready` is set once the car models have loaded, so nothing is drawn before. */
 type FleetShared = { poses: Pose[]; ready: boolean };
+
+/** A car as ModelFleet draws it. */
+type Shown = { x: number; z: number; heading: number; tag: number; brake: number; steer: number; distance: number; wheelRadius: number; length: number; width: number; standing?: { pose: Pose; paint: string } };
+/** The cars that never leave the kerb. Nobody sits in them and their lamps are out. */
+const STANDING: Shown[] = PARKED.map((c, i) => {
+  const m = STREET_CARS[c.model], base = new Matrix4().makeRotationY(c.heading).setPosition(c.x, ROAD_Y, c.z);
+  return { x: c.x, z: c.z, heading: c.heading, tag: (ORDINARY + c.model) * 100, brake: 0, steer: ((i * 7) % 5 - 2) * .06, distance: i * .37, wheelRadius: m.wheelRadius, length: m.length, width: m.width, standing: { pose: { base, body: base }, paint: c.paint } };
+});
 
 let farthest = 0;
 /** Cars worth drawing: on screen or close by, and more than a few pixels tall. */
@@ -191,11 +214,13 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
   const root = useRef<Group>(null);
   const rig = useMemo(() => {
     const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
-    const glowTex = radialTexture();
-    const shadowMat = new MeshBasicMaterial({ map: glowTex, color: "#000000", transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
+    const glowTex = radialTexture(), underTex = underTexture();
+    const shadowMat = new MeshBasicMaterial({ map: underTex, color: "#000000", transparent: true, opacity: 0.72, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
     const poolMat = new MeshBasicMaterial({ map: glowTex, color: "#ffffff", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
     const mk = (g: BufferGeometry, m: MeshBasicMaterial | MeshStandardMaterial, n: number) => { const im = new InstancedMesh(g, m, Math.max(1, n)); im.frustumCulled = false; im.count = n; return im; };
-    const shadows = mk(plane, shadowMat as unknown as MeshStandardMaterial, sim.cars.length);
+    const shadows = mk(plane, shadowMat as unknown as MeshStandardMaterial, sim.cars.length + STANDING.length);
+    const flatOn = new Matrix4(), size = new Matrix4();
+    STANDING.forEach((c, i) => shadows.setMatrixAt(sim.cars.length + i, flatOn.makeRotationY(c.heading).setPosition(c.x, ROAD_Y + .012, c.z).multiply(size.makeScale(c.width * 1.35, 1, c.length * 1.2))));
     // Light on the road: in front of every car first, then behind every car, then the pieces of the trails.
     const pools = mk(plane, poolMat as unknown as MeshStandardMaterial, sim.cars.length * (2 + TRAIL.pieces));
     const trails: Trail[] = sim.cars.map(() => ({ x: new Float32Array(TRAIL.pieces), z: new Float32Array(TRAIL.pieces), n: 0 }));
@@ -203,7 +228,7 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
     const flat = [shadows, pools];
     const springs: Spring[] = sim.cars.map(() => ({ pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0 }));
     shared.poses = sim.cars.map(() => ({ base: new Matrix4(), body: new Matrix4() }));
-    return { plane, glowTex, shadowMat, poolMat, shadows, pools, flat, springs, trails };
+    return { plane, glowTex, underTex, shadowMat, poolMat, shadows, pools, flat, springs, trails };
   }, [sim, shared]);
 
   useEffect(() => {
@@ -215,7 +240,7 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
   // Freed with the rig, not with the component: a change of quality builds another traffic, and the rig with it.
   useDispose(() => {
     rig.flat.forEach((m) => m.dispose());
-    rig.plane.dispose(); rig.glowTex.dispose();
+    rig.plane.dispose(); rig.glowTex.dispose(); rig.underTex.dispose();
     rig.shadowMat.dispose(); rig.poolMat.dispose();
   }, [rig]);
 
@@ -289,13 +314,13 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
 }
 
 /** One piece of one model for one batch: `part` 0 is the body, 1 to 4 the wheels (front left, front right, rear left, rear right). */
-type Shape = { geometry: BufferGeometry; model: number; part: number; /** Drawn on the plain car, the fine one, or both. */ level: 0 | 1 | null; kind: "paint" | "trim" | "metal" | "glass" | "head" | "tail" | "left" | "right" };
+type Shape = { geometry: BufferGeometry; model: number; part: number; /** Drawn on the plain car, the fine one, or both. */ level: 0 | 1 | null; /** Somebody at the wheel: not in a parked car. */ driver?: boolean; kind: "paint" | "trim" | "metal" | "glass" | "head" | "tail" | "left" | "right" };
 const KIND: Record<string, Shape["kind"]> = { PAINT: "paint", TRIM: "trim", METAL: "metal", INTERIOR: "trim", GLASS: "glass", LAMP_HEAD: "head", LAMP_TAIL: "tail" };
 
 type Models = { scene: Group }[];
 /** Fetches the finer models and hands them over. */
 function FineModels({ onReady }: { onReady: (models: Models) => void }) {
-  const models = useGLTF(MODELS.map((m) => modelUrl(m.id, "near")));
+  const models = useGLTF(MODELS.map((m, i) => modelUrl(m.id, isPhone() && i >= ORDINARY ? "lod" : "near")));
   const given = useRef(false);
   useEffect(() => { if (!given.current) { given.current = true; onReady(models); } }, [models, onReady]);
   return null;
@@ -308,13 +333,14 @@ function FineModels({ onReady }: { onReady: (models: Models) => void }) {
  */
 function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared: FleetShared; far: boolean; entered: boolean }) {
   const plain = far ? "far" : "lod";
-  const a = useGLTF(modelUrl(MODELS[0].id, plain)), b = useGLTF(modelUrl(MODELS[1].id, plain)), c = useGLTF(modelUrl(MODELS[2].id, plain)), d = useGLTF(modelUrl(MODELS[3].id, plain));
+  const models = useGLTF(MODELS.map((m) => modelUrl(m.id, plain))), key = models.map((m) => m.scene.uuid).join();
+  const fleet = useMemo<Shown[]>(() => [...sim.cars, ...STANDING], [sim]);
   const root = useRef<Group>(null);
   const [wanted, setWanted] = useState(false), [fine, setFine] = useState<Models | null>(null);
   // The materials outlive the batches: when the finer models arrive no shader has to be built again.
   const look = useMemo(() => {
     const sources = new Map<string, MeshStandardMaterial>();
-    a.scene.traverse((o) => { const m = (o as Mesh).material as MeshStandardMaterial | undefined; if (m) sources.set(m.name, m); });
+    models[0].scene.traverse((o) => { const m = (o as Mesh).material as MeshStandardMaterial | undefined; if (m) sources.set(m.name, m); });
     const mats = carMaterials();
     // Tinted, not opaque: the driver shows through the windows.
     mats.glass.transparent = true; mats.glass.opacity = 0.45; mats.glass.depthWrite = false; mats.glass.side = DoubleSide;
@@ -322,9 +348,9 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
     const metal = sources.get("METAL")?.clone() ?? new MeshStandardMaterial({ color: "#b8babf", roughness: 0.28, metalness: 0.9 });
     metal.envMapIntensity = 1.2;
     return { mats, trim, metal };
-  }, [a]);
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const rig = useMemo(() => {
-    const levels = [[a, b, c, d], ...(fine ? [fine] : [])].map((models) => models.map((g) => bakeVehicle(g.scene)));
+    const levels = [models, ...(fine ? [fine] : [])].map((all) => all.map((g) => bakeVehicle(g.scene)));
     const owned: BufferGeometry[] = [];
     // Same attributes everywhere, so the shapes of one material can share a batch; the trim also has vertex colours for the drivers.
     const prepare = (p: { geometry: BufferGeometry; material: MeshStandardMaterial }, kind: Shape["kind"]) => {
@@ -360,9 +386,9 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
       b.steering?.parts.forEach((p) => p.geometry.applyMatrix4(b.steering!.basis!).translate(...b.steering!.at));
       add([...b.bodies, ...(b.doors ?? []).flatMap((x) => x.parts), ...(b.steering?.parts ?? [])], 0);
       b.wheels.forEach((w, k) => {
-        if (level) { add(w.parts, k + 1); return; }
+        if (level && !(far && model >= ORDINARY)) { add(w.parts, k + 1); return; }
         // Cut down as far as this, the wheels of the plain model are no longer round, nor centred on their hubs.
-        const geometry = plainWheel(MODELS[model].wheelRadius, Math.sign(w.hub[0]), far ? 12 : 24);
+        const geometry = plainWheel(MODELS[model].wheelRadius, Math.sign(w.hub[0]), far && !level ? 12 : 24);
         w.hub[1] = MODELS[model].wheelRadius;
         owned.push(geometry); shapes.push({ geometry, model, part: k + 1, level, kind: "trim" });
       });
@@ -377,10 +403,10 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
         shapes.push({ geometry, model, part: 0, level: null, kind: side < 0 ? "right" : "left" });
       }
       owned.push(g);
-      shapes.push({ geometry: g, model, part: 0, level, kind: "trim" });
+      shapes.push({ geometry: g, model, part: 0, level, driver: true, kind: "trim" });
     }));
     // Which car is which copy of its model.
-    const cars = MODELS.map((_, model) => sim.cars.map((c, i) => (Math.floor(c.tag / 100) === model ? i : -1)).filter((i) => i >= 0));
+    const cars = MODELS.map((_, model) => fleet.map((c, i) => (Math.floor(c.tag / 100) === model ? i : -1)).filter((i) => i >= 0));
     const batch = (kinds: Shape["kind"][], material: Material, shadow: boolean) => {
       const list = shapes.filter((s) => kinds.includes(s.kind));
       return { ...batchShapes(list.map((s) => s.geometry), material, list.map((s) => cars[s.model].length), shadow), list };
@@ -390,11 +416,11 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
     const glass = batch(["glass"], look.mats.glass, false), lamps = batch(["head", "tail", "left", "right"], look.mats.lamps, false);
     const batches = [paint, trimB, metalB, glass, lamps].filter((b) => b.list.length);
     // Paint: the batch's own white, tinted per car.
-    paint.list.forEach((s, q) => cars[s.model].forEach((ci, k) => paint.mesh.setColorAt(paint.ids[q][k], new Color(PAINTS[sim.cars[ci].tag % 100]))));
+    paint.list.forEach((s, q) => cars[s.model].forEach((ci, k) => paint.mesh.setColorAt(paint.ids[q][k], new Color(fleet[ci].standing?.paint ?? PAINTS[fleet[ci].tag % 100]))));
     const all = batches.map((b) => b.mesh);
-    const places = sim.cars.map(() => [0, 1, 2, 3, 4].map(() => new Matrix4()));
-    return { levels, owned, batches, all, cars, places, shown: sim.cars.map(() => false), fine: sim.cars.map(() => false), cone: createCone() };
-  }, [a, b, c, d, sim, far, fine, look]);
+    const places = fleet.map(() => [0, 1, 2, 3, 4].map(() => new Matrix4()));
+    return { levels, owned, batches, all, cars, places, shown: fleet.map(() => false), fine: fleet.map(() => false), cone: createCone() };
+  }, [key, fleet, far, fine, look]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const g = root.current;
@@ -412,13 +438,13 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
   const t = useMemo<Tmp>(() => ({ a: new Matrix4(), b: new Matrix4(), m: new Matrix4(), c: new Color() }), []);
   useFrame(({ camera }) => {
     const eye = camera.position;
-    if (entered && !wanted && sim.cars.some((c) => Math.hypot(c.x - eye.x, c.z - eye.z) < NEAR.fetch)) setWanted(true);
-    if (rig.levels[1]) pickFine(sim.cars, eye, rig.fine);
+    if (entered && !wanted && fleet.some((c) => Math.hypot(c.x - eye.x, c.z - eye.z) < NEAR.fetch)) setWanted(true);
+    if (rig.levels[1]) pickFine(fleet, eye, rig.fine);
     const { on, headI } = lighting();
     rig.cone.aim(camera);
     let any = false;
-    sim.cars.forEach((c, i) => {
-      const pose = shared.poses[i], visible = !!pose && drawn(rig.cone, c);
+    fleet.forEach((c, i) => {
+      const pose = c.standing?.pose ?? shared.poses[i], visible = !!pose && drawn(rig.cone, c);
       rig.shown[i] = visible;
       if (!visible) return;
       any = true;
@@ -428,15 +454,15 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
     });
     for (const { mesh, ids, list } of rig.batches) {
       list.forEach((s, q) => rig.cars[s.model].forEach((ci, k) => {
-        const id = ids[q][k], car = sim.cars[ci];
+        const id = ids[q][k], car = fleet[ci];
         const side = s.kind === "right" ? 1 : s.kind === "left" ? -1 : 0;
-        const visible = rig.shown[ci] && (s.level === null || s.level === (rig.fine[ci] ? 1 : 0)) && (!side || (sim.time % .72 < .36 && passSignal(car,car.s) === side));
+        const visible = rig.shown[ci] && (s.level === null || s.level === (rig.fine[ci] ? 1 : 0)) && !(s.driver && car.standing) && (!side || (!car.standing && sim.time % .72 < .36 && passSignal(sim.cars[ci], sim.cars[ci].s) === side));
         mesh.setVisibleAt(id, visible);
         if (!visible) return;
         mesh.setMatrixAt(id, rig.places[ci][s.part]);
         if (side) mesh.setColorAt(id, t.c.setRGB(3, .7, .01));
-        else if (s.kind === "head") mesh.setColorAt(id, t.c.setScalar(headI));
-        else if (s.kind === "tail") mesh.setColorAt(id, t.c.setRGB(1, 0.05, 0.03).multiplyScalar((on ? 1.1 : 0.28) + sim.cars[ci].brake * 3.2));
+        else if (s.kind === "head") mesh.setColorAt(id, t.c.setScalar(car.standing ? .3 : headI));
+        else if (s.kind === "tail") mesh.setColorAt(id, t.c.setRGB(1, 0.05, 0.03).multiplyScalar(car.standing ? .22 : (on ? 1.1 : 0.28) + car.brake * 3.2));
       }));
       mesh.visible = any;
     }

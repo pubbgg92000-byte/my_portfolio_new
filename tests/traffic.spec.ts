@@ -230,12 +230,13 @@ test("drive: the ring road's divider stops the car from every angle, except at i
 });
 
 test("drive: a glancing hit slides along the wall, and a head-on hit can be reversed out of", () => {
-  const b = newBody(4, 130, 0.35);
-  b.vx = Math.sin(0.35) * 15; b.vz = Math.cos(0.35) * 15;
+  // Stretches of the avenue without parked cars.
+  const b = newBody(-4, 180, -0.35);
+  b.vx = Math.sin(-0.35) * 15; b.vz = Math.cos(0.35) * 15;
   for (let t = 0; t < 3; t += DRIVE_STEP) stepDrive(b, { throttle: 1, steer: 0, handbrake: false }, DRIVE_STEP, worldFromLayout);
-  expect(b.z).toBeGreaterThan(155);
+  expect(b.z).toBeGreaterThan(205);
   expect(Math.abs(b.heading)).toBeLessThan(0.1);
-  const h = newBody(0, 150, Math.PI / 2);
+  const h = newBody(0, 168, Math.PI / 2);
   for (let t = 0; t < 3; t += DRIVE_STEP) stepDrive(h, { throttle: 1, steer: 0, handbrake: false }, DRIVE_STEP, worldFromLayout);
   expect(h.x).toBeLessThan(5);
   const stopped = h.x;

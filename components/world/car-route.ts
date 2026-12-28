@@ -3,6 +3,7 @@ import type { Passing } from "./beauty-passing";
 // Every road is a loop that starts and ends at the junction of the avenue and the ring road, and
 // traffic keeps left. A route is the rest of the current road, then whole roads, then the stop.
 // No road goes through the estate gate: the plaza behind it belongs to people, so the way north turns round outside.
+import { inParkingRow, PARKING_ROWS, rowLength } from "./street-parking";
 import { AVENUE, CROSSING, insideHall, MAKER_STREET, parkingBays, pavementGaps, PLACES, RING, RING_LANES, resolveCar, ringCurve, U_TURNS } from "./layout";
 import { drivewayFrom, PORCH_CARS } from "./garage";
 import { HILL_PARKING, HILL_ROAD, HILL_ROAD_WIDTH, hillRoadAt, padCut, type RoadPoint } from "./hill-road";
@@ -131,7 +132,7 @@ const KERBS: Stop[] = [HOME, ...ROADS.flatMap((r, road) => {
     if (r.id === "avenue" && (x > 0 && Math.abs(z - MAKER_STREET.z) < 14 || z > TURN - 12)) continue;
     if (r.id.startsWith("ring") && Math.abs(x) < 30 && z > 0) continue;
     const s = stopAt(road, i, r.bay);
-    if (fits(s)) spots.push(s);
+    if (!inParkingRow(s.x, s.z, 4) && fits(s)) spots.push(s);
   }
   return spots;
 })];
@@ -177,11 +178,11 @@ export function freeStop(stop: Stop, others: readonly { x: number; z: number }[]
   return KERBS.filter((s) => s.road !== GATE && !taken(s)).reduce((a, b) => (near(b) < near(a) ? b : a));
 }
 /** Bays cut into the kerb, drawn by env-roads: centre, heading, and length and width in metres. The visitor's is longer at the front, where the car turns out of it. */
-export const KERB_BAYS = BAYS.map((b) => {
+export const KERB_BAYS: { x: number; z: number; heading: number; length: number; width: number; /** Places, for a row of the cars that always stand there. */ places?: number }[] = [...BAYS.map((b) => {
   const r = ROADS[b.road], side = b.road < 2 ? RING.roadWidth / 2 + 1.35 - RING_LANE : AVENUE.width / 2 + 1.05 - LANE, more = b === HOME ? 2.2 : b === SPARE ? .4 : 0;
   const x = r.x[b.i] + Math.cos(b.heading) * side + Math.sin(b.heading) * more / 2, z = r.z[b.i] - Math.sin(b.heading) * side + Math.cos(b.heading) * more / 2;
   return { x, z, heading: b.heading, length: 8.6 + more, width: b.road < 2 ? 2.7 : 2.1 };
-});
+}), ...PARKING_ROWS.map((r) => ({ x: r.x, z: r.z, heading: r.heading, length: rowLength(r), width: r.width, places: r.places }))];
 /** Metres along and across the nearest bay's own axes, or null away from all of them. */
 export function bayAt(x: number, z: number, reach = 0) {
   for (const b of KERB_BAYS) {

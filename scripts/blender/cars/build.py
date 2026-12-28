@@ -1087,4 +1087,5 @@ def main():
             render(cid, c, os.path.join(OUT, "previews"))
 
 
-main()
+if __name__ == "__main__":  # street.py borrows the shell and the patches from here
+    main()

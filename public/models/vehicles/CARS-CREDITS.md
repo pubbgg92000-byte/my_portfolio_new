@@ -6,5 +6,9 @@ on 25 December 2026. The generator is [`scripts/blender/cars/build.py`](../../..
 `pack.mjs` and `pack.sh` pack the GLBs, [`scripts/cars-near.mjs`](../../../scripts/cars-near.mjs) cuts the near ones from the full models, `check.py` verifies them and `compare.py` renders the previews. All geometry and
 flat materials are original work for this portfolio: no downloaded models, textures or logos.
 
+The five ordinary cars of the street (`estate`, `off-roader`, `pick-up`, `people-carrier` and `town-saloon`, each as
+`<id>-near-v1.glb`, `<id>-lod-v1.glb` and `<id>-far-v1.glb`) were made the same way on 28 December 2026 by
+[`scripts/blender/cars/street.py`](../../../scripts/blender/cars/street.py); `street.sh` builds and packs them.
+
 They depict no real car. No make, model, badge, logo, grille shape or light signature of an existing car was copied,
 and no real car name appears in the files.

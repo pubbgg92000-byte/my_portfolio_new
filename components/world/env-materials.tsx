@@ -5,6 +5,7 @@ import { useLayoutEffect, useMemo } from "react";
 import { Color, MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, type Texture } from "three";
 import { NOISE } from "./env-glsl";
 import { envUniforms } from "./env-state";
+import { STREET_VERTEX, streetFragment, type StreetSurface } from "./street-surface";
 import { useDispose } from "./use-dispose";
 
 export type PbrName = "asphalt_02" | "coast_sand_01" | "concrete_pavers" | "large_sandstone_blocks" | "rock_05" | "grass";
@@ -32,9 +33,9 @@ export type WorldMaterialOptions = {
   gain?: number;            // brightness multiplier on the albedo
   hill?: boolean;           // rock on steep ground and earth on the trail, from the `hill` attribute
   tide?: number;            // radius of the waterline: waves run up the sand from there and leave it wet
-  patches?: number;         // darker repair patches (roads)
+  street?: StreetSurface;   // a road or pavement with its wear (street-surface.ts); the geometry needs the `street` attribute
 };
-export const grassUniforms = { uTint: { value: new Color("#ffffff") }, uDry: { value: new Color("#9c8f55") }, uDryAmount: { value: 0 }, uFrost: { value: 0 }, uGrassSat: { value: 1 } };
+export const grassUniforms = { uTint: { value: new Color("#ffffff") }, uDry: { value: new Color("#9c8f55") }, uDryAmount: { value: 0 }, uFrost: { value: 0 }, uGrassSat: { value: 1 }, /** Fallen leaves on the streets, 0 to 1. */ uLeaves: { value: 0 } };
 
 /** Standard PBR material projected from world xz, with noise variation, de-tiling and rain response. */
 export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
@@ -43,9 +44,9 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
   const uv = (v: string) => `vec3 wn = abs(mat3(modelMatrix) * normal); vec2 ${v} = (wn.y > .6 ? vWPos.xz : (wn.x > wn.z ? vWPos.zy : vWPos.xy)) * ${o.scale.toFixed(4)};`;
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, envUniforms, grassUniforms);
-    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vWPos;${o.hill ? "attribute vec2 hill; varying vec2 vHill;" : ""}`)
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>\nvarying vec3 vWPos;${o.hill ? "attribute vec2 hill; varying vec2 vHill;" : ""}${o.street ? STREET_VERTEX.declare : ""}`)
       .replace("#include <uv_vertex>", `#include <uv_vertex>
-        vWPos = (modelMatrix * vec4(position, 1.0)).xyz;${o.hill ? "vHill = hill;" : ""}
+        vWPos = (modelMatrix * vec4(position, 1.0)).xyz;${o.hill ? "vHill = hill;" : ""}${o.street ? STREET_VERTEX.main : ""}
         ${uv("wuv")}
         #ifdef USE_MAP
           vMapUv = wuv;
@@ -56,10 +57,10 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         #ifdef USE_ROUGHNESSMAP
           vRoughnessMapUv = wuv;
         #endif`);
-    const wet = (o.wet ?? 0).toFixed(3);
+    const wet = (o.wet ?? 0).toFixed(3), street = o.street && streetFragment(o.street);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
       varying vec3 vWPos;${o.hill ? "varying vec2 vHill;" : ""} uniform float uWet, uRain, uSnow, uNight, uTime, uOvercast; uniform vec3 uTint, uDry; uniform float uDryAmount, uFrost, uGrassSat;
-      ${NOISE}${o.wet ? `
+      ${NOISE}${street ? street.declare : ""}${o.wet ? `
       // Rings of falling drops: each square of a grid has one drop at a time, at its own place and moment. Returns the slope.
       vec2 drops(vec2 p, float t){ vec2 sum = vec2(0.); for (int k = 0; k < 2; k++) { vec2 c = floor(p), h = vec2(eHash(c + 3.1), eHash(c + 7.7)); float age = fract(t + h.x * 9.), d; vec2 f = fract(p) - .3 - .4 * vec2(eHash(c + floor(t + h.x * 9.)), h.y); d = length(f);
         float w = d - age * .42; sum += f / max(d, .02) * sin(w * 60.) * smoothstep(.07, .0, abs(w)) * (1. - age); p = p * 1.37 + 5.3; t *= 1.13; } return sum; }` : ""}`)
@@ -71,8 +72,7 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         diffuseColor *= tA;
         float macro = eFbm(vWPos.xz * .02) * .6 + eFbm(vWPos.xz * .17) * .4;
         diffuseColor.rgb *= 1. + (macro - .5) * ${(o.vary ?? .3).toFixed(2)} * 2.;
-        ${o.patches ? `float wearP = smoothstep(.58, .64, eFbm(vWPos.xz * .11 + 3.7)); diffuseColor.rgb *= 1. - wearP * ${o.patches.toFixed(2)};
-        diffuseColor.rgb *= .94 + .1 * eNoise(vWPos.xz * 7.);` : ""}
+        ${street ? street.colour : ""}
         ${o.grass ? `
         float lum = dot(diffuseColor.rgb, vec3(.3, .55, .15));
         diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, uGrassSat);
@@ -112,7 +112,9 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.9, .94, .94), clamp(lace, 0., 1.) * (1. - .5 * uNight) * .85);
         }` : ""}`)
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+        ${street ? street.rough : ""}
         roughnessFactor = mix(roughnessFactor, mix(.38, .05, puddle), clamp(wetAmt * 1.3, 0., 1.));${o.tide ? "roughnessFactor = mix(mix(roughnessFactor, .42, damp), .07, film * (1. - lace));" : ""}`);
+    if (street) s.fragmentShader = s.fragmentShader.replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = streetMetal;");
     if (o.wet) s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         // Standing water lies flat over the grain of the ground, and shows every drop.
         float water = puddle * clamp(wetAmt * 1.2, 0., 1.);
@@ -123,7 +125,7 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         }`);
   };
   // Colour and strength are uniforms: surfaces that differ only in those share one shader program.
-  mat.customProgramCacheKey = () => JSON.stringify([o.scale, o.detile, o.wet, o.vary, o.grass, o.patches, o.hill, o.tide]);
+  mat.customProgramCacheKey = () => JSON.stringify([o.scale, o.detile, o.wet, o.vary, o.grass, o.street, o.hill, o.tide]);
   return mat;
 }
 

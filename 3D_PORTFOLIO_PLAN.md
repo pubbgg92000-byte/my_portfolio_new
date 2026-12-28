@@ -879,6 +879,21 @@ most. The chip under the name plate (`visitor-counter.tsx`) and the board inside
 with the same wording: “Your visits · counted in this browser” and “People in the city now · you, ARIA and the
 residents”. Neither suggests that other visitors are online.
 
+## Streets and parked cars
+
+`street-surface.ts` draws the wear of the roads and pavements in the shader: tar in the cracks, filled trenches, wheel tracks, oil,
+manhole covers, drains, granite kerbs, slabs of different stone, and the leaves that gather at the kerb (`leaves` of each season in
+`terrain.tsx`). It costs no draw call. The geometry needs the attribute `street` (`streetAt` in `env-geom.ts`), which says how far a
+corner is from the middle of the road or from the kerb, and how far along. Road paint wears in `useMarkMaterial` (`env-roads.tsx`).
+
+`street-parking.ts` holds the rows of cars that always stand along the avenue and the ring road. `layout.ts` takes their colliders from
+it, `car-route.ts` the bays, and `traffic.tsx` draws them in the batches of the traffic, so they cost triangles only. After changing
+a row, run `npm run navmesh`; `tests/street-parking.spec.ts` checks that lanes and marked bays stay clear.
+
+The five ordinary cars (estate, off-roader, pick-up, people carrier, older saloon) come from `scripts/blender/cars/street.py`, built and
+packed by `street.sh`. They are only seen from outside, so they have the files `near`, `lod` and `far` and no full model. Some of the
+moving traffic uses them too.
+
 ## Ambient traffic
 
 `AmbientTraffic` in `traffic-sim.ts` gives each car somewhere to go: it arrives at the far end of the avenue, drives to a

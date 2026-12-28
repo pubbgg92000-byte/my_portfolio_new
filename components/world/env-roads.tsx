@@ -1,17 +1,18 @@
 "use client";
 
 import { useFrame } from "@react-three/fiber";
-import { useLayoutEffect, useMemo, useRef } from "react";
-import { type BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, type Group, type InstancedMesh, MeshStandardMaterial, Object3D, PlaneGeometry } from "three";
-import { boxAt, cylAt, merge, painted, ribbon, ringPoints } from "./env-geom";
+import { useMemo, useRef } from "react";
+import { type BufferAttribute, BufferGeometry, Color, Float32BufferAttribute, type Group, MeshStandardMaterial, PlaneGeometry } from "three";
+import { boxAt, cylAt, merge, painted, ribbon, ringPoints, streetAt } from "./env-geom";
+import { NOISE } from "./env-glsl";
 import { useWorldMaterial } from "./env-materials";
 import { signal } from "./env-state";
 import { bayAt, KERB_BAYS } from "./car-route";
+import { PLACE } from "./street-parking";
 import { HILL_ROAD, HILL_ROAD_WIDTH } from "./hill-road";
 import { COAST, COAST_GAP, coastLine } from "./coast-road";
 import { AVENUE, AVENUE_WALL, CROSSING, MAKER_STREET, MEDIAN, hillMouth, medianOpen, RING, RING_LANES, ringMiddle, SURFACE, U_TURNS } from "./layout";
 import { QUARTER } from "./quarter";
-import type { Season } from "./climate";
 import type { TreeSpot } from "./env-trees";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
@@ -26,8 +27,18 @@ export const ZEBRA = CROSSING;
 function useMarkMaterial() {
   const m = useMemo(() => {
     const paint = new MeshStandardMaterial({ vertexColors: true, roughness: .55, emissive: "#ffffff", emissiveIntensity: .11, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-    paint.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb;"); };
-    paint.customProgramCacheKey = () => "road-paint";
+    paint.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vAt;").replace("#include <uv_vertex>", "#include <uv_vertex>\nvAt = position.xz;");
+      shader.fragmentShader = shader.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance *= vColor.rgb * worn;")
+        .replace("#include <common>", `#include <common>\nvarying vec2 vAt;\n${NOISE}`)
+        // Years of tyres: chips where it is worn most, the grain of the road showing through the rest. From afar only paler.
+        .replace("#include <color_fragment>", `#include <color_fragment>
+          float bare = smoothstep(.42, .72, eFbm(vAt * .8 + 6.)), chip = eNoise(vAt * 31.) * .6 + eNoise(vAt * 13.) * .4, near = 1. - smoothstep(.02, .06, length(fwidth(vAt)));
+          if (near > .01 && chip < bare * .56 * near) discard;
+          float worn = (.72 + .28 * eNoise(vAt * 5.)) * (1. - .3 * bare * (1. - near));
+          diffuseColor.rgb *= worn;`);
+    };
+    paint.customProgramCacheKey = () => "road-paint-worn";
     return paint;
   }, []);
   useDispose(() => m.dispose(), [m]);
@@ -86,6 +97,8 @@ const bayFloors = () => KERB_BAYS.map((b) => inBay(b, b.width, .02, b.length, 0,
 /** Outline and a painted P, read by a driver coming up the lane. */
 const bayMarks = () => KERB_BAYS.flatMap((b) => {
   const y = ROAD_Y + .012, w = b.width / 2 - .15, l = b.length / 2 - .5;
+  // A row: a short line between two places, from the kerb.
+  if (b.places) return Array.from({ length: b.places + 1 }, (_, i) => inBay(b, b.width - .5, .01, .1, .2, y, (i - b.places! / 2) * PLACE));
   return [
     ...[-1, 1].map((s) => inBay(b, b.width - .3, .01, .12, 0, y, s * l)), ...[-1, 1].map((s) => inBay(b, .12, .01, l * 2, s * w, y, 0)),
     inBay(b, .16, .01, 1.5, .4, y, -2.6), inBay(b, .8, .01, .16, 0, y, -1.93), inBay(b, .8, .01, .16, 0, y, -2.6), inBay(b, .16, .01, .8, -.4, y, -2.26),
@@ -121,9 +134,22 @@ function coastStrip(offset: number, width: number, y: number, dash = false) {
 }
 const coastMarks = () => [coastStrip(0, .14, COAST.y + .012, true), ...[-1, 1].map((s) => coastStrip(s * (COAST.width / 2 - .3), .14, COAST.y + .012))];
 
+/** The avenue on both sides of the ring road, whose own surface fills the junction. */
+const avenueRoad = () => { const { z: middle } = ringMiddle(AVENUE.x, RING.halfDepth), half = RING.roadWidth / 2 - .02; return [[AVENUE.from, middle - half], [middle + half, AVENUE.to]].map(([from, to]) =>
+  streetAt(new PlaneGeometry(AVENUE.width, to - from).rotateX(-Math.PI / 2).translate(AVENUE.x, ROAD_Y, (from + to) / 2), (x, z) => [x - AVENUE.x, AVENUE.width / 2, z])); };
+/** Four corners to a piece, inner, inner, outer, outer (see `coastStrip`). */
+function coastRoad() {
+  const g = coastStrip(0, COAST.width, COAST.y), p = g.attributes.position, long: number[] = [0];
+  for (let i = 0; i + 3 < p.count; i += 4) long.push(long[i / 4] + Math.hypot(p.getX(i + 1) - p.getX(i), p.getZ(i + 1) - p.getZ(i)));
+  return streetAt(g, (_, __, i) => [(i % 4 < 2 ? -1 : 1) * COAST.width / 2, COAST.width / 2, long[Math.floor(i / 4) + (i % 4 === 1 || i % 4 === 2 ? 1 : 0)]]);
+}
+/** Pavement coordinates of a block beside the avenue or a straight side of the ring road. */
+const besideRoad = (x: number, z: number): [number, number, number] => Math.abs(x) < 10 && z > 0
+  ? [Math.abs(x - AVENUE.x) - AVENUE.width / 2, 0, z] : [Math.abs(ringMiddle(x, z).d) - RING.roadWidth / 2, 0, Math.abs(Math.abs(x) - RING.halfWidth) < Math.abs(Math.abs(z) - RING.halfDepth) ? z : x];
+
 export function Roads() {
-  const asphalt = useWorldMaterial("asphalt_02", { scale: .3, detile: true, wet: .95, patches: .22, vary: .22, normalScale: 1.1, gain: 1.25, color: "#c9ccd0" });
-  const pavers = useWorldMaterial("concrete_pavers", { scale: .55, wet: .7, vary: .25, gain: 2.1, color: "#ddd8cc" });
+  const asphalt = useWorldMaterial("asphalt_02", { scale: .3, detile: true, wet: .95, street: "road", normalScale: .8 });
+  const pavers = useWorldMaterial("asphalt_02", { scale: .45, wet: .7, street: "pavement", normalScale: .3 });
   const concrete = useWorldMaterial("large_sandstone_blocks", { scale: .35, wet: .5, vary: .3, gain: 1.5, color: "#e4dccb" });
   const paint = useMarkMaterial();
   const g = useMemo(() => {
@@ -132,30 +158,19 @@ export function Roads() {
     const cut = (x: number, z: number) => gapWide(x, z) || !!bayAt(x, z, 1.3) || hillMouth(x, z);
     return {
       // One mesh per surface: every extra mesh is an extra draw call from almost anywhere outdoors.
-      asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0), new PlaneGeometry(AVENUE.width, AVENUE.to - AVENUE.from).rotateX(-Math.PI / 2).translate(AVENUE.x, ROAD_Y, (AVENUE.from + AVENUE.to) / 2), coastStrip(0, COAST.width, COAST.y), ...bayFloors(), mouth()]),
+      asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0, { street: "road" }), ...avenueRoad(), coastRoad(), ...[...bayFloors(), mouth()].map((x) => streetAt(x, (px, pz) => [px, -1, pz]))]),
       stone: merge([ribbon(0, MEDIAN.half * 2, ROAD_Y, .3, { skip: gap }), avenueWalls()]),
-      paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { skip: cut, at: RING.roadWidth / 2 + 1.35 }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { skip: cut, at: -RING.roadWidth / 2 - 1.35 }), ...bayEnds(), avenueKerbs(), footpaths()]),
+      paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { street: "pavement", skip: cut, at: RING.roadWidth / 2 + 1.35 }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { street: "pavement", skip: cut, at: -RING.roadWidth / 2 - 1.35 }), ...bayEnds().map((x) => streetAt(x, besideRoad)), streetAt(avenueKerbs(), besideRoad), streetAt(footpaths(), (px, pz) => [Math.abs(px) - 7.28, 0, pz])]),
       marks: merge([painted(merge([avenueMarks(), ...coastMarks(), ...bayMarks(), ribbon(RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ...uTurnMarks()]), "#f3f1e8"), painted(merge([ribbon(.95, .12, ROAD_Y + .012, 0, { skip: gap }), ribbon(-.95, .12, ROAD_Y + .012, 0, { skip: gap })]), "#f2c230")]),
     };
   }, []);
   useDispose(() => Object.values(g).forEach(x => x.dispose()), [g]);
-
-  const manholes = useMemo(() => [[-4, 150], [3.9, 212], [-3.8, 126.5], [-1.4, 78], [30, 112 + 5.6], [-52, 112 - 5.6], [120 - 5.6, -20], [-120 + 5.6, 40], [60, -112 + 5.6], [-80, -112 - 5.6]], []);
-  const holes = useRef<InstancedMesh>(null);
-  useLayoutEffect(() => {
-    const d = new Object3D();
-    manholes.forEach(([x, z], i) => { d.position.set(x, ROAD_Y + .012, z); d.updateMatrix(); holes.current!.setMatrixAt(i, d.matrix); });
-    holes.current!.instanceMatrix.needsUpdate = true;
-  }, [manholes]);
-  useFrame(({ camera }) => { if (holes.current) holes.current.visible = camera.position.y < 25 && manholes.some(([x, z]) => Math.hypot(camera.position.x - x, camera.position.z - z) < 60); });
-
 
   return <group>
     <Squares geometry={g.asphalt} material={asphalt} receiveShadow />
     <Squares geometry={g.stone} material={concrete} castShadow={!isPhone()} receiveShadow />
     <Squares geometry={g.paving} material={pavers} receiveShadow />
     <Squares geometry={g.marks} material={paint} />
-    <instancedMesh ref={holes} args={[undefined, undefined, manholes.length]}><cylinderGeometry args={[.42, .42, .016, 14]} /><meshStandardMaterial color="#3a3d40" metalness={.7} roughness={.45} /></instancedMesh>
     <AvenueSignals />
   </group>;
 }

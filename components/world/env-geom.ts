@@ -1,6 +1,6 @@
 import { BoxGeometry, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Matrix4, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
-import { ringCurve } from "./layout";
+import { RING, ringCurve } from "./layout";
 
 export function merge(geos: BufferGeometry[]) {
   const g = mergeGeometries(geos.map(x => x.index ? x : x), false)!; geos.forEach(x => x.dispose()); return g;
@@ -27,15 +27,25 @@ export function ringPoints() {
   return cache;
 }
 
-export type RibbonOptions = { skip?: (x: number, z: number) => boolean; dash?: [number, number]; /** Offset at which `skip` is asked, instead of on the centre line. */ at?: number };
+export type RibbonOptions = { skip?: (x: number, z: number) => boolean; dash?: [number, number]; /** Offset at which `skip` is asked, instead of on the centre line. */ at?: number; /** Adds the attribute `street` (see `streetAt`). */ street?: "road" | "pavement" };
+/**
+ * Where each corner lies on its street, for the surface drawn by street-surface.ts. On a road: metres from the middle line, half the
+ * road's width (below 0: plain asphalt, no gutter), metres along it. On a pavement: metres from the face of the kerb, 0, metres along it.
+ */
+export function streetAt(g: BufferGeometry, at: (x: number, z: number, i: number) => [number, number, number]) {
+  const p = g.attributes.position, data = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) data.set(at(p.getX(i), p.getZ(i), i), i * 3);
+  g.setAttribute("street", new Float32BufferAttribute(data, 3)); return g;
+}
 /** Strip along the ring road at a lateral offset: flat decal (height 0) or an extruded kerb with side faces. */
 export function ribbon(offset: number, width: number, y0: number, height: number, o: RibbonOptions = {}) {
-  const pts = ringPoints(), pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [];
-  const top = y0 + height;
+  const pts = ringPoints(), pos: number[] = [], nor: number[] = [], uv: number[] = [], idx: number[] = [], street: number[] = [];
+  const top = y0 + height, step = Math.hypot(pts[1].x - pts[0].x, pts[1].z - pts[0].z), kerb = RING.roadWidth / 2;
+  const mark = (k: number, n: number) => { const off = offset + k * width / 2; street.push(o.street === "road" ? off : Math.abs(off) - kerb, o.street === "road" ? kerb : 0, n * step); };
   const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number) => { pos.push(x, y, z); nor.push(nx, ny, nz); uv.push(x * .1, z * .1); return pos.length / 3 - 1; };
   const side = (p: typeof pts[number], k: number) => [p.x - p.tz * (offset + k * width / 2), p.z + p.tx * (offset + k * width / 2)] as const;
   for (let i = 0; i < pts.length; i++) {
-    const a = pts[i];
+    const a = pts[i], first = i;
     let b = pts[(i + 1) % pts.length];
     const skipped = (p: typeof a, q: typeof a) => o.skip?.((p.x + q.x) / 2 - p.tz * (o.at ?? 0), (p.z + q.z) / 2 + p.tx * (o.at ?? 0));
     if (skipped(a, b)) continue;
@@ -48,16 +58,19 @@ export function ribbon(offset: number, width: number, y0: number, height: number
     }
     const [ax0, az0] = side(a, -1), [ax1, az1] = side(a, 1), [bx0, bz0] = side(b, -1), [bx1, bz1] = side(b, 1);
     const q = [push(ax0, top, az0, 0, 1, 0), push(ax1, top, az1, 0, 1, 0), push(bx1, top, bz1, 0, 1, 0), push(bx0, top, bz0, 0, 1, 0)];
+    if (o.street) { mark(-1, first); mark(1, first); mark(1, i + 1); mark(-1, i + 1); }
     // Wind the top face upwards whichever way the ring runs.
     const up = ((bx1 - ax0) * (az1 - az0) - (bz1 - az0) * (ax1 - ax0)) ;
     if (up < 0) idx.push(q[0], q[2], q[1], q[0], q[3], q[2]); else idx.push(q[0], q[1], q[2], q[0], q[2], q[3]);
     if (height > .02) for (const [sx, sz, ex, ez, nx, nz] of [[ax0, az0, bx0, bz0, a.tz, -a.tx], [ax1, az1, bx1, bz1, -a.tz, a.tx]] as const) {
       const s = [push(sx, top, sz, nx, 0, nz), push(ex, top, ez, nx, 0, nz), push(ex, y0, ez, nx, 0, nz), push(sx, y0, sz, nx, 0, nz)];
+      if (o.street) { const k = sx === ax0 && sz === az0 ? -1 : 1; mark(k, first); mark(k, i + 1); mark(k, i + 1); mark(k, first); }
       idx.push(s[0], s[1], s[2], s[0], s[2], s[3], s[0], s[2], s[1], s[0], s[3], s[2]);
     }
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new Float32BufferAttribute(uv, 2));
+  if (o.street) g.setAttribute("street", new Float32BufferAttribute(street, 3));
   g.setIndex(idx); return g;
 }
 export type Extent = { minX: number; maxX: number; minZ: number; maxZ: number; h: number };

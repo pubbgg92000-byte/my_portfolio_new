@@ -26,11 +26,11 @@ import { Squares } from "./squares";
 
 export const SUN: [number, number, number] = [120, 160, 90];
 
-const SEASONS: Record<Season, { tint: string; dry: string; dryAmount: number; frost: number; sat: number }> = {
-  spring: { tint: "#e6ffb4", dry: "#b3b060", dryAmount: .1, frost: 0, sat: 1.25 },
-  summer: { tint: "#f4ffd8", dry: "#a8a05a", dryAmount: .3, frost: 0, sat: 1.15 },
-  autumn: { tint: "#f0e6b0", dry: "#a08a45", dryAmount: .45, frost: 0, sat: 1 },
-  winter: { tint: "#e0ecd0", dry: "#9aa064", dryAmount: .15, frost: 0, sat: 1.05 },
+const SEASONS: Record<Season, { tint: string; dry: string; dryAmount: number; frost: number; sat: number; /** Fallen leaves on the streets. */ leaves: number }> = {
+  spring: { tint: "#e6ffb4", dry: "#b3b060", dryAmount: .1, frost: 0, sat: 1.25, leaves: .05 },
+  summer: { tint: "#f4ffd8", dry: "#a8a05a", dryAmount: .3, frost: 0, sat: 1.15, leaves: .1 },
+  autumn: { tint: "#f0e6b0", dry: "#a08a45", dryAmount: .45, frost: 0, sat: 1, leaves: 1 },
+  winter: { tint: "#e0ecd0", dry: "#9aa064", dryAmount: .15, frost: 0, sat: 1.05, leaves: .22 },
 };
 
 function Forest({ season }: { season: Season }) {
@@ -137,7 +137,7 @@ export function Terrain({ season = "summer", frozen = false }: { night?: boolean
   useLayoutEffect(() => {
     seasonStore.set(season);
     const s = SEASONS[season];
-    grassUniforms.uTint.value.set(s.tint); grassUniforms.uDry.value.set(s.dry); grassUniforms.uDryAmount.value = s.dryAmount; grassUniforms.uFrost.value = s.frost; grassUniforms.uGrassSat.value = s.sat;
+    grassUniforms.uTint.value.set(s.tint); grassUniforms.uDry.value.set(s.dry); grassUniforms.uDryAmount.value = s.dryAmount; grassUniforms.uFrost.value = s.frost; grassUniforms.uGrassSat.value = s.sat; grassUniforms.uLeaves.value = s.leaves;
   }, [season]);
   return (
     <group>

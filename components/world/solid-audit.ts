@@ -5,6 +5,7 @@
  * the colliders, so that a collider that is too big, too small or missing shows up. Adding a thing later is one line in
  * SOLID_SOURCES or FREE_SOURCES: the entrance trees, the porch cars, the observatory.
  */
+import { PARKED as STANDING, STREET_CARS } from "./street-parking";
 import { boulders, bridge, stones } from "./beauty-pond";
 import { CITY } from "./city-forms";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS, STEM } from "./entrance-avenue";
@@ -124,6 +125,8 @@ function lamps(): Solid[] {
 }
 
 export const SOLID_SOURCES: Record<string, () => Solid[]> = {
+  // street-parking.ts: the cars along the kerbs, a hand narrower than their mirrors and rounded at the corners.
+  "street cars": () => STANDING.map((c, i) => one(`street-car-${i}`, "parked car", box(c.x, c.z, STREET_CARS[c.model].width - .1, STREET_CARS[c.model].length - .3, c.heading))),
   "brook": () => [
     ...boulders.map((s,i) => one("pond-rock-"+i, "pond boulder", disc(s.x,s.z,s.radius))),
     ...[-1,1].map(side => one("brook-rail-"+side, "bridge rail", box(bridge.x,bridge.z+side*1.25,7.2,.16))),

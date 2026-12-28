@@ -1,5 +1,6 @@
 // World layout in metres. North is -z; the visitor spawns south of the museum facing north.
 import { banks, boulders, rails } from "./beauty-pond";
+import { PARKED, STREET_CARS } from "./street-parking";
 import { WARDROBE } from "./wardrobe";
 import { COAST, COAST_GAP, onCoastRoad } from "./coast-road";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS } from "./entrance-avenue";
@@ -464,6 +465,8 @@ export const FIXED_CIRCLES: readonly { x: number; z: number; radius: number }[] 
   })),
   ...[[-29, 48], [29, 48], [POND.x - 23, POND.z + 19], [20, 235]].map(([x, z]) => ({ x, z, radius: .4 })), // trunks (the trees add their own at their size; the one at -16, 215 stands in the quarter's clearing and is never drawn)
   POND_DEEP,
+  // The cars parked along the kerbs.
+  ...PARKED.flatMap((c) => outline(c.x, c.z, STREET_CARS[c.model].width, STREET_CARS[c.model].length, c.heading, .72)),
   // The fountain basin (fountain.tsx: base radius 7.6), the lighthouse's base (places.tsx: radius 5.4 and .8 high) and the ticket pavilion.
   { x: PLAZA.x, z: PLAZA.z, radius: 7.8 }, { x: LIGHTHOUSE.x, z: LIGHTHOUSE.z, radius: 5.5 },
   ...outline(-20, 13, 4.4, 3.6, .35, .9),
