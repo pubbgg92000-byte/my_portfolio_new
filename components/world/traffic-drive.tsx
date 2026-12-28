@@ -778,7 +778,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     driver.seatView = driveState.seat && seated;
     // Where the hands belong: on the rim, at nine and three o'clock, held where they are as the wheel turns (they slide up it, hand over hand).
     driver.grip.on = seated && !!rig?.baked.steering;
-    driver.floor = (CABIN_FLOOR[spec.id] ?? .2) - boardingPoints(spec).seat.y;
+    driver.floor = seated ? (CABIN_FLOOR[spec.id] ?? .2) - boardingPoints(spec).seat.y : null;
     if (driver.grip.on && rig) {
       const m = st.a.multiplyMatrices(st.base, rig.places[7]);
       // The way the column points at the driver; the node of a model has its +Z that way, the one built in code the other.

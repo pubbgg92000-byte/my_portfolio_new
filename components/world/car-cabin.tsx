@@ -24,10 +24,10 @@ export type DriverRig = {
   eye: Vector3 | null;
   /** Where the two hands belong on the steering wheel's rim, in the world; `on` is false when the wheel is not held (walking, getting in). */
   grip: { on: boolean; left: Vector3; right: Vector3 };
-  /** Height of the cabin floor in the body's own frame (m): the feet are set on it while the hands hold the wheel. */
-  floor: number;
+  /** Height of the cabin floor in the body's own frame (m), where the feet go; null while the driver is not in the seat. */
+  floor: number | null;
 };
-export const newDriverRig = (): DriverRig => ({ visible: false, matrix: new Matrix4(), control: { ...newControl(), hidden: true }, seatView: false, eye: null, grip: { on: false, left: new Vector3(), right: new Vector3() }, floor: 0 });
+export const newDriverRig = (): DriverRig => ({ visible: false, matrix: new Matrix4(), control: { ...newControl(), hidden: true }, seatView: false, eye: null, grip: { on: false, left: new Vector3(), right: new Vector3() }, floor: null });
 /** From the head's bone to the eyes, in the body's frame (m): up, and forward of the collar and the shoulders. */
 export const EYES = new Vector3(0, .09, .11);
 const at = new Vector3(), inverse = new Matrix4();
@@ -133,13 +133,12 @@ export function SeatedDriver({ rig }: { rig: DriverRig }) {
         // The car's own +X (to the driver's left) in the world, from the body's turn.
         for (const a of arms.current) reach(a.upper, a.fore, a.hand, a.out > 0 ? rig.grip.left : rig.grip.right, outwards.set(1, 0, 0).transformDirection(rig.matrix).multiplyScalar(.6 * a.out).setY(-1));
       }
-      if (!legs.current) {
-        legs.current = findLegs(g);
-      }
-      if (legs.current.length) {
-        g.updateMatrixWorld(true);
-        for (const l of legs.current) plant(l, rig.matrix, rig.floor);
-      }
+    }
+    // The feet on the floor, in the concept car too, which has no steering wheel to hold.
+    if (rig.floor !== null && rig.control.sit) {
+      legs.current ??= findLegs(g);
+      g.updateMatrixWorld(true);
+      for (const l of legs.current) plant(l, rig.matrix, rig.floor);
     }
     const bone = head.current;
     if (!bone) return;
