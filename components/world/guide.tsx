@@ -22,7 +22,8 @@ import { isPhone } from "./quality";
 import { groundHeight, insideHall } from "./layout";
 import { aria } from "./mission";
 import { canSee } from "./people-view";
-import { Human, type HumanControl, newControl } from "./people-human";
+import { SeatedRider } from "./car-cabin";
+import { type HumanControl, newControl } from "./people-human";
 import { framedStop, isPortrait, TOUR, type TourEvent, robotRoute } from "./tour";
 import styles from "./world.module.css";
 
@@ -273,7 +274,7 @@ export function Guide({ entered }: { entered: boolean }) {
 
   return (
     <group ref={body} name="aria" position={[TOUR[0].robot[0], 0, TOUR[0].robot[1]]}>
-      <Suspense fallback={null}><Human person="aria" control={control} shadows /></Suspense>
+      <Suspense fallback={null}><SeatedRider person="aria" control={control} seated={() => (mind.current.passenger.held ? mind.current.passenger.b : 0)} /></Suspense>
       {phone.current ? <Patch ref={shadeMesh} scale={[.8, 1, .8]} /> : null}
       {nearby && (touring || !following) && <Html position={[0, 2.0, 0]} occlude center zIndexRange={[5, 0]}>
         {touring ? <span className={styles.guideTag}>ARIA</span> :

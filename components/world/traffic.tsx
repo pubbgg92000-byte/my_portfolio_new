@@ -11,7 +11,7 @@ import { WetLights } from "./wet-lights-view";
 import { passSignal } from "./beauty-passing";
 import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, type Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PlaneGeometry, SRGBColorSpace, SphereGeometry, Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -25,7 +25,7 @@ import { POND } from "./layout";
 import { painted } from "./env-geom";
 import { trip } from "./car-trip";
 import { Model, type ModelName } from "./model";
-import { bakeVehicle, batchShapes, boatMaterial, buildBoat, buildHelicopter, type BoatKind, carMaterials, PAINTS } from "./traffic-vehicles";
+import { bakeVehicle, batchShapes, boatMaterial, buildBoat, buildHelicopter, type BoatKind, carMaterials, PAINTS, plainWheel, turnWheel } from "./traffic-vehicles";
 import { AmbientTraffic, type Car } from "./traffic-sim";
 import { remember, type Trail, TRAIL } from "./traffic-trail";
 import { NEAR, pickFine } from "./traffic-near";
@@ -165,12 +165,8 @@ function poseCar(c: Car, sp: Spring, i: number, dt: number, lag: number, pose: P
 }
 
 /** Wheel matrix: stays on the road, front pair steers, all spin by distance / radius. */
-function wheelMatrix(out: Matrix4, c: Car, pose: Pose, hub: [number, number, number], front: boolean, flip: boolean, t: Tmp) {
-  t.a.makeTranslation(hub[0], hub[1], hub[2]);
-  if (front) { t.b.makeRotationY(c.steer); t.a.multiply(t.b); }
-  if (flip) { t.b.makeRotationY(Math.PI); t.a.multiply(t.b); }
-  t.b.makeRotationX((flip ? -1 : 1) * (c.distance / c.wheelRadius)); t.a.multiply(t.b);
-  out.multiplyMatrices(pose.base, t.a);
+function wheelMatrix(out: Matrix4, c: Car, pose: Pose, hub: [number, number, number], front: boolean, t: Tmp) {
+  out.multiplyMatrices(pose.base, turnWheel(t.a, hub, front ? c.steer : 0, c.distance / c.wheelRadius));
 }
 
 function lighting() {
@@ -297,15 +293,6 @@ type Shape = { geometry: BufferGeometry; model: number; part: number; /** Drawn 
 const KIND: Record<string, Shape["kind"]> = { PAINT: "paint", TRIM: "trim", METAL: "metal", INTERIOR: "trim", GLASS: "glass", LAMP_HEAD: "head", LAMP_TAIL: "tail" };
 
 type Models = { scene: Group }[];
-/** A wheel for cars far away, 48 triangles: tyre, and on the outside (`side`) the rim. */
-export function plainWheel(radius: number, side: number): BufferGeometry {
-  const round = 12, width = .23, tyre = new CylinderGeometry(radius, radius, width, round, 1, true).rotateZ(Math.PI / 2);
-  const disc = (r: number, out: number) => new CircleGeometry(r, round).rotateY(side * Math.PI / 2).translate(side * (width / 2 + out), 0, 0);
-  const parts = ([[tyre, "#0d0d0e"], [disc(radius, 0), "#141416"], [disc(radius * .66, .006), "#a9adb3"]] as const).map(([g, hex]) => { g.deleteAttribute("uv"); return painted(g.toNonIndexed(), hex); });
-  const out = mergeGeometries(parts, false)!;
-  parts.forEach((g) => g.dispose());
-  return out;
-}
 /** Fetches the finer models and hands them over. */
 function FineModels({ onReady }: { onReady: (models: Models) => void }) {
   const models = useGLTF(MODELS.map((m) => modelUrl(m.id, "near")));
@@ -373,9 +360,10 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
       b.steering?.parts.forEach((p) => p.geometry.applyMatrix4(b.steering!.basis!).translate(...b.steering!.at));
       add([...b.bodies, ...(b.doors ?? []).flatMap((x) => x.parts), ...(b.steering?.parts ?? [])], 0);
       b.wheels.forEach((w, k) => {
-        if (!far || level) { add(w.parts, k + 1); return; }
-        // Cut down as far as this, the wheels of the plain model are no longer round.
-        const geometry = plainWheel(MODELS[model].wheelRadius, Math.sign(w.hub[0]));
+        if (level) { add(w.parts, k + 1); return; }
+        // Cut down as far as this, the wheels of the plain model are no longer round, nor centred on their hubs.
+        const geometry = plainWheel(MODELS[model].wheelRadius, Math.sign(w.hub[0]), far ? 12 : 24);
+        w.hub[1] = MODELS[model].wheelRadius;
         owned.push(geometry); shapes.push({ geometry, model, part: k + 1, level, kind: "trim" });
       });
       // The driver, in the trim batch.
@@ -436,7 +424,7 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
       any = true;
       const places = rig.places[i], baked = rig.levels[rig.fine[i] ? 1 : 0][Math.floor(c.tag / 100)];
       places[0].copy(pose.body);
-      baked.wheels.forEach((w, k) => wheelMatrix(places[k + 1], c, pose, w.hub, k < 2, k % 2 === 1, t));
+      baked.wheels.forEach((w, k) => wheelMatrix(places[k + 1], c, pose, w.hub, k < 2, t));
     });
     for (const { mesh, ids, list } of rig.batches) {
       list.forEach((s, q) => rig.cars[s.model].forEach((ci, k) => {

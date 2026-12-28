@@ -909,6 +909,12 @@ badge or logo; `public/models/vehicles/CARS-CREDITS.md` says how each was made.
   model: `ModelFleet` fetches these once a passing car comes within 70 m and draws them for the two nearest cars, in the
   batches that are there already, so they cost no draw call (`traffic-near.ts`). The JSON beside them carries the measurements the code needs in metres: seats, the driver's
   eye, the steering wheel, doors, roof heights and the triangle count.
+- **Wheels.** Every model carries its right-hand wheels already mirrored, with the rim on the outside, so `turnWheel` never
+  turns a side round. The light models' own wheels have six or nine sides and are off their hubs: `plainWheel` takes their
+  place (24 sides, 18 for parked cars and 12 for traffic on phones). The front wheels show 60 % of the steering angle
+  (`SHOWN_LOCK`), or the tyres would stand outside the bodywork. `tests/car-wheels.spec.ts` checks the rims of every model.
+- **Feet.** `CABIN_FLOOR` in `garage.ts` holds the floor height of each car, measured on the model. `plant` in
+  `car-cabin.tsx` sets the feet of the driver and of ARIA on it; the Sit clip alone puts them through the floor.
 - **Seat view.** The camera sits at the driver's head bone (`DriverRig.eye`), so the roof, the mirror, the wheel and the
   dashboard are where a driver sees them. The hands hold the wheel through two-bone arm IK and turn with it.
 - **One row for every parked car.** `PARKED_IDS` in `porch-cars.tsx` is the visitor's own car and the four of the row.

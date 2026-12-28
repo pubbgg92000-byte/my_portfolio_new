@@ -2,7 +2,7 @@
 // Brand-free: side profiles extruded across the width, with separate wheels so they spin and steer.
 import { useEffect, useRef } from "react";
 import {
-  BatchedMesh, Box3, BoxGeometry, BufferGeometry, Color, type Material, type Mesh, type Object3D, Vector3, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute,
+  BatchedMesh, Box3, BoxGeometry, BufferGeometry, Color, type Material, type Mesh, type Object3D, Vector3, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute,
   Matrix4, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2,
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -134,6 +134,37 @@ export function buildWheel(radius: number, width = 0.22, round = 22): BufferGeom
   }
   return mergeGeometries(parts, false)!;
 }
+
+/**
+ * A wheel for the light models, four triangles for each of its `round` sides: the tyre, and on the outside (`side`, the sign of the
+ * hub's x) its wall and the rim, whose dark gaps show that it turns. Vertex colours.
+ */
+export function plainWheel(radius: number, side: number, round = 12): BufferGeometry {
+  const width = .23, gap = new Color("#1d1e21"), every = round > 12 ? 3 : 2;
+  const disc = (r: number, out: number) => new CircleGeometry(r, round).rotateY(side * Math.PI / 2).translate(side * (width / 2 + out), 0, 0);
+  const parts = ([[new CylinderGeometry(radius, radius, width, round, 1, true).rotateZ(Math.PI / 2), "#0d0d0e"], [disc(radius, 0), "#141416"], [disc(radius * .69, .006), "#a9adb3"]] as const).map(([g, hex]) => {
+    g.deleteAttribute("uv");
+    const flat = painted(g.toNonIndexed(), hex);
+    g.dispose();
+    return flat;
+  });
+  const rim = parts[2].attributes.color;
+  for (let i = 0; i < rim.count; i++) if (Math.floor(i / 3) % every === 0) rim.setXYZ(i, gap.r, gap.g, gap.b);
+  const out = mergeGeometries(parts, false)!;
+  parts.forEach((g) => g.dispose());
+  return out;
+}
+
+const WHEEL_TURN = new Matrix4();
+/**
+ * Where a wheel stands on its car: on its hub, steered (radians, positive to the left) and rolled forwards by `spin`. Every model
+ * carries its right-hand wheels already mirrored, with the rim on the outside, so no side is ever turned round.
+ */
+export const turnWheel = (out: Matrix4, hub: readonly [number, number, number], steer: number, spin: number) => {
+  out.makeTranslation(hub[0], hub[1], hub[2]);
+  if (steer) out.multiply(WHEEL_TURN.makeRotationY(steer));
+  return out.multiply(WHEEL_TURN.makeRotationX(spin));
+};
 
 /** Different shapes that share a material, drawn in one call. `copies` instances of each shape: ids[shape][copy]. */
 export function batchShapes(shapes: BufferGeometry[], material: Material, copies: number[], shadow = false) {

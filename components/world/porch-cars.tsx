@@ -15,7 +15,7 @@ import { CIRCLE_OBSTACLES, insideHall } from "./layout";
 import { behindHouse } from "./outdoors";
 import { isPhone, worldQuality } from "./quality";
 import { driveObstacles } from "./traffic-drive-physics";
-import { type BakedPart, bakeVehicle, batchShapes, buildLuxury, luxuryMaterials, plain, useDeferredDispose } from "./traffic-vehicles";
+import { type BakedPart, bakeVehicle, batchShapes, buildLuxury, luxuryMaterials, plain, plainWheel, useDeferredDispose } from "./traffic-vehicles";
 
 /** The row's cars, concept car first. */
 export const ROW_IDS: string[] = PORCH_CARS.map((c) => c.id);
@@ -31,8 +31,11 @@ type Frozen = { id: string; paint: Color; geometry: Record<Class, BufferGeometry
 const SHADE: Record<string, string> = { TRIM: "#16171a", METAL: "#9a9ea4", INTERIOR: "#2a2522", HEADLIGHTS: "#f4f1e8", LAMP_HEAD: "#f4f1e8", lamps: "#8a1510", LAMP_TAIL: "#8a1510" };
 const classOf = (name: string): Class => (name === "PAINT" ? "PAINT" : name === "GLASS" ? "GLASS" : /HEADLIGHTS|LAMP|lamps/.test(name) ? "LAMP" : "TRIM");
 
-/** A baked vehicle at rest (doors shut, wheels in place, steering wheel straight) as one geometry per class. */
-function freeze(id: string, baked: ReturnType<typeof bakeVehicle>, paint: Color | null, flipRight: boolean): Frozen {
+/**
+ * A baked vehicle at rest (doors shut, wheels in place, steering wheel straight) as one geometry per class. `wheel` is the radius and
+ * the number of sides of the round wheels that take the place of a light model's own, which were cut down to six or nine sides.
+ */
+function freeze(id: string, baked: ReturnType<typeof bakeVehicle>, paint: Color | null, wheel: { radius: number; round: number } | null): Frozen {
   const into: Record<Class, BufferGeometry[]> = { PAINT: [], TRIM: [], GLASS: [], LAMP: [] };
   let own = paint;
   const put = (parts: BakedPart[], move: (g: BufferGeometry) => BufferGeometry) => {
@@ -44,7 +47,10 @@ function freeze(id: string, baked: ReturnType<typeof bakeVehicle>, paint: Color 
     }
   };
   put(baked.bodies, (g) => g);
-  baked.wheels.forEach((w, i) => put(w.parts, (g) => (flipRight && i % 2 ? g.rotateY(Math.PI) : g).translate(...w.hub)));
+  baked.wheels.forEach((w) => {
+    if (wheel) into.TRIM.push(plainWheel(wheel.radius, Math.sign(w.hub[0]), wheel.round).translate(w.hub[0], wheel.radius, w.hub[2]));
+    else put(w.parts, (g) => g.translate(...w.hub));
+  });
   baked.doors?.forEach((d) => put(d.parts, (g) => g.translate(...d.hinge)));
   const s = baked.steering;
   if (s) put(s.parts, (g) => (s.basis ? g.applyMatrix4(s.basis) : g).translate(...s.at));
@@ -156,8 +162,8 @@ function ModelRow({ onPick }: { onPick: (id: string) => void }) {
   const key = scenes.map((o) => o.uuid).join();
   const cars = useMemo(() => PARKED_IDS.map((id, i) => {
     const spec = specOf(id), concept = id === "concept";
-    return freeze(id, bakeVehicle(scenes[i]), concept ? null : new Color(spec.paint), concept);
-  }), [key]); // eslint-disable-line react-hooks/exhaustive-deps
+    return freeze(id, bakeVehicle(scenes[i]), concept ? null : new Color(spec.paint), concept ? null : { radius: spec.wheelRadius, round: phone ? 18 : 24 });
+  }), [key, phone]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Row cars={cars} onPick={onPick} />;
 }
 

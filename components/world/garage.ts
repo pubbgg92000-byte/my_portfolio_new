@@ -7,6 +7,7 @@ import suv from "../../public/models/vehicles/ev-coupe-suv-v1.json";
 import gt from "../../public/models/vehicles/grand-tourer-v1.json";
 import saloon from "../../public/models/vehicles/saloon-v1.json";
 import roadster from "../../public/models/vehicles/roadster-v1.json";
+import { pavedHeight } from "./layout";
 
 type V3 = [number, number, number];
 export type CarSpec = {
@@ -120,6 +121,8 @@ export function drivewayFrom(c: Spot): [number, number][] {
   });
 }
 
+/** Height of the asphalt the row stands on. Nearer the door the forecourt's pavers lie a little above it. */
+export const APRON = .03;
 /**
  * The paving the row stands on, as flat triangles with a colour each: the apron, the driveway as far as the avenue's lane, and a bay
  * line round each car. Every triangle is wound to face up: a face seen from behind is lit from below and comes out nearly black.
@@ -136,7 +139,7 @@ export function forecourtMesh() {
   const first = PORCH_CARS[0], last = PORCH_CARS[PORCH_CARS.length - 1];
   // The apron: from just in front of the porch to a little beyond the way out of the row.
   const x0 = first.x - 2.7, x1 = last.x + 2.7, z0 = first.z - 2.9, z1 = first.z + 8.3;
-  quad([x0, z0], [x0, z1], [x1, z1], [x1, z0], .03, asphalt);
+  quad([x0, z0], [x0, z1], [x1, z1], [x1, z0], APRON, asphalt);
   // The driveway: a ribbon along the way out as far as the lane of the avenue, wider than a car.
   const way = drivewayFrom(last).filter((p, i) => i % 2 === 0 && p[1] > z1 - 1 && p[0] > 8);
   const edges = way.map(([x, z], i) => {
@@ -144,7 +147,7 @@ export function forecourtMesh() {
     const nx = -(bz - az) / l * 2.1, nz = (bx - ax) / l * 2.1;
     return { left: [x - nx, z - nz] as P, right: [x + nx, z + nz] as P };
   });
-  for (let i = 1; i < edges.length; i++) quad(edges[i - 1].left, edges[i - 1].right, edges[i].right, edges[i].left, .03, asphalt);
+  for (let i = 1; i < edges.length; i++) quad(edges[i - 1].left, edges[i - 1].right, edges[i].right, edges[i].left, APRON, asphalt);
   // Bay lines: both sides and the back of each bay.
   for (const c of PORCH_CARS) {
     const half = specOf(c.id).width / 2 + .35, front = c.z - 2.6, back = c.z + 2.9;
@@ -157,7 +160,7 @@ export function forecourtMesh() {
 // ---- Where every car is -----------------------------------------------------------------------------------------------------
 /** A car's place now. The row gives the four their starting places; the concept car starts in its bay (PARKED in traffic-drive-physics.ts). */
 export type Whereabouts = Spot & { y: number; away: boolean };
-const place = new Map<string, Whereabouts>(PORCH_CARS.map((c) => [c.id, { x: c.x, z: c.z, heading: c.heading, y: 0, away: false }]));
+const place = new Map<string, Whereabouts>(PORCH_CARS.map((c) => [c.id, { x: c.x, z: c.z, heading: c.heading, y: Math.max(APRON, pavedHeight(c.x, c.z)), away: false }]));
 export const whereabouts = (id: string) => place.get(id);
 /** `current` is the car the driving code moves and draws itself (the last one the visitor drove); the row draws all the others. `revision` counts moves. */
 export const fleet = { current: HOME_CAR as string, revision: 0 };
@@ -177,6 +180,8 @@ export function freeRowPlace(id: string): Spot | null {
 // ---- Getting in -------------------------------------------------------------------------------------------------------------
 /** How far the pelvis of the "Sit" pose (people-human.tsx) is above the figure's origin (m), measured on the seated body in the running world. */
 export const SIT_HIP = .59;
+/** The top of the cabin floor in front of the driver's seat (m), measured on each model: where the soles of the shoes go. */
+export const CABIN_FLOOR: Record<string, number> = { "ev-coupe-suv": .25, "grand-tourer": .19, saloon: .24, roadster: .18, concept: .12 };
 /**
  * Where the visitor's body goes in car space to get in by the driver's door (and, backwards, out): standing beside the door, then
  * seated at the doorway with the hips just over the sill, then on the seat. `y` is where the soles of the feet would be.

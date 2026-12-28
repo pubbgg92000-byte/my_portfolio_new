@@ -28,7 +28,7 @@ import { STARS, useStars } from "./secrets";
 import {
   collideCircles, DRIVE_PROMPT_EVENT, DRIVE_TOGGLE_EVENT, driveInput, driveObstacles, exitBeside, newBody, STEP, stepDrive, terrainY, worldFromLayout,
 } from "./traffic-drive-physics";
-import { type BakedVehicle, bakeVehicle, batchShapes, buildLuxury, useDeferredDispose } from "./traffic-vehicles";
+import { type BakedVehicle, bakeVehicle, batchShapes, buildLuxury, useDeferredDispose, turnWheel } from "./traffic-vehicles";
 import { lensFor } from "./view-cone";
 import type { TrafficSim } from "./traffic-sim";
 import { type Ahead, freeStop, HILL_STOPS, HOME, kerbNear, newPilot, onRoad, type Pilot, pilot, porchBay, remaining, type Route, routeFor, routeTo, type Stop } from "./car-route";
@@ -36,7 +36,7 @@ import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, 
 import { glowing } from "./glow";
 import { hillHeight } from "./hills";
 import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
-import { blocksEntrance, boardingPoints, type CarSpec, fleet, freeRowPlace, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
+import { CABIN_FLOOR, blocksEntrance, boardingPoints, type CarSpec, fleet, freeRowPlace, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
 import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, CAR_SIGNAL_EVENT, CAR_TICK_EVENT, carEvent } from "./car-events";
 import { passing, passSignal } from "./beauty-passing";
 import { newLever, routeSignal } from "./indicators";
@@ -84,8 +84,8 @@ const typingTarget = (e: Event) => {
 // ---- One car's drawn parts ----------------------------------------------------------------------------------------------------
 // Parts are numbered: 0 the body, 1 to 4 the wheels (front-left first), 5 the driver's door, 6 the passenger's, 7 the steering wheel.
 
-/** `flip`: the right-hand wheels are copies of the left-hand ones (the concept car's model). `tint` multiplies into the paint of a model. */
-function makeRig(baked: BakedVehicle, flip: boolean, tint?: string) {
+/** `concept`: the concept car, whose materials are its own. `tint` multiplies into the paint of a model. */
+function makeRig(baked: BakedVehicle, concept: boolean, tint?: string) {
   const lamps: MeshStandardMaterial[] = [];
   const tails: MeshStandardMaterial[] = [];
   const sets = new Map<MeshStandardMaterial, { geometry: BufferGeometry; part: number }[]>();
@@ -96,7 +96,7 @@ function makeRig(baked: BakedVehicle, flip: boolean, tint?: string) {
   baked.steering?.parts.forEach((p) => put(p, 7));
   const batches = [...sets].map(([source, shapes]) => {
     const material = source.clone();
-    material.envMapIntensity = flip ? 1.2 : Math.max(1, material.envMapIntensity); material.forceSinglePass = true;
+    material.envMapIntensity = concept ? 1.2 : Math.max(1, material.envMapIntensity); material.forceSinglePass = true;
     if (tint && source.name === "PAINT") material.color.multiply(new Color(tint));
     if (/HEADLIGHTS|LAMP_HEAD/.test(source.name)) { material.emissive = new Color("#ffe6b0"); material.emissiveIntensity = 0; lamps.push(glowing(material, 0.8)); }
     else if (/lamps|LAMP_TAIL/.test(source.name)) { material.emissive = new Color("#ff0402"); material.emissiveIntensity = 0; tails.push(glowing(material, 0.6)); }
@@ -106,7 +106,7 @@ function makeRig(baked: BakedVehicle, flip: boolean, tint?: string) {
     if (/GLASS/.test(source.name)) batch.mesh.renderOrder = 2;
     return { ...batch, material, parts: shapes.map((q) => q.part) };
   });
-  return { baked, flip, batches, places: Array.from({ length: 8 }, () => new Matrix4()), lamps, tails };
+  return { baked, batches, places: Array.from({ length: 8 }, () => new Matrix4()), lamps, tails };
 }
 type Rig = ReturnType<typeof makeRig>;
 const disposeRig = (rig: Rig) => {
@@ -119,6 +119,8 @@ const disposeRig = (rig: Rig) => {
 
 /** What moves on a car besides the whole of it: the springs of the body, the front wheels, the doors, the steering wheel. */
 type Pose = { pitch: number; roll: number; heave: number; steer: number; spin: number; doors: [number, number]; wheel: number };
+/** Share of the steering angle the front wheels show. The car turns tighter than a real one, and at its full angle the tyres would stand far out of the bodywork. */
+const SHOWN_LOCK = .6;
 /** How far a door swings when it is fully open (radians). */
 const DOOR_OPEN = 1.05;
 const T = { a: new Matrix4(), b: new Matrix4() };
@@ -130,11 +132,7 @@ function drawRig(rig: Rig, spec: CarSpec, p: Pose, pose: Matrix4) {
   turn(b.makeRotationX(p.pitch)); turn(b.makeRotationZ(p.roll)); turn(b.makeTranslation(0, -0.5, 0));
   pose.copy(a); rig.places[0].copy(a);
   rig.baked.wheels.forEach((w, i) => {
-    a.makeTranslation(...w.hub);
-    if (i < 2) turn(b.makeRotationY(p.steer));
-    if (rig.flip && i % 2) turn(b.makeRotationY(Math.PI));
-    turn(b.makeRotationX(rig.flip && i % 2 ? -p.spin : p.spin));
-    rig.places[i + 1].copy(a);
+    turnWheel(rig.places[i + 1], w.hub, i < 2 ? p.steer : 0, p.spin);
   });
   rig.baked.doors?.forEach((d, k) => {
     a.copy(pose).multiply(b.makeTranslation(...d.hinge)).multiply(b.makeRotationY((k ? -1 : 1) * p.doors[k] * DOOR_OPEN));
@@ -732,7 +730,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       group.rotation.order = "YXZ"; group.rotation.set(st.tp, b.heading, st.tr);
     }
     if (rig) {
-      drawRig(rig, spec, { pitch: st.pitch, roll: st.roll, heave: st.heave, steer: b.steer, spin: b.distance / spec.wheelRadius, doors: st.door, wheel: st.wheel }, st.pose);
+      drawRig(rig, spec, { pitch: st.pitch, roll: st.roll, heave: st.heave, steer: b.steer * SHOWN_LOCK, spin: b.distance / spec.wheelRadius, doors: st.door, wheel: st.wheel }, st.pose);
       st.e.set(st.tp, b.heading, st.tr, "YXZ");
       st.base.compose(st.v.set(b.x, st.y, b.z), st.q.setFromEuler(st.e), ONE);
       st.world.multiplyMatrices(st.base, st.pose);
@@ -780,6 +778,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     driver.seatView = driveState.seat && seated;
     // Where the hands belong: on the rim, at nine and three o'clock, held where they are as the wheel turns (they slide up it, hand over hand).
     driver.grip.on = seated && !!rig?.baked.steering;
+    driver.floor = (CABIN_FLOOR[spec.id] ?? .2) - boardingPoints(spec).seat.y;
     if (driver.grip.on && rig) {
       const m = st.a.multiplyMatrices(st.base, rig.places[7]);
       // The way the column points at the driver; the node of a model has its +Z that way, the one built in code the other.
@@ -801,7 +800,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       worldPoint(seatP[0], seatP[1], seatP[2], st.w);
       ride.seat.x = st.w.x; ride.seat.y = st.w.y; ride.seat.z = st.w.z; ride.seat.yaw = b.heading;
       ride.seat.pitch = -(st.tp + st.pitch); ride.seat.roll = st.tr + st.roll;
-      ride.headroom = headroom(spec); ride.door = st.door[ride.behind ? 0 : 1];
+      ride.headroom = headroom(spec); ride.legroom = seatP[1] - (CABIN_FLOOR[spec.id] ?? .2); ride.door = st.door[ride.behind ? 0 : 1];
       if (now - st.rideOutAt > .25) { st.rideOutAt = now;
         const o = passengerSpot({ x: b.x, z: b.z, heading: b.heading, width: spec.width, length: spec.length }, (x, z) => { const [rx, rz] = worldFromLayout.resolve(x, z, .4); return Math.hypot(rx - x, rz - z) < .01 && !worldFromLayout.blocked(x, z); });
         ride.out.x = o.x; ride.out.z = o.z; ride.behind = o.behind;

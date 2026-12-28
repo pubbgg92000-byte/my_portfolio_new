@@ -10,6 +10,8 @@ export const ride = {
   seat: { x: 0, y: 0, z: 0, yaw: 0, pitch: 0, roll: 0 },
   /** From the hips up to the roof lining above that seat (m): a seated head has to stay below it. */
   headroom: .95,
+  /** From the cabin floor up to the hips (m): the soles of the feet go that far below the seat. */
+  legroom: .37,
   /** Where the passenger stands after getting out: beside her door, on clear ground. */
   out: { x: 0, z: 0 },
   /** A hedge or a wall stands against her door: she gets in and out on the visitor's side, once they are in their seat. */
