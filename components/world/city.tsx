@@ -185,7 +185,8 @@ export function City() {
 /** Benches and stone planters beside the avenue: merged into one mesh, planted with real shrubs (no per-item meshes). */
 function StreetFurniture({ season }: { season: Season }) {
   const winter = season === "winter";
-  const { furniture, spots } = useMemo(() => {
+  const { furniture, low, spots } = useMemo(() => {
+    const phone = isPhone();
     const wood: BufferGeometry[] = [], metal: BufferGeometry[] = [], stone: BufferGeometry[] = [], soil: BufferGeometry[] = [], spots: TreeSpot[] = [];
     const place = (g: BufferGeometry, side: number, z: number) => { g.applyMatrix4(new Matrix4().makeRotationY(side * Math.PI / 2)); g.translate(side * 12, 0, z); return g; };
     for (const side of [-1, 1]) for (const z of [72, 88, 138, 160, 182, 204, 244]) {
@@ -197,12 +198,12 @@ function StreetFurniture({ season }: { season: Season }) {
       for (let k = 0; k < 4; k++) { const lx = 4 + (k % 2 ? .75 : -.75), lz = k < 2 ? -.4 : .4; spots.push({ x: side * 12 + side * lz, z: z - side * lx, s: .6 + (k % 3) * .08, kind: "shrub", rot: k, y: .8 }); }
     }
     spots.push(...roadPlanting());
-    return { furniture: merge([painted(merge(wood), "#a8703f"), painted(merge(metal), "#2b3a3d"), painted(merge(stone), "#ddd3c0"), painted(merge(soil), "#4a3a2c"), ...terraceFurniture(isPhone(), winter)]), spots };
+    return { furniture: merge([painted(merge(wood), "#a8703f"), painted(merge(metal), "#2b3a3d"), painted(merge(stone), "#ddd3c0"), painted(merge(soil), "#4a3a2c"), ...terraceFurniture(phone, winter, phone ? "tall" : undefined)]), low: phone ? merge(terraceFurniture(phone, winter, "low")) : null, spots };
   }, [winter]);
   const material = useMemo(() => new MeshStandardMaterial({ vertexColors: true, roughness: .85 }), []);
-  useDispose(() => { furniture.dispose(); material.dispose(); }, [furniture, material]);
+  useDispose(() => { furniture.dispose(); low?.dispose(); material.dispose(); }, [furniture, low, material]);
   return <>
-    <Squares geometry={furniture} material={material} castShadow={!isPhone()} receiveShadow />
+    <Squares geometry={furniture} small={low} material={material} castShadow={!isPhone()} receiveShadow />
     <TreeField spots={spots} season={season} shadows={false} />
   </>;
 }

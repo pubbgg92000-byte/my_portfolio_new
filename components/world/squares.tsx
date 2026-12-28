@@ -32,10 +32,15 @@ export function cutSquares(source: BufferGeometry, side: number): BufferGeometry
   });
 }
 
-/** `geometry` stays with the caller, who also frees it. It must not be moved by its shader, or squares at the edge of the picture go missing. */
-export function Squares({ geometry, material, side = 40, ref, ...rest }: { geometry: BufferGeometry; material: Material; side?: number; ref?: Ref<BatchedMesh> } & Omit<ComponentPropsWithoutRef<"mesh">, "geometry" | "material">) {
+/** How far away the small things of a mesh are still drawn on a phone (m). Something 1.3 m tall is five dots there. */
+export const SMALL_REACH = 110;
+/** Whether a square of small things is near enough to be drawn: by its nearest edge, seen from the camera. */
+export const withinReach = (ball: Sphere, reach: number, x: number, y: number, z: number) => Math.hypot(ball.center.x - x, ball.center.y - y, ball.center.z - z) - ball.radius < reach;
+
+/** `small` is drawn in the same call, but its squares only within SMALL_REACH. `geometry` stays with the caller, who also frees it. It must not be moved by its shader, or squares at the edge of the picture go missing. */
+export function Squares({ geometry, small, material, side = 40, ref, ...rest }: { geometry: BufferGeometry; small?: BufferGeometry | null; material: Material; side?: number; ref?: Ref<BatchedMesh> } & Omit<ComponentPropsWithoutRef<"mesh">, "geometry" | "material">) {
   const mesh = useMemo(() => {
-    const squares = cutSquares(geometry, side);
+    const whole = cutSquares(geometry, side), squares = small ? [...whole, ...cutSquares(small, side)] : whole;
     const count = (of: (g: BufferGeometry) => number) => squares.reduce((n, g) => n + of(g), 0);
     const batch = new BatchedMesh(squares.length, count((g) => g.attributes.position.count), count((g) => g.index!.count), material);
     batch.userData.squares = squares.map((square): Sphere => {
@@ -43,9 +48,10 @@ export function Squares({ geometry, material, side = 40, ref, ...rest }: { geome
       square.computeBoundingSphere(); square.dispose();
       return square.boundingSphere!;
     });
+    batch.userData.reach = squares.map((_, i) => i < whole.length ? Infinity : SMALL_REACH);
     batch.sortObjects = false; batch.frustumCulled = false; batch.name = "squares";
     return batch;
-  }, [geometry, material, side]);
+  }, [geometry, small, material, side]);
   useDispose(() => mesh.dispose(), [mesh]);
   return <primitive object={mesh} ref={ref} {...rest} />;
 }

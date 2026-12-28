@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
-import { BoxGeometry, BufferGeometry, PlaneGeometry, Vector3 } from "three";
+import { BoxGeometry, BufferGeometry, PlaneGeometry, Sphere, Vector3 } from "three";
 import { draws, openDraws, PERSON, PHONE_CALLS, sharpFits, take } from "../components/world/draw-budget";
-import { cutSquares } from "../components/world/squares";
+import { cutSquares, SMALL_REACH, withinReach } from "../components/world/squares";
+import { terraceFurniture } from "../components/world/terrace-furniture";
 import { lensFor } from "../components/world/view-cone";
 
 /** Every triangle as text, whatever the order of the triangles or the corners' numbers. */
@@ -43,4 +44,15 @@ test("a phone has a limit on draw calls too, and somebody close by costs one eit
   expect(take(1, PERSON.plain)).toBe(false);
   open(PHONE_CALLS + 3, 9002);
   expect(sharpFits(), "triangles are free, so in full").toBe(true);
+});
+
+test("a phone leaves out only low street furniture, and only where it is a few dots tall", () => {
+  const all = terraceFurniture(true), tall = terraceFurniture(true, false, "tall"), low = terraceFurniture(true, false, "low");
+  expect(tall.length).toBeGreaterThan(0); expect(tall.length + low.length).toBe(all.length);
+  // A sideways phone: 412 dots for a view 47 degrees high.
+  const dots = (metres: number) => metres / SMALL_REACH * 412 / (2 * Math.tan(47 * Math.PI / 360));
+  for (const g of low) { g.computeBoundingBox(); expect(dots(g.boundingBox!.max.y - g.boundingBox!.min.y)).toBeLessThan(6.5); }
+  const ball = new Sphere(new Vector3(200, 0, 0), 20);
+  expect(withinReach(ball, SMALL_REACH, 69, 0, 0)).toBe(false); expect(withinReach(ball, SMALL_REACH, 71, 0, 0)).toBe(true);
+  expect(withinReach(ball, Infinity, -900, 0, 0), "everything else stays at any distance").toBe(true);
 });

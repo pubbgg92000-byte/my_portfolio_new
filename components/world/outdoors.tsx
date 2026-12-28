@@ -10,6 +10,7 @@ import { type BatchedMesh, Sphere, type Group, type InstancedMesh, type Mesh, ty
 import { flying, jumpWatch } from "./fly-in";
 import { DOORS, WALLS, roomAt } from "./mansion-derive";
 import { isPhone } from "./quality";
+import { withinReach } from "./squares";
 import { createCone } from "./view-cone";
 
 type Gap = { angle: number; half: number };
@@ -189,7 +190,7 @@ export function Outdoors({ children, windows = false }: { children: ReactNode; w
       if ("isBone" in o) return;
       const m = o as Mesh;
       const squares = m.userData.squares as Sphere[] | undefined;
-      if (squares) squares.forEach((ball, i) => { sphere.copy(ball).applyMatrix4(m.matrixWorld); (o as BatchedMesh).setVisibleAt(i, !cull || ballSeen(sphere, sphere.radius + .5, gaps, house, x, y, z)); });
+      if (squares) squares.forEach((ball, i) => { sphere.copy(ball).applyMatrix4(m.matrixWorld); (o as BatchedMesh).setVisibleAt(i, withinReach(sphere, m.userData.reach[i], x, y, z) && (!cull || ballSeen(sphere, sphere.radius + .5, gaps, house, x, y, z))); });
       else if (m.geometry) { if (counts(m, s.cone, y, speck) && (!cull || seen(m, gaps, house, x, y, z))) m.layers.enable(0); else m.layers.disable(0); }
       for (const child of o.children) visit(child);
     };

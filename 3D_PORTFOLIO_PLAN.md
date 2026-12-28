@@ -409,7 +409,8 @@ Aim for under 200,000 triangles and 100 draw calls per frame on a phone, shadows
 screen whose short side is under 600 px, and the scenery uses it to draw less:
 
 - Island-wide meshes (roads, ground, ridge, houses) go through `<Squares>` (`squares.tsx`): cut into squares of ground in one
-  `BatchedMesh`, so only the squares in view are drawn, still in one draw call. `Outdoors` also hides single squares behind the
+  `BatchedMesh`, so only the squares in view are drawn, still in one draw call. What is passed as `small` is drawn in the same call,
+  but only within `SMALL_REACH`: phones use it for the low street furniture, which filled the view up the avenue. `Outdoors` also hides single squares behind the
   house or beside a door. The rooms of the mansion are cut the same way in `MergedShell`. Do not use it for a mesh that its shader moves.
 - `lensFor` in `view-cone.ts` keeps a sideways phone from seeing wider than a desktop window. Set `camera.fov` through it.
 - `userData.size` tells `Outdoors` how big a thing looks when its bounds say otherwise (fountain spray, boat wakes).

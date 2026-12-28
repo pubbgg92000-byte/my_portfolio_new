@@ -40,4 +40,6 @@ const BUILD: Record<Piece["kind"], (phone: boolean, winter: boolean) => BufferGe
     ...[-1, 1].flatMap((s) => [part(new TorusGeometry(.24, .035, 5, 12).rotateY(Math.PI / 2).translate(s * .44, .28, .45), IRON), part(boxAt(.05, .4, .05, s * .36, .2, -.7), IRON)]), part(cylAt(.025, .025, 1.3, 0, 1.8, .1, 6), "#dfe2e2"), ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => part(new ConeGeometry(1.05, .42, 2, 1, false, k * Math.PI / 4, Math.PI / 4).translate(0, 2.5, .1), k % 2 ? "#f0e7d2" : "#c03a2c"))],
 };
 /** Everything on the pavements of the city but the trees, for the mesh of the street furniture. */
-export const terraceFurniture = (phone: boolean, winter = false) => [...PIECES, ...STREET_PIECES, ...NORTH_PIECES].map((p) => merge(BUILD[p.kind](phone, winter)).rotateY(((p.front ?? Math.sign(p.x)) > 0 ? 0 : Math.PI) - (p.turn ? Math.PI / 2 : 0)).translate(p.x, p.y ?? WALK_TOP, p.z));
+const TALL: ReadonlySet<Piece["kind"]> = new Set(["phone", "cart", "hoop"]);
+/** `only`: the pieces that stand out from afar, or the low ones (up to 1.4 m), which a phone leaves out in the distance (squares.tsx). */
+export const terraceFurniture = (phone: boolean, winter = false, only?: "tall" | "low") => [...PIECES, ...STREET_PIECES, ...NORTH_PIECES].filter((p) => !only || TALL.has(p.kind) === (only === "tall")).map((p) => merge(BUILD[p.kind](phone, winter)).rotateY(((p.front ?? Math.sign(p.x)) > 0 ? 0 : Math.PI) - (p.turn ? Math.PI / 2 : 0)).translate(p.x, p.y ?? WALK_TOP, p.z));
