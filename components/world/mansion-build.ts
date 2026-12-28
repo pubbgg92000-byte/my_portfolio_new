@@ -58,6 +58,14 @@ export class Builder {
     if (!omit.includes("-y")) this.quad(key, [[x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]], [0, -1, 0], color, [[x0 / tile, z0 / tile], [x1 / tile, z0 / tile], [x1 / tile, z1 / tile], [x0 / tile, z1 / tile]]);
   }
 
+  /** Vertices written for a material so far; with `restamp`, gives the faces added since then coordinates of their own. */
+  count(key: string) { return this.bucket(key).pos.length / 3; }
+  /** `uv` gets the corner (0 to 3, from the lower left, anticlockwise) and the normal of the face. */
+  restamp(key: string, from: number, uv: (corner: number, normal: [number, number, number]) => [number, number]) {
+    const b = this.bucket(key);
+    for (let i = from; i < b.pos.length / 3; i++) [b.uv[i * 2], b.uv[i * 2 + 1]] = uv((i - from) % 4, [b.nor[i * 3], b.nor[i * 3 + 1], b.nor[i * 3 + 2]]);
+  }
+
   /** Box with only its top face missing/included choices kept simple: horizontal slab facing up and/or down. */
   slab(key: string, x0: number, z0: number, x1: number, z1: number, y: number, up: boolean, color: string | number, tile = 2) {
     const uv: [number, number][] = [[x0 / tile, z1 / tile], [x1 / tile, z1 / tile], [x1 / tile, z0 / tile], [x0 / tile, z0 / tile]];

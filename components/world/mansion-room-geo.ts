@@ -3,6 +3,7 @@ import { COLOURS } from "./wardrobe";
 import { Shape, Path, type BufferGeometry } from "three";
 import { Builder } from "./mansion-build";
 import { emptyFurniture, FRAMES, ANCHORS, PEDESTALS, PLACED, RAILS, WALLS, ceilingY, centre, type Rail, type WallSeg } from "./mansion-derive";
+import { stampBook } from "./book-spines";
 import { PEDESTAL_TOP } from "./mansion-objects";
 import { FLIGHT_STEPS, flightTop, PROPS, STAIRS, STOREY, THEMES, floorY, type Room, type Stair } from "./mansion-rooms";
 
@@ -352,7 +353,7 @@ function addBookcase(B: Builder, px: number, y0: number, pz: number, rot: number
   bx("gold", 0, H + 0.11, D / 2 + 0.07, W + 0.2, 0.04, D + 0.16, "#c9a45c");
   bx("wood", 0, 0.08, D / 2 + 0.02, W + 0.08, 0.16, D + 0.06, dark);
   const pal = ["#7a2430", "#23405a", "#2f5a3c", "#8a6a2a", "#5a3a6a", "#a85a32", "#1f2f3a", "#d9c9a0", "#6a1f1f", "#3e5a5a", "#c9a45c", "#e8dcc0"];
-  let seed = Math.abs(Math.round(px * 131 + pz * 71)) + 7;
+  let seed = Math.abs(Math.round(px * 131 + pz * 71)) + 7, books = seed;
   const rnd = () => ((seed = (seed * 16807 + 11) % 2147483647) / 2147483647);
   for (let k = 0; k < shelves; k++) {
     const base = 0.175 + k * gap;
@@ -370,7 +371,9 @@ function addBookcase(B: Builder, px: number, y0: number, pz: number, rot: number
     row.forEach((b, i) => {
       const covered = (n?: { u: number; w: number; h: number }) => !!n && n.h >= b.h && Math.min(Math.abs(b.u - n.u - n.w), Math.abs(n.u - b.u - b.w)) < .01;
       const omit = `${unseen}${covered(row[i - 1]) ? ` ${left}` : ""}${covered(row[i + 1]) ? ` ${right}` : ""}`;
+      const from = B.count("trim"), id = books++;
       bx("trim", b.u + b.w / 2, base + b.h / 2, D / 2 + 0.04 + (0.34 - b.d) / 2, b.w, b.h, b.d, b.c, omit);
+      B.restamp("trim", from, (corner, [nx, ny, nz]) => stampBook(id, ny > .5 ? "top" : nx * sx + nz * cx > .5 ? "spine" : "board", corner, turned));
     });
   }
 }

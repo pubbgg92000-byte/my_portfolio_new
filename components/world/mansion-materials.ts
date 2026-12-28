@@ -5,6 +5,7 @@ import {
 } from "three";
 import { glowing } from "./glow";
 import { WINDOW_LIGHT, windowUniforms } from "./window-beam";
+import { withBooks } from "./book-spines";
 
 /** Indoor fill: lifts every interior surface so rooms stay readable at any hour. Driven by the Mansion component. */
 export const mansionFill = { value: 0.4 };
@@ -34,7 +35,7 @@ function paint(w: number, h: number, draw: (c: CanvasRenderingContext2D, w: numb
 export type MansionMaterials = Record<string, Material>;
 let cache: MansionMaterials | null = null;
 
-function withFill(m: MeshStandardMaterial) {
+function withFill(m: MeshStandardMaterial, books = false) {
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uMansionFill = mansionFill; Object.assign(shader.uniforms, windowUniforms);
     shader.vertexShader = "varying vec3 vRoom;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vRoom = (modelMatrix * vec4(transformed, 1.)).xyz;");
@@ -42,8 +43,9 @@ function withFill(m: MeshStandardMaterial) {
       "#include <emissivemap_fragment>",
       "#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uMansionFill;\n  if (uWinN > 0) { float wBeam = max(dot(inverseTransformDirection(normal, viewMatrix), uBeamDir), 0.); if (wBeam > 0.) totalEmissiveRadiance += diffuseColor.rgb * uBeam * wBeam * windowLight(vRoom); }",
     );
+    if (books) withBooks(shader);
   };
-  m.customProgramCacheKey = () => "mansion-fill-3";
+  m.customProgramCacheKey = () => (books ? "mansion-books" : "mansion-fill-3");
   return m;
 }
 
@@ -103,10 +105,10 @@ function makeMirror() {
 
 export function getMansionMaterials(): MansionMaterials {
   if (cache) return cache;
-  const mk = (map: Texture | undefined, normal: Texture | undefined, rough: number, metal = 0) => {
+  const mk = (map: Texture | undefined, normal: Texture | undefined, rough: number, metal = 0, books = false) => {
     const m = new MeshStandardMaterial({ vertexColors: true, map, normalMap: normal, roughness: rough, metalness: metal });
     if (normal) m.normalScale.set(0.45, 0.45);
-    return withFill(m);
+    return withFill(m, books);
   };
   const fresco = paint(512, 512, (c, w, h) => {
     const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w * 0.7);
@@ -138,7 +140,7 @@ export function getMansionMaterials(): MansionMaterials {
   const woodC = tex("/textures/museum/wood_planks-color-v2.webp"), woodN = tex("/textures/museum/wood_planks-normal-v2.webp", false);
 
   cache = {
-    wall: mk(stuccoC, stuccoN, 0.85), ceil: mk(stuccoC, undefined, 0.9), trim: mk(undefined, undefined, 0.5),
+    wall: mk(stuccoC, stuccoN, 0.85), ceil: mk(stuccoC, undefined, 0.9), trim: mk(undefined, undefined, 0.5, 0, true),
     gold: mk(undefined, undefined, 0.32, 0.85), marble: mk(marbleC, marbleN, 0.35), parquet: mk(parquetC, parquetN, 0.42),
     wood: mk(woodC, woodN, 0.6), carpet: mk(velvetC, undefined, 0.95), velvet: mk(velvetC, undefined, 0.95),
     stone: mk(stuccoC, stuccoN, 0.8), green: mk(undefined, undefined, 0.45, 0.35),
