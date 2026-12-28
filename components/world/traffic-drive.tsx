@@ -36,14 +36,14 @@ import { CAR_CALL_EVENT, CAR_RIDE_EVENT, CAR_SKIP_EVENT, CAR_WHEEL_EVENT, trip, 
 import { glowing } from "./glow";
 import { hillHeight } from "./hills";
 import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
-import { CABIN_FLOOR, blocksEntrance, boardingPoints, type CarSpec, fleet, freeRowPlace, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
+import { CABIN_FLOOR, blocksEntrance, boardingPoints, type CarSpec, freeRowPlace, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
 import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, CAR_SIGNAL_EVENT, CAR_TICK_EVENT, carEvent } from "./car-events";
 import { passing, passSignal } from "./beauty-passing";
 import { newLever, routeSignal } from "./indicators";
 import { behindHouse } from "./outdoors";
 import { ride } from "./ride";
 import { EYES, newDriverRig, SeatedDriver } from "./car-cabin";
-import { clearParked, Guard, PorchCars, ROW_IDS } from "./porch-cars";
+import { clearParked, Guard, PorchCars, ROW_IDS, takeCar } from "./porch-cars";
 import { toast } from "./secrets";
 import { sightBlock } from "./solid-bvh";
 
@@ -267,7 +267,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   const makeCurrent = (id: string) => {
     if (id === st.cur) return;
     setWhereabouts(st.cur, { x: st.body.x, z: st.body.z, heading: st.body.heading, y: st.y });
-    st.cur = id; fleet.current = id; setCurId(id);
+    st.cur = id; takeCar(id); setCurId(id);
     const at = whereabouts(id) ?? HOME;
     Object.assign(st.body, newBody(at.x, at.z, at.heading));
     st.y = surfaceY(at.x, at.z); st.camYaw = at.heading; st.ready = false;

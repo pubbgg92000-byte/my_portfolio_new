@@ -96,6 +96,8 @@ export function syncParked(on = true) {
   }
 }
 export const clearParked = () => syncParked(false);
+/** The visitor takes this car. It stops being an obstacle at once: a frame later it would already have been pushed out of its own circles. */
+export function takeCar(id: string) { fleet.current = id; syncParked(); }
 
 /** One batch per class holding every car of the row. */
 function Row({ cars, onPick }: { cars: Frozen[]; onPick: (id: string) => void }) {
