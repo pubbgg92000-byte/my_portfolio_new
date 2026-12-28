@@ -4,9 +4,11 @@
 // It costs no texture, no triangle and no draw.
 import type { Material, WebGLProgramParametersWithUniforms } from "three";
 import { trailing } from "./people-lag";
+import { inWindowLight } from "./window-beam";
 
 export function alive(shader: Pick<WebGLProgramParametersWithUniforms, "fragmentShader" | "vertexShader">, /** A shirt to the knees. */ long = false) {
   trailing(shader, long);
+  inWindowLight(shader);
   shader.fragmentShader = shader.fragmentShader
     // The clear pixels between the strands of the hair strips are black, and the edge of every strand is mixed with them.
     .replace("#include <color_fragment>", `#include <color_fragment>
@@ -55,14 +57,14 @@ export function shaded<M extends Material>(m: M): M {
   if (done.has(m)) return m;
   done.add(m);
   m.onBeforeCompile = (shader) => alive(shader);
-  m.customProgramCacheKey = () => "person-alive-2";
+  m.customProgramCacheKey = () => "person-alive-3";
   m.needsUpdate = true;
   return m;
 }
 /** The same for a kurta, whose hem swings further. */
 export function shadedLong<M extends Material>(m: M): M {
   m.onBeforeCompile = (shader) => alive(shader, true);
-  m.customProgramCacheKey = () => "person-alive-long";
+  m.customProgramCacheKey = () => "person-alive-long-2";
   m.needsUpdate = true;
   return m;
 }

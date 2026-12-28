@@ -7,15 +7,18 @@
  */
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector2, Vector3, Vector4 } from "three";
+import { AdditiveBlending, BufferGeometry, Float32BufferAttribute, InstancedBufferGeometry, Mesh, ShaderMaterial, Vector3 } from "three";
 import { NOISE } from "./env-glsl";
 import { envState, envUniforms, moonIntensity, sunIntensity } from "./env-state";
 import { roomAt, roomById, WALLS } from "./mansion-derive";
 import { floorY, STOREY } from "./mansion-rooms";
-import { worldQuality } from "./quality";
+import { isPhone, worldQuality } from "./quality";
+import { aria } from "./mission";
+import { playerState } from "./player-state";
 import { useDispose } from "./use-dispose";
+import { HEAD, MOST, windowUniforms } from "./window-beam";
+import { BODY, nearShades, personShades, type Shade, SHADES_MOST } from "./window-shade";
 
-export const MOST = 8;
 export type Pane = { axis: "x" | "z"; line: number; c: number; half: number; foot: number; h: number; arch: boolean; outward: number };
 const panes = new Map<string, Pane[]>();
 /** The windows in the outer walls of a room, on every storey it reaches. */
@@ -30,35 +33,6 @@ type Point = { x: number; y: number; z: number };
 export const litPanes = (id: string, sun: Point, at: Point) => panesOf(id).filter((p) => (p.axis === "x" ? sun.z : sun.x) * p.outward > .03)
   .map((p) => ({ p, d: p.axis === "x" ? Math.hypot(p.c - at.x, p.line - at.z) : Math.hypot(p.line - at.x, p.c - at.z) })).sort((a, b) => a.d - b.d).slice(0, MOST).map(({ p }) => p);
 
-export const windowUniforms = {
-  uWinN: { value: 0 }, uWinA: { value: Array.from({ length: MOST }, () => new Vector4()) }, uWinB: { value: Array.from({ length: MOST }, () => new Vector4()) },
-  uBeamDir: { value: new Vector3(0, 1, 0) }, uBeam: { value: new Color(0, 0, 0) }, uRoomXZ: { value: new Vector4() }, uRoomY: { value: new Vector2() },
-};
-const HEAD = /* glsl */ `
-uniform int uWinN; uniform vec4 uWinA[${MOST}], uWinB[${MOST}]; uniform vec3 uBeamDir, uBeam; uniform vec4 uRoomXZ; uniform vec2 uRoomY;
-bool inRoom(vec3 p){ return p.x > uRoomXZ.x && p.z > uRoomXZ.y && p.x < uRoomXZ.z && p.z < uRoomXZ.w && p.y > uRoomY.x && p.y < uRoomY.y; }`;
-/** `windowLight(p)`: how much of the beam reaches a point of the room, 0 to 1, with the bars of the panes and an edge that softens with distance. */
-export const WINDOW_LIGHT = `${HEAD}
-float windowLight(vec3 p){
-  if (uWinN == 0 || !inRoom(p)) return 0.;
-  float sum = 0.;
-  for (int i = 0; i < ${MOST}; i++) {
-    if (i >= uWinN) break;
-    vec4 a = uWinA[i], b = uWinB[i];
-    bool alongX = b.y < .5;
-    float t = (a.x - (alongX ? p.z : p.x)) / (alongX ? uBeamDir.z : uBeamDir.x);
-    if (t < 0.) continue;
-    float u = (alongX ? p.x + uBeamDir.x * t : p.z + uBeamDir.z * t) - a.y, v = p.y + uBeamDir.y * t - a.w;
-    if (abs(u) > a.z + .3 || v < -.3 || v > b.x + .3) continue;
-    float soft = .012 + t * .007, top = b.w > .5 ? b.x - a.z + sqrt(max(0., a.z * a.z - u * u)) : b.x;
-    float m = (1. - smoothstep(a.z - soft, a.z + soft, abs(u))) * smoothstep(-soft, soft, v) * (1. - smoothstep(top - soft, top + soft, v));
-    vec2 cell = vec2(a.z * 2. / 3., .95), d = abs(fract(vec2(u + a.z, v) / cell + .5) - .5) * cell;
-    m *= 1. - (1. - smoothstep(.018, .03 + soft, min(d.x, d.y))) * min(1., .05 / soft);
-    sum += m;
-  }
-  return min(sum, 1.);
-}`;
-
 /** How far a beam shows in the air (m). */
 const REACH = 13;
 /** Seven sheets for one window: upright ones at four places across it and level ones at three heights. x across (-1 to 1), y up (0 to 1), z along the beam. */
@@ -71,9 +45,11 @@ function sheets() {
   return g;
 }
 const sun = new Vector3();
+/** Writes one shape for the shader; a negative width marks a round one. */
+const putShade = (i: number, s: Shade) => { windowUniforms.uShadeA.value[i].set(s.x, s.y, s.z, s.hy); windowUniforms.uShadeB.value[i].set(s.round ? -s.hx : s.hx, s.hz, s.cos, s.sin); };
 
 export function WindowLight() {
-  const mesh = useRef<Mesh>(null), next = useRef(0);
+  const mesh = useRef<Mesh>(null), next = useRef(0), still = useRef(0);
   const [geometry, material] = useMemo(() => [sheets(), new ShaderMaterial({
     transparent: true, depthWrite: false, side: 2, blending: AdditiveBlending, uniforms: { ...windowUniforms, uTime: envUniforms.uTime },
     vertexShader: /* glsl */ `${HEAD}
@@ -103,7 +79,7 @@ export function WindowLight() {
   useDispose(() => { geometry.dispose(); material.dispose(); }, [geometry, material]);
   useFrame(({ camera, clock }) => {
     const u = windowUniforms, s = envState, { x, y, z } = camera.position;
-    const bySun = s.elevation > -.02, strength = bySun ? Math.min(2.6, sunIntensity() * 2) : moonIntensity() * .3;
+    const bySun = s.elevation > -.02, strength = bySun ? Math.min(4.6, sunIntensity() * 3.6) : moonIntensity() * .3;
     sun.copy(bySun ? s.sunDir : s.moonDir);
     if (clock.elapsedTime > next.current) {
       next.current = clock.elapsedTime + .25;
@@ -111,8 +87,17 @@ export function WindowLight() {
       u.uWinN.value = geometry.instanceCount = lit.length;
       if (room) { const [x0, z0, x1, z1] = room.bounds; u.uRoomXZ.value.set(x0, z0, x1, z1); u.uRoomY.value.set(floorY(room.floor) - .1, floorY(room.floor) + STOREY * (room.storeys ?? 1)); }
       lit.forEach((p, i) => { u.uWinA.value[i].set(p.line, p.c, p.half, p.foot); u.uWinB.value[i].set(p.h, p.axis === "x" ? 0 : 1, p.outward, Number(p.arch)); });
+      const shades = room && lit.length ? nearShades(room.id, camera.position, isPhone() ? 7 : SHADES_MOST - BODY * 2) : [];
+      shades.forEach((s, i) => putShade(i, s)); still.current = shades.length;
     }
     u.uBeamDir.value.copy(sun); u.uBeam.value.copy(bySun ? s.sunColor : s.moonColor).multiplyScalar(strength);
+    // People move: their shapes follow every frame.
+    let n = still.current;
+    if (u.uWinN.value) for (const who of [playerState, aria]) {
+      if (who === playerState && playerState.fly || Math.hypot(who.x - x, who.z - z) > 14 || Math.abs(who.y - y) > 4) continue;
+      for (const s of personShades(who.x, who.y, who.z, "yaw" in who ? (who.yaw as number) : Math.atan2(playerState.x - who.x, playerState.z - who.z))) putShade(n++, s);
+    }
+    u.uShadeN.value = n;
     if (mesh.current) mesh.current.visible = u.uWinN.value > 0;
   });
   return <mesh ref={mesh} geometry={geometry} material={material} frustumCulled={false} renderOrder={3} visible={false} />;

@@ -44,6 +44,9 @@ performance targets. See the [README](README.md) for setup and
   light source or a shadow map. Each point of a wall or floor looks back along the beam and asks whether it passes through a window
   from `WALLS`, so patches and glazing bars land where they should. Thin sheets show the beams in the air. Furniture does not block
   this light, and the low tier goes without it. A new indoor surface gets it through `withFill` in `mansion-materials.ts`.
+- [window-shade.ts](components/world/window-shade.ts) lists what stands in that light: boxes and ellipsoids for the furniture nearest to the camera, the visitor
+  and ARIA. Walls and floors ask about them only where the sun lands, so there is no shadow map and no draw call. The shader half is
+  [window-beam.ts](components/world/window-beam.ts); `inWindowLight` puts the light on a new material that stands in a room.
 - Street lamps ([env-lamps.tsx](components/world/env-lamps.tsx)) lay light on the road and on the kerb or divider beside it, in one draw call.
   It must lie on the ground: laid higher, it covers the feet of whoever stands in it.
 - [lighthouse-beam.tsx](components/world/lighthouse-beam.tsx) is the turning light of the lighthouse: one soft cone that fades with distance, off by day.

@@ -4,7 +4,7 @@ import {
   RepeatWrapping, SRGBColorSpace, TextureLoader, type Material, type Texture,
 } from "three";
 import { glowing } from "./glow";
-import { WINDOW_LIGHT, windowUniforms } from "./window-light";
+import { WINDOW_LIGHT, windowUniforms } from "./window-beam";
 
 /** Indoor fill: lifts every interior surface so rooms stay readable at any hour. Driven by the Mansion component. */
 export const mansionFill = { value: 0.4 };
@@ -43,7 +43,7 @@ function withFill(m: MeshStandardMaterial) {
       "#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uMansionFill;\n  if (uWinN > 0) { float wBeam = max(dot(inverseTransformDirection(normal, viewMatrix), uBeamDir), 0.); if (wBeam > 0.) totalEmissiveRadiance += diffuseColor.rgb * uBeam * wBeam * windowLight(vRoom); }",
     );
   };
-  m.customProgramCacheKey = () => "mansion-fill-2";
+  m.customProgramCacheKey = () => "mansion-fill-3";
   return m;
 }
 

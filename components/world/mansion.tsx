@@ -36,6 +36,7 @@ import { isPhone, QUALITY_EVENT, worldQuality } from "./quality";
 import { useWallNotes, type WallNote } from "./guestbook-store";
 import { useDispose } from "./use-dispose";
 import { cutSquares } from "./squares";
+import { inWindowLight } from "./window-beam";
 import { WindowLight } from "./window-light";
 
 /** Draw calls and triangles this component tree adds, readable as window.__mansionStats for performance checks. */
@@ -296,6 +297,7 @@ function plainGlass(material: Material) {
   const m = material as MeshPhysicalMaterial;
   if (m.transmission > 0) { m.transmission = 0; m.transparent = true; m.opacity = .35; m.depthWrite = false; m.needsUpdate = true; }
   m.forceSinglePass = true; // two-sided glass would draw twice
+  if (m.isMeshStandardMaterial && !m.userData.beam) { m.userData.beam = true; m.onBeforeCompile = inWindowLight; m.customProgramCacheKey = () => "prop-beam"; m.needsUpdate = true; }
   return material;
 }
 const partCache = new Map<PropKey, Part[]>();

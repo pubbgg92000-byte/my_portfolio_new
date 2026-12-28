@@ -11,7 +11,7 @@ import { WetLights } from "./wet-lights-view";
 import { passSignal } from "./beauty-passing";
 import { Component, type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, type Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
+  AdditiveBlending, BoxGeometry, BufferGeometry, CanvasTexture, CircleGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, type Group, InstancedMesh, type Material, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial,
   PlaneGeometry, SRGBColorSpace, SphereGeometry, Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -297,6 +297,15 @@ type Shape = { geometry: BufferGeometry; model: number; part: number; /** Drawn 
 const KIND: Record<string, Shape["kind"]> = { PAINT: "paint", TRIM: "trim", METAL: "metal", INTERIOR: "trim", GLASS: "glass", LAMP_HEAD: "head", LAMP_TAIL: "tail" };
 
 type Models = { scene: Group }[];
+/** A wheel for cars far away, 48 triangles: tyre, and on the outside (`side`) the rim. */
+export function plainWheel(radius: number, side: number): BufferGeometry {
+  const round = 12, width = .23, tyre = new CylinderGeometry(radius, radius, width, round, 1, true).rotateZ(Math.PI / 2);
+  const disc = (r: number, out: number) => new CircleGeometry(r, round).rotateY(side * Math.PI / 2).translate(side * (width / 2 + out), 0, 0);
+  const parts = ([[tyre, "#0d0d0e"], [disc(radius, 0), "#141416"], [disc(radius * .66, .006), "#a9adb3"]] as const).map(([g, hex]) => { g.deleteAttribute("uv"); return painted(g.toNonIndexed(), hex); });
+  const out = mergeGeometries(parts, false)!;
+  parts.forEach((g) => g.dispose());
+  return out;
+}
 /** Fetches the finer models and hands them over. */
 function FineModels({ onReady }: { onReady: (models: Models) => void }) {
   const models = useGLTF(MODELS.map((m) => modelUrl(m.id, "near")));
@@ -363,7 +372,12 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
       for (const door of b.doors ?? []) door.parts.forEach((p) => p.geometry.translate(...door.hinge));
       b.steering?.parts.forEach((p) => p.geometry.applyMatrix4(b.steering!.basis!).translate(...b.steering!.at));
       add([...b.bodies, ...(b.doors ?? []).flatMap((x) => x.parts), ...(b.steering?.parts ?? [])], 0);
-      b.wheels.forEach((w, k) => add(w.parts, k + 1));
+      b.wheels.forEach((w, k) => {
+        if (!far || level) { add(w.parts, k + 1); return; }
+        // Cut down as far as this, the wheels of the plain model are no longer round.
+        const geometry = plainWheel(MODELS[model].wheelRadius, Math.sign(w.hub[0]));
+        owned.push(geometry); shapes.push({ geometry, model, part: k + 1, level, kind: "trim" });
+      });
       // The driver, in the trim batch.
       const m = MODELS[model], g = driverGeometry({ x: m.seat[0], y: m.seat[1], z: m.seat[2], roof: m.roof, wheel: [m.wheel[0], m.wheel[1]], shirt: SHIRTS[model % SHIRTS.length], phone: far && !level });
       if (!level) for (const side of [-1, 1]) {
