@@ -24,14 +24,14 @@ async function rims(file: string) {
     const hub = node.getWorldTranslation(), at = new Matrix4(), p = new Vector3();
     let sum = 0, area = 0;
     // The turn the game gives the wheel, a little steered and rolled, about its hub.
-    const turn = turnWheel(new Matrix4(), hub, .1, 1), home = new Matrix4().makeTranslation(-hub[0], -hub[1], -hub[2]);
+    const turn = turnWheel(new Matrix4(), hub, .1, 1), middle = turn.elements[12], home = new Matrix4().makeTranslation(-hub[0], -hub[1], -hub[2]);
     node.traverse((n) => n.getMesh()?.listPrimitives().filter((q) => q.getMaterial()?.getName() === "METAL").forEach((q) => {
       at.fromArray(n.getWorldMatrix()).premultiply(home).premultiply(turn);
       const position = q.getAttribute("POSITION")!, index = q.getIndices()!;
       const corner = (i: number) => p.fromArray(position.getElement(index.getScalar(i), [])).applyMatrix4(at).clone();
       for (let i = 0; i < index.getCount(); i += 3) {
         const [a, b, c] = [corner(i), corner(i + 1), corner(i + 2)], size = b.clone().sub(a).cross(c.clone().sub(a)).length() / 2;
-        sum += size * ((a.x + b.x + c.x) / 3 - hub[0]) * Math.sign(hub[0]); area += size;
+        sum += size * ((a.x + b.x + c.x) / 3 - middle) * Math.sign(hub[0]); area += size;
       }
     }));
     return { name: node.getName(), out: sum / area };
@@ -46,6 +46,29 @@ test("the rims of every car face outwards on both sides, as the game turns its w
     const wheels = await rims(file);
     expect(wheels.length, file).toBe(4);
     for (const w of wheels) expect(w.out, `${file} ${w.name}`).toBeGreaterThan(.005);
+  }
+});
+
+test("no front tyre stands out of the bodywork, however far it is turned", async () => {
+  await MeshoptDecoder.ready;
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder }), at = new Matrix4();
+  const files = readdirSync(dir).filter((f) => f.endsWith(".glb"));
+  expect(files.length).toBeGreaterThan(30);
+  for (const file of files) {
+    const nodes = (await io.read(join(dir, file))).getRoot().listNodes(), wheels = nodes.filter((n) => /^wheel_f[lr]$/.test(n.getName()));
+    const wheelOf = (n: (typeof nodes)[number] | null): string => !n ? "" : /^wheel_/.test(n.getName()) ? n.getName() : wheelOf(n.getParentNode());
+    const points = (ok: (wheel: string) => boolean) => nodes.filter((n) => n.getMesh() && ok(wheelOf(n))).flatMap((n) => { at.fromArray(n.getWorldMatrix()); return n.getMesh()!.listPrimitives().flatMap((q) => { const p = q.getAttribute("POSITION")!; return Array.from({ length: p.getCount() }, (_, i) => new Vector3().fromArray(p.getElement(i, [])).applyMatrix4(at)); }); });
+    const body = points((w) => !w);
+    expect(wheels.length, file).toBe(2);
+    for (const wheel of wheels) {
+      const hub = wheel.getWorldTranslation(), side = Math.sign(hub[0]), r = hub[1], home = new Matrix4().makeTranslation(-hub[0], -hub[1], -hub[2]);
+      const arch = Math.max(...body.filter((p) => Math.abs(p.z - hub[2]) < r * 1.5 && p.y > r - .1 && p.y < r * 2.25).map((p) => p.x * side)), tyre = points((w) => w === wheel.getName());
+      // .49 is the most a car in traffic turns its wheels; the one you drive shows less.
+      for (const steer of [-.49, -.41, -.2, 0, .2, .41, .49]) {
+        const m = turnWheel(new Matrix4(), hub, steer, 0).multiply(home), out = Math.max(...tyre.map((p) => p.clone().applyMatrix4(m).x * side));
+        expect(out - arch, `${file} ${wheel.getName()} at ${steer}`).toBeLessThan(.02);
+      }
+    }
   }
 });
 

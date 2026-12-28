@@ -119,7 +119,7 @@ const disposeRig = (rig: Rig) => {
 
 /** What moves on a car besides the whole of it: the springs of the body, the front wheels, the doors, the steering wheel. */
 type Pose = { pitch: number; roll: number; heave: number; steer: number; spin: number; doors: [number, number]; wheel: number };
-/** Share of the steering angle the front wheels show. The car turns tighter than a real one, and at its full angle the tyres would stand far out of the bodywork. */
+/** Share of the steering angle the front wheels show. The car turns tighter than a real one can. */
 const SHOWN_LOCK = .6;
 /** How far a door swings when it is fully open (radians). */
 const DOOR_OPEN = 1.05;

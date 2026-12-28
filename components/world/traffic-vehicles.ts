@@ -157,11 +157,17 @@ export function plainWheel(radius: number, side: number, round = 12): BufferGeom
 
 const WHEEL_TURN = new Matrix4();
 /**
+ * How far a steered wheel moves in under the bodywork (m): as far as its corner would otherwise swing out of the arch, so that its
+ * outermost point stays where it is while the car goes straight on. .115 is half the width of a tyre.
+ */
+export const wheelTuck = (radius: number, steer: number) => radius * Math.sin(Math.abs(steer)) - .115 * (1 - Math.cos(steer));
+/**
  * Where a wheel stands on its car: on its hub, steered (radians, positive to the left) and rolled forwards by `spin`. Every model
- * carries its right-hand wheels already mirrored, with the rim on the outside, so no side is ever turned round.
+ * carries its right-hand wheels already mirrored, with the rim on the outside, so no side is ever turned round. A hub is as high as
+ * its wheel's radius.
  */
 export const turnWheel = (out: Matrix4, hub: readonly [number, number, number], steer: number, spin: number) => {
-  out.makeTranslation(hub[0], hub[1], hub[2]);
+  out.makeTranslation(hub[0] - Math.sign(hub[0]) * wheelTuck(hub[1], steer), hub[1], hub[2]);
   if (steer) out.multiply(WHEEL_TURN.makeRotationY(steer));
   return out.multiply(WHEEL_TURN.makeRotationX(spin));
 };
