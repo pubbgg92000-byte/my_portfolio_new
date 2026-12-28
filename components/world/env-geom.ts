@@ -30,7 +30,8 @@ export function ringPoints() {
 export type RibbonOptions = { skip?: (x: number, z: number) => boolean; dash?: [number, number]; /** Offset at which `skip` is asked, instead of on the centre line. */ at?: number; /** Adds the attribute `street` (see `streetAt`). */ street?: "road" | "pavement" };
 /**
  * Where each corner lies on its street, for the surface drawn by street-surface.ts. On a road: metres from the middle line, half the
- * road's width (below 0: plain asphalt, no gutter), metres along it. On a pavement: metres from the face of the kerb, 0, metres along it.
+ * road's width (below 0: plain asphalt, no gutter), metres along it. On a pavement: metres from the face of the kerb, 100 plus the metres
+ * to the wall behind it (0: no wall), metres along it.
  */
 export function streetAt(g: BufferGeometry, at: (x: number, z: number, i: number) => [number, number, number]) {
   const p = g.attributes.position, data = new Float32Array(p.count * 3);

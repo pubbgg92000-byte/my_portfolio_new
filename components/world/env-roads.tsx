@@ -10,8 +10,8 @@ import { signal } from "./env-state";
 import { bayAt, KERB_BAYS } from "./car-route";
 import { PLACE } from "./street-parking";
 import { backLanes, backPavement, courtFloor, courtMarks } from "./back-street-geom";
-import { NORTH_WALK, NORTH_WALK_FROM } from "./north-row";
-import { FRONT, WALK_FROM, WALK_TOP, WALKS } from "./terrace";
+import { NORTH_FRONT, NORTH_WALK, NORTH_WALK_FROM } from "./north-row";
+import { FRONT, WALK_FROM, WALK_TOP, WALKS, YARD } from "./terrace";
 import { HILL_ROAD, HILL_ROAD_WIDTH } from "./hill-road";
 import { COAST, COAST_GAP, coastLine } from "./coast-road";
 import { AVENUE, AVENUE_WALL, CROSSING, MAKER_STREET, MEDIAN, hillMouth, medianOpen, RING, RING_LANES, ringMiddle, SURFACE, U_TURNS } from "./layout";
@@ -116,8 +116,8 @@ function footpaths() {
     .map(([side, from, to]) => new PlaneGeometry(3.7, to - from).rotateX(-Math.PI / 2).translate(side * 9.45, .05, (from + to) / 2)));
 }
 /** The pavement in front of the town houses, up to their walls. */
-const northWalk = () => { const { x, z, w, d } = NORTH_WALK; return streetAt(boxAt(w, WALK_TOP, d, x, WALK_TOP / 2, z), (px, pz) => [pz - NORTH_WALK_FROM + .4, 0, px]); };
-const terraceWalks = () => WALKS.map((w) => streetAt(boxAt(w.w, WALK_TOP, w.d, w.x, WALK_TOP / 2, w.z), (x, z) => [Math.min(FRONT, Math.abs(x)) - WALK_FROM + 2.02, 0, z]));
+const northWalk = () => { const { x, z, w, d } = NORTH_WALK; return streetAt(boxAt(w, WALK_TOP, d, x, WALK_TOP / 2, z), (px, pz) => [pz - NORTH_WALK_FROM + .4, 100 + NORTH_FRONT - YARD - pz, px]); };
+const terraceWalks = () => WALKS.map((w) => streetAt(boxAt(w.w, WALK_TOP, w.d, w.x, WALK_TOP / 2, w.z), (x, z) => [Math.min(FRONT, Math.abs(x)) - WALK_FROM + 2.02, 100 + FRONT - YARD - Math.abs(x), z]));
 function avenueWalls() {
   const parts = [];
   for (const [side, from, to] of AVENUE_WALL.stretches) parts.push(boxAt(AVENUE_WALL.width, .88, to - from, side * AVENUE_WALL.x, .34, (from + to) / 2));

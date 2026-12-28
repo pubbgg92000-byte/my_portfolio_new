@@ -6,7 +6,7 @@ import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Instan
 import { glowing } from "./glow";
 import { boxAt, cylAt, merge, ringPoints } from "./env-geom";
 import { envUniforms } from "./env-state";
-import { FRONT_LIGHTS } from "./front-lights";
+import { FRONT_LIGHTS, MIRROR_REACH } from "./front-lights";
 import { AVENUE_LAMPS, MAKER_LAMPS, MEDIAN, MEDIAN_LAMP, medianOpen, PLAZA_LAMPS, SURFACE } from "./layout";
 import { EVERYWHERE } from "./outdoors";
 import { QUARTER_LAMPS } from "./quarter";
@@ -35,7 +35,7 @@ function lensGeometry(double: boolean): BufferGeometry {
  * Shop windows and front doors (front-lights.ts) use the first two: one for the pavement, one for the lane beyond its kerb.
  */
 function lightGeometry(lampHeads: number[][]) {
-  const heads = [...lampHeads.map((h) => [...h, 0, 0, 0, 0]), ...FRONT_LIGHTS.map((f) => [f.x, WALK_TOP + .02, f.z, f.edge, f.gain, f.dx, f.dz, f.half, f.depth])];
+  const heads = [...lampHeads.map((h) => [...h, 0, 0, 0, 0]), ...FRONT_LIGHTS.map((f) => [f.x, WALK_TOP + .02, f.z, f.edge, f.lane ? f.gain : -f.gain, f.dx, f.dz, f.half, f.depth])];
   const flat = new BufferGeometry(), at: number[] = [];
   for (const kind of [0, 1, 2]) for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) at.push(x, y, kind);
   flat.setAttribute("position", new Float32BufferAttribute(at, 3));
@@ -49,9 +49,9 @@ const lightMaterial = () => new ShaderMaterial({
   transparent: true, depthWrite: false, side: 2, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
   uniforms: { uNight: envUniforms.uNight, uWet: envUniforms.uWet, uTime: envUniforms.uTime },
   vertexShader: /* glsl */ `${WET_STREAK}
-    attribute vec3 head; attribute vec2 arm; attribute vec4 front; varying float vAcross; varying vec3 vAt; varying vec2 vGround; varying float vFar, vWide; varying vec4 vFront; varying float vGain;
+    attribute vec3 head; attribute vec2 arm; attribute vec4 front; varying float vAcross; varying vec3 vAt; varying vec2 vGround; varying float vFar, vWide; varying vec4 vFront; varying float vGain; varying vec2 vOut;
     void main() {
-      vFront = vec4(0.); vGain = 0.;
+      vFront = vec4(0.); vOut = vec2(0.); vGain = 0.;
       vec3 p = vec3(head.x + position.x * 7.5, head.y, head.z - position.y * 7.5); vFar = exp(-distance(head.xz, cameraPosition.xz) * .006); vWide = 1.;
       if (position.z > 1.5) p.y = ${(SURFACE.kerb + .02).toFixed(2)};
       else if (position.z > .5) {
@@ -61,10 +61,12 @@ const lightMaterial = () => new ShaderMaterial({
       if (front.w > 0.) {
         // A lit front: out from the wall, first over the pavement (arm.x metres), then over what lies below its kerb.
         float to = position.y * .5 + .5, along = position.x * (front.z + 1.), beyond = step(.5, position.z);
-        float away = beyond < .5 ? to * arm.x : mix(arm.x, front.w, to); vWide = 1.; vFar = exp(-distance(head.xz, cameraPosition.xz) * .006);
+        // In the wet a shop window is seen in the ground farther out than its light falls, but never in grass.
+        bool wet = uWet > .25 && front.z > 1.; float far = wet && (arm.y > 0. || beyond < .5) ? ${MIRROR_REACH.toFixed(1)} : front.w, near = min(arm.x, far);
+        float away = beyond < .5 ? to * near : mix(near, far, to); vWide = 1.; vFar = exp(-distance(head.xz, cameraPosition.xz) * .006);
         p = vec3(head.x + front.x * away - front.y * along, beyond < .5 ? head.y : ${(SURFACE.road + .02).toFixed(2)}, head.z + front.y * away + front.x * along);
-        if (position.z > 1.5 || beyond > .5 && arm.x > front.w - .05) p = head;
-        vFront = vec4(along, away, front.zw); vGain = arm.y;
+        if (position.z > 1.5 || beyond > .5 && arm.x > far - .05) p = head;
+        vFront = vec4(along, away, front.zw); vGain = abs(arm.y); vOut = front.xy;
       }
       // Times the width, so that the wide near end does not shear the picture along the diagonal.
       vAt = vec3(position.x * vWide, position.yz); vGround = p.xz;
@@ -72,12 +74,26 @@ const lightMaterial = () => new ShaderMaterial({
       vAcross = front.w <= 0. && dot(arm, arm) > .5 ? dot(p.xz - head.xz, arm) + ${ARM.toFixed(2)} : 99.; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
     }`,
   fragmentShader: /* glsl */ `${WET_SHINE}${ON_KERB}
-    uniform float uNight; varying float vAcross; varying vec3 vAt; varying vec2 vGround; varying float vFar, vWide; varying vec4 vFront; varying float vGain;
+    uniform float uNight, uWet; varying float vAcross; varying vec3 vAt; varying vec2 vGround; varying float vFar, vWide; varying vec4 vFront; varying float vGain; varying vec2 vOut;
+    /** The lit window of a shop as the wet ground shows it: the ray that leaves the ground is followed to the wall. */
+    float windowInWet(){
+      if (vFront.z < 1. || uWet < .25) return 0.;
+      vec3 d = vec3(vGround.x, .2, vGround.y) - cameraPosition; float long_ = length(d); d /= long_; d.y = abs(d.y);
+      float to = -dot(d.xz, vOut); if (to < .04) return 0.;
+      float ripple = eNoise(vGround * vec2(3.1, 3.7) + uTime * .35) - .5 + (eNoise(vGround * 11. - uTime * .6) - .5) * .6, t = vFront.y / to;
+      float high = d.y * t * (1. + ripple * .22), aside = vFront.x + dot(d.xz, vec2(-vOut.y, vOut.x)) * t + ripple * .16 * min(t, 4.);
+      float soft = .06 + .05 * min(t, 8.), pane = smoothstep(.45 - soft, .45 + soft, high) * (1. - smoothstep(3.1 - soft * 2., 3.1 + soft * 2., high)) * (1. - smoothstep(vFront.z - soft, vFront.z + soft, abs(aside)));
+      pane *= 1. - .6 * (1. - smoothstep(.04, .1 + soft, abs(fract(aside / 1.45 + .5) - .5) * 1.45));
+      float puddle = smoothstep(.46, .58, eFbm(vGround * .33 + 1.3)), glance = .05 + .95 * pow(1. - d.y, 4.);
+      return pane * glance * mix(.34, .85, puddle) * smoothstep(.25, .9, uWet);
+    }
     void main() {
       if (vFront.w <= 0. && vAt.z > 1.5 && !(abs(vGround.x) < 20. && onKerb(vGround)) && abs(vAcross) > ${MEDIAN.half.toFixed(2)}) discard;
       float a = vAt.z < .5 || vAt.z > 1.5 ? pow(max(0., 1. - dot(vAt.xy, vAt.xy)), 2.2) * .27 : wetShine(vec2(vAt.x / vWide, vAt.y), vGround) * .22;
       if (vFront.w > 0.) a = vGain * exp(-vFront.y * .3) * (1. - smoothstep(.35, 1., vFront.y / vFront.w)) * (1. - smoothstep(vFront.z - .7, vFront.z + 1., abs(vFront.x) + .12 * vFront.y));
-      gl_FragColor = vec4((vFront.w > 0. ? vec3(1., .6, .25) : vec3(1., .74, .42)) * a * vFar * min(1., uNight * 1.1), 1.);
+      vec3 glow = (vFront.w > 0. ? vec3(1., .6, .25) : vec3(1., .74, .42)) * a;
+      if (vFront.w > 0.) glow += vec3(1., .78, .5) * windowInWet() * .75;
+      gl_FragColor = vec4(glow * vFar * min(1., uNight * 1.1), 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,

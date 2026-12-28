@@ -18,12 +18,14 @@ export type TreeSpot = { x: number; z: number; s: number; kind: TreeKind; rot?: 
 function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // ---------- procedural textures (canvas, so there is nothing to download) ----------
-function leafTexture(flowering = false) {
+/** `bare`: the same sprays without their leaves, for a winter crown. The twigs are thicker there and pale, for the tint of the tree. */
+function leafTexture(flowering = false, bare = false) {
   // Drawn in a square of 256; trees get twice the pixels.
   const fine = flowering ? 1 : 2;
   const c = document.createElement("canvas"); c.width = c.height = 256 * fine;
   const g = c.getContext("2d")!; const r = rng(5); g.scale(fine, fine); g.lineCap = "round";
   const leaf = (x: number, y: number, a: number, len: number, w: number, shade: number, warm: number) => {
+    if (bare) return;
     g.save(); g.translate(x, y); g.rotate(a);
     g.fillStyle = `rgb(${shade * (.86 + warm * .16)},${shade},${shade * (.52 - warm * .1)})`; g.strokeStyle = "rgba(40,70,25,.28)"; g.lineWidth = .8;
     g.beginPath(); g.moveTo(-len, 0); g.quadraticCurveTo(0, -w * 1.5, len, 0); g.quadraticCurveTo(0, w * 1.5, -len, 0); g.fill(); g.stroke();
@@ -41,7 +43,7 @@ function leafTexture(flowering = false) {
     // the twigs, and the outline is as ragged as the twigs are long. Lower layers are darker, so each spray has depth.
     const twig = (x: number, y: number, a: number, length: number, shade: number, side: boolean) => {
       const bend = (r() - .5) * .9, steps = Math.round(length / 5.5);
-      g.strokeStyle = "rgb(104,104,62)"; g.lineWidth = side ? .7 : 1.2;
+      g.strokeStyle = bare ? "rgb(206,190,172)" : "rgb(104,104,62)"; g.lineWidth = bare ? (side ? 1.5 : 2.8) : side ? .7 : 1.2;
       let px = x, py = y, dir = a;
       for (let i = 1; i <= steps; i++) {
         dir += bend / steps; const nx = px + Math.cos(dir) * 5.5, ny = py + Math.sin(dir) * 5.5;
@@ -235,14 +237,18 @@ export function createLeafMaterial(map: CanvasTexture, opts: { sway: number; lea
   // blend equation: on tile-based graphics chips that costs 40% of the frame rate under the trees.
   const amount = { value: 1 };
   mat.userData.leafAmount = amount;
+  const twigs = { value: 0 };
+  mat.userData.twigs = twigs;
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, { uTime: envUniforms.uTime, uWind: envUniforms.uWind, uNight: envUniforms.uNight, uSway: { value: opts.sway }, uLeafWind: { value: opts.leafWind }, uLeaf: amount, uSunI: envUniforms.uSunI, uSunColor: envUniforms.uSunColor, uSunDir: envUniforms.uSunDir, uSnow: envUniforms.uSnow });
+    Object.assign(s.uniforms, { uTime: envUniforms.uTime, uWind: envUniforms.uWind, uNight: envUniforms.uNight, uSway: { value: opts.sway }, uLeafWind: { value: opts.leafWind }, uLeaf: amount, uTwigs: twigs, uSunI: envUniforms.uSunI, uSunColor: envUniforms.uSunColor, uSunDir: envUniforms.uSunDir, uSnow: envUniforms.uSnow });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aRand, aOpen; varying float vRand, vOpen; varying vec3 vObj; uniform float uTime, uWind, uSway, uLeafWind;")
       .replace("#include <begin_vertex>", `#include <begin_vertex>\nvRand = aRand; vOpen = aOpen; vObj = position;\n${WIND_VERT}`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-varying float vRand, vOpen; varying vec3 vObj; uniform float uLeaf, uSunI, uNight, uSnow; uniform vec3 uSunColor, uSunDir;
+varying float vRand, vOpen; varying vec3 vObj; uniform float uLeaf, uTwigs, uSunI, uNight, uSnow; uniform vec3 uSunColor, uSunDir;
 ${NOISE}`)
       .replace("#include <map_fragment>", `#include <map_fragment>\nif (vRand > uLeaf) discard;
+        // Bare twigs are thinner than a dot from a few metres on, and would thin out to nothing in the smaller copies of the picture.
+        if (uTwigs > .5 && vRand > -.5) diffuseColor.a *= 1. + 1.1 * clamp(log2(max(length(dFdx(vMapUv)), length(dFdy(vMapUv))) * 512.), 0., 4.);
         ${opts.frond ? "" : `// A card seen from its edge is a flat blade, not a spray of leaves: let it fade.
         if (vRand > -.5) diffuseColor.a *= smoothstep(.1, .42, abs(dot(normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))), normalize(vViewPosition))));`}
         float flowerMask = smoothstep(.08, .45, diffuseColor.b - diffuseColor.g);
@@ -288,7 +294,7 @@ ${NOISE}`)
 
 const SEASON_LEAF: Record<Season, { oak: string; shrub: string; amount: number }> = {
   spring: { oak: "#93c95a", shrub: "#7fb552", amount: .92 }, summer: { oak: "#6aa842", shrub: "#5e9a3c", amount: 1 },
-  autumn: { oak: "#d9892c", shrub: "#a8862e", amount: .9 }, winter: { oak: "#86916d", shrub: "#548367", amount: .8 },
+  autumn: { oak: "#d9892c", shrub: "#a8862e", amount: .9 }, winter: { oak: "#7d6a5a", shrub: "#548367", amount: .8 },
 };
 
 type Props = { spots: TreeSpot[]; season: Season; shadows?: boolean };
@@ -304,6 +310,10 @@ export function TreeField({ spots, season, shadows = true }: Props) {
     const mats = { oak: createLeafMaterial(leafMap, { sway: .16, leafWind: 1 }), pine: createLeafMaterial(leafMap, { sway: .06, leafWind: .5 }), palm: createLeafMaterial(frondMap, { sway: .5, leafWind: 1.6, frond: true }), shrub: createLeafMaterial(shrubMap, { shrub: true, sway: .5, leafWind: .8 }) };
     return { leafMap, shrubMap, frondMap, geo, mats };
   }, [shrubsOnly, mixed]);
+  // Drawn the first time a winter asks for it.
+  const cold = season === "winter" && spots.some((s) => s.kind === "oak"), twigMap = useMemo(() => cold ? leafTexture(false, true) : null, [cold]);
+  useDispose(() => twigMap?.dispose(), [twigMap]);
+  useLayoutEffect(() => { const { oak } = assets.mats; oak.map = twigMap ?? assets.leafMap; oak.userData.twigs.value = twigMap ? 1 : 0; }, [assets, twigMap]);
   useDispose(() => {
     const { leafMap, shrubMap, frondMap, geo, mats } = assets;
     new Set([leafMap, shrubMap, frondMap]).forEach(t => t.dispose()); Object.values(mats).forEach(m => m.dispose());
@@ -386,7 +396,7 @@ function TreeGroup({ kind, variant, items, assets, season, shadows }: { kind: Tr
     l.computeBoundingSphere();
     all.current = l.instanceColor ? { matrix: Float32Array.from(l.instanceMatrix.array), colour: Float32Array.from(l.instanceColor.array) } : null;
     pass.wait = 0;
-    (mat.userData.leafAmount as { value: number }).value = kind === "oak" || kind === "shrub" ? tint.amount : 1;
+    (mat.userData.leafAmount as { value: number }).value = kind === "shrub" || kind === "oak" && season !== "winter" ? tint.amount : 1; // a bare crown keeps all its twigs
   }, [items, season, kind, variant, mat, pass]);
   return <>
     <instancedMesh ref={leaves} args={[geo.all, mat, items.length]} castShadow={shadows} />

@@ -3,14 +3,17 @@
  * street lamps' light, so it costs no draw call.
  */
 import { CITY } from "./city-forms";
-import { BUILDINGS, pavedHeight } from "./layout";
+import { BUILDINGS, pavedHeight, SURFACE } from "./layout";
 import { north, NORTH_ROWS } from "./north-row";
 import { doorAt, FRONT, HOUSE, TERRACES, WALK_TOP, YARD } from "./terrace";
 
 export type FrontLight = {
   /** Middle of the lit front, on the ground. */ x: number; z: number; /** Away from the wall. */ dx: number; dz: number;
-  /** Half its width, how far the light reaches, and how far the pavement does: beyond it the light lies on the lane. */ half: number; depth: number; edge: number; gain: number;
+  /** Half its width, how far the light reaches, and how far the pavement does. */ half: number; depth: number; edge: number; gain: number;
+  /** Beyond the kerb lies a lane, not grass: in the wet the window shows there too. */ lane: boolean;
 };
+/** How far from a shop its window can be seen in wet ground (m). */
+export const MIRROR_REACH = 9;
 const REACH = 4.6, onPavement = (x: number, z: number) => Math.abs(pavedHeight(x, z) - WALK_TOP) < .001;
 /** How far the pavement goes on from a point, up to `most`. */
 function pavementFrom(x: number, z: number, dx: number, dz: number, most: number) {
@@ -18,7 +21,10 @@ function pavementFrom(x: number, z: number, dx: number, dz: number, most: number
   while (d < most && onPavement(x + dx * d, z + dz * d)) d += .1;
   return Math.min(d, most);
 }
-const front = (x: number, z: number, dx: number, dz: number, half: number, depth: number, gain: number): FrontLight => ({ x, z, dx, dz, half, depth, edge: pavementFrom(x, z, dx, dz, depth), gain });
+const front = (x: number, z: number, dx: number, dz: number, half: number, depth: number, gain: number): FrontLight => {
+  const edge = pavementFrom(x, z, dx, dz, MIRROR_REACH), beyond = pavedHeight(x + dx * (edge + .3), z + dz * (edge + .3));
+  return { x, z, dx, dz, half, depth, edge, gain, lane: edge < MIRROR_REACH && Math.abs(beyond - SURFACE.road) < .001 };
+};
 
 /** Town houses: a shop lights the pavement from its window on, a door from the foot of its steps. */
 const houses = [...TERRACES.map((t) => ({ t, turned: false })), ...NORTH_ROWS.map((t) => ({ t, turned: true }))].flatMap(({ t, turned }) => t.houses.map((h) => {

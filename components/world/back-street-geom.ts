@@ -2,25 +2,28 @@
 import { BufferGeometry, Float32BufferAttribute, PlaneGeometry, RingGeometry } from "three";
 import { COURT, LANES, type Rect, SLABS, STRIPS } from "./back-streets";
 import { boxAt, painted, streetAt } from "./env-geom";
-import { SURFACE } from "./layout";
-import { WALK_TOP } from "./terrace";
+import { BUILDINGS, SURFACE } from "./layout";
+import { DEEP, FRONT, WALK_TOP } from "./terrace";
 
 const mid = (r: Rect) => ({ x: (r.minX + r.maxX) / 2, z: (r.minZ + r.maxZ) / 2, w: r.maxX - r.minX, d: r.maxZ - r.minZ });
 const flat = (w: number, d: number, x: number, y: number, z: number) => new PlaneGeometry(w, d).rotateX(-Math.PI / 2).translate(x, y, z);
 
 /** Four flat pieces that meet at the corners, so that slabs and kerb run round the block, and the face of the kerb below them. */
 function frame(r: Rect, [ix, iz]: [number, number]) {
+  // Metres from each kerb to the wall of the block, in the order of the four pieces.
+  const b = BUILDINGS.find((o) => !o.was && o.x + o.width / 2 > r.minX && o.x - o.width / 2 < r.maxX && o.z > r.minZ && o.z < r.maxZ);
+  const wall = b && [b.z - b.depth / 2 - r.minZ, r.maxX - b.x - b.width / 2, r.maxZ - b.z - b.depth / 2, b.x - b.width / 2 - r.minX];
   const pos: number[] = [], nor: number[] = [], uv: number[] = [], street: number[] = [], idx: number[] = [], H = WALK_TOP;
   const out = [[r.minX, r.minZ], [r.maxX, r.minZ], [r.maxX, r.maxZ], [r.minX, r.maxZ]], inn = [[r.minX + ix, r.minZ + iz], [r.maxX - ix, r.minZ + iz], [r.maxX - ix, r.maxZ - iz], [r.minX + ix, r.maxZ - iz]];
-  const quad = (p: number[][], n: [number, number, number], in_: number, along: (q: number[]) => number) => {
+  const quad = (p: number[][], n: [number, number, number], in_: number, along: (q: number[]) => number, k: number) => {
     const at = pos.length / 3;
-    p.forEach((q, i) => { pos.push(q[0], q[1], q[2]); nor.push(...n); uv.push(q[0] * .1, q[2] * .1); street.push(i > 1 ? in_ : 0, 0, along(q)); });
+    p.forEach((q, i) => { pos.push(q[0], q[1], q[2]); nor.push(...n); uv.push(q[0] * .1, q[2] * .1); const from = i > 1 ? in_ : 0; street.push(from, wall && wall[k] > 0 ? 100 + wall[k] - from : 0, along(q)); });
     idx.push(at, at + 2, at + 1, at, at + 3, at + 2);
   };
   for (let k = 0; k < 4; k++) {
     const j = (k + 1) % 4, a = out[k], b = out[j], c = inn[j], d = inn[k], x = k % 2 === 0, along = (q: number[]) => x ? q[0] : q[2];
-    quad([[a[0], H, a[1]], [b[0], H, b[1]], [c[0], H, c[1]], [d[0], H, d[1]]], [0, 1, 0], x ? iz : ix, along);
-    quad([[b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], H, a[1]], [b[0], H, b[1]]].reverse(), k === 0 ? [0, 0, -1] : k === 1 ? [1, 0, 0] : k === 2 ? [0, 0, 1] : [-1, 0, 0], 0, along);
+    quad([[a[0], H, a[1]], [b[0], H, b[1]], [c[0], H, c[1]], [d[0], H, d[1]]], [0, 1, 0], x ? iz : ix, along, k);
+    quad([[b[0], 0, b[1]], [a[0], 0, a[1]], [a[0], H, a[1]], [b[0], H, b[1]]].reverse(), k === 0 ? [0, 0, -1] : k === 1 ? [1, 0, 0] : k === 2 ? [0, 0, 1] : [-1, 0, 0], 0, along, k);
   }
   const g = new BufferGeometry();
   g.setAttribute("position", new Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new Float32BufferAttribute(nor, 3)); g.setAttribute("uv", new Float32BufferAttribute(uv, 2)); g.setAttribute("street", new Float32BufferAttribute(street, 3)); g.setIndex(idx);
@@ -28,7 +31,7 @@ function frame(r: Rect, [ix, iz]: [number, number]) {
 }
 export const backPavement = () => [
   ...SLABS.map((s) => frame(s, s.inset)),
-  ...STRIPS.map((s) => { const m = mid(s), edge = Math.min(Math.abs(s.minX), Math.abs(s.maxX)); return streetAt(boxAt(m.w, WALK_TOP, m.d, m.x, WALK_TOP / 2, m.z), (x, z) => [Math.abs(x) - edge + .4, 0, z]); }),
+  ...STRIPS.map((s) => { const m = mid(s), edge = Math.min(Math.abs(s.minX), Math.abs(s.maxX)); return streetAt(boxAt(m.w, WALK_TOP, m.d, m.x, WALK_TOP / 2, m.z), (x, z) => [Math.abs(x) - edge + .4, edge === FRONT + DEEP ? 100 + Math.abs(x) - edge : 0, z]); }),
 ];
 export const backLanes = () => LANES.map((l) => { const m = mid(l), half = (l.along === "z" ? m.w : m.d) / 2; return streetAt(flat(m.w, m.d, m.x, SURFACE.road, m.z), (x, z) => l.along === "z" ? [x - m.x, half, z] : [z - m.z, half, x]); });
 export const courtFloor = () => streetAt(flat(COURT.width, COURT.depth, COURT.x, WALK_TOP, COURT.z), (x, z) => [x, -1, z]);

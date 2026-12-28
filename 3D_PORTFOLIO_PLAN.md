@@ -915,6 +915,16 @@ town house, and every side of a city block that has pavement before it. `env-lam
 so they cost six triangles each and no draw call. Beyond the kerb a second piece lies on the lane, 10 cm lower. New houses in `TERRACES`,
 `NORTH_ROWS` or `BUILDINGS` get their light by themselves; `tests/front-lights.spec.ts` checks that it stays on the pavement.
 
+In the wet the same quads reach out to `MIRROR_REACH` and show the lit window itself: the shader follows the mirrored ray from the
+ground to the wall. Past the kerb this goes on over a lane (`lane`), never over grass.
+
+### Winter in the streets
+
+- Snow lies ragged along kerbs and walls (`drift()` in `street-surface.ts`) and grows with `uSnow`. On a pavement the second number of
+  the attribute `street` is 100 plus the metres to the wall, or 0 where there is none.
+- Oaks swap their leaf picture for bare twigs (`leafTexture(false, true)`), drawn the first time a winter asks for it. Shrubs keep leaves.
+- No fallen leaves in winter, no gourds in the tree pits and no blossom in the tubs.
+
 ### The north row and the avenue
 
 [`north-row.ts`](components/world/north-row.ts) adds three more lots north of the ring road, east of the avenue, and the bins, news boxes,

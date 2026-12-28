@@ -30,7 +30,7 @@ const SEASONS: Record<Season, { tint: string; dry: string; dryAmount: number; fr
   spring: { tint: "#e6ffb4", dry: "#b3b060", dryAmount: .1, frost: 0, sat: 1.25, leaves: .05 },
   summer: { tint: "#f4ffd8", dry: "#a8a05a", dryAmount: .3, frost: 0, sat: 1.15, leaves: .1 },
   autumn: { tint: "#f0e6b0", dry: "#a08a45", dryAmount: .45, frost: 0, sat: 1, leaves: 1 },
-  winter: { tint: "#e0ecd0", dry: "#9aa064", dryAmount: .15, frost: 0, sat: 1.05, leaves: .22 },
+  winter: { tint: "#e0ecd0", dry: "#9aa064", dryAmount: .15, frost: 0, sat: 1.05, leaves: 0 },
 };
 
 function Forest({ season }: { season: Season }) {

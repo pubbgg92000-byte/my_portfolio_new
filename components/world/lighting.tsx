@@ -42,8 +42,9 @@ export function Lighting({ hour, weather, shadows }: { hour: number; weather: We
     gl.toneMappingExposure = 1 + s.night * .45 - s.day * s.golden * 0; // brighter night; noon stays at 1
     if (scene.fog) scene.fog.color.copy(s.horizon);
     if (scene.background instanceof Color) scene.background.copy(s.horizon);
-    if (hemi.current) { hemi.current.color.copy(s.hemiSky); hemi.current.groundColor.copy(s.hemiGround); hemi.current.intensity = .5 + s.day * .4 + s.night * .85; }
-    if (fill.current) { fill.current.intensity = s.night * .5 * (1 - s.overcast * .3); fill.current.position.set(camera.position.x + 30, 40, camera.position.z + 60); }
+    if (hemi.current) { hemi.current.color.copy(s.hemiSky); hemi.current.groundColor.copy(s.hemiGround); hemi.current.intensity = .5 + s.day * .4 + s.night * (.85 + .3 * s.wetness); }
+    // The fill goes along with the visitor: wet ground would show it as a lamp that is not there, so the sky takes over in the rain.
+    if (fill.current) { fill.current.intensity = s.night * .5 * (1 - s.overcast * .3) * (1 - s.wetness * .9); fill.current.position.set(camera.position.x + 30, 40, camera.position.z + 60); }
     const light = sun.current;
     if (!light) return;
     const useSun = s.elevation > -.02;

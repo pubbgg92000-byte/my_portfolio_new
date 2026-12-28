@@ -11,6 +11,13 @@ export type StreetSurface = "road" | "pavement";
 const COMMON = /* glsl */ `
 varying vec3 vStreet; varying float vUp; uniform float uLeaves;
 float lineAt(float d, float half_, float px){ return (1. - smoothstep(half_, half_ + px, d)) * half_ / (half_ + px * .5); }
+/** Snow that the shovels left: \`d\` metres from a kerb or a wall, \`wide\` how far it lies out. Ragged, and thin at its edge. */
+float drift(vec2 p, float d, float wide){
+  if (uSnow < .02 || d > wide * 2.) return 0.;
+  float edge = wide * uSnow * (.45 + 1.1 * eFbm(p * .9 + 3.) - .25 * eNoise(p * 7.));
+  return smoothstep(0., .1, edge - d) * smoothstep(.02, .3, uSnow);
+}
+vec3 snowTone(vec2 p){ return vec3(.8, .84, .89) * (.86 + .14 * eNoise(p * 5.)) * (1. - .12 * step(.8, eHash(floor(p * 23.)))); }
 /** Fallen leaves: colour and cover. \`many\` is the share of the places that hold one. */
 vec4 fallen(vec2 p, float many, float px){
   if (many < .004) return vec4(0.);
@@ -83,6 +90,9 @@ float streetGloss = 0., streetMetal = 0.;
   float swept = smoothstep(.35, .7, eNoise(p * .23 + 4.)) * .8 + .2;
   vec4 leaf = fallen(p, uLeaves * swept * (.62 * exp(-fromKerb * 2.2) + .045 * exp(-fromKerb * .35)), px);
   ground = mix(ground, leaf.rgb, leaf.a); streetGloss *= 1. - leaf.a; streetMetal *= 1. - leaf.a;
+  // Snow is pushed to the kerb, and a little stays between the wheels.
+  float snow = worked ? max(drift(p, fromKerb, .42), drift(p, abs(aside) + .25, .3) * .55 * step(vStreet.y, 6.)) : 0.;
+  ground = mix(ground, snowTone(p), snow); streetGloss *= 1. - snow; streetMetal *= 1. - snow;
   // The sky lights a level street blue; the stone itself is warm.
   diffuseColor.rgb = ground * vec3(1.09, 1., .86);
 }`;
@@ -119,7 +129,11 @@ float streetGloss = 0., streetMetal = 0.;
     vec4 leaf = fallen(p, uLeaves * swept * (.1 * exp(-max(fromKerb, 0.) * 1.2) + .05), px);
     ground = mix(ground, leaf.rgb, leaf.a);
   }
-  diffuseColor.rgb = ground * vec3(1.07, 1., .87);
+  // Swept from the middle of the pavement to the walls and the kerb. \`vStreet.y\` is 100 and the metres to the wall, where there is one.
+  float toWall = vStreet.y > 50. ? max(0., vStreet.y - 100.) : 9., snow = max(drift(p, toWall, .5), vUp > .6 ? drift(p + 9., max(0., fromKerb - .06), .34) : 0.);
+  if (vUp > .6 && fromKerb > .32) { vec2 s = abs(fract(vec2(along / 1.5, (fromKerb - .32) / 1.2) + .5) - .5) * vec2(1.5, 1.2); snow = max(snow, uSnow * .7 * smoothstep(.05 + px, .0, min(s.x, s.y)) * smoothstep(.45, .7, eNoise(p * 1.3)) * (1. - smoothstep(.02, .06, px))); }
+  ground = mix(ground, snowTone(p), snow);
+  diffuseColor.rgb = ground * mix(vec3(1.07, 1., .87), vec3(1.), snow);
 }`;
 
 export const STREET_VERTEX = { declare: "attribute vec3 street; varying vec3 vStreet; varying float vUp;", main: "vStreet = street; vUp = (mat3(modelMatrix) * normal).y;" };
