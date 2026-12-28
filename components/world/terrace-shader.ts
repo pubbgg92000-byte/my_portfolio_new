@@ -122,6 +122,11 @@ void townHouse(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float
     emis += seen * lampLight * lit * uNight * mix(.55, .38, cloth) * (.5 + .7 * smoothstep(sill, head, g.y));
     emis += seen * lampLight * .015;
   }
+  if (uSnow > .02) {
+    // Snow on the sill, a little deeper in one place than in another.
+    float deep = uSnow * (.03 + .05 * eNoise(vec2(along * 4., level))), heap = sharp(max(abs(x) - .66, abs(up - sill - deep * .5) - deep * .5), w);
+    albedo = mix(albedo, snowWhite(), heap); glass *= 1. - heap; emis *= 1. - heap;
+  }
   // Ivy climbs some of the fronts from one side, and turns red in autumn.
   if (gable || fract(own * 11.) > .72) {
     float side = own < .5 ? vEdge.y : vEdge.x, reach = 2.6 * (1. - y / 13.) + eFbm(vec2(along, vWPos.y) * .8) * 2.2 - .9, leaves = eNoise(vec2(along, vWPos.y) * 9.) * .5 + eNoise(vec2(along, vWPos.y) * 23.) * .5;

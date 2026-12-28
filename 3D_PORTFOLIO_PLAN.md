@@ -924,6 +924,11 @@ ground to the wall. Past the kerb this goes on over a lane (`lane`), never over 
   the attribute `street` is 100 plus the metres to the wall, or 0 where there is none.
 - Oaks swap their leaf picture for bare twigs (`leafTexture(false, true)`), drawn the first time a winter asks for it. Shrubs keep leaves.
 - No fallen leaves in winter, no gourds in the tree pits and no blossom in the tubs.
+- `lying()` in `env-buildings.tsx` puts snow on whatever of a building faces up, and a white lip along the upper edge of cornices, steps and
+  landings. It slides on an awning and leaves the lower edge of the cloth bare. Window sills get theirs in `facade()` and `townHouse()`.
+- The window boxes hold evergreen sprigs in winter: a part with `bloom` in `city-forms.ts` changes colour by `uWinter`.
+- The limes of the entrance stand bare (`bareGeometry()` and `twigTexture()` in `entrance-avenue-view.tsx`): crowns and screens become one
+  mesh of twigs, with snow on the limbs, so the approach stays at three draw calls. The hedge is evergreen and only gets a cap of snow.
 
 ### The north row and the avenue
 

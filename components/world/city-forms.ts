@@ -12,7 +12,7 @@ export type Part = {
   shape: "box" | "roof" | "tank" | "cone" | "awning" | "flight" | "handrail";
   x: number; y: number; z: number; w: number; h: number; d: number;
   color: string; /** Walls get windows; everything else is plain. */ wall: boolean; /** A stone ledge, drawn with a row of dentils. */ trim?: boolean;
-  /** An iron railing: a thin box with gaps between its bars. */ rail?: boolean; /** The same, of woven wire. */ wire?: boolean; /** A shape that points along x is made that way, and then swapped to point along z. */ swap?: boolean; /** Drawn on phones too, however small. */ keep?: boolean; /** Its own seed, instead of the one of the block. */ seed?: number;
+  /** An iron railing: a thin box with gaps between its bars. */ rail?: boolean; /** The same, of woven wire. */ wire?: boolean; /** A shape that points along x is made that way, and then swapped to point along z. */ swap?: boolean; /** Drawn on phones too, however small. */ keep?: boolean; /** A flower; in winter a sprig of evergreen stands in its place. */ bloom?: boolean; /** Its own seed, instead of the one of the block. */ seed?: number;
 };
 export type Form = "slab" | "stepped" | "corner" | "twin" | "podium" | "house" | "terrace";
 /** How the walls look: windows in rows, glass bands, brick with small windows, upright fins, or a row of town houses. */
@@ -74,7 +74,7 @@ function terrace(row: Terrace, x: number, width: number): Part[] {
       for (const [a, b] of [[from, door - .9], [door + .9, to]]) if (b - a > .3) add("box", out(YARD - .05), y + .52, (a + b) / 2, .05, 1.04, b - a, IRON, { rail: true });
       add("box", out(YARD / 2), y + .52, to, YARD, 1.04, .05, IRON, { rail: true });
       // A box of flowers under a window.
-      add("box", out(.16), floor(0) + .56, h.z, .3, .22, 1.24, "#3c4a35"); for (let k = 0; k < 7; k++) add("box", out(.16 + (k % 2) * .06), floor(0) + .74 + (k * 3 % 4) * .03, h.z + (k - 3) * .16, .16, .14, .15, k % 3 === 1 ? "#55703a" : ["#b5653f", "#c99f45", "#8a5068"][i % 3]);
+      add("box", out(.16), floor(0) + .56, h.z, .3, .22, 1.24, "#3c4a35"); for (let k = 0; k < 7; k++) add("box", out(.16 + (k % 2) * .06), floor(0) + .74 + (k * 3 % 4) * .03, h.z + (k - 3) * .16, .16, .14, .15, k % 3 === 1 ? "#55703a" : ["#b5653f", "#c99f45", "#8a5068"][i % 3], { bloom: k % 3 !== 1 });
     }
     if (h.escape) for (let k = 1; k < h.floors; k++) {
       // A landing at every floor above the first, on the two bays away from the door, and the ladder down to the next.

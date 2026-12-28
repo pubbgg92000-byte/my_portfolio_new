@@ -35,7 +35,7 @@ export type WorldMaterialOptions = {
   tide?: number;            // radius of the waterline: waves run up the sand from there and leave it wet
   street?: StreetSurface;   // a road or pavement with its wear (street-surface.ts); the geometry needs the `street` attribute
 };
-export const grassUniforms = { uTint: { value: new Color("#ffffff") }, uDry: { value: new Color("#9c8f55") }, uDryAmount: { value: 0 }, uFrost: { value: 0 }, uGrassSat: { value: 1 }, /** Fallen leaves on the streets, 0 to 1. */ uLeaves: { value: 0 } };
+export const grassUniforms = { uTint: { value: new Color("#ffffff") }, uDry: { value: new Color("#9c8f55") }, uDryAmount: { value: 0 }, uFrost: { value: 0 }, uGrassSat: { value: 1 }, /** Fallen leaves on the streets, 0 to 1. */ uLeaves: { value: 0 }, /** 1 in winter. */ uWinter: { value: 0 } };
 
 /** Standard PBR material projected from world xz, with noise variation, de-tiling and rain response. */
 export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {

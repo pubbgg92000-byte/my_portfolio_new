@@ -33,6 +33,13 @@ test("blocks stay on their lots, on the ground and under the height the flights 
   });
 });
 
+test("the flower boxes of the town houses hold flowers that a winter can take away", () => {
+  const rows = CITY.filter((c) => c.form === "terrace"), blooms = rows.flatMap((c) => c.parts.filter((p) => p.bloom));
+  expect(blooms.length).toBeGreaterThan(50);
+  expect(CITY.filter((c) => c.form !== "terrace").some((c) => c.parts.some((p) => p.bloom))).toBe(false);
+  for (const p of blooms) { expect(p.wall).toBe(false); expect(Math.max(p.w, p.h, p.d)).toBeLessThan(.2); }
+});
+
 test("tall stepped towers end in a spire, and every flat top has a stone ledge", () => {
   let spires = 0;
   CITY.forEach(({ form, parts }, i) => {

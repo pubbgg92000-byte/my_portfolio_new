@@ -137,7 +137,7 @@ export function Terrain({ season = "summer", frozen = false }: { night?: boolean
   useLayoutEffect(() => {
     seasonStore.set(season);
     const s = SEASONS[season];
-    grassUniforms.uTint.value.set(s.tint); grassUniforms.uDry.value.set(s.dry); grassUniforms.uDryAmount.value = s.dryAmount; grassUniforms.uFrost.value = s.frost; grassUniforms.uGrassSat.value = s.sat; grassUniforms.uLeaves.value = s.leaves;
+    grassUniforms.uTint.value.set(s.tint); grassUniforms.uDry.value.set(s.dry); grassUniforms.uDryAmount.value = s.dryAmount; grassUniforms.uFrost.value = s.frost; grassUniforms.uGrassSat.value = s.sat; grassUniforms.uLeaves.value = s.leaves; grassUniforms.uWinter.value = season === "winter" ? 1 : 0;
   }, [season]);
   return (
     <group>

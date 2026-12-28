@@ -79,7 +79,8 @@ function foliage(season: Season) {
 
 type Spray = { x: number; y: number; z: number; tile: number; size: number; angle: number; pot: boolean; width: number };
 
-function approach(phone: boolean) {
+/** `bare`: the limes have lost their leaves, so nothing breaks the outline of their crowns. */
+function approach(phone: boolean, bare: boolean) {
   const rand = random(913), sprays: Spray[] = [];
   function add(x: number, y: number, z: number, tile: number, size: number, angle = rand() * tau, pot = false, width = 1) {
     sprays.push({ x, y, z, tile, size, angle, pot, width });
@@ -95,7 +96,7 @@ function approach(phone: boolean) {
   for (const { x, z } of trees) {
     ring(x, .061, z, .45, 12, .61);
     // Break the straight edges of the clipped limes with small leaf sprays.
-    const tips = phone ? 12 : 20;
+    const tips = bare ? 0 : phone ? 12 : 20;
     for (let i = 0; i < tips; i++) {
       const a = i * 2.4, t = i / tips;
       const r = STEM.crown * (.88 - .1 * t);
@@ -103,7 +104,7 @@ function approach(phone: boolean) {
         z + Math.sin(a) * r, 0, .38 + rand() * .44, a);
     }
   }
-  for (const { x, z0, z1 } of screens) {
+  if (!bare) for (const { x, z0, z1 } of screens) {
     for (let z = z0 + .7; z < z1 - .7; z += .36) {
       add(x + (rand() - .5) * .95, STEM.from + 1.99, z, 0, .3 + rand() * .36);
     }
@@ -180,7 +181,7 @@ function approach(phone: boolean) {
 export function ApproachPlanting({ season }: { season: Season }) {
   const ref = useRef<Mesh>(null);
   const phone = useMemo(isPhone, []);
-  const { geo, lowerBound } = useMemo(() => approach(phone), [phone]);
+  const bare = season === "winter", { geo, lowerBound } = useMemo(() => approach(phone, bare), [phone, bare]);
   const mat = useMemo(() => new MeshBasicMaterial({
     map: foliage(season), vertexColors: true, side: DoubleSide, alphaTest: .38,
   }), [season]);

@@ -7,6 +7,8 @@ import { join } from "node:path";
 import { type BufferGeometry, Matrix4, Vector3 } from "three";
 import { APRON, CABIN_FLOOR, CAR_SPECS, PORCH_CARS, whereabouts } from "../components/world/garage";
 import { pavedHeight } from "../components/world/layout";
+import { newBody, STEP as DRIVE_STEP, stepDrive } from "../components/world/traffic-drive-physics";
+import { AmbientTraffic, STEP } from "../components/world/traffic-sim";
 import { plainWheel, turnWheel } from "../components/world/traffic-vehicles";
 
 // Pure logic: no browser, no WebGL.
@@ -60,6 +62,40 @@ test("a wheel stands on the road while it steers and rolls, and rolls forwards",
     // The top of the wheel moves towards the nose (+z).
     expect(new Vector3(0, r, 0).applyMatrix4(turnWheel(m, hub, 0, .2)).z).toBeGreaterThan(hub[2]);
   }
+});
+
+/** Which way the front of a wheel points, as a heading: 0 is +z, and more is towards +x, like the heading of a car. */
+const pointing = (steer: number) => { const m = turnWheel(new Matrix4(), [0, 0, 0], steer, 0), d = new Vector3(0, 0, 1).applyMatrix4(m); return Math.atan2(d.x, d.z); };
+
+test("the front wheels of the car you drive point the way it turns, forwards and in reverse", () => {
+  const open = { resolve: (x: number, z: number): [number, number] => [x, z], blocked: () => false };
+  for (const throttle of [1, -1]) for (const steer of [-1, 1]) {
+    const b = newBody(0, 0, 0);
+    for (let t = 0; t < 1.5; t += DRIVE_STEP) stepDrive(b, { throttle, steer: 0, handbrake: false }, DRIVE_STEP, open);
+    const from = b.heading;
+    for (let t = 0; t < .6; t += DRIVE_STEP) stepDrive(b, { throttle, steer, handbrake: false }, DRIVE_STEP, open);
+    // D (steer 1) points the wheels to the right, which is a smaller heading; in reverse the nose then swings to the left.
+    expect(Math.sign(pointing(b.steer))).toBe(-steer);
+    expect(Math.sign(b.heading - from)).toBe(-steer * throttle);
+  }
+});
+
+test("the front wheels of the traffic point the way each car turns", () => {
+  // A car may sound its horn. The stand-in goes again below: other test files share this process.
+  const page = globalThis as unknown as { window?: unknown }; page.window = { dispatchEvent: () => true };
+  const sim = new AmbientTraffic({ cars: Array.from({ length: 12 }, (_, k) => ({ tag: k, length: 4.6, width: 1.9, wheelbase: 2.8, wheelRadius: .35, accel: 1.8, headway: 1, v0: 10 })), seed: 11 });
+  const before = sim.cars.map((c) => c.heading), turned = { left: 0, right: 0 }; let wrong = 0;
+  for (let t = 0; t < 240; t += STEP) {
+    sim.update(STEP);
+    sim.cars.forEach((c, i) => {
+      // Backing out of a bay the nose swings the other way, so only cars that go forwards count.
+      const d = Math.atan2(Math.sin(c.heading - before[i]), Math.cos(c.heading - before[i])); before[i] = c.heading;
+      if (c.v < .5 || Math.abs(c.steer) < .05 || Math.abs(d) < 1e-4 || Math.abs(d) > .1) return;
+      turned[d > 0 ? "left" : "right"]++; if (Math.sign(d) !== Math.sign(pointing(c.steer))) wrong++;
+    });
+  }
+  delete page.window;
+  expect(Math.min(turned.left, turned.right)).toBeGreaterThan(200); expect(wrong / (turned.left + turned.right)).toBeLessThan(.02);
 });
 
 test("the round wheel shows its rim outside, with light and dark parts, for four triangles a side", () => {

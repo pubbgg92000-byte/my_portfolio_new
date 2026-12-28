@@ -82,12 +82,12 @@ function buildGeometry(light: boolean) {
       // Phones leave out what is only a few pixels wide.
       if (light && (part.rail || !part.wall && !part.keep && part.shape === "box" && Math.max(Math.abs(part.w), part.h, part.d) < 3)) continue;
       const g = shapeOf(part), n = g.attributes.position.count;
-      g.setAttribute("aEdge", edges(g, part.wall || !!part.trim || !!part.rail));
+      g.setAttribute("aEdge", edges(g, true));
       g.deleteAttribute("uv"); if (part.swap) swapped(g); g.translate(part.x, part.y, part.z); color.set(part.color).multiplyScalar(part.wall ? tone : 1);
       g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n }, () => [color.r, color.g, color.b]).flat(), 3));
       g.setAttribute("aSeed", new Float32BufferAttribute(new Array(n).fill(part.seed ?? seed), 1));
-      // 0..4 is the dress of a wall, 8 is a ledge, 9 is plain, 10 an iron railing, 11 woven wire.
-      g.setAttribute("aKind", new Float32BufferAttribute(new Array(n).fill(part.wall ? dress : part.trim ? 8 : part.wire ? 11 : part.rail ? 10 : 9), 1));
+      // 0..4 is the dress of a wall, 8 is a ledge, 9 is plain, 10 an iron railing, 11 woven wire, 12 a flower.
+      g.setAttribute("aKind", new Float32BufferAttribute(new Array(n).fill(part.wall ? dress : part.trim ? 8 : part.bloom ? 12 : part.wire ? 11 : part.rail ? 10 : 9), 1));
       parts.push(g);
     }
   });
@@ -113,7 +113,22 @@ function buildSigns() {
 }
 
 const FACADE = /* glsl */ `
-uniform vec3 uAmbient; uniform float uSunI;
+uniform vec3 uAmbient; uniform float uSunI, uSnow, uWinter;
+vec3 snowWhite(){ return vec3(.8, .84, .9) * (.9 + .14 * eNoise(vWPos.xz * 5. + vWPos.y * 3.)); }
+/** How much snow lies here: on whatever faces up, and as a white lip along the upper edge of ledges, steps and landings. */
+float lying(){
+  if (uSnow < .02) return 0.;
+  vec3 N = normalize(vWN); vec2 q = vWPos.xz;
+  float worn = eNoise(q * 1.3) * .6 + eNoise(q * 6.) * .4, cover = smoothstep(.3, .7, N.y) * smoothstep(.15, .5, uSnow * 1.25 - worn * .6);
+  // It slides on the cloth of an awning, and leaves its lower edge bare.
+  if (vKind > 8.5 && vKind < 9.5 && N.y > .7 && N.y < .97 && vWPos.y < 3.8) cover *= smoothstep(0., .05, vWPos.y - 2.84 - .22 * eNoise(vec2((q.x + q.y) * 1.6, 3.)) - .05 * eNoise(q * 11.));
+  if (vKind > 9.5 && N.y < .75) cover *= .22; // it falls through the treads of a ladder
+  if (vKind > 7.5 && vKind < 9.5 && abs(N.y) < .3) {
+    float deep = uSnow * (.03 + .07 * eNoise(vec2((q.x + q.y) * 1.4, 7.))), w = max(.008, fwidth(vWPos.y) * .7);
+    cover = max(cover, (1. - smoothstep(deep - w, deep + w, vEdge.z)) * (1. - smoothstep(60., 150., length(uCam - vWPos))));
+  }
+  return cover;
+}
 /** What a glass wall mirrors: the row of houses across the street, with their windows, and the sky over their roofs. */
 vec3 mirrored(vec3 sky, vec3 R, vec3 N, vec3 T, float seed, vec2 px, float away){
   float t = 42. / max(.1, dot(R, N)); vec3 q = vWPos + R * t;
@@ -175,6 +190,7 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
     float tooth = mix(smoothstep(.0, w + .02, abs(fract(at) - .5) - .2), .55, gone), row = smoothstep(.22, .27, vEdge.z);
     albedo *= mix(1.08, mix(.62, .97, 1. - tooth), row) * (.85 + eNoise(vWPos.xz * 3.) * .2); return;
   }
+  if (vKind > 11.5) { albedo = mix(base, vec3(.03, .075, .04) * (.7 + .8 * eNoise(vWPos.zy * 40. + vWPos.x * 40.)), uWinter); return; }
   if (vKind > 9.5) {
     // Iron bars with a rail above and below them. The treads of a ladder are bars that lie down.
     float at = abs(N.y) > .3 ? length(vec2(abs(vWPos.x) < 125. ? vWPos.x : vWPos.z, vWPos.y)) : abs(N.x) > .5 ? vWPos.z : vWPos.x, w = fwidth(at / .13);
@@ -332,6 +348,9 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   albedo = mix(albedo, albedo * (.55 + .4 * bars), rail * .85);
   glass *= 1. - rail * .5;
   albedo = mix(albedo, albedo * .9 + .05, far * .8);
+  // Snow on the window sills.
+  float heap = uSnow * (1. - glassy) * (1. - fins) * (1. - far) * aaRect(f, vec2(.13, .192), vec2(.87, .205 + .016 * eNoise(vec2(along * 3., id.y))), fw);
+  albedo = mix(albedo, snowWhite(), heap); glass *= 1. - heap; emis *= 1. - heap;
 }`;
 
 /** `railings`: the shader cuts the gaps between iron bars. Phones have none to cut, and draw faster without. */
@@ -345,7 +364,7 @@ function createMaterial(railings: boolean) {
       varying vec3 vEdge; varying float vSeed; varying float vKind; varying vec3 vWPos; varying vec3 vWN; uniform vec3 uCam; uniform float uGlowLevel, uLeaves;${railings ? "\n#define RAILINGS" : ""}
       ${NOISE}${SKY_FN}${FACADE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
-        float gMask; vec3 gEmis; vec3 gAlb; facade(gAlb, gMask, gEmis, diffuseColor.rgb, vSeed); diffuseColor.rgb = gAlb;`)
+        float gMask; vec3 gEmis; vec3 gAlb; facade(gAlb, gMask, gEmis, diffuseColor.rgb, vSeed); float gSnow = lying(); diffuseColor.rgb = mix(gAlb, snowWhite(), gSnow); gMask *= 1. - gSnow; gEmis *= 1. - gSnow;`)
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nroughnessFactor = mix(.88, .07, gMask);")
       .replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = gMask * .35;")
       .replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance += gEmis;")

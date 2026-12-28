@@ -131,7 +131,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
         <Festive look={look} />
         {theme ? <SeasonDecor key={theme} theme={theme} text={greeting(theme, time)} /> : null}
         {festive ? <><Carolers /><Near x={MARKET_HUTS[1].x} z={MARKET_HUTS[1].z} radius={66}><ChristmasMarket /></Near></> : null}
-        <Near x={0} z={55} radius={130}><EntranceAvenue /></Near>
+        <Near x={0} z={55} radius={130}><EntranceAvenue bare={season === "winter"} /></Near>
       </Outdoors>
       <Museum onTicket={onTicket} />
       <Guide entered={entered} />
