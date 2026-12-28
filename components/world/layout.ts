@@ -1,6 +1,7 @@
 // World layout in metres. North is -z; the visitor spawns south of the museum facing north.
 import { banks, boulders, rails } from "./beauty-pond";
 import { PARKED, STREET_CARS } from "./street-parking";
+import { DEEP, HOUSE, houseHeight, onTerraceWalk, PIECE_SIZE, PIECES, TERRACES, terraceLot, WALK_TOP, YARDS } from "./terrace";
 import { WARDROBE } from "./wardrobe";
 import { COAST, COAST_GAP, onCoastRoad } from "./coast-road";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS } from "./entrance-avenue";
@@ -139,6 +140,7 @@ export function pavedHeight(x: number, z: number) {
   lay(SURFACE.street, x > MAKER_STREET.from - 3.1 && x < MAKER_STREET.to && Math.abs(z - MAKER_STREET.z) < MAKER_STREET.halfWidth + 1.1);
   lay(SURFACE.square, Math.hypot(x - MAKER_STREET.square.x, z - MAKER_STREET.square.z) < MAKER_STREET.square.radius);
   if (z > 120 && x < -20) lay(SURFACE.quarter, QUARTER_FLOORS.some((q) => x > q.minX && x < q.maxX && z > q.minZ && z < q.maxZ));
+  lay(WALK_TOP, onTerraceWalk(x, z));
   lay(SURFACE.helipad, Math.hypot(x - 73, z - 49) < 7);
   lay(SURFACE.sand, Math.hypot(x - POND.x, z - POND.z) < POND.radius + 2);
   if (Math.hypot(x, z) > 170) lay(COAST.y, onCoastRoad(x, z));
@@ -319,7 +321,7 @@ export function ringDistance(x: number, z: number) {
   return Math.abs(rough) > 13 ? rough : ringMiddle(x, z).d;
 }
 
-type Building = { x: number; z: number; width: number; depth: number; height: number; color: string };
+type Building = { x: number; z: number; width: number; depth: number; height: number; color: string; /** The size of the lot's first block: a terrace stands there now. */ was?: { width: number; depth: number; height: number } };
 
 /** Procedural city blocks east and west of the ring road. */
 export const BUILDINGS: Building[] = (() => {
@@ -338,7 +340,11 @@ export const BUILDINGS: Building[] = (() => {
         const width = 14 + next() * 6;
         const depth = 14 + next() * 6;
         const near = 1 - Math.hypot(x, z) / ISLAND_RADIUS;
-        list.push({ x, z, width, depth, height: 10 + next() * 26 + near * 40, color: palette[Math.floor(next() * palette.length)] });
+        const height = 10 + next() * 26 + near * 40, color = palette[Math.floor(next() * palette.length)];
+        if (terraceLot(x, z)) {
+          const row = TERRACES.find((t) => t.z === z && t.side === side)!;
+          list.push({ x, z, width: DEEP, depth: HOUSE.width * HOUSE.perLot, height: Math.max(...row.houses.map(houseHeight)), color, was: { width, depth, height } });
+        } else list.push({ x, z, width, depth, height, color });
       }
     }
   }
@@ -432,6 +438,7 @@ export const OBSTACLES: Box[] = [
   ...[-1, 1].map((side) => box(side * (AVENUE.width / 2 + .3), GATE.z - 3.1, .1, 4.4)), // the open leaves, folded back along the drive
   ...[-1, 1].map((side) => box(side * (GATE.piers[3] + GATE.fenceTo) / 2, GATE.z, GATE.fenceTo - GATE.piers[3], .3)),
   ...BUILDINGS.map((b) => box(b.x, b.z, b.width + .6, b.depth + .6)), // the ledge under the roof sticks out .25 to .45 well above head height
+  ...YARDS.map((y) => box(y.x, y.z, y.w, y.d)), ...PIECES.map((p) => box(p.x, p.z, ...PIECE_SIZE[p.kind])), // the town houses' steps and railings, and what stands on their pavement (terrace.ts)
   box(LANDMARKS.store.x - .9, LANDMARKS.store.z, 27.2, 45.6), // market hall and its stalls
   box(LANDMARKS.tower.x, LANDMARKS.tower.z, 30, 30),
   box(LANDMARKS.simple.x, LANDMARKS.simple.z, 18, 18),

@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import { BufferGeometry, Float32BufferAttribute, type Group, MeshStandardMaterial } from "three";
+import { isPhone } from "./quality";
 import { arch, bridge, brookWidth, brookX, rails, stepHeight, stones } from "./beauty-pond";
 import { boxAt, merge, painted } from "./env-geom";
 import { NOISE } from "./env-glsl";
@@ -115,10 +116,10 @@ export function PondCrossing() {
     assets.bank.dispose(); assets.gravel.dispose();
     assets.land.dispose(); assets.water.dispose(); assets.mat.dispose();
   },[assets]);
-  // Across the island the bridge is a few pixels behind the trees.
-  const root = useRef<Group>(null);
+  // Across the island the bridge is a few pixels behind the trees, and on a phone it is that small from the avenue.
+  const root = useRef<Group>(null), reach = useMemo(() => isPhone() ? 75 : 180, []);
   useFrame(({ camera }) => {
-    if (root.current) root.current.visible = Math.hypot(camera.position.x - bridge.x, camera.position.z - bridge.z) < 180;
+    if (root.current) root.current.visible = Math.hypot(camera.position.x - bridge.x, camera.position.z - bridge.z) < reach;
   });
   return <group ref={root} dispose={null}>
     <mesh geometry={assets.land} material={assets.mat} receiveShadow />

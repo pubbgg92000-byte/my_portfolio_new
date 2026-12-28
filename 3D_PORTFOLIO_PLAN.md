@@ -301,7 +301,8 @@ Maker Street runs east from the avenue to a small café square. Each experiment 
 
 `city-forms.ts` gives every lot in `BUILDINGS` a shape (house, slab, stepped, corner, twin or podium) and a dress (rows, glass
 bands, brick or upright fins). West of the ring road is the old town, mostly brick with pitched roofs; east is the harbour side,
-mostly glass. Neighbours differ. Everything is one mesh; the windows, bricks and shop fronts are drawn by the shader in
+mostly glass. Neighbours differ, except along the ring road, where
+eight lots are rows of town houses (see Town houses). Everything is one mesh; the windows, bricks and shop fronts are drawn by the shader in
 `env-buildings.tsx`. The lots, colliders and heights stay in `layout.ts`.
 
 - Walls carry `aEdge` (`edges()` in [env-geom.ts](components/world/env-geom.ts)): metres to both upright edges and to the top.
@@ -893,6 +894,19 @@ a row, run `npm run navmesh`; `tests/street-parking.spec.ts` checks that lanes a
 The five ordinary cars (estate, off-roader, pick-up, people carrier, older saloon) come from `scripts/blender/cars/street.py`, built and
 packed by `street.sh`. They are only seen from outside, so they have the files `near`, `lod` and `far` and no full model. Some of the
 moving traffic uses them too.
+
+## Town houses
+
+Eight lots beside the ring road (|x| = 150) hold rows of four houses each: brick, brownstone, limestone, and a shop in most rows.
+
+- [`terrace.ts`](components/world/terrace.ts) holds the numbers: the houses, their front yards, the paving in front and what stands
+  on it. `layout.ts` takes the lots, the colliders and the ground height from it, `tree-spots.ts` the street trees.
+- `terrace()` in `city-forms.ts` adds the parts that stick out: cornices, steps, railings, fire escapes, awnings, flower boxes and
+  water towers. `terrace-shader.ts` draws the rest on flat walls: brick courses, sash windows, doors, shop shelves and the ivy,
+  which follows the season. The railings are flat strips whose bars the shader cuts out; phones do not draw them.
+- `terrace-furniture.ts` builds the tree pits, bins, post boxes, hydrants, benches, tubs and boards as one `<Squares>` mesh.
+- A new piece goes in `PIECES` with its size in `PIECE_SIZE`; its collider and its line in the solid audit follow from that. Run
+  `npm run navmesh` afterwards. `tests/terrace.spec.ts` checks that doors, walks and pieces stay clear of each other.
 
 ## Ambient traffic
 

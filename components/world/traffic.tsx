@@ -191,7 +191,7 @@ function lighting() {
 }
 
 /** `poses` are written by Fleet every frame; `ready` is set once the car models have loaded, so nothing is drawn before. */
-type FleetShared = { poses: Pose[]; ready: boolean };
+type FleetShared = { poses: Pose[]; ready: boolean; /** Which cars are drawn just now: the traffic, then the parked ones. */ shown: boolean[] };
 
 /** A car as ModelFleet draws it. */
 type Shown = { x: number; z: number; heading: number; tag: number; brake: number; steer: number; distance: number; wheelRadius: number; length: number; width: number; standing?: { pose: Pose; paint: string } };
@@ -219,8 +219,7 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
     const poolMat = new MeshBasicMaterial({ map: glowTex, color: "#ffffff", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
     const mk = (g: BufferGeometry, m: MeshBasicMaterial | MeshStandardMaterial, n: number) => { const im = new InstancedMesh(g, m, Math.max(1, n)); im.frustumCulled = false; im.count = n; return im; };
     const shadows = mk(plane, shadowMat as unknown as MeshStandardMaterial, sim.cars.length + STANDING.length);
-    const flatOn = new Matrix4(), size = new Matrix4();
-    STANDING.forEach((c, i) => shadows.setMatrixAt(sim.cars.length + i, flatOn.makeRotationY(c.heading).setPosition(c.x, ROAD_Y + .012, c.z).multiply(size.makeScale(c.width * 1.35, 1, c.length * 1.2))));
+    const standing = STANDING.map((c) => new Matrix4().makeRotationY(c.heading).setPosition(c.x, ROAD_Y + .012, c.z).multiply(new Matrix4().makeScale(c.width * 1.35, 1, c.length * 1.2))), none = new Matrix4().makeScale(0, 0, 0);
     // Light on the road: in front of every car first, then behind every car, then the pieces of the trails.
     const pools = mk(plane, poolMat as unknown as MeshStandardMaterial, sim.cars.length * (2 + TRAIL.pieces));
     const trails: Trail[] = sim.cars.map(() => ({ x: new Float32Array(TRAIL.pieces), z: new Float32Array(TRAIL.pieces), n: 0 }));
@@ -228,7 +227,7 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
     const flat = [shadows, pools];
     const springs: Spring[] = sim.cars.map(() => ({ pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0 }));
     shared.poses = sim.cars.map(() => ({ base: new Matrix4(), body: new Matrix4() }));
-    return { plane, glowTex, underTex, shadowMat, poolMat, shadows, pools, flat, springs, trails };
+    return { standing, none, plane, glowTex, underTex, shadowMat, poolMat, shadows, pools, flat, springs, trails };
   }, [sim, shared]);
 
   useEffect(() => {
@@ -269,6 +268,8 @@ function Fleet({ sim, shared }: { sim: AmbientTraffic; shared: FleetShared }) {
     rig.pools.visible = glow && (on || sim.cars.some((c) => c.brake > .05));
     rig.shadows.visible = glow;
     const lag = sim.lag;
+    // No car, no shadow.
+    rig.standing.forEach((m, k) => { const i = sim.cars.length + k; rig.shadows.setMatrixAt(i, shared.shown[i] ? m : rig.none); });
     sim.cars.forEach((c, i) => {
       const pose = shared.poses[i];
       poseCar(c, rig.springs[i], i, dt, lag, pose, t);
@@ -426,7 +427,7 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
     const g = root.current;
     if (!g) return;
     rig.all.forEach((m) => g.add(m));
-    shared.ready = true;
+    shared.ready = true; shared.shown = rig.shown;
     return () => { shared.ready = false; rig.all.forEach((m) => g.remove(m)); };
   }, [rig, shared]);
   useDispose(() => {
@@ -631,7 +632,7 @@ export function Traffic({ entered = true }: { /** The finer cars wait until the 
     return () => window.removeEventListener(QUALITY_EVENT, on);
   }, []);
   const sim = useTrafficSim(tier);
-  const shared = useMemo<FleetShared>(() => ({ poses: [], ready: false }), []);
+  const shared = useMemo<FleetShared>(() => ({ poses: [], ready: false, shown: [] }), []);
   return (
     <>
       <Fleet sim={sim} shared={shared} />

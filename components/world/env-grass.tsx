@@ -9,6 +9,7 @@ import { NOISE } from "./env-glsl";
 import { envUniforms } from "./env-state";
 import { COAST, COAST_GLSL } from "./coast-road";
 import { ISLAND_RADIUS, LANDMARKS, PLAZA, POND, RING } from "./layout";
+import { WALKS } from "./terrace";
 import { useDispose } from "./use-dispose";
 import { useFrame } from "@react-three/fiber";
 import { openings } from "./outdoors";
@@ -58,7 +59,8 @@ float growMask(vec2 p){
   if (abs(p.y-8.3)<1.6 && abs(p.x+88.4)<4.) return 0.;
   if (p.y > -10. && p.y < 12.3 && abs(p.x+88.4-.55*sin((p.y+3.)*.47)) < 1.68+.18*cos(p.y*.68)) return 0.;
   float rs = abs(ringSdf(p));
-  if (rs < ${RING.roadWidth / 2 + 2.2}) return 0.;
+  if (rs < ${RING.roadWidth / 2 + 3.2}) return 0.; // with its pavement, which bows out a little, and the parking places
+  ${WALKS.map((w) => `if (abs(p.x - ${w.x.toFixed(2)}) < ${(w.w / 2 + .3).toFixed(2)} && abs(p.y - ${w.z.toFixed(1)}) < ${(w.d / 2 + .3).toFixed(1)}) return 0.;`).join("\n  ")} // town houses
   if (abs(p.x) < 56. && p.y > -58. && p.y < 18.) return 0.;
   if (length(p - vec2(${PLAZA.x}., ${PLAZA.z}.)) < ${(PLAZA.radius + 3.5).toFixed(1)}) return 0.;
   // Follow the 4.2 m driveway in garage.ts with clearance for leaning stems.
@@ -80,7 +82,7 @@ float growMask(vec2 p){
   if (p.x > 8. && p.x < 103. && abs(p.y - 192.) < 16.5) return 0.; // Maker Street
   if (p.x > -95. && p.x < -8. && abs(p.y - 172.) < 4.4 || p.x > -95. && p.x < -23. && p.y > 123. && p.y < 212. || length(p - vec2(-103., 172.)) < 11.) return 0.; // Lantern Quarter
   if (length(p - vec2(0., -72.)) < 20.6) return 0.; // Skills Garden
-  float verge = 1. - smoothstep(0., 14., rs - ${RING.roadWidth / 2 + 2.2});
+  float verge = 1. - smoothstep(0., 14., rs - ${RING.roadWidth / 2 + 3.2});
   return .55 + .45 * verge;
 }`;
 

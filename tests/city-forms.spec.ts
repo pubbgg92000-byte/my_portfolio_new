@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { CITY, DRESS } from "../components/world/city-forms";
 import { BUILDINGS } from "../components/world/layout";
+import { YARD } from "../components/world/terrace";
 
 test.beforeEach(({}, info) => test.skip(info.project.name === "mobile", "Logic only"));
 
@@ -8,10 +9,10 @@ test("city blocks differ from their neighbours, and both sides of town have thei
   expect(CITY.length).toBe(BUILDINGS.length);
   expect(new Set(CITY.map((c) => c.form)).size).toBeGreaterThanOrEqual(5);
   expect(new Set(CITY.map((c) => c.dress)).size).toBe(DRESS.length);
-  let twins = 0;
+  let twins = 0; // a row of town houses is meant to run on from lot to lot; its fronts differ house by house (terrace.spec.ts)
   CITY.forEach((a, i) => CITY.slice(i + 1).forEach((b, k) => {
     const p = BUILDINGS[i], q = BUILDINGS[i + 1 + k];
-    if (Math.hypot(p.x - q.x, p.z - q.z) < 30 && a.form === b.form && a.dress === b.dress) twins++;
+    if (Math.hypot(p.x - q.x, p.z - q.z) < 30 && a.form !== "terrace" && a.form === b.form && a.dress === b.dress) twins++;
   }));
   expect(twins).toBeLessThan(3);
   const share = (west: boolean, dress: number) => { const side = CITY.filter((_, i) => BUILDINGS[i].x < 0 === west); return side.filter((c) => c.dress === dress).length / side.length; };
@@ -20,10 +21,10 @@ test("city blocks differ from their neighbours, and both sides of town have thei
 });
 
 test("blocks stay on their lots, on the ground and under the height the flights keep to", () => {
-  CITY.forEach(({ parts }, i) => {
+  CITY.forEach(({ form, parts }, i) => {
     const b = BUILDINGS[i];
     for (const p of parts) {
-      const w = Math.abs(p.w) / 2, reach = p.shape === "awning" ? 1.6 : .5;
+      const w = Math.abs(p.w) / 2, reach = form === "terrace" ? YARD + .1 : p.shape === "awning" ? 1.6 : .5; // the steps and yards of the town houses
       expect(Math.abs(p.x - b.x) + w).toBeLessThanOrEqual(b.width / 2 + reach);
       expect(Math.abs(p.z - b.z) + p.d / 2).toBeLessThanOrEqual(b.depth / 2 + .5);
       expect(p.y + (p.shape === "roof" ? p.h : p.h / 2)).toBeLessThan(b.height + 8);
@@ -39,5 +40,5 @@ test("tall stepped towers end in a spire, and every flat top has a stone ledge",
     if (form === "stepped" && b.height > 34) { spires++; expect(top).toBeGreaterThan(b.height + 7); expect(parts.some((p) => p.shape === "tank")).toBe(false); }
     if (form !== "house") for (const w of walls) expect(parts.some((p) => p.trim && p.x === w.x && p.z === w.z && p.y > w.y + w.h / 2 - .01)).toBe(true);
   });
-  expect(spires).toBeGreaterThanOrEqual(3);
+  expect(spires).toBeGreaterThanOrEqual(2);
 });

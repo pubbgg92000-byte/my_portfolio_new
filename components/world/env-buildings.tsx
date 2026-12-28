@@ -2,12 +2,14 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo } from "react";
-import { BoxGeometry, BufferGeometry, CanvasTexture, Color, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SRGBColorSpace } from "three";
+import { BoxGeometry, BufferGeometry, CanvasTexture, Color, ConeGeometry, CylinderGeometry, Float32BufferAttribute, MeshStandardMaterial, SRGBColorSpace } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { CITY, type Part } from "./city-forms";
 import { edges } from "./env-geom";
 import { NOISE, SKY_FN } from "./env-glsl";
+import { grassUniforms } from "./env-materials";
 import { envUniforms } from "./env-state";
+import { TERRACE } from "./terrace-shader";
 import { BUILDINGS } from "./layout";
 import { isPhone } from "./quality";
 import { useDispose } from "./use-dispose";
@@ -51,6 +53,9 @@ function wedge(points: [number, number, number][], faces: number[][]) {
 }
 function shapeOf({ shape, w, h, d }: Part): BufferGeometry {
   if (shape === "tank") return flat(new CylinderGeometry(w / 2, w / 2, h, 10));
+  if (shape === "cone") return flat(new ConeGeometry(w / 2, h, 10, 1, true));
+  if (shape === "handrail") return flat(new BoxGeometry(Math.hypot(w, h), .9, d).rotateZ(-Math.sign(w) * Math.atan2(h, Math.abs(w))));
+  if (shape === "flight") return flat(new BoxGeometry(w, .06, Math.hypot(h, d)).rotateX((d < 0 ? 1 : -1) * Math.atan2(h, d)));
   if (shape === "roof") {
     const x = w / 2, z = d / 2;
     return wedge([[-x, 0, -z], [x, 0, -z], [x, 0, z], [-x, 0, z], [0, h, -z], [0, h, z]], [[3, 5, 4, 0], [1, 4, 5, 2], [2, 5, 3], [0, 4, 1]]);
@@ -70,14 +75,14 @@ function buildGeometry(light: boolean) {
     const seed = r(), tone = .95 + r() * .12;
     for (const part of list) {
       // Phones leave out what is only a few pixels wide.
-      if (light && !part.wall && part.shape === "box" && Math.max(Math.abs(part.w), part.h, part.d) < 3) continue;
+      if (light && (part.rail || !part.wall && !part.keep && part.shape === "box" && Math.max(Math.abs(part.w), part.h, part.d) < 3)) continue;
       const g = shapeOf(part).translate(part.x, part.y, part.z), n = g.attributes.position.count;
-      g.setAttribute("aEdge", edges(g, part.wall || !!part.trim));
+      g.setAttribute("aEdge", edges(g, part.wall || !!part.trim || !!part.rail));
       g.deleteAttribute("uv"); color.set(part.color).multiplyScalar(part.wall ? tone : 1);
       g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n }, () => [color.r, color.g, color.b]).flat(), 3));
-      g.setAttribute("aSeed", new Float32BufferAttribute(new Array(n).fill(seed), 1));
-      // 0..3 is the dress of a wall, 8 is a ledge, 9 is plain.
-      g.setAttribute("aKind", new Float32BufferAttribute(new Array(n).fill(part.wall ? dress : part.trim ? 8 : 9), 1));
+      g.setAttribute("aSeed", new Float32BufferAttribute(new Array(n).fill(part.seed ?? seed), 1));
+      // 0..4 is the dress of a wall, 8 is a ledge, 9 is plain, 10 an iron railing.
+      g.setAttribute("aKind", new Float32BufferAttribute(new Array(n).fill(part.wall ? dress : part.trim ? 8 : part.rail ? 10 : 9), 1));
       parts.push(g);
     }
   });
@@ -86,8 +91,10 @@ function buildGeometry(light: boolean) {
 
 function buildSigns() {
   const r = rng(5), parts: BufferGeometry[] = [];
-  BUILDINGS.forEach((b, i) => {
+  BUILDINGS.forEach((lot, i) => {
     if (r() < .12) return;
+    if (lot.was) { r(); r(); return; } // the town houses have painted boards of their own
+    const b = lot;
     const face = b.x > 0 ? -1 : 1, name = Math.floor(r() * NAMES.length);
     const g = new BoxGeometry(.2, 1.5, 6); // thin sign box facing the island centre, on the longest wall there
     const wall = CITY[i].parts.filter((p) => p.wall && p.y - p.h / 2 < 1 && Math.abs(p.x + face * p.w / 2 - b.x - face * b.width / 2) < .1).sort((p, q) => q.d - p.d)[0];
@@ -151,6 +158,7 @@ vec3 office(vec2 pos, vec3 V, vec3 N, vec3 T, float own, float on, vec3 lamp){
   return col;
 }
 float aaRect(vec2 f, vec2 a, vec2 b, vec2 w){ vec2 m = smoothstep(a - w, a + w, f) * (1. - smoothstep(b - w, b + w, f)); return m.x * m.y; }
+${TERRACE}
 void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float seed){
   vec3 N = normalize(vWN);
   glass = 0.; emis = vec3(0.); albedo = base;
@@ -162,8 +170,17 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
     float tooth = mix(smoothstep(.0, w + .02, abs(fract(at) - .5) - .2), .55, gone), row = smoothstep(.22, .27, vEdge.z);
     albedo *= mix(1.08, mix(.62, .97, 1. - tooth), row) * (.85 + eNoise(vWPos.xz * 3.) * .2); return;
   }
+  if (vKind > 9.5) {
+    // Iron bars with a rail above and below them. The treads of a ladder are bars that lie down.
+    float at = abs(N.y) > .3 ? length(vec2(vWPos.z, vWPos.y)) : abs(N.x) > .5 ? vWPos.z : vWPos.x, w = fwidth(at / .13);
+    #ifdef RAILINGS
+      if (abs(fract(at / .13) - .5) > mix(.16, .5, smoothstep(.5, 1.2, w)) && vEdge.z > .06 && vEdge.z < .96 && fract((vEdge.z - .06) / .42) > .1) discard;
+    #endif
+    return;
+  }
   if (vKind > 7.5) { albedo *= .85 + eNoise(vWPos.xz * 3.) * .2; return; }
-  if (abs(N.y) > .5) { albedo = vec3(.28, .29, .3) * (.8 + grime * .4); return; }
+  if (abs(N.y) > .5 && vKind < 3.5) { albedo = vec3(.28, .29, .3) * (.8 + grime * .4); return; }
+  if (vKind > 3.5) { townHouse(albedo, glass, emis, base, seed); return; }
   float along = abs(N.x) > .5 ? vWPos.z : vWPos.x;
   float dress = floor(vKind + .5), glassy = step(.5, dress) * step(dress, 1.5), brick = step(1.5, dress) * step(dress, 2.5), fins = step(2.5, dress);
   float cw = mix(mix(mix(2.8 + fract(seed * 7.3) * 1.2, 2.1, glassy), 2.5, brick), 1.7, fins), ch = 3.6;
@@ -304,14 +321,15 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   albedo = mix(albedo, albedo * .9 + .05, far * .8);
 }`;
 
-function createMaterial() {
+/** `railings`: the shader cuts the gaps between iron bars. Phones have none to cut, and draw faster without. */
+function createMaterial(railings: boolean) {
   const mat = new MeshStandardMaterial({ vertexColors: true, roughness: .85, metalness: 0 });
   mat.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, envUniforms, { uGlowLevel: glowLevel });
+    Object.assign(s.uniforms, envUniforms, grassUniforms, { uGlowLevel: glowLevel });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aSeed; attribute float aKind; attribute vec3 aEdge; varying vec3 vEdge; varying float vSeed; varying float vKind; varying vec3 vWPos; varying vec3 vWN;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvEdge = aEdge; vSeed = aSeed; vKind = aKind; vWPos = position; vWN = normal;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      varying vec3 vEdge; varying float vSeed; varying float vKind; varying vec3 vWPos; varying vec3 vWN; uniform vec3 uCam; uniform float uGlowLevel;
+      varying vec3 vEdge; varying float vSeed; varying float vKind; varying vec3 vWPos; varying vec3 vWN; uniform vec3 uCam; uniform float uGlowLevel, uLeaves;${railings ? "\n#define RAILINGS" : ""}
       ${NOISE}${SKY_FN}${FACADE}`)
       .replace("#include <color_fragment>", `#include <color_fragment>
         float gMask; vec3 gEmis; vec3 gAlb; facade(gAlb, gMask, gEmis, diffuseColor.rgb, vSeed); diffuseColor.rgb = gAlb;`)
@@ -321,14 +339,14 @@ function createMaterial() {
       // Lit windows glow a little (see glow.ts).
       .replace("#include <dithering_fragment>", "#include <dithering_fragment>\ngl_FragColor.a = 1. - uGlowLevel * .35 * min(1., max(gEmis.r, max(gEmis.g, gEmis.b)));");
   };
-  mat.customProgramCacheKey = () => "facade-boards";
+  mat.customProgramCacheKey = () => "facade-terrace" + railings;
   return mat;
 }
 
 export function FacadeBuildings() {
   const geometry = useMemo(() => buildGeometry(isPhone()), []);
   const signs = useMemo(buildSigns, []);
-  const material = useMemo(createMaterial, []);
+  const material = useMemo(() => createMaterial(!isPhone()), []);
   const atlas = useMemo(signAtlas, []);
   const signMat = useMemo(() => glowing(new MeshStandardMaterial({ map: atlas, emissiveMap: atlas, emissive: new Color("#ffffff"), emissiveIntensity: .4, roughness: .5 }), 0.4), [atlas]);
   useFrame(() => { signMat.emissiveIntensity = .35 + envUniforms.uNight.value * 1.5; });

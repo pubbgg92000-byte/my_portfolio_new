@@ -1,15 +1,20 @@
 // The shape and dress of each city block. Pure data (no three.js): env-buildings.tsx draws it, tests/city-forms.spec.ts checks it.
 import { BUILDINGS } from "./layout";
+import { doorAt, FRONT, HOUSE, houseHeight, type Terrace, TERRACES, WALK_TOP, YARD } from "./terrace";
 
-/** Boxes, a pitched roof over a rectangle, a round tank, and a leaning shop awning. */
+/**
+ * Boxes, a pitched roof over a rectangle, a round tank, its pointed lid, a leaning shop awning, a ladder that climbs `h` over `d`,
+ * and a handrail that goes down `h` over `w`, away from the wall like an awning.
+ */
 export type Part = {
-  shape: "box" | "roof" | "tank" | "awning";
+  shape: "box" | "roof" | "tank" | "cone" | "awning" | "flight" | "handrail";
   x: number; y: number; z: number; w: number; h: number; d: number;
   color: string; /** Walls get windows; everything else is plain. */ wall: boolean; /** A stone ledge, drawn with a row of dentils. */ trim?: boolean;
+  /** An iron railing: a thin box with gaps between its bars. */ rail?: boolean; /** Drawn on phones too, however small. */ keep?: boolean; /** Its own seed, instead of the one of the block. */ seed?: number;
 };
-export type Form = "slab" | "stepped" | "corner" | "twin" | "podium" | "house";
-/** How the walls look: windows in rows, glass bands, brick with small windows, or upright fins. */
-export const DRESS = ["rows", "glass", "brick", "fins"] as const;
+export type Form = "slab" | "stepped" | "corner" | "twin" | "podium" | "house" | "terrace";
+/** How the walls look: windows in rows, glass bands, brick with small windows, upright fins, or a row of town houses. */
+export const DRESS = ["rows", "glass", "brick", "fins", "terrace"] as const;
 export type Block = { form: Form; dress: number; parts: Part[] };
 
 const TINTS: string[][] = [
@@ -33,9 +38,59 @@ function choose(height: number, west: boolean, r: () => number): [Form, number] 
   return [form, r() < .5 ? 1 : r() < .55 ? 3 : 0];
 }
 
+/** The town houses of one lot (terrace.ts): walls, cornices, roofs, steps, railings, fire escapes and awnings. */
+function terrace(row: Terrace, x: number, width: number): Part[] {
+  const parts: Part[] = [], s = row.side, r = rng(Math.round(row.z * 7 + s * 1000));
+  const add = (shape: Part["shape"], px: number, y: number, z: number, w: number, h: number, d: number, color: string, more: Partial<Part> = {}) => { parts.push({ shape, x: px, y, z, w, h, d, color, wall: false, ...more }); };
+  /** x at `out` metres in front of the houses. */
+  const out = (m: number) => s * (FRONT - m), IRON = "#17191b", W = HOUSE.width, floor = (k: number) => WALK_TOP + HOUSE.base + k * HOUSE.storey;
+  row.houses.forEach((h, i) => {
+    const top = houseHeight(h), door = doorAt(h), stone = h.style === "brownstone" ? h.tint : h.style === "limestone" ? "#c9bda6" : "#a89a86";
+    add("box", x, top / 2, h.z, width, top, W, h.tint, { wall: true, seed: h.seed });
+    add("box", x, top + .3, h.z, width + .9, .6, W, h.cornice, { trim: true });
+    add("box", x, top + .68, h.z, width + 1, .16, W, h.cornice, { keep: true });
+    // On the roof: a parapet between two houses, a chimney, the stair head, and on one house of the row a water tower.
+    add("box", x, top + 1, h.z - W / 2 + .15, width - .6, .8, .3, "#7d5a4c");
+    add("box", x + s * (2 + r() * 3), top + 1.5, h.z - W / 2 + .6, 1.1, 2.4, .7, "#7a4437");
+    add("box", x + s * (r() * 3), top + 1.7, h.z + 1, 2.6, 2.2, 2.2, "#8b8780", { keep: true });
+    for (let k = 0; k < 2; k++) add("box", x - s * (3 + r() * 3), top + 1, h.z + (r() - .5) * 4, .9, .8, .8, "#a3a7a8");
+    if (i === (row.z > 60 ? 2 : 0)) {
+      const wx = x - s * 1.5, y = top + .7;
+      for (const a of [-1, 1]) for (const b of [-1, 1]) add("box", wx + a * .95, y + 1.3, h.z + b * .95, .16, 2.6, .16, "#3a3431", { keep: true });
+      add("box", wx, y + 2.6, h.z, 2.5, .16, 2.5, "#3a3431"); add("tank", wx, y + 4.1, h.z, 2.7, 2.9, 2.7, "#6b4a35"); add("cone", wx, y + 6.05, h.z, 3, 1, 3, "#4a3a30", { keep: true });
+    }
+    if (h.style === "shop") add("awning", out(.72), 3.2, h.z, -1.5 * s, .8, W - .9, ["#2f5d50", "#8a2f2a", "#26405e", "#6a5230"][(i + Math.round(Math.abs(row.z))) % 4]);
+    else {
+      // Five steps to the door between low walls, with a railing on each, and the iron fence of the yard.
+      const rise = HOUSE.base / 5, run = (YARD - .1) / 5, y = WALK_TOP;
+      for (let k = 0; k < 5; k++) add("box", out((k + 1) * run / 2), y + (5 - k - .5) * rise, door, (k + 1) * run, rise, 1.5, stone, { keep: true });
+      for (const e of [-1, 1]) {
+        add("handrail", out(YARD / 2), y + HOUSE.base / 2 + .62, door + e * .78, -s * YARD, HOUSE.base, .05, IRON, { rail: true });
+        add("box", out(YARD - .08), y + .62, door + e * .82, .2, 1.24, .2, IRON, { keep: true });
+      }
+      const from = h.z - W / 2 + .06, to = h.z + W / 2 - .06;
+      for (const [a, b] of [[from, door - .9], [door + .9, to]]) if (b - a > .3) add("box", out(YARD - .05), y + .52, (a + b) / 2, .05, 1.04, b - a, IRON, { rail: true });
+      add("box", out(YARD / 2), y + .52, to, YARD, 1.04, .05, IRON, { rail: true });
+      // A box of flowers under a window.
+      add("box", out(.16), floor(0) + .56, h.z, .3, .22, 1.24, "#3c4a35"); for (let k = 0; k < 7; k++) add("box", out(.16 + (k % 2) * .06), floor(0) + .74 + (k * 3 % 4) * .03, h.z + (k - 3) * .16, .16, .14, .15, k % 3 === 1 ? "#55703a" : ["#b5653f", "#c99f45", "#8a5068"][i % 3]);
+    }
+    if (h.escape) for (let k = 1; k < h.floors; k++) {
+      // A landing at every floor above the first, on the two bays away from the door, and the ladder down to the next.
+      const z = h.z - h.door * W / 6, y = floor(k) + .35;
+      add("box", out(.5), y, z, 1, .06, 3.4, IRON, { keep: true });
+      add("box", out(.98), y + .5, z, .05, 1, 3.4, IRON, { rail: true });
+      for (const e of [-1, 1]) add("box", out(.5), y + .5, z + e * 1.7, 1, 1, .05, IRON, { rail: true });
+      if (k > 1) add("flight", out(.55), y - HOUSE.storey / 2, z, .55, HOUSE.storey * (k % 2 ? 1 : -1), 2.4, IRON, { rail: true });
+    }
+  });
+  return parts;
+}
+
 export const CITY: Block[] = (() => {
   const r = rng(311), made: Block[] = [];
-  BUILDINGS.forEach((b, i) => {
+  BUILDINGS.forEach((lot, i) => {
+    // A lot with town houses goes through the same choices first, so that the blocks after it keep their looks.
+    const b = { ...lot, ...lot.was };
     let [form, dress] = choose(b.height, b.x < 0, r);
     // Never the same as a neighbour.
     for (let k = 0; k < 6; k++) {
@@ -90,5 +145,6 @@ export const CITY: Block[] = (() => {
     if (form !== "corner" || face > 0) for (let k = -1; k < 2; k++) if (r() < .55) add("awning", face * (W / 2 + .75), 3.25, k * D * .3, 1.5 * face, .85, D * .22, cloth);
     made.push({ form, dress, parts });
   });
+  BUILDINGS.forEach((b, i) => { const row = b.was && TERRACES.find((t) => t.z === b.z && t.side === Math.sign(b.x)); if (row) made[i] = { form: "terrace", dress: 4, parts: terrace(row, b.x, b.width) }; });
   return made;
 })();

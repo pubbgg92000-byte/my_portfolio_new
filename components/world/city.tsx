@@ -3,8 +3,8 @@
 import { Shoppers, Visitors } from "./people";
 import { OutsidePeople } from "./people-outside-view";
 import { useFrame } from "@react-three/fiber";
-import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
-import { type BufferGeometry, Matrix4 } from "three";
+import { useMemo, useRef, useSyncExternalStore } from "react";
+import { type BufferGeometry, Matrix4, MeshStandardMaterial } from "three";
 import { CatmullRomCurve3, type Group, Vector3 } from "three";
 import { facingAlong } from "./motion";
 import { Quarter } from "./quarter-view";
@@ -28,6 +28,8 @@ import { useDispose } from "./use-dispose";
 import { NatureDetails } from "./terrain";
 import { ContactPier, ExperimentStands, JourneyWalk, Lighthouse, ProjectAvenue, SkillsGarden } from "./places";
 import { roadPlanting } from "./env-roads";
+import { Squares } from "./squares";
+import { terraceFurniture } from "./terrace-furniture";
 
 function Pavilion() {
   const sign = useMemo(() => textTexture(1024, 160, "#16222b", [["EXPERIMENTS PAVILION", 70, "#9fe3ff", 700, 10]]), []);
@@ -194,11 +196,12 @@ function StreetFurniture({ season }: { season: Season }) {
       for (let k = 0; k < 4; k++) { const lx = 4 + (k % 2 ? .75 : -.75), lz = k < 2 ? -.4 : .4; spots.push({ x: side * 12 + side * lz, z: z - side * lx, s: .6 + (k % 3) * .08, kind: "shrub", rot: k, y: .8 }); }
     }
     spots.push(...roadPlanting());
-    return { furniture: merge([painted(merge(wood), "#a8703f"), painted(merge(metal), "#2b3a3d"), painted(merge(stone), "#ddd3c0"), painted(merge(soil), "#4a3a2c")]), spots };
+    return { furniture: merge([painted(merge(wood), "#a8703f"), painted(merge(metal), "#2b3a3d"), painted(merge(stone), "#ddd3c0"), painted(merge(soil), "#4a3a2c"), ...terraceFurniture(isPhone())]), spots };
   }, []);
-  useEffect(() => () => furniture.dispose(), [furniture]);
+  const material = useMemo(() => new MeshStandardMaterial({ vertexColors: true, roughness: .85 }), []);
+  useDispose(() => { furniture.dispose(); material.dispose(); }, [furniture, material]);
   return <>
-    <mesh geometry={furniture} castShadow={!isPhone()} receiveShadow><meshStandardMaterial vertexColors roughness={.85} /></mesh>
+    <Squares geometry={furniture} material={material} castShadow={!isPhone()} receiveShadow />
     <TreeField spots={spots} season={season} shadows={false} />
   </>;
 }

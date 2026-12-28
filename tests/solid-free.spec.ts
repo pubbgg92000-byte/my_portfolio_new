@@ -101,9 +101,10 @@ test("every collider outdoors belongs to something drawn: nothing invisible stan
   expect(stray).toEqual([]);
 });
 
+// A street tree stands in its own pit.
 test("no tree trunk stands inside a building, a stand, a bench or any other solid thing", () => {
   const list = solids(), trees = list.filter((s) => s.category === "tree trunk" && s.id.startsWith("tree-")), bad: string[] = [];
-  for (const t of trees) for (const o of list) if (o !== t && o.category !== "tree trunk" && !o.exception && sdf(o.drawn, t.drawn.x, t.drawn.z) < (t.drawn.kind === "disc" ? t.drawn.r : 0)) bad.push(`${t.id} at ${t.drawn.x.toFixed(1)}, ${t.drawn.z.toFixed(1)} is inside ${o.id}`);
+  for (const t of trees) for (const o of list) if (o !== t && o.category !== "tree trunk" && o.category !== "pit" && !o.exception && sdf(o.drawn, t.drawn.x, t.drawn.z) < (t.drawn.kind === "disc" ? t.drawn.r : 0)) bad.push(`${t.id} at ${t.drawn.x.toFixed(1)}, ${t.drawn.z.toFixed(1)} is inside ${o.id}`);
   expect(bad).toEqual([]);
 });
 
