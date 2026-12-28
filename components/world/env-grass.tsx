@@ -10,6 +10,7 @@ import { envUniforms } from "./env-state";
 import { COAST, COAST_GLSL } from "./coast-road";
 import { ISLAND_RADIUS, LANDMARKS, PLAZA, POND, RING } from "./layout";
 import { BARE, BARE_EAST } from "./back-streets";
+import { NORTH_WALK } from "./north-row";
 import { WALKS } from "./terrace";
 import { useDispose } from "./use-dispose";
 import { useFrame } from "@react-three/fiber";
@@ -61,7 +62,7 @@ float growMask(vec2 p){
   if (p.y > -10. && p.y < 12.3 && abs(p.x+88.4-.55*sin((p.y+3.)*.47)) < 1.68+.18*cos(p.y*.68)) return 0.;
   float rs = abs(ringSdf(p));
   if (rs < ${RING.roadWidth / 2 + 3.2}) return 0.; // with its pavement, which bows out a little, and the parking places
-  ${WALKS.map((w) => `if (abs(p.x - ${w.x.toFixed(2)}) < ${(w.w / 2 + .3).toFixed(2)} && abs(p.y - ${w.z.toFixed(1)}) < ${(w.d / 2 + .3).toFixed(1)}) return 0.;`).join("\n  ")} // town houses
+  ${[...WALKS, NORTH_WALK].map((w) => `if (abs(p.x - ${w.x.toFixed(2)}) < ${(w.w / 2 + .3).toFixed(2)} && abs(p.y - ${w.z.toFixed(1)}) < ${(w.d / 2 + .3).toFixed(1)}) return 0.;`).join("\n  ")} // town houses
   if (abs(p.x) > 130. && abs(p.y) < 118.) { // the lanes behind them
     ${BARE.map((r) => `if (abs(p.x) > ${r.minX.toFixed(1)} && abs(p.x) < ${r.maxX.toFixed(1)} && p.y > ${r.minZ.toFixed(1)} && p.y < ${r.maxZ.toFixed(1)}) return 0.;`).join("\n    ")}
     if (p.x > ${BARE_EAST.minX.toFixed(1)} && p.x < ${BARE_EAST.maxX.toFixed(1)} && p.y > ${BARE_EAST.minZ.toFixed(1)} && p.y < ${BARE_EAST.maxZ.toFixed(1)}) return 0.;

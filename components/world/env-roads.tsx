@@ -10,6 +10,7 @@ import { signal } from "./env-state";
 import { bayAt, KERB_BAYS } from "./car-route";
 import { PLACE } from "./street-parking";
 import { backLanes, backPavement, courtFloor, courtMarks } from "./back-street-geom";
+import { NORTH_WALK, NORTH_WALK_FROM } from "./north-row";
 import { FRONT, WALK_FROM, WALK_TOP, WALKS } from "./terrace";
 import { HILL_ROAD, HILL_ROAD_WIDTH } from "./hill-road";
 import { COAST, COAST_GAP, coastLine } from "./coast-road";
@@ -115,6 +116,7 @@ function footpaths() {
     .map(([side, from, to]) => new PlaneGeometry(3.7, to - from).rotateX(-Math.PI / 2).translate(side * 9.45, .05, (from + to) / 2)));
 }
 /** The pavement in front of the town houses, up to their walls. */
+const northWalk = () => { const { x, z, w, d } = NORTH_WALK; return streetAt(boxAt(w, WALK_TOP, d, x, WALK_TOP / 2, z), (px, pz) => [pz - NORTH_WALK_FROM + .4, 0, px]); };
 const terraceWalks = () => WALKS.map((w) => streetAt(boxAt(w.w, WALK_TOP, w.d, w.x, WALK_TOP / 2, w.z), (x, z) => [Math.min(FRONT, Math.abs(x)) - WALK_FROM + 2.02, 0, z]));
 function avenueWalls() {
   const parts = [];
@@ -164,7 +166,7 @@ export function Roads() {
       // One mesh per surface: every extra mesh is an extra draw call from almost anywhere outdoors.
       asphalt: merge([ribbon(0, RING.roadWidth, ROAD_Y, 0, { street: "road" }), ...avenueRoad(), coastRoad(), ...[...bayFloors(), mouth()].map((x) => streetAt(x, (px, pz) => [px, -1, pz])), ...backLanes(), courtFloor()]),
       stone: merge([ribbon(0, MEDIAN.half * 2, ROAD_Y, .3, { skip: gap }), avenueWalls()]),
-      paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { street: "pavement", skip: cut, at: RING.roadWidth / 2 + 1.35 }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { street: "pavement", skip: cut, at: -RING.roadWidth / 2 - 1.35 }), ...bayEnds().map((x) => streetAt(x, besideRoad)), streetAt(avenueKerbs(), besideRoad), ...terraceWalks(), ...backPavement(), streetAt(footpaths(), (px, pz) => [Math.abs(px) - 7.28, 0, pz])]),
+      paving: merge([ribbon(RING.roadWidth / 2 + 1.35, 2.7, 0, .22, { street: "pavement", skip: cut, at: RING.roadWidth / 2 + 1.35 }), ribbon(-RING.roadWidth / 2 - 1.35, 2.7, 0, .22, { street: "pavement", skip: cut, at: -RING.roadWidth / 2 - 1.35 }), ...bayEnds().map((x) => streetAt(x, besideRoad)), streetAt(avenueKerbs(), besideRoad), ...terraceWalks(), northWalk(), ...backPavement(), streetAt(footpaths(), (px, pz) => [Math.abs(px) - 7.28, 0, pz])]),
       marks: merge([painted(merge([avenueMarks(), ...coastMarks(), ...bayMarks(), ribbon(RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(-RING_LANES.split, .14, ROAD_Y + .012, 0, { skip: gap, dash: [3, 3] }), ribbon(edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ribbon(-edge, .2, ROAD_Y + .012, 0, { skip: nearAvenue(3) }), ...uTurnMarks()]), "#f3f1e8"), painted(merge([ribbon(.95, .12, ROAD_Y + .012, 0, { skip: gap }), ribbon(-.95, .12, ROAD_Y + .012, 0, { skip: gap })]), "#f2c230"), ...courtMarks()]),
     };
   }, []);

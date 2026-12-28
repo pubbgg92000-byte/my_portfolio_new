@@ -6,7 +6,8 @@
  * SOLID_SOURCES or FREE_SOURCES: the entrance trees, the porch cars, the observatory.
  */
 import { FENCES, STREET_PIECES } from "./back-streets";
-import { PIECE_SIZE, PIECES, YARDS } from "./terrace";
+import { NORTH_PIECES, NORTH_YARDS } from "./north-row";
+import { PIECES, pieceSize, YARDS } from "./terrace";
 import { PARKED as STANDING, STREET_CARS } from "./street-parking";
 import { boulders, bridge, stones } from "./beauty-pond";
 import { CITY } from "./city-forms";
@@ -127,14 +128,16 @@ function lamps(): Solid[] {
 }
 
 export const SOLID_SOURCES: Record<string, () => Solid[]> = {
-  // terrace.ts: the steps and railings before each town house, and the furniture of their pavement.
+  // terrace.ts and north-row.ts: the steps and railings before each town house, and the furniture of their pavement.
   "town houses": () => [
     ...YARDS.map((y, i) => one(`yard-${i}`, "front yard", box(y.x, y.z, y.w, y.d))),
-    ...PIECES.map((p, i) => one(`piece-${i}`, p.kind, box(p.x, p.z, ...PIECE_SIZE[p.kind]))),
+    ...PIECES.map((p, i) => one(`piece-${i}`, p.kind, box(p.x, p.z, ...pieceSize(p)))),
+    ...NORTH_YARDS.map((y, i) => one(`north-yard-${i}`, "front yard", box(y.x, y.z, y.w, y.d))),
+    ...NORTH_PIECES.map((p, i) => one(`north-piece-${i}`, p.kind, box(p.x, p.z, ...pieceSize(p)))),
   ],
   // back-streets.ts: the furniture of the lanes, and the wire fence of the ball court.
   "back streets": () => [
-    ...STREET_PIECES.map((p, i) => one(`street-piece-${i}`, p.kind, box(p.x, p.z, ...PIECE_SIZE[p.kind]))),
+    ...STREET_PIECES.map((p, i) => one(`street-piece-${i}`, p.kind, box(p.x, p.z, ...pieceSize(p)))),
     ...FENCES.map((f, i) => one(`court-fence-${i}`, "court fence", box((f.minX + f.maxX) / 2, (f.minZ + f.maxZ) / 2, f.maxX - f.minX, f.maxZ - f.minZ))),
   ],
   // street-parking.ts: the cars along the kerbs, a hand narrower than their mirrors and rounded at the corners.

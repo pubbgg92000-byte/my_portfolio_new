@@ -1,6 +1,12 @@
-import { HOUSE, WALK_TOP } from "./terrace";
+import { NORTH_ROWS } from "./north-row";
+import { HOUSE, TERRACES, WALK_TOP } from "./terrace";
 
 const f = (n: number) => n.toFixed(3);
+/** Where a run of houses ends and its last side wall is seen, measured along the row. */
+const GABLES = (() => {
+  const lots = [...TERRACES, ...NORTH_ROWS], half = HOUSE.width * HOUSE.perLot / 2;
+  return [...new Set(lots.flatMap((t) => [-1, 1].filter((s) => !lots.some((o) => o.x === t.x && o.z === t.z + s * half * 2)).map((s) => t.z + s * half)))];
+})();
 /**
  * The wall of a town house (terrace.ts), drawn on one plain box: three bays of sash windows set back in the wall, stone sills and
  * lintels, a panelled door under a fanlight, a shop on the ground floor of some, ivy on others. `vEdge` gives the metres to the ends of
@@ -9,8 +15,10 @@ const f = (n: number) => n.toFixed(3);
 export const TERRACE = /* glsl */ `
 float sharp(float d, float w){ return 1. - smoothstep(-w, w, d); }
 void townHouse(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float seed){
-  vec3 N = normalize(vWN), V = normalize(uCam - vWPos); glass = 0.; emis = vec3(0.);
-  float style = floor(seed), own = fract(seed), y = vWPos.y - ${f(WALK_TOP)}, along = abs(N.x) > .5 ? vWPos.z : vWPos.x, away = length(uCam - vWPos);
+  // The row north of the ring road faces along z: x and z change places for it (north-row.ts).
+  bool turned = abs(vWPos.x) < 125.; vec3 P = turned ? vWPos.zyx : vWPos, N = normalize(turned ? vWN.zyx : vWN), V = normalize(uCam - vWPos); if (turned) V = V.zyx;
+  glass = 0.; emis = vec3(0.);
+  float style = floor(seed), own = fract(seed), y = vWPos.y - ${f(WALK_TOP)}, along = abs(N.x) > .5 ? P.z : P.x, away = length(uCam - vWPos);
   float grime = eFbm(vec2(along * .4, vWPos.y * .22)), fine = eNoise(vec2(along, vWPos.y) * 14.), near = 1. - smoothstep(8., 42., away);
   if (N.y > .5) { albedo = vec3(.115, .115, .12) * (.75 + .5 * eFbm(vWPos.xz * .5)); return; }
   bool brick = style < .5 || style > 2.5; vec2 px = max(vec2(fwidth(along), fwidth(vWPos.y)), vec2(.0015)); float w = max(px.x, px.y) * .7;
@@ -29,15 +37,17 @@ void townHouse(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float
   }
   albedo *= mix(.6, 1., smoothstep(0., 1.4, vEdge.z)) * mix(.72, 1., smoothstep(-.1, 1.1, y + grime * .5));
   albedo *= 1. - .22 * smoothstep(.55, .9, eNoise(vec2(along * 2.6, vWPos.y * .14)));
-  if (abs(N.x) < .5) { albedo *= .92; return; } // the blind wall towards a neighbour
+  bool gable = abs(N.x) < .5 && (${GABLES.map((z) => `abs(P.z - ${z.toFixed(1)}) < .2`).join(" || ")});
+  if (abs(N.x) < .5 && !gable) { albedo *= .92; return; } // the blind wall towards a neighbour
 
   float bay = vEdge.x / ${f(HOUSE.width / 3)}, column = clamp(floor(bay), 0., 2.), x = (bay - column - .5) * ${f(HOUSE.width / 3)};
-  bool street = vWPos.x * N.x < 0.; float doorway = own < .5 ? 0. : 2.;
+  if (gable) { column = floor(vEdge.x / 5.6); x = mod(vEdge.x, 5.6) - 2.8; } // three windows to a floor at the end of the row
+  bool street = !gable && P.x * N.x < 0.; float doorway = own < .5 ? 0. : 2.;
   float storey = (y - ${f(HOUSE.base)}) / ${f(HOUSE.storey)}, level = floor(storey), up = (storey - level) * ${f(HOUSE.storey)};
   float key = eHash(vec2(column + seed * 13., level + seed * 5.));
   vec3 trim = brick ? vec3(.46, .42, .35) : style < 1.5 ? base * 1.3 : vec3(.68, .62, .52); trim *= .85 + .2 * grime;
   vec3 T = vec3(0., 0., 1.); vec2 tilt = -vec2(V.z, V.y) / max(.14, dot(N, V));
-  vec3 sky = skyColor(reflect(-V, N)) * (.16 + .84 * pow(1. - max(dot(N, V), 0.), 3.));
+  vec3 mirror = reflect(-V, N); vec3 sky = skyColor(turned ? mirror.zyx : mirror) * (.16 + .84 * pow(1. - max(dot(N, V), 0.), 3.));
   vec3 lampLight = vec3(1., .74, .44);
   if (y < ${f(HOUSE.base)} && !(street && style > 2.5)) {
     // The basement: rough stone, and a band where the house begins.
@@ -113,7 +123,7 @@ void townHouse(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float
     emis += seen * lampLight * .015;
   }
   // Ivy climbs some of the fronts from one side, and turns red in autumn.
-  if (fract(own * 11.) > .72) {
+  if (gable || fract(own * 11.) > .72) {
     float side = own < .5 ? vEdge.y : vEdge.x, reach = 2.6 * (1. - y / 13.) + eFbm(vec2(along, vWPos.y) * .8) * 2.2 - .9, leaves = eNoise(vec2(along, vWPos.y) * 9.) * .5 + eNoise(vec2(along, vWPos.y) * 23.) * .5;
     float cover = smoothstep(-.12, .12, reach - side + (leaves - .5) * .9) * (1. - .75 * open_ * step(.2, hole * -1.));
     vec3 green = mix(vec3(.05, .1, .03), vec3(.13, .2, .06), leaves), red = mix(vec3(.2, .03, .015), vec3(.5, .13, .03), leaves);

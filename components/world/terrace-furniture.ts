@@ -1,5 +1,6 @@
 import { type BufferGeometry, ConeGeometry, CylinderGeometry, SphereGeometry, TorusGeometry } from "three";
 import { boxAt, cylAt, merge, painted } from "./env-geom";
+import { NORTH_PIECES } from "./north-row";
 import { STREET_PIECES } from "./back-streets";
 import { type Piece, PIECE_SIZE, PIECES, WALK_TOP } from "./terrace";
 
@@ -38,4 +39,4 @@ const BUILD: Record<Piece["kind"], (phone: boolean) => BufferGeometry[]> = {
     ...[-1, 1].flatMap((s) => [part(new TorusGeometry(.24, .035, 5, 12).rotateY(Math.PI / 2).translate(s * .44, .28, .45), IRON), part(boxAt(.05, .4, .05, s * .36, .2, -.7), IRON)]), part(cylAt(.025, .025, 1.3, 0, 1.8, .1, 6), "#dfe2e2"), ...[0, 1, 2, 3, 4, 5, 6, 7].map((k) => part(new ConeGeometry(1.05, .42, 2, 1, false, k * Math.PI / 4, Math.PI / 4).translate(0, 2.5, .1), k % 2 ? "#f0e7d2" : "#c03a2c"))],
 };
 /** Everything on the pavements of the city but the trees, for the mesh of the street furniture. */
-export const terraceFurniture = (phone: boolean) => [...PIECES, ...STREET_PIECES].map((p) => merge(BUILD[p.kind](phone)).rotateY((p.front ?? Math.sign(p.x)) > 0 ? 0 : Math.PI).translate(p.x, WALK_TOP, p.z));
+export const terraceFurniture = (phone: boolean) => [...PIECES, ...STREET_PIECES, ...NORTH_PIECES].map((p) => merge(BUILD[p.kind](phone)).rotateY(((p.front ?? Math.sign(p.x)) > 0 ? 0 : Math.PI) - (p.turn ? Math.PI / 2 : 0)).translate(p.x, p.y ?? WALK_TOP, p.z));

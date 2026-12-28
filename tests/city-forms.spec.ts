@@ -24,9 +24,9 @@ test("blocks stay on their lots, on the ground and under the height the flights 
   CITY.forEach(({ form, parts }, i) => {
     const b = BUILDINGS[i];
     for (const p of parts) {
-      const w = Math.abs(p.w) / 2, reach = form === "terrace" ? YARD + .1 : p.shape === "awning" ? 1.6 : .5; // the steps and yards of the town houses
+      const w = (p.swap ? p.d : Math.abs(p.w)) / 2, d = (p.swap ? Math.abs(p.w) : p.d) / 2, reach = form === "terrace" ? YARD + .1 : p.shape === "awning" ? 1.6 : .5; // the steps and yards of the town houses
       expect(Math.abs(p.x - b.x) + w).toBeLessThanOrEqual(b.width / 2 + reach);
-      expect(Math.abs(p.z - b.z) + p.d / 2).toBeLessThanOrEqual(b.depth / 2 + .5);
+      expect(Math.abs(p.z - b.z) + d).toBeLessThanOrEqual(b.depth / 2 + (form === "terrace" && b.z > 130 ? YARD + .1 : .5));
       expect(p.y + (p.shape === "roof" ? p.h : p.h / 2)).toBeLessThan(b.height + 8);
     }
     expect(Math.min(...parts.filter((p) => p.wall).map((p) => p.y - p.h / 2))).toBe(0);

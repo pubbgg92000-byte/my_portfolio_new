@@ -2,6 +2,7 @@ import type { TreeSpot } from "./env-trees";
 import { onCoastRoad } from "./coast-road";
 import { hillFree, hillHeight, PINES } from "./hills";
 import { ISLAND_RADIUS, OBSTACLES, POND, PROJECT_SLOTS, RING, random } from "./layout";
+import { NORTH_PIECES } from "./north-row";
 import { STREET_PIECES } from "./back-streets";
 import { PIECES, WALK_TOP } from "./terrace";
 import { LOUNGERS, OUTINGS, OUTSIDE_SITES, POSED_SITES } from "./people-outside";
@@ -10,6 +11,7 @@ import { LOUNGERS, OUTINGS, OUTSIDE_SITES, POSED_SITES } from "./people-outside"
 const CLEARINGS = [
   [8, 174, 104, 210], // Maker Street
   [-117, 120, -9, 217], // Lantern Quarter
+  [27, 122, 107, 152], // the town houses north of the ring road; the trees in their pits have a height of their own
   [62, 42, 101, 74], [-86, 50, -66, 78], // aviation lawn and sculpture, with their viewpoints
   ...PROJECT_SLOTS.map((s) => s.x < 0 ? [-24, s.z - 15, -8, s.z + 5] : [8, s.z - 15, 24, s.z + 5]),
 ];
@@ -65,6 +67,6 @@ export function treeSpots(phone: boolean): TreeSpot[] {
     list.push({ x, z, kind: "palm", s: .85 + next() * .5 });
   }
   // Street trees in front of the town houses and round the ball court, each in its bed.
-  [...PIECES, ...STREET_PIECES].filter((p) => p.kind === "pit").forEach((p, i) => { if (!phone || i % 2) list.push({ x: p.x, z: p.z, kind: "oak", s: .82 + (i * 5 % 4) * .05, y: WALK_TOP }); });
-  return list.filter((t) => !inClearing(t) && !inTheWay(t) && !onCoastRoad(t.x, t.z, 2.2) && (hillHeight(t.x, t.z) < .05 || t.kind === "pine" && hillFree(t.x, t.z, 1.4))).map((t) => ({ ...t, y: t.y ?? hillHeight(t.x, t.z) - (t.z < -125 ? .15 : 0) }));
+  [...PIECES, ...STREET_PIECES, ...NORTH_PIECES].filter((p) => p.kind === "pit").forEach((p, i) => { if (!phone || i % 2) list.push({ x: p.x, z: p.z, kind: "oak", s: .82 + (i * 5 % 4) * .05, y: WALK_TOP }); });
+  return list.filter((t) => (t.y !== undefined || !inClearing(t)) && !inTheWay(t) && !onCoastRoad(t.x, t.z, 2.2) && (hillHeight(t.x, t.z) < .05 || t.kind === "pine" && hillFree(t.x, t.z, 1.4))).map((t) => ({ ...t, y: t.y ?? hillHeight(t.x, t.z) - (t.z < -125 ? .15 : 0) }));
 }

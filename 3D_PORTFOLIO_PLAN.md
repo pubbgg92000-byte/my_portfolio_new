@@ -908,6 +908,18 @@ Eight lots beside the ring road (|x| = 150) hold rows of four houses each: brick
 - A new piece goes in `PIECES` with its size in `PIECE_SIZE`; its collider and its line in the solid audit follow from that. Run
   `npm run navmesh` afterwards. `tests/terrace.spec.ts` checks that doors, walks and pieces stay clear of each other.
 
+### The north row and the avenue
+
+[`north-row.ts`](components/world/north-row.ts) adds three more lots north of the ring road, east of the avenue, and the bins, news boxes,
+hydrants, post boxes and the phone booth beside the avenue. The houses are worked out in the frame of `terrace.ts`, as if they stood in
+the east, and `north()` swaps x and z so that they face south. A part that points along x carries `swap`, which `env-buildings.tsx`
+applies to its geometry; the shader does the same for every town house with |x| < 125.
+
+- The lots come last in `BUILDINGS`, so the blocks before them keep their looks.
+- The side wall at the end of a row has windows and ivy (`GABLES` in `terrace-shader.ts`, worked out from the lots).
+- `tests/north-row.spec.ts` keeps the pavement open, the bus stop clear, and the way from a visitor to each project board free.
+- West of the avenue the Lantern Quarter begins right behind the verge, so no row fits there.
+
 ## Back streets
 
 Every city block stands on a raised pavement, with 4 m lanes of asphalt between the blocks. [`back-streets.ts`](components/world/back-streets.ts)

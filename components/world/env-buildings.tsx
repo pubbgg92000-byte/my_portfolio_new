@@ -68,6 +68,11 @@ function shapeOf({ shape, w, h, d }: Part): BufferGeometry {
   }
   return flat(new BoxGeometry(w, h, d));
 }
+/** x and z change places. That mirrors the shape, so two corners of every triangle do too. */
+function swapped(g: BufferGeometry) {
+  for (const name of ["position", "normal"]) { const a = g.attributes[name]; for (let i = 0; i < a.count; i++) a.setXYZ(i, a.getZ(i), a.getY(i), a.getX(i)); }
+  for (const a of Object.values(g.attributes)) for (let i = 0; i < a.count; i += 3) for (let k = 0; k < a.itemSize; k++) { const b = a.getComponent(i + 1, k); a.setComponent(i + 1, k, a.getComponent(i + 2, k)); a.setComponent(i + 2, k, b); }
+}
 /** One merged mesh for the whole city: walls with windows and shops, and everything on the roofs. */
 function buildGeometry(light: boolean) {
   const parts: BufferGeometry[] = [], r = rng(77), color = new Color();
@@ -76,9 +81,9 @@ function buildGeometry(light: boolean) {
     for (const part of list) {
       // Phones leave out what is only a few pixels wide.
       if (light && (part.rail || !part.wall && !part.keep && part.shape === "box" && Math.max(Math.abs(part.w), part.h, part.d) < 3)) continue;
-      const g = shapeOf(part).translate(part.x, part.y, part.z), n = g.attributes.position.count;
+      const g = shapeOf(part), n = g.attributes.position.count;
       g.setAttribute("aEdge", edges(g, part.wall || !!part.trim || !!part.rail));
-      g.deleteAttribute("uv"); color.set(part.color).multiplyScalar(part.wall ? tone : 1);
+      g.deleteAttribute("uv"); if (part.swap) swapped(g); g.translate(part.x, part.y, part.z); color.set(part.color).multiplyScalar(part.wall ? tone : 1);
       g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: n }, () => [color.r, color.g, color.b]).flat(), 3));
       g.setAttribute("aSeed", new Float32BufferAttribute(new Array(n).fill(part.seed ?? seed), 1));
       // 0..4 is the dress of a wall, 8 is a ledge, 9 is plain, 10 an iron railing, 11 woven wire.
@@ -172,7 +177,7 @@ void facade(out vec3 albedo, out float glass, out vec3 emis, vec3 base, float se
   }
   if (vKind > 9.5) {
     // Iron bars with a rail above and below them. The treads of a ladder are bars that lie down.
-    float at = abs(N.y) > .3 ? length(vec2(vWPos.z, vWPos.y)) : abs(N.x) > .5 ? vWPos.z : vWPos.x, w = fwidth(at / .13);
+    float at = abs(N.y) > .3 ? length(vec2(abs(vWPos.x) < 125. ? vWPos.x : vWPos.z, vWPos.y)) : abs(N.x) > .5 ? vWPos.z : vWPos.x, w = fwidth(at / .13);
     #ifdef RAILINGS
       if (vKind > 10.5) {
         // Diamonds of wire. Too far off to tell the wires apart, every third dot stays, then every fifth.

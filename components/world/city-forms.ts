@@ -1,7 +1,8 @@
 // The shape and dress of each city block. Pure data (no three.js): env-buildings.tsx draws it, tests/city-forms.spec.ts checks it.
 import { BUILDINGS } from "./layout";
+import { north, NORTH_ROWS } from "./north-row";
 import { COURT, FENCES } from "./back-streets";
-import { doorAt, FRONT, HOUSE, houseHeight, type Terrace, TERRACES, WALK_TOP, YARD } from "./terrace";
+import { DEEP, doorAt, FRONT, HOUSE, houseHeight, type Terrace, TERRACES, WALK_TOP, YARD } from "./terrace";
 
 /**
  * Boxes, a pitched roof over a rectangle, a round tank, its pointed lid, a leaning shop awning, a ladder that climbs `h` over `d`,
@@ -11,7 +12,7 @@ export type Part = {
   shape: "box" | "roof" | "tank" | "cone" | "awning" | "flight" | "handrail";
   x: number; y: number; z: number; w: number; h: number; d: number;
   color: string; /** Walls get windows; everything else is plain. */ wall: boolean; /** A stone ledge, drawn with a row of dentils. */ trim?: boolean;
-  /** An iron railing: a thin box with gaps between its bars. */ rail?: boolean; /** The same, of woven wire. */ wire?: boolean; /** Drawn on phones too, however small. */ keep?: boolean; /** Its own seed, instead of the one of the block. */ seed?: number;
+  /** An iron railing: a thin box with gaps between its bars. */ rail?: boolean; /** The same, of woven wire. */ wire?: boolean; /** A shape that points along x is made that way, and then swapped to point along z. */ swap?: boolean; /** Drawn on phones too, however small. */ keep?: boolean; /** Its own seed, instead of the one of the block. */ seed?: number;
 };
 export type Form = "slab" | "stepped" | "corner" | "twin" | "podium" | "house" | "terrace";
 /** How the walls look: windows in rows, glass bands, brick with small windows, upright fins, or a row of town houses. */
@@ -146,7 +147,13 @@ export const CITY: Block[] = (() => {
     if (form !== "corner" || face > 0) for (let k = -1; k < 2; k++) if (r() < .55) add("awning", face * (W / 2 + .75), 3.25, k * D * .3, 1.5 * face, .85, D * .22, cloth);
     made.push({ form, dress, parts });
   });
-  BUILDINGS.forEach((b, i) => { const row = b.was && TERRACES.find((t) => t.z === b.z && t.side === Math.sign(b.x)); if (row) made[i] = { form: "terrace", dress: 4, parts: terrace(row, b.x, b.width) }; });
+  BUILDINGS.forEach((b, i) => { const row = b.was && Math.abs(b.x) === 150 && TERRACES.find((t) => t.z === b.z && t.side === Math.sign(b.x)); if (row) made[i] = { form: "terrace", dress: 4, parts: terrace(row, b.x, b.width) }; });
+  NORTH_ROWS.forEach((row, i) => {
+    made[BUILDINGS.length - NORTH_ROWS.length + i] = { form: "terrace", dress: 4, parts: terrace(row, FRONT + DEEP / 2, DEEP).map((p) => {
+      const points = p.shape === "awning" || p.shape === "handrail" || p.shape === "flight";
+      return { ...p, ...north(p.x, p.z), ...(points ? { swap: true } : { w: p.d, d: p.w }) };
+    }) };
+  });
   return made;
 })();
 

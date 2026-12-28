@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { NORTH_ROWS } from "../components/world/north-row";
 import { inParkingRow } from "../components/world/street-parking";
 import { CITY } from "../components/world/city-forms";
 import { BUILDINGS, groundHeight, resolvePosition, RING } from "../components/world/layout";
@@ -8,7 +9,7 @@ import { treeSpots } from "../components/world/tree-spots";
 test.beforeEach(({}, info) => test.skip(info.project.name === "mobile", "Logic only"));
 
 test("every lot beside the ring road has its row of town houses, and neighbours differ", () => {
-  expect(CITY.filter((c) => c.form === "terrace")).toHaveLength(TERRACES.length);
+  expect(CITY.filter((c) => c.form === "terrace")).toHaveLength(TERRACES.length + NORTH_ROWS.length);
   for (const t of TERRACES) {
     expect(BUILDINGS.some((b) => b.z === t.z && Math.sign(b.x) === t.side && Math.abs(Math.abs(b.x) - b.width / 2 - FRONT) < .01)).toBe(true);
     for (let i = 1; i < t.houses.length; i++) expect(t.houses[i].tint).not.toBe(t.houses[i - 1].tint);
