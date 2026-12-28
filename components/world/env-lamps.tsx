@@ -6,12 +6,14 @@ import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, Instan
 import { glowing } from "./glow";
 import { boxAt, cylAt, merge, ringPoints } from "./env-geom";
 import { envUniforms } from "./env-state";
+import { FRONT_LIGHTS } from "./front-lights";
 import { AVENUE_LAMPS, MAKER_LAMPS, MEDIAN, MEDIAN_LAMP, medianOpen, PLAZA_LAMPS, SURFACE } from "./layout";
 import { EVERYWHERE } from "./outdoors";
 import { QUARTER_LAMPS } from "./quarter";
 import { isPhone } from "./quality";
 import { batchShapes } from "./traffic-vehicles";
 import { useDispose } from "./use-dispose";
+import { WALK_TOP } from "./terrace";
 import { ON_KERB, WET_SHINE, WET_STREAK } from "./wet-lights";
 
 type Lamp = { x: number; z: number; yaw: number; y?: number; /** Two arms, on the median of the ring road. */ double?: boolean };
@@ -30,39 +32,52 @@ function lensGeometry(double: boolean): BufferGeometry {
 /**
  * Three flat quads for each head: the light it throws on the road, its long reflection towards the visitor when the road is wet, and
  * the light on the raised pavement or divider beside it. Light laid higher than the ground would cover the feet of whoever stands in it.
+ * Shop windows and front doors (front-lights.ts) use the first two: one for the pavement, one for the lane beyond its kerb.
  */
-function lightGeometry(heads: number[][]) {
+function lightGeometry(lampHeads: number[][]) {
+  const heads = [...lampHeads.map((h) => [...h, 0, 0, 0, 0]), ...FRONT_LIGHTS.map((f) => [f.x, WALK_TOP + .02, f.z, f.edge, f.gain, f.dx, f.dz, f.half, f.depth])];
   const flat = new BufferGeometry(), at: number[] = [];
   for (const kind of [0, 1, 2]) for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) at.push(x, y, kind);
   flat.setAttribute("position", new Float32BufferAttribute(at, 3));
   const g = new InstancedBufferGeometry(); g.setAttribute("position", flat.attributes.position);
   g.setAttribute("head", new InstancedBufferAttribute(new Float32Array(heads.flatMap((h) => h.slice(0, 3))), 3));
-  g.setAttribute("arm", new InstancedBufferAttribute(new Float32Array(heads.flatMap((h) => h.slice(3))), 2)); g.instanceCount = heads.length;
+  g.setAttribute("arm", new InstancedBufferAttribute(new Float32Array(heads.flatMap((h) => h.slice(3, 5))), 2));
+  g.setAttribute("front", new InstancedBufferAttribute(new Float32Array(heads.flatMap((h) => h.slice(5))), 4)); g.instanceCount = heads.length;
   return g;
 }
 const lightMaterial = () => new ShaderMaterial({
   transparent: true, depthWrite: false, side: 2, blending: AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
   uniforms: { uNight: envUniforms.uNight, uWet: envUniforms.uWet, uTime: envUniforms.uTime },
   vertexShader: /* glsl */ `${WET_STREAK}
-    attribute vec3 head; attribute vec2 arm; varying float vAcross; varying vec3 vAt; varying vec2 vGround; varying float vFar, vWide;
+    attribute vec3 head; attribute vec2 arm; attribute vec4 front; varying float vAcross; varying vec3 vAt; varying vec2 vGround; varying float vFar, vWide; varying vec4 vFront; varying float vGain;
     void main() {
+      vFront = vec4(0.); vGain = 0.;
       vec3 p = vec3(head.x + position.x * 7.5, head.y, head.z - position.y * 7.5); vFar = exp(-distance(head.xz, cameraPosition.xz) * .006); vWide = 1.;
       if (position.z > 1.5) p.y = ${(SURFACE.kerb + .02).toFixed(2)};
       else if (position.z > .5) {
         float strength; p = wetStreak(head, ${TOP.toFixed(1)}, position.xy, 1., vWide, strength); vFar *= strength;
         if (vFar < .01) p = head;
       }
+      if (front.w > 0.) {
+        // A lit front: out from the wall, first over the pavement (arm.x metres), then over what lies below its kerb.
+        float to = position.y * .5 + .5, along = position.x * (front.z + 1.), beyond = step(.5, position.z);
+        float away = beyond < .5 ? to * arm.x : mix(arm.x, front.w, to); vWide = 1.; vFar = exp(-distance(head.xz, cameraPosition.xz) * .006);
+        p = vec3(head.x + front.x * away - front.y * along, beyond < .5 ? head.y : ${(SURFACE.road + .02).toFixed(2)}, head.z + front.y * away + front.x * along);
+        if (position.z > 1.5 || beyond > .5 && arm.x > front.w - .05) p = head;
+        vFront = vec4(along, away, front.zw); vGain = arm.y;
+      }
       // Times the width, so that the wide near end does not shear the picture along the diagonal.
       vAt = vec3(position.x * vWide, position.yz); vGround = p.xz;
       // Metres from the middle of the divider the lamp stands on. Other lamps stand on none.
-      vAcross = dot(arm, arm) > .5 ? dot(p.xz - head.xz, arm) + ${ARM.toFixed(2)} : 99.; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
+      vAcross = front.w <= 0. && dot(arm, arm) > .5 ? dot(p.xz - head.xz, arm) + ${ARM.toFixed(2)} : 99.; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.);
     }`,
   fragmentShader: /* glsl */ `${WET_SHINE}${ON_KERB}
-    uniform float uNight; varying float vAcross; varying vec3 vAt; varying vec2 vGround; varying float vFar, vWide;
+    uniform float uNight; varying float vAcross; varying vec3 vAt; varying vec2 vGround; varying float vFar, vWide; varying vec4 vFront; varying float vGain;
     void main() {
-      if (vAt.z > 1.5 && !(abs(vGround.x) < 20. && onKerb(vGround)) && abs(vAcross) > ${MEDIAN.half.toFixed(2)}) discard;
+      if (vFront.w <= 0. && vAt.z > 1.5 && !(abs(vGround.x) < 20. && onKerb(vGround)) && abs(vAcross) > ${MEDIAN.half.toFixed(2)}) discard;
       float a = vAt.z < .5 || vAt.z > 1.5 ? pow(max(0., 1. - dot(vAt.xy, vAt.xy)), 2.2) * .27 : wetShine(vec2(vAt.x / vWide, vAt.y), vGround) * .22;
-      gl_FragColor = vec4(vec3(1., .74, .42) * a * vFar * min(1., uNight * 1.1), 1.);
+      if (vFront.w > 0.) a = vGain * exp(-vFront.y * .3) * (1. - smoothstep(.35, 1., vFront.y / vFront.w)) * (1. - smoothstep(vFront.z - .7, vFront.z + 1., abs(vFront.x) + .12 * vFront.y));
+      gl_FragColor = vec4((vFront.w > 0. ? vec3(1., .6, .25) : vec3(1., .74, .42)) * a * vFar * min(1., uNight * 1.1), 1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }`,

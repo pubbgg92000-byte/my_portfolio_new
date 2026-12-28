@@ -908,6 +908,13 @@ Eight lots beside the ring road (|x| = 150) hold rows of four houses each: brick
 - A new piece goes in `PIECES` with its size in `PIECE_SIZE`; its collider and its line in the solid audit follow from that. Run
   `npm run navmesh` afterwards. `tests/terrace.spec.ts` checks that doors, walks and pieces stay clear of each other.
 
+### Light from shops and doors
+
+[`front-lights.ts`](components/world/front-lights.ts) works out where shop windows and front doors light the pavement after dark: every
+town house, and every side of a city block that has pavement before it. `env-lamps.tsx` draws them in the mesh of the street lamps' light,
+so they cost six triangles each and no draw call. Beyond the kerb a second piece lies on the lane, 10 cm lower. New houses in `TERRACES`,
+`NORTH_ROWS` or `BUILDINGS` get their light by themselves; `tests/front-lights.spec.ts` checks that it stays on the pavement.
+
 ### The north row and the avenue
 
 [`north-row.ts`](components/world/north-row.ts) adds three more lots north of the ring road, east of the avenue, and the bins, news boxes,
