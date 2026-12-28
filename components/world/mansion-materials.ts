@@ -6,6 +6,7 @@ import {
 import { glowing } from "./glow";
 import { WINDOW_LIGHT, windowUniforms } from "./window-beam";
 import { withBooks } from "./book-spines";
+import { getRoomShade, ROOM_OPEN, roomShade } from "./room-shade";
 
 /** Indoor fill: lifts every interior surface so rooms stay readable at any hour. Driven by the Mansion component. */
 export const mansionFill = { value: 0.4 };
@@ -37,15 +38,15 @@ let cache: MansionMaterials | null = null;
 
 function withFill(m: MeshStandardMaterial, books = false) {
   m.onBeforeCompile = (shader) => {
-    shader.uniforms.uMansionFill = mansionFill; Object.assign(shader.uniforms, windowUniforms);
+    shader.uniforms.uMansionFill = mansionFill; getRoomShade(); shader.uniforms.uRoomShade = roomShade; Object.assign(shader.uniforms, windowUniforms);
     shader.vertexShader = "varying vec3 vRoom;\n" + shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vRoom = (modelMatrix * vec4(transformed, 1.)).xyz;");
-    shader.fragmentShader = `uniform float uMansionFill; varying vec3 vRoom;${WINDOW_LIGHT}\n` + shader.fragmentShader.replace(
+    shader.fragmentShader = `uniform float uMansionFill; varying vec3 vRoom;${WINDOW_LIGHT}${ROOM_OPEN}\n` + shader.fragmentShader.replace(
       "#include <emissivemap_fragment>",
-      "#include <emissivemap_fragment>\n  totalEmissiveRadiance += diffuseColor.rgb * uMansionFill;\n  if (uWinN > 0) { float wBeam = max(dot(inverseTransformDirection(normal, viewMatrix), uBeamDir), 0.); if (wBeam > 0.) totalEmissiveRadiance += diffuseColor.rgb * uBeam * wBeam * windowLight(vRoom); }",
-    );
+      "#include <emissivemap_fragment>\n  float roomLit = roomOpen(vRoom, inverseTransformDirection(nonPerturbedNormal, viewMatrix));\n  totalEmissiveRadiance += diffuseColor.rgb * uMansionFill * roomLit;\n  if (uWinN > 0) { float wBeam = max(dot(inverseTransformDirection(normal, viewMatrix), uBeamDir), 0.); if (wBeam > 0.) totalEmissiveRadiance += diffuseColor.rgb * uBeam * wBeam * windowLight(vRoom); }",
+    ).replace("#include <aomap_fragment>", "#include <aomap_fragment>\n  reflectedLight.indirectDiffuse *= roomLit; reflectedLight.indirectSpecular *= roomLit; reflectedLight.directDiffuse *= mix(1., roomLit, .5);");
     if (books) withBooks(shader);
   };
-  m.customProgramCacheKey = () => (books ? "mansion-books" : "mansion-fill-3");
+  m.customProgramCacheKey = () => (books ? "mansion-books-2" : "mansion-fill-4");
   return m;
 }
 
@@ -159,5 +160,6 @@ export function disposeMansionMaterials() {
   for (const m of Object.values(cache)) m.dispose();
   for (const t of textures) t.dispose();
   textures.length = 0;
+  roomShade.value?.dispose(); roomShade.value = null;
   cache = null;
 }

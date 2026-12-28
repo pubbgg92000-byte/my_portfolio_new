@@ -18,12 +18,12 @@ test("every shape stands inside its room and on its floor", () => {
   expect(seen).toBeGreaterThan(60);
 });
 
-test("a sofa is a seat and a back, and a bookcase does not darken its own books", () => {
+test("a sofa is a seat and a back, and only bookcases and wardrobes stand taller", () => {
   const sofa = PLACED.find((p) => p.m === "sofa")!, near = shadesOf(sofa.room).filter((s) => Math.hypot(s.x - sofa.x, s.z - sofa.z) < .6).sort((a, b) => a.y - b.y);
   expect(near.length).toBe(2);
   // The back stands behind the seat: against the way the sofa faces.
   expect((near[1].x - near[0].x) * Math.sin(sofa.rotY) + (near[1].z - near[0].z) * Math.cos(sofa.rotY)).toBeLessThan(-.1);
-  for (const room of ROOMS) for (const s of shadesOf(room.id)) expect(s.hy, room.id).toBeLessThan(1.4);
+  for (const room of ROOMS) for (const s of shadesOf(room.id)) if (!s.hollow) expect(s.hy, room.id).toBeLessThan(1.4);
 });
 
 test("the shader is never given more shapes than it holds", () => {

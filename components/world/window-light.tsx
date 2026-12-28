@@ -46,7 +46,7 @@ function sheets() {
 }
 const sun = new Vector3();
 /** Writes one shape for the shader; a negative width marks a round one. */
-const putShade = (i: number, s: Shade) => { windowUniforms.uShadeA.value[i].set(s.x, s.y, s.z, s.hy); windowUniforms.uShadeB.value[i].set(s.round ? -s.hx : s.hx, s.hz, s.cos, s.sin); };
+const putShade = (i: number, s: Shade) => { windowUniforms.uShadeA.value[i].set(s.x, s.y, s.z, s.hy); windowUniforms.uShadeB.value[i].set(s.round ? -s.hx : s.hx, s.hollow ? -s.hz : s.hz, s.cos, s.sin); };
 
 export function WindowLight() {
   const mesh = useRef<Mesh>(null), next = useRef(0), still = useRef(0);

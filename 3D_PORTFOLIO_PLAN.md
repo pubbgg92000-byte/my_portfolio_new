@@ -49,6 +49,8 @@ performance targets. See the [README](README.md) for setup and
   [window-beam.ts](components/world/window-beam.ts); `inWindowLight` puts the light on a new material that stands in a room.
 - Street lamps ([env-lamps.tsx](components/world/env-lamps.tsx)) lay light on the road and on the kerb or divider beside it, in one draw call.
   It must lie on the ground: laid higher, it covers the feet of whoever stands in it.
+- [room-shade.ts](components/world/room-shade.ts) darkens the corners of the rooms: once, at the start, it bakes from the walls and bookcases how much of the light
+  from all sides each spot loses, for three floors at three heights, and the shader of everything built into the rooms reads it. A new wall or case is picked up by itself.
 - [book-spines.ts](components/world/book-spines.ts) draws the books in the shader of the `trim` material: `stampBook` leaves the number of the book, the face and the place
   on it in the texture coordinates, and `withBooks` turns them into cloth, gilt lines, raised bands, labels and titles. No texture, triangle or draw call is added.
 - [lighthouse-beam.tsx](components/world/lighthouse-beam.tsx) is the turning light of the lighthouse: one soft cone that fades with distance, off by day.

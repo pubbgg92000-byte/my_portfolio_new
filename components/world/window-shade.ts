@@ -8,11 +8,26 @@ import { floorY, PROPS, STOREY } from "./mansion-rooms";
 
 /** Shapes the shader holds: furniture first, then `BODY` for each of two people. */
 export const SHADES_MOST = 16, BODY = 3;
-/** Middle, half sizes, turn. */
-export type Shade = { x: number; y: number; z: number; hx: number; hy: number; hz: number; cos: number; sin: number; round: boolean };
+/** Middle, half sizes, turn. A `hollow` one, such as a bookcase, gives shade to everything but what stands in it. */
+export type Shade = { x: number; y: number; z: number; hx: number; hy: number; hz: number; cos: number; sin: number; round: boolean; hollow?: boolean };
 
 const shade = (x: number, y: number, z: number, hx: number, hy: number, hz: number, rot: number, round = false): Shade => ({ x, y, z, hx, hy, hz, cos: Math.cos(rot), sin: Math.sin(rot), round });
 const rooms = new Map<string, Shade[]>();
+/** Bookcases and wardrobes. Those in one row count as one long case, or each would darken the books of the next. */
+function casesOf(id: string, foot: number, here: (x: number, y: number, z: number) => boolean) {
+  const out: Shade[] = [];
+  for (const p of PLACED) {
+    const f = p.m === "bookcase" || p.m === "wardrobe" ? propFootprint(p) : null, y = floorY(p.floor) + p.y;
+    if (!f || !here(p.x, y + .01, p.z)) continue;
+    const s: Shade = { ...shade(f.x, y + f.h / 2, f.z, f.hw, f.h / 2, f.hd, f.rot), hollow: true };
+    // How far the next one is along the row, and out of it.
+    const row = out.find((o) => { const dx = s.x - o.x, dz = s.z - o.z; return o.hy === s.hy && Math.abs(o.cos - s.cos) < .01 && Math.abs(o.sin - s.sin) < .01 && Math.abs(dx * o.sin + dz * o.cos) < .1 && Math.abs(dx * o.cos - dz * o.sin) < o.hx + s.hx + .4; });
+    if (!row) { out.push(s); continue; }
+    const u = (s.x - row.x) * row.cos - (s.z - row.z) * row.sin, lo = Math.min(-row.hx, u - s.hx), hi = Math.max(row.hx, u + s.hx), mid = (lo + hi) / 2;
+    row.x += mid * row.cos; row.z -= mid * row.sin; row.hx = (hi - lo) / 2;
+  }
+  return out;
+}
 /** Everything that stands in a room, on every storey it reaches. */
 export function shadesOf(id: string): Shade[] {
   let list = rooms.get(id);
@@ -22,11 +37,11 @@ export function shadesOf(id: string): Shade[] {
   if (!room) return list;
   const [x0, z0, x1, z1] = room.bounds, foot = floorY(room.floor), top = foot + STOREY * (room.storeys ?? 1);
   const here = (x: number, y: number, z: number) => x > x0 && x < x1 && z > z0 && z < z1 && y > foot - .1 && y < top - .5;
+  list.push(...casesOf(id, foot, here));
   for (const p of PLACED) {
     const y = floorY(p.floor) + p.y, f = "hang" in PROPS[p.m] || p.m === "bookcase" || p.m === "wardrobe" ? null : propFootprint(p);
     if (!f || !here(p.x, y, p.z)) continue;
     const { x, z, hw, hd, h, rot } = f, back = (depth: number) => [x - Math.sin(rot) * (hd - depth), z - Math.cos(rot) * (hd - depth)] as const;
-    // Bookcases and wardrobes are left out: they stand against a wall, and what lies on their shelves would be in the dark of the case.
     // The drawn piece is a little smaller than its outline, so it does not darken its own front.
     if (p.m === "sofa" || p.m === "armchair" || p.m === "chair") {
       const seat = h * .5, [bx, bz] = back(hd * .26);
@@ -40,7 +55,7 @@ export function shadesOf(id: string): Shade[] {
   return list;
 }
 /** The shapes nearest to the camera that the light can reach across, at most `most`. */
-export const nearShades = (id: string, at: { x: number; z: number }, most: number) => shadesOf(id).map((s) => ({ s, d: Math.hypot(s.x - at.x, s.z - at.z) })).sort((a, b) => a.d - b.d).slice(0, most).map(({ s }) => s);
+export const nearShades = (id: string, at: { x: number; z: number }, most: number) => shadesOf(id).map((s) => ({ s, d: Math.max(0, Math.hypot(s.x - at.x, s.z - at.z) - (s.hollow ? s.hx : 0)) })).sort((a, b) => a.d - b.d).slice(0, most).map(({ s }) => s);
 
 /** A standing person, feet at `y`: head, trunk with arms, legs. */
 export const personShades = (x: number, y: number, z: number, yaw: number): Shade[] => [
@@ -48,7 +63,8 @@ export const personShades = (x: number, y: number, z: number, yaw: number): Shad
 ];
 
 /**
- * `shaded(p, d)`: the share of light left at `p` when it comes from `d`, 1 to 0. A box counts by how far the light runs through it, a
+ * `shaded(p, d)`: the share of light left at `p` when it comes from `d`, 1 to 0. A box counts by how far the light runs through it (a hollow one,
+ * with its depth below zero, not for what is inside), a
  * round shape by how near its middle the light passes; both edges grow softer with distance, as the edge of the window does.
  */
 export const SHADED = /* glsl */ `
@@ -58,7 +74,8 @@ float shaded(vec3 p, vec3 d){
   for (int i = 0; i < ${SHADES_MOST}; i++) {
     if (i >= uShadeN) break;
     vec4 a = uShadeA[i], b = uShadeB[i];
-    vec3 o = p - a.xyz, h = vec3(abs(b.x), a.w, b.y), q = vec3(b.z * o.x - b.w * o.z, o.y, b.w * o.x + b.z * o.z), e = vec3(b.z * d.x - b.w * d.z, d.y, b.w * d.x + b.z * d.z);
+    vec3 o = p - a.xyz, h = vec3(abs(b.x), a.w, abs(b.y)), q = vec3(b.z * o.x - b.w * o.z, o.y, b.w * o.x + b.z * o.z), e = vec3(b.z * d.x - b.w * d.z, d.y, b.w * d.x + b.z * d.z);
+    if (b.y < 0. && all(lessThan(abs(q), h + .06))) continue;
     if (b.x < 0.) {
       q /= h; e /= h; float ee = dot(e, e), t = -dot(q, e) / ee, soft = .1 + .05 * max(t, 0.);
       if (t > 0.) { vec3 c = q + e * t; left *= smoothstep(1. - soft * 1.6, 1. + soft, sqrt(dot(c, c))); }
