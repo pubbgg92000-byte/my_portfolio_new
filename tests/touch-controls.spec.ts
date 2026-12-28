@@ -38,3 +38,38 @@ for (const { name, width, height } of [{ name: "upright", width: 390, height: 84
     }
   });
 }
+
+test("phone: while the car drives, nothing lies on top of anything else", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Touch controls");
+  test.setTimeout(75_000);
+  const supported = await page.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2", { failIfMajorPerformanceCaveat: true });
+    const info = gl?.getExtension("WEBGL_debug_renderer_info"), renderer = gl && info ? String(gl.getParameter(info.UNMASKED_RENDERER_WEBGL)) : "";
+    gl?.getExtension("WEBGL_lose_context")?.loseContext();
+    return !!gl && !/swiftshader|llvmpipe|software/i.test(renderer);
+  });
+  test.skip(!supported, "This browser has no WebGL on a graphics card");
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto("/3d?hour=13");
+  await page.getByRole("button", { name: "Explore freely" }).click({ timeout: 40_000 });
+  const skip = page.getByRole("button", { name: "Skip the ride" });
+  // The car takes a moment to load; asking again while it does changes nothing.
+  await expect(async () => { await page.evaluate(() => window.dispatchEvent(new CustomEvent("world:car-ride", { detail: "observatory" }))); await expect(skip).toBeVisible({ timeout: 4_000 }); }).toPass({ timeout: 30_000 });
+  const goal = page.getByRole("region", { name: "Car" }).filter({ hasText: "the car drives itself" });
+  for (const [width, height] of [[844, 390], [932, 430], [740, 360], [667, 375], [390, 844], [360, 640]]) {
+    await page.setViewportSize({ width, height });
+    await expect(goal).toBeVisible();
+    const boxes = await Promise.all([goal, ...["Skip the ride", "Take the wheel", "Seat view", "Sound off", "Left indicator", "Right indicator", "Tour", "Places", "Settings"].map((name) => page.getByRole("button", { name, exact: true })), page.getByText("ARVIND M").first()].map(async (c) => (await c.boundingBox())!));
+    for (const b of boxes.slice(1, 5)) expect(b.height, `${width}x${height}: a button keeps to one line`).toBeLessThan(40);
+    // ARIA says something now and then: a line or two, not a box over the road.
+    const aria = page.getByRole("region", { name: "ARIA, your guide" });
+    if (await aria.isVisible()) { const b = await aria.boundingBox({ timeout: 1_000 }).catch(() => null); if (b) { expect(b.height, `${width}x${height}: ARIA`).toBeLessThan(90); boxes.push(b); } }
+    boxes.forEach((a, i) => {
+      expect(a.x >= 0 && a.y >= 0 && a.x + a.width <= width && a.y + a.height <= height, `${width}x${height}: ${i} is on the screen`).toBe(true);
+      boxes.slice(i + 1).forEach((b, j) => {
+        const apart = a.x + a.width <= b.x + .5 || b.x + b.width <= a.x + .5 || a.y + a.height <= b.y + .5 || b.y + b.height <= a.y + .5;
+        expect(apart, `${width}x${height}: ${i} and ${i + 1 + j}`).toBe(true);
+      });
+    });
+  }
+});

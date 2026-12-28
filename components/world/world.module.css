@@ -1071,7 +1071,7 @@
   .world.world .signals button { width: 40px; height: 32px; border-radius: 999px; }
   .world.world .signals svg { width: 18px; height: 18px; }
   .world.world .dashActions { gap: 10px; }
-  .world.world .dashActions button { min-height: 32px; padding: 0 13px; border-radius: 999px; font-size: 12px; }
+  .world.world .dashActions button { min-height: 32px; padding: 0 13px; border-radius: 999px; font-size: 12px; white-space: nowrap; }
   .world.world .wheel { left: var(--edge-l); bottom: var(--edge-b); width: min(156px, 40vw); height: 60px; border-radius: 999px; }
   .wheel::before { content: ""; position: absolute; inset: -16px; }
   .world .wheel span { top: 6px; left: calc(50% - 24px + var(--steer) * (50% - 30px)); width: 48px; height: 48px; background: radial-gradient(circle at 34% 24%, #fff, rgba(255, 255, 255, .72) 58%, rgba(255, 255, 255, .86)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 70%, transparent), 0 3px 10px rgba(10, 24, 36, .28); }
@@ -1084,10 +1084,19 @@
   .world.world .ariaCard { left: 14px; right: 14px; flex-wrap: nowrap; }
   .world.world .places { left: var(--edge-l); }
   .world.world.world[data-driving] .ariaCard { top: 206px; }
+  .world.world.world[data-riding] .ariaCard { top: 236px; } /* below the card that says where the car goes */
   .world.world .ariaCard > div:first-child { flex: 1; min-width: 0; }
   .world.world .prompt { bottom: calc(var(--edge-b) + var(--pad) + 66px); }
   .world.world .promptHigh { bottom: 232px; }
   .world.world:not([data-driving]) .toast { bottom: calc(var(--edge-b) + var(--pad) + 120px); }
+}
+/* The narrowest phones: the car's four buttons still fit beside the dial, each on one line. */
+@media (pointer: coarse) and (max-width: 389px) {
+  .world.world .dash { gap: 7px; }
+  .world.world .dial { width: 60px; height: 60px; }
+  .world.world .signals button { width: 36px; }
+  .world.world .dashActions { column-gap: 6px; }
+  .world.world .dashActions button { padding: 0 9px; }
 }
 /* On its side: ARIA between the thumbs, no wider than what she says. */
 @media (pointer: coarse) and (max-height: 480px) {
@@ -1097,6 +1106,12 @@
   .world.world.world:not([data-driving], [data-touring]):has(.ariaCard) .prompt { bottom: calc(var(--edge-b) + 56px); }
   .world.world:not([data-driving], [data-touring]) .roomLabel { top: 60px; padding: 5px 12px; }
   .world.world .dash { top: 60px; }
+  .world.world.world[data-driving] .ariaCard { top: auto; }
+  /* Where the car goes: in the top row, between the name and the menu, clear of the buttons under it. */
+  .world.world.world[data-driving] .mission { top: max(9px, env(safe-area-inset-top)); width: min(340px, calc(100vw - 2 * (var(--edge-r) + 162px))); }
+  .world.world.world[data-driving] .tripCard { padding: 4px 16px; min-height: 0; }
+  .world.world.world[data-driving] .tripCard :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .world.world.world[data-driving] .tripCard p { font-size: 13px; line-height: 1.3; }
   .world.world .actionList { right: 52px; bottom: -80px; }
   .world.world .actionList button { min-height: 40px; font-size: 12.5px; padding-block: 0; gap: 6px; white-space: nowrap; }
 }
