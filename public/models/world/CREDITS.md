@@ -22,7 +22,7 @@ Credits panel. Update this table separately when models or attributions change.
 | tree.glb | Tree Animate | RandyGF | CC-BY-4.0 | https://sketchfab.com/3d-models/tree-animate-f0f9eb5e6c104bbb8e1f41c97019e6f2 |
 | turbine.glb | Wind Turbine | anthonyc | CC-BY-4.0 | https://sketchfab.com/3d-models/wind-turbine-cc403062ce3a4fd68a4596289164be2f |
 | plane.glb | Stylized WW1 Plane | AntijnvanderGun | CC-BY-4.0 | https://sketchfab.com/3d-models/stylized-ww1-plane-c4edeb0e410f46e8a4db320879f0a1db |
-| helicopter-v2.glb | MH-6 Little Bird Helicopter Animated | OmegaRedZA | SKETCHFAB Standard | https://sketchfab.com/3d-models/mh-6-little-bird-helicopter-animated-ff51e655d05d4a05b2c0d9b274c00ed7 |
+| helicopter-v3.glb, helicopter-lite-v2.glb | Russian Transport Heli | Mateusz Woliński | CC-BY-4.0 | https://sketchfab.com/3d-models/russian-transport-heli-ab981d28f7124a489cd1b1992b2e467b |
 | train.glb | Train night scene | Pasha | CC-BY-4.0 | https://sketchfab.com/3d-models/train-night-scene-a5433c493fb24a3793e3d130e9e6bc54 |
 | bird.glb | Updated Bird Alex | ahitch3 | CC-BY-4.0 | https://sketchfab.com/3d-models/updated-bird-alex-d498f6b08b0648268eac9f15b77acb92 |
 | hummingbird.glb | LowPoly humming-bird animated | alexi.smnd | CC-BY-4.0 | https://sketchfab.com/3d-models/lowpoly-humming-bird-animated-abc35c5c30fc44c282188c3065a6daf0 |

@@ -31,12 +31,12 @@ export const RESIDENTS: Resident[] = [
   { id: "june", name: "June", role: "Visitor on the tour", person: "grace", outfit: 0, size: .97, home: g(13, 113), work: { spot: { at: g(-17, -27, floorY(0)), doing: "listen" }, from: 7, to: 23 }, social: .4, curious: .5, lazy: .3, party: 2 },
   { id: "bala", name: "Bala", role: "Kite maker", person: "victor", outfit: 6, size: .96, home: g(-39.6, 150), work: { spot: tend(-44, 174.8, -44, 168), from: 9, to: 19 }, social: .7, curious: .4, lazy: .4, phone: true },
   { id: "rukmini", name: "Rukmini", role: "Weaver", person: "maya", outfit: 5, size: .95, home: g(-55, 156), work: { spot: tend(-73.6, 169.4, -73.6, 176), from: 9, to: 18 }, social: .8, curious: .5, lazy: .4, phone: true },
-  { id: "dev", name: "Dev", role: "Musician", person: "leo", outfit: 0, size: 1.04, home: g(-82, 150), work: { spot: tend(-88, 169.3, -88, 176), from: 15, to: 23 }, social: .8, curious: .7, lazy: .5 },
+  { id: "dev", name: "Dev", role: "Musician", person: "rohan", outfit: 0, size: 1.04, home: g(-82, 150), work: { spot: tend(-88, 169.3, -88, 176), from: 15, to: 23 }, social: .8, curious: .7, lazy: .5 },
   { id: "hana", name: "Hana", role: "Photographer", person: "nina", outfit: 0, size: 1, home: g(-79.6, 196), social: .5, curious: 1, lazy: .2, phone: true },
   { id: "marco", name: "Marco", role: "Gardener", person: "omar", outfit: 5, size: 1.02, home: g(12, 130), work: { spot: tend(-70, 9, POND.x, POND.z), from: 6, to: 14 }, social: .5, curious: .4, lazy: .4 },
   { id: "lena", name: "Lena", role: "Out with the dog", person: "elena", outfit: 6, size: .98, home: g(-10, 70), social: .5, curious: .8, lazy: .2, dog: true },
   { id: "otis", name: "Otis", role: "Retired sailor", person: "omar", outfit: 6, size: 1.01, home: g(13, 214), social: .9, curious: .5, lazy: .9 },
-  { id: "amara", name: "Amara", role: "Student", person: "maya", outfit: 6, size: 1.02, home: g(60, 126), work: { spot: tend(-56, 183.4, -58, 182.7), from: 10, to: 15 }, social: .6, curious: .8, lazy: .5 },
+  { id: "amara", name: "Amara", role: "Student", person: "meera", outfit: 0, size: 1.02, home: g(60, 126), work: { spot: tend(-56, 183.4, -58, 182.7), from: 10, to: 15 }, social: .6, curious: .8, lazy: .5 },
   { id: "felix", name: "Felix", role: "Baker", person: "victor", outfit: 1, size: 1.06, home: g(-47, 156), work: { spot: tend(-49.6, 169.3, -49.6, 176), from: 5, to: 13 }, social: .7, curious: .3, lazy: .6 },
 ];
 

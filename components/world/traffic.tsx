@@ -26,7 +26,7 @@ import { painted } from "./env-geom";
 import { trip } from "./car-trip";
 import { Model, type ModelName } from "./model";
 import { PARKED, STREET_CARS } from "./street-parking";
-import { bakeVehicle, batchShapes, boatMaterial, buildBoat, buildHelicopter, type BoatKind, carMaterials, PAINTS, plainWheel, turnWheel } from "./traffic-vehicles";
+import { bakeVehicle, batchShapes, boatMaterial, buildBoat, type BoatKind, carMaterials, PAINTS, plainWheel, turnWheel } from "./traffic-vehicles";
 import { AmbientTraffic, type Car } from "./traffic-sim";
 import { remember, type Trail, TRAIL } from "./traffic-trail";
 import { NEAR, pickFine } from "./traffic-near";
@@ -559,16 +559,9 @@ function Flyer({ name, radius, height, speed, centre = [0, 0], length, phase = 0
 }
 
 function Helicopter() {
-  const rig = useMemo(() => {
-    const g = buildHelicopter();
-    const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.6 });
-    const dark = new MeshStandardMaterial({ color: "#1b1d20", roughness: 0.6, metalness: 0.4 });
-    const light = new MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false });
-    const lightGeo = new SphereGeometry(0.12, 8, 6);
-    return { g, paint, dark, light, lightGeo };
-  }, []);
-  useDispose(() => { Object.values(rig.g).forEach((x) => x.dispose()); rig.paint.dispose(); rig.dark.dispose(); rig.light.dispose(); rig.lightGeo.dispose(); }, [rig]);
-  const root = useRef<Group>(null), main = useRef<Group>(null), tail = useRef<Group>(null), beacon = useRef<Mesh>(null);
+  const rig = useMemo(() => ({ light: new MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false }), lightGeo: new SphereGeometry(0.16, 8, 6) }), []);
+  useDispose(() => { rig.light.dispose(); rig.lightGeo.dispose(); }, [rig]);
+  const root = useRef<Group>(null), beacon = useRef<Mesh>(null);
   const state = useMemo(() => ({ yaw: 0, bank: 0, last: [0, 0] as [number, number] }), []);
   const route = (t: number): [number, number, number] => {
     const u = t * 0.045;
@@ -587,18 +580,13 @@ function Helicopter() {
       root.current.position.set(x, y, z);
       root.current.rotation.set(0.07, state.yaw, state.bank, "YXZ");
     }
-    if (main.current) main.current.rotation.y = t * 30;
-    if (tail.current) tail.current.rotation.x = t * 45;
     if (beacon.current) beacon.current.visible = Math.floor(t * 1.5) % 2 === 0;
   });
   return (
     <group ref={root}>
-      <group scale={1.15}>
-        <mesh geometry={rig.g.hull} material={rig.paint} castShadow />
-        <group ref={main} position={[0, 3.0, 0.1]}><mesh geometry={rig.g.rotor} material={rig.dark} /></group>
-        <group ref={tail} position={[0.15, 2.4, -6.1]}><mesh geometry={rig.g.tailRotor} material={rig.dark} /></group>
-        <mesh ref={beacon} geometry={rig.lightGeo} material={rig.light} position={[0, 2.95, -6.2]} />
-      </group>
+      <Model name="helicopter-air" animation={false} spin={30} />
+      {/* On top of the fin. */}
+      <mesh ref={beacon} geometry={rig.lightGeo} material={rig.light} position={[0, 4.1, -8.6]} />
     </group>
   );
 }
@@ -607,7 +595,7 @@ export function SkyLife() {
   return (
     <>
       {!isPhone() && <Suspense fallback={null}><Flyer name="plane" animation={false} spin={27} length={9} radius={150} height={55} speed={0.11} bank={0.32} /></Suspense>}
-      <Helicopter />
+      <Suspense fallback={null}><Helicopter /></Suspense>
       <Birds />
       <Suspense fallback={null}>
         <Flyer optional={2100} draws={3} near={24} name="hummingbird" length={0.5} radius={6} height={2.2} speed={0.8} centre={[POND.x + 10, POND.z + 22]} />

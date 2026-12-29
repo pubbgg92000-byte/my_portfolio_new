@@ -1,6 +1,6 @@
 // Human characters: Microsoft Rocketbox adults (MIT) converted to GLB, plus shared motion-captured clips.
 // Pure data and blend maths, no three.js, so it is covered by tests/people.spec.ts.
-export type PersonId = "aria" | "maya" | "elena" | "daniel" | "omar" | "victor" | "nina" | "leo" | "grace" | "mia" | "sam";
+export type PersonId = "aria" | "maya" | "elena" | "daniel" | "omar" | "victor" | "nina" | "leo" | "grace" | "mia" | "sam" | "kabir" | "rohan" | "vikram" | "meera";
 export type Gender = "f" | "m";
 export type PersonSpec = { id: PersonId; name: string; gender: Gender; url: string; lodUrl: string };
 
@@ -18,6 +18,11 @@ export const PEOPLE: Record<PersonId, PersonSpec> = {
   grace: { id: "grace", name: "Grace", gender: "f", url: base + "grace-v1.glb", lodUrl: base + "grace-lod-v1.glb" },
   mia: { id: "mia", name: "Mia", gender: "f", url: base + "mia-v1.glb", lodUrl: base + "mia-lod-v1.glb" },
   sam: { id: "sam", name: "Sam", gender: "m", url: base + "sam-v1.glb", lodUrl: base + "sam-lod-v1.glb" },
+  // Downloads put on the same skeleton with scripts/refit-person.mjs.
+  kabir: { id: "kabir", name: "Kabir", gender: "m", url: base + "kabir-v1.glb", lodUrl: base + "kabir-lod-v1.glb" },
+  rohan: { id: "rohan", name: "Rohan", gender: "m", url: base + "rohan-v1.glb", lodUrl: base + "rohan-lod-v1.glb" },
+  vikram: { id: "vikram", name: "Vikram", gender: "m", url: base + "vikram-v1.glb", lodUrl: base + "vikram-lod-v1.glb" },
+  meera: { id: "meera", name: "Meera", gender: "f", url: base + "meera-v1.glb", lodUrl: base + "meera-lod-v1.glb" },
 };
 export const VISITOR_IDS: PersonId[] = ["maya", "omar", "elena", "victor"];
 /**
@@ -28,7 +33,7 @@ export type Outfit = { tint: string; cloth: "neutral" | "warm" };
 const neutral = (...tints: string[]): Outfit[] => tints.map((tint) => ({ tint, cloth: "neutral" }));
 const warm = (...tints: string[]): Outfit[] => tints.map((tint) => ({ tint, cloth: "warm" }));
 export const OUTFITS: Record<PersonId, Outfit[]> = {
-  aria: [], daniel: [], nina: [], leo: [], grace: [], mia: [], sam: [],
+  aria: [], daniel: [], nina: [], leo: [], grace: [], mia: [], sam: [], kabir: [], rohan: [], vikram: [], meera: [],
   maya: warm("#4c7a7e", "#ddd6c8", "#b5894a", "#5f5678", "#7c4a63", "#3f6652"),
   elena: neutral("#33404f", "#6b3640", "#3d5a50", "#a8967c", "#6d5f86", "#8a5a3c"),
   omar: neutral("#2f3b4d", "#5e4836", "#4d5440", "#6f7276", "#6a3f3a", "#3c5f66"),
@@ -36,18 +41,18 @@ export const OUTFITS: Record<PersonId, Outfit[]> = {
 };
 /** One of the people about: who, and which of their outfits (0 is the original). */
 export type Look = { person: PersonId; outfit: number };
-export const ANIMATION_URL: Record<Gender, string> = { f: base + "anim-female-v3.glb", m: base + "anim-male-v4.glb" };
+export const ANIMATION_URL: Record<Gender, string> = { f: base + "anim-female-v3.glb", m: base + "anim-male-v5.glb" };
 /** Extra clips only the visitor's avatar needs: a full sprint and the action menu. */
 export const HERO_ANIMATION_URL = base + "anim-hero-v3.glb";
 
 /** The visitor's own avatar. */
 export const HERO_ID: PersonId = "daniel";
 
-export const CLIPS = ["Idle", "Look", "Walk", "Run", "Talk", "Wave", "Sit", "Present", "Sprint", "Clap", "Cheer", "Phone"] as const;
+export const CLIPS = ["Idle", "Look", "Walk", "Run", "Talk", "Wave", "Sit", "Present", "Sprint", "Clap", "Cheer", "Phone", "Box"] as const;
 export type ClipName = typeof CLIPS[number];
-export type HumanGesture = "none" | "wave" | "talk" | "present" | "look" | "clap" | "cheer" | "phone" | "laugh" | "surprised";
+export type HumanGesture = "none" | "wave" | "talk" | "present" | "look" | "clap" | "cheer" | "phone" | "box" | "laugh" | "surprised";
 /** A laugh borrows the hands of talking; surprise is all in the face (people-face.ts). */
-export const GESTURE_CLIP: Record<HumanGesture, ClipName | null> = { none: null, wave: "Wave", talk: "Talk", present: "Present", look: "Look", clap: "Clap", cheer: "Cheer", phone: "Phone", laugh: "Talk", surprised: null };
+export const GESTURE_CLIP: Record<HumanGesture, ClipName | null> = { none: null, wave: "Wave", talk: "Talk", present: "Present", look: "Look", clap: "Clap", cheer: "Cheer", phone: "Phone", /** Shadow boxing; men only. */ box: "Box", laugh: "Talk", surprised: null };
 
 const smooth = (a: number, b: number, v: number) => { const x = Math.min(1, Math.max(0, (v - a) / (b - a))); return x * x * (3 - 2 * x); };
 

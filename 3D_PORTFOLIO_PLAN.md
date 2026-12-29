@@ -244,6 +244,15 @@ supermarket, three real cars and a CC BY-NC rhino. Their replacements:
   [vehicle credits](public/models/vehicles/CREDITS.md).
 - **Market hall.** `market-hall.tsx` draws it in code, so there is no download or
   licence. Shop names are plain words; keep them that way.
+- **Helicopter.** `node scripts/helicopter.mjs <download> public/models/world` packs the transport helicopter of the aviation lawn and the
+  light copy that phones and the one in the air use. It paints over the airline's name and the registration, so run it again
+  rather than swapping the texture by hand. Each rotor is a node with its hub at its own origin.
+- **People from elsewhere.** Kabir, Rohan, Vikram and Meera are downloads that `scripts/refit-person.mjs` lays on the Rocketbox skeleton: a
+  body with Mixamo bone names and a texture per garment becomes one mesh in the atlas layout of `people-shade.ts`, with a light copy.
+  The same script can carry the download's own movement over to the shared clips; that is where `Box` (gesture `box`, men only) comes
+  from. Add the person to `PEOPLE`, `OUTFITS` and `CLOTH_LEVEL`, and to `credits.json` when the licence asks for a name.
+- **Old cars.** `old-cars.ts` says where the four old cars and the neon coupé stand in the back streets; layout and audit read it, so run
+  `npm run navmesh` after a change. `scripts/old-cars.mjs` makes the models. On phones they come within 31 m, out of reach of the rides.
 - **Deer.** `deer-herd.ts` decides when they walk, graze and look up, and
   `deer.tsx` draws them. If a walk clip changes, update `NATURAL` so the hooves
   do not slide. Keep the path clear of tree trunks.
@@ -364,7 +373,8 @@ An old town west of Project Avenue: one street, narrow alleys, two courtyards, a
 - `traffic-drive.tsx`: the car's light pools while its lights are off.
 - `roomsFromOutside` and `Near` measure distance with height, so a camera high above the house loads no rooms.
 - `mansion-sight.ts`: rooms you can see from where the camera stands, through the doorways between. `mansion.tsx` draws only those rooms, and skips furniture, pictures, displays, labels and people behind a wall.
-- `model.tsx`: `MODEL_FIXES.far` swaps the helicopter and the plane for a one-mesh copy with baked colours at a distance.
+- `model.tsx`: `MODEL_FIXES.far` swaps the plane for a one-mesh copy with baked colours at a distance. The helicopter needs none: it is one
+  mesh and two rotors on one material (`MODEL_FIXES.rotors`).
   `MODEL_FIXES.spin` names a node that turns, the plane's propeller. It is taken out before the merge and stays one mesh of
   its own near and far, and `<Model spin>` sets its speed. The plane on show stands still for visitors who ask for less motion.
 - `mansion-rooms.ts`: phones load `*-lite-v1.glb` furniture, with under half the triangles.

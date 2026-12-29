@@ -1,9 +1,9 @@
-// Procedural vehicle geometry (cars, boats, helicopter parts). Nose points to +z, ground is y = 0.
+// Procedural vehicle geometry (cars, boats). Nose points to +z, ground is y = 0.
 // Brand-free: side profiles extruded across the width, with separate wheels so they spin and steer.
 import { useEffect, useRef } from "react";
 import {
-  BatchedMesh, Box3, BoxGeometry, BufferGeometry, Color, type Material, type Mesh, type Object3D, Vector3, CircleGeometry, ConeGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute,
-  Matrix4, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, Shape, SphereGeometry, TorusGeometry, Vector2,
+  BatchedMesh, Box3, BoxGeometry, BufferGeometry, Color, type Material, type Mesh, type Object3D, Vector3, CircleGeometry, CylinderGeometry, DoubleSide, ExtrudeGeometry, Float32BufferAttribute,
+  Matrix4, MeshBasicMaterial, MeshPhysicalMaterial, MeshStandardMaterial, Quaternion, Shape, TorusGeometry, Vector2,
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { painted } from "./env-geom";
@@ -209,6 +209,7 @@ function hullShape(length: number, beam: number): Shape {
   return s;
 }
 
+const corners = (g: BufferGeometry) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute("uv"); return n; };
 export function buildBoat(kind: BoatKind): BoatGeometry {
   const length = kind === "sail" ? 11 : kind === "yacht" ? 16 : 9;
   const beam = kind === "sail" ? 3.4 : kind === "yacht" ? 4.6 : 3.2;
@@ -241,33 +242,11 @@ export function buildBoat(kind: BoatKind): BoatGeometry {
     sail = g;
   }
   const parts: [BufferGeometry | null, string][] = [[hull, "#f1f1ee"], [deck, "#b79a73"], [cabin, "#e6e8ea"], [mast, "#c9ccd1"], [sail, "#f4f0e6"]];
-  const boat = mergeGeometries(parts.flatMap(([g, colour]) => g ? [painted(flat(g), colour)] : []), false)!;
+  const boat = mergeGeometries(parts.flatMap(([g, colour]) => g ? [painted(corners(g), colour)] : []), false)!;
   return { boat, length };
 }
 
 export const boatMaterial = () => new MeshStandardMaterial({ vertexColors: true, roughness: 0.45, side: DoubleSide });
-
-// ---- Helicopter -------------------------------------------------------------------------------
-
-const flat = (g: BufferGeometry) => { const n = g.index ? g.toNonIndexed() : g; n.deleteAttribute("uv"); return n; };
-
-export function buildHelicopter() {
-  const body = mergeGeometries([
-    new SphereGeometry(1, 20, 14).scale(1.05, 1.15, 2.1).translate(0, 1.5, 0.4),
-    new ConeGeometry(0.42, 5.2, 12).rotateX(-Math.PI / 2).translate(0, 1.85, -3.7),
-    new BoxGeometry(0.1, 1.3, 0.8).translate(0, 2.35, -6.1),
-    new CylinderGeometry(0.06, 0.06, 0.9, 6).translate(0, 2.9, 0.1),
-  ].map(flat), false)!;
-  const glass = flat(new SphereGeometry(1, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.55).scale(0.96, 0.95, 1.6).translate(0, 1.75, 1.15));
-  const skids = mergeGeometries([-1, 1].flatMap((k) => [
-    new CylinderGeometry(0.05, 0.05, 3.4, 6).rotateX(Math.PI / 2).translate(k * 1.0, 0.1, 0.3),
-    new CylinderGeometry(0.04, 0.04, 0.8, 6).translate(k * 0.95, 0.5, 1.2),
-    new CylinderGeometry(0.04, 0.04, 0.8, 6).translate(k * 0.95, 0.5, -0.6),
-  ]).map(flat), false)!;
-  const blades = (r: number, count: number, w: number) => mergeGeometries(Array.from({ length: count }, (_, i) => flat(new BoxGeometry(r, 0.025, w).translate(r / 2, 0, 0).rotateY((i / count) * Math.PI * 2))), false)!;
-  const hull = mergeGeometries([painted(body, "#c7ccd1"), painted(glass, "#0b1117"), painted(skids, "#1b1d20")], false)!;
-  return { hull, rotor: blades(5.2, 4, 0.28), tailRotor: blades(0.9, 2, 0.12).rotateZ(Math.PI / 2) };
-}
 
 // ---- Detailed GLB cars (split in Blender: wheels are separate nodes with their origin at the hub) ----
 

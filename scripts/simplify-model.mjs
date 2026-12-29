@@ -1,7 +1,7 @@
 // Makes a much lighter copy of an optimized model, for downloads whose split normals stop the normal simplifier
-// (the helicopter went from 363k to 18k triangles this way). Normals are dropped, then rebuilt smooth.
+// (the first helicopter went from 363k to 18k triangles this way). Normals are dropped, then rebuilt smooth.
 // Usage: node scripts/simplify-model.mjs in.glb out.glb [ratio] [error] [most triangles per part]
-//   node scripts/simplify-model.mjs in.glb public/models/world/helicopter-v2.glb 0.06 0.01 12000
+//   node scripts/simplify-model.mjs in.glb public/models/world/plane-lite-v1.glb 0.5 0.01
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { dequantize, meshopt, prune, simplify, weld } from "@gltf-transform/functions";

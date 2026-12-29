@@ -48,7 +48,7 @@ export type HumanControl = {
 };
 export const newControl = (): HumanControl => ({ speed: 0, gesture: "none", look: null });
 
-const GESTURES = new Set<ClipName>(["Wave", "Present", "Talk", "Look", "Clap", "Cheer", "Phone"]);
+const GESTURES = new Set<ClipName>(["Wave", "Present", "Talk", "Look", "Clap", "Cheer", "Phone", "Box"]);
 const v2 = new Vector3(), v3 = new Vector3(), v4 = new Vector3(), q4 = new Quaternion();
 const v1 = new Vector3(), q1 = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion(), UP = new Vector3(0, 1, 0), FORWARD = new Vector3(0, 0, 1);
 

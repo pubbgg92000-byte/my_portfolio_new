@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { AnimationMixer, Vector3 } from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
-import { gait, locomotionWeights, STRIDE } from "../components/world/people-assets";
+import { ANIMATION_URL, HERO_ANIMATION_URL, gait, locomotionWeights, STRIDE } from "../components/world/people-assets";
 import { castArm, shoulderRoom, type Env, MOVE, newBody, stepBody } from "../components/world/people-player";
 
 const env: Env = { ground: groundHeight, resolve: resolvePosition, indoor: insideHall };
@@ -120,8 +120,8 @@ test("animation blend weights sum to one and keep the stride in step with the gr
 test("captured gaits bend the knees forwards and keep the feet on the ground", async () => {
   // Regression: clips copied between skeletons with different rest poses once bent one knee backwards.
   (globalThis as { self?: unknown }).self ??= globalThis;
-  for (const [file, clips] of [["male", ["Walk", "Run"]], ["female", ["Walk", "Run"]], ["hero", ["Sprint"]]] as const) {
-    const bytes = readFileSync(`public/models/people/anim-${file}-${file === "male" ? "v4" : "v3"}.glb`);
+  for (const [file, clips] of [["male", ["Walk", "Run", "Box"]], ["female", ["Walk", "Run"]], ["hero", ["Sprint"]]] as const) {
+    const bytes = readFileSync(`public${{ male: ANIMATION_URL.m, female: ANIMATION_URL.f, hero: HERO_ANIMATION_URL }[file]}`);
     const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(new Uint8Array(bytes).buffer, "");
     const at = (bone: string) => gltf.scene.getObjectByName(`Bip01_${bone}`)!.getWorldPosition(new Vector3());
     for (const name of clips) {

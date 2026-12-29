@@ -2,6 +2,7 @@
 // joggers and families out for a walk. Pure data and maths like people-crowd.ts; tests/people-outside.spec.ts simulates it.
 import { BANYAN, laneAt, QUARTER, QUARTER_BENCHES, QUARTER_SEATS } from "./quarter";
 import { BUS_STOP, BUS_STOP_SEATS, CAFE_TABLES, FESTIVE_TREE, groundHeight, MARKET_HUTS, PIER, PLAZA, POND, RING, resolvePosition } from "./layout";
+import { COURT } from "./back-streets";
 import { HILLTOP } from "./hills";
 import type { HumanGesture, Look, PersonId } from "./people-assets";
 import { glanceUp } from "./people-cars";
@@ -85,12 +86,17 @@ export const POSED_SITES: PosedSite[] = [
     { person: "elena", outfit: 3, ...BUS_STOP_SEATS[0], sit: true, look: [40, 1.3, 114] },
     { person: "victor", outfit: 1, x: BUS_STOP.x + 2.7, z: BUS_STOP.z - .6, facing: Math.PI + .5, look: [36, 1.4, 116], act: { gesture: "look", on: 5, off: 11 }, phone: true },
   ] },
-  { id: "cafe", at: [92, 192], people: [cafe(TAKEN_CHAIRS[0], "grace", 0, true), cafe(TAKEN_CHAIRS[1], "leo", 0), cafe(TAKEN_CHAIRS[2], "elena", 1), cafe(TAKEN_CHAIRS[3], "victor", 3)] },
+  { id: "cafe", at: [92, 192], people: [cafe(TAKEN_CHAIRS[0], "grace", 0, true), cafe(TAKEN_CHAIRS[1], "kabir", 0), cafe(TAKEN_CHAIRS[2], "elena", 1), cafe(TAKEN_CHAIRS[3], "victor", 3)] },
   { id: "loungers", at: [0, 240], people: [lounge(TAKEN_LOUNGERS[0], "maya", 2, true), lounge(TAKEN_LOUNGERS[1], "elena", 4)] },
   { id: "chai", at: [-58, 166], reach: 34, people: [
     { person: "omar", outfit: 1, x: -59.6, z: 162.85, facing: 0, act: { gesture: "talk", on: 5, off: 7 }, look: [-59, 1.5, 170], phone: true },
     { person: "victor", outfit: 2, x: -57.6, z: 166.4, facing: -2.4, sit: true, look: [-61, 1.2, 166.6] },
     { person: "elena", outfit: 3, x: -61, z: 166.6, facing: 2.2, sit: true, look: [-57.6, 1.2, 166.4], phone: true },
+  ] },
+  // Boxing practice on the ball court: one trains, the other holds the watch.
+  { id: "ball-court", at: [COURT.x, COURT.z], reach: 60, people: [
+    { person: "vikram", outfit: 0, x: COURT.x - 1.2, z: COURT.z + 1, facing: side, act: { gesture: "box", on: 16, off: 6 }, look: [COURT.x + 1.4, 1.5, COURT.z + 1.4] },
+    { person: "kabir", outfit: 0, x: COURT.x + 1.6, z: COURT.z + 1.6, facing: -side, act: { gesture: "talk", on: 4, off: 9 }, look: [COURT.x - 1.2, 1.4, COURT.z + 1] },
   ] },
   { id: "flower-seller", at: [-30, 168], reach: 40, people: [{ person: "grace", outfit: 0, x: -29.7, z: 168.6, facing: -.3, act: { gesture: "talk", on: 4, off: 9 }, look: [-31, 1.5, 172], phone: true }] },
   { id: "potter", at: [-40, 190], reach: 18, people: [{ person: "victor", outfit: 4, x: -40.6, z: 189.9, facing: -side, look: [-44, .6, 190.6], phone: true }] },

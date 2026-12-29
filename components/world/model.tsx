@@ -24,7 +24,9 @@ export const MODEL_URLS = {
   tree: `${WORLD}/tree.glb`,
   turbine: `${WORLD}/turbine.glb`,
   plane: `${WORLD}/plane.glb`,
-  helicopter: `${WORLD}/helicopter-v2.glb`,
+  helicopter: `${WORLD}/helicopter-v3.glb`,
+  /** The one in the air, which nobody sees from close by. */
+  "helicopter-air": `${WORLD}/helicopter-lite-v2.glb`,
   train: `${WORLD}/train.glb`,
   bird: `${WORLD}/bird.glb`,
   hummingbird: `${WORLD}/hummingbird.glb`,
@@ -54,11 +56,13 @@ export type ModelName = keyof typeof MODEL_URLS;
 
 /** Copies for phones with about half the triangles or fewer, made by scripts/simplify-model.mjs. */
 const LITE_URLS: Partial<Record<ModelName, string>> = {
-  helicopter: `${WORLD}/helicopter-lite-v1.glb`,
+  helicopter: `${WORLD}/helicopter-lite-v2.glb`,
   plane: `${WORLD}/plane-lite-v1.glb`,
   museum: `${WORLD}/museum-lite-v1.glb`,
 };
 
+type Rotor = { node: string; axis: "x" | "y" | "z"; rate: number };
+const ROTORS: readonly Rotor[] = [{ node: "rotor", axis: "y", rate: 1 }, { node: "tail_rotor", axis: "x", rate: 1.6 }];
 /**
  * Per-model clean-up for downloads that ship extra scenery.
  * drop: material or node names to remove before measuring (e.g. a baked sky dome).
@@ -67,14 +71,16 @@ const LITE_URLS: Partial<Record<ModelName, string>> = {
  * small: tiny parts by material name, with their rough size in metres. They cast no shadow and are skipped when far off.
  * groundY: source-space height that should sit at the model's origin instead of its lowest point.
  * spin: the node that turns about its own middle, along the model's z (a propeller). The rest of the model stays one still copy.
+ * rotors: nodes with their hub at their own origin. Each turns about one of its axes, `rate` times as fast as `spin`.
  * box: known source-space size/centre, for rigs whose measured bounds are unreliable.
  */
-const MODEL_FIXES: Partial<Record<ModelName, { drop?: RegExp; spin?: string; small?: { material: RegExp; size: number }; far?: number; groundY?: number; box?: { size: [number, number, number]; centre: [number, number, number] } }>> = {
+const MODEL_FIXES: Partial<Record<ModelName, { drop?: RegExp; spin?: string; rotors?: readonly Rotor[]; small?: { material: RegExp; size: number }; far?: number; groundY?: number; box?: { size: [number, number, number]; centre: [number, number, number] } }>> = {
   island: { drop: /skybox/i, groundY: 0.2, box: { size: [61, 11, 61], centre: [0, 0, 0] } },
   museum: { drop: /^material$/, groundY: 0 },
   "bird-monster": { small: { material: /eye/i, size: .3 } },
   "fountain-sim": { drop: /^hShape$/ },
-  helicopter: { far: 36 },
+  helicopter: { rotors: ROTORS },
+  "helicopter-air": { rotors: ROTORS },
   // Stray cubes far from the aircraft made it measure three times too long, so it came out small and hung in the air.
   plane: { drop: /^pCube12_/, spin: "polySurface171", groundY: -.01, far: 36 }, // wheels, not the propeller blur that reaches lower
 };
@@ -265,7 +271,7 @@ type ModelProps = Omit<ThreeElements["group"], "scale"> & {
   timeScale?: number;
   shadows?: boolean;
   tint?: string;
-  /** Turning speed of the model's propeller in radians a second. */
+  /** Turning speed of the model's propeller or main rotor in radians a second. */
   spin?: number;
 };
 
@@ -273,7 +279,7 @@ type ModelProps = Omit<ThreeElements["group"], "scale"> & {
 export function Model({ name, height, length, animation, timeScale = 1, shadows = false, tint, spin = 0, ...group }: ModelProps) {
   const { scene, animations } = useGLTF((isPhone() && LITE_URLS[name]) || MODEL_URLS[name]);
   const root = useRef<Group>(null);
-  const { object, far, turn, scale, offset } = useMemo(() => {
+  const { object, far, turn, rotors, scale, offset } = useMemo(() => {
     let copy: Object3D = clone(scene);
     const fix = MODEL_FIXES[name];
     if (fix?.drop) {
@@ -284,9 +290,16 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       });
       unwanted.forEach((child) => child.removeFromParent());
     }
-    if (fix?.spin) measure(scene, copy); // with every part still on it
+    if (fix?.spin || fix?.rotors) measure(scene, copy); // with every part still on it
     const turn = fix?.spin ? takeTurning(name, copy, fix.spin) : null;
     turn?.traverse((o) => { o.castShadow = shadows; });
+    const rotors = (fix?.rotors ?? []).flatMap(({ node, axis, rate }) => {
+      const part = copy.getObjectByName(node);
+      if (!part) return [];
+      part.removeFromParent();
+      part.traverse((o) => { o.castShadow = shadows; });
+      return [{ part, axis, rate }];
+    });
     if (animation === false || !animations.length) copy = mergeStatic(name, copy);
     copy.traverse((child: Object3D) => {
       const mesh = child as Mesh;
@@ -308,7 +321,7 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       : measure(scene, copy);
     const factor = height ? height / size.y : length ? length / Math.max(size.x, size.z) : 1;
     const still = animation === false || !animations.length;
-    return { object: copy, far: still && !tint && fix?.far ? { at: fix.far, mesh: null as Mesh | null, made: false } : null, turn, scale: factor, offset: [-centre.x, -(fix?.groundY ?? minY), -centre.z] as const };
+    return { object: copy, far: still && !tint && fix?.far ? { at: fix.far, mesh: null as Mesh | null, made: false } : null, turn, rotors, scale: factor, offset: [-centre.x, -(fix?.groundY ?? minY), -centre.z] as const };
   }, [scene, animations, animation, name, height, length, shadows, tint]);
 
   const { actions, names } = useAnimations(animations, root);
@@ -322,6 +335,7 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
   // Far away the one-mesh copy takes over.
   useFrame(({ camera }, delta) => {
     if (turn && spin) turn.rotation.z += spin * Math.min(delta, .05);
+    if (spin) for (const { part, axis, rate } of rotors) part.rotation[axis] += spin * rate * Math.min(delta, .05);
     if (!far || !root.current) return;
     const e = root.current.matrixWorld.elements, distance = Math.hypot(camera.position.x - e[12], camera.position.y - e[13], camera.position.z - e[14]);
     const away = distance > far.at * (object.visible ? 1.05 : .95);
@@ -341,6 +355,7 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
         <group ref={root} position={offset}>
           <primitive object={object} />
           {turn && <primitive object={turn} />}
+          {rotors.map(({ part }) => <primitive key={part.uuid} object={part} />)}
         </group>
       </group>
     </group>

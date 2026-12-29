@@ -4,13 +4,13 @@ import { Bounds, OrbitControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { Component, Suspense, useCallback, useEffect, useState, type ReactNode } from "react";
 import credits from "@/public/models/world/credits.json";
-import { Model, type ModelName } from "./model";
+import { Model, MODEL_URLS, type ModelName } from "./model";
 import styles from "./world.module.css";
 
-/** Robots stay out of the public collection. */
+/** Robots stay out of the public collection, and so does whatever only the credits name (the people, the woodland). */
 const EXCLUDED = new Set<string>(["biped-robot", "sweeper"]);
 const entries = (Object.entries(credits) as [ModelName, { title: string; author: string; source: string; license: string }][])
-  .filter(([name]) => !EXCLUDED.has(name));
+  .filter(([name]) => name in MODEL_URLS && !EXCLUDED.has(name));
 const destinations: Partial<Record<ModelName, string>> = {
   tree: "plaza", island: "coast",
   "tower-building": "city", "simple-building": "city", office: "city",

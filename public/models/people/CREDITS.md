@@ -2,7 +2,7 @@
 
 ## Characters and motion
 
-- Files: `aria-v1.glb`, `maya-v1.glb`, `elena-v1.glb`, `daniel-v1.glb`, `omar-v1.glb`, `victor-v1.glb`, `anim-female-v3.glb`, `anim-male-v4.glb`, `anim-hero-v3.glb`
+- Files: `aria-v1.glb`, `maya-v1.glb`, `elena-v1.glb`, `daniel-v1.glb`, `omar-v1.glb`, `victor-v1.glb`, `anim-female-v3.glb`, `anim-male-v5.glb`, `anim-hero-v3.glb`
 - Source: [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox) by Microsoft, MIT licence ([licence text](LICENSE-rocketbox.txt)).
 - Characters: `Business_Female_01` (ARIA), `Female_Adult_01` (Maya), `Business_Female_03` (Elena), `Business_Male_01` (Daniel), `Male_Adult_03` (Omar), `Business_Male_03` (Victor). Non-facial FBX meshes with the body, head and hair-opacity textures.
 - Motion: the library's motion-captured clips `idle_neutral_01`, `idle_look_around_01`, `walk_neutral_01`, `run_neutral`, `gestic_talk_neutral_01`, `wave_01`, `sit_chair_breathe_01` and `gestic_presentation_left_01`, female (`f_`) and male (`m_`) sets. The visitor's avatar also has `m_run_fast_01`, `m_claphands_01`, the first 140 frames of `m_cheer_04` and the first 420 frames of `m_cell_phone_textmessage`.
@@ -32,3 +32,16 @@ The captured male walk has short steps (1.21 m per cycle), which looked hurried 
 ## The visitor's other clothes
 
 `hero-<name>-v1.glb` come from the same MIT-licensed Microsoft Rocketbox library. `scripts/blender/hero-attire.py` puts the head of `Business_Male_01` (the visitor) on the body of another character, which has the same skeleton, tones the bare skin to match, lengthens the neck to meet the head and blanks the logo printed on the hoodie. `scripts/pack-person.mjs` packs the result. Bodies: `Male_Adult_01` (polo), `Male_Adult_02` (sweater), `Male_Adult_08` (shirt), `Male_Adult_12` (denim), `Male_Adult_15` (kurta), `Male_Adult_16` (tee), `Male_Adult_17` (hoodie). `public/images/3d/attires-v1.webp` holds pictures of these models.
+
+## Kabir, Rohan, Vikram and Meera
+
+`kabir-v1.glb`, `rohan-v1.glb`, `vikram-v1.glb`, `meera-v1.glb` and their `-lod-v1.glb` files are changed copies of characters by [Pixel_Monster](https://sketchfab.com/ar.jethin), all under [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/):
+
+| Person | Original | Source |
+| --- | --- | --- |
+| Kabir | Indian Man In Casuals | https://sketchfab.com/3d-models/indian-man-in-casuals-fe7de2e1fbb642c9aebb7c3f698bec5e |
+| Rohan | Indian Man | https://sketchfab.com/3d-models/indian-man-aa1cb70d9c4f4573a3ff7ae0a5bf82dd |
+| Vikram | Indian man, Punching Bag | https://sketchfab.com/3d-models/indian-man-punching-bag-8408c80ccd9548e4bad84bc0dd8e0d7e |
+| Meera | Indian Teenager, Woman in Hoodie | https://sketchfab.com/3d-models/indian-teenager-woman-in-hoodie-3cffef3bcde9469aa3d1ad36755b363c |
+
+Changes, all by `scripts/refit-person.mjs`: the bodies were laid on the Rocketbox skeleton above, skin under the clothes removed, the triangles cut from between 52,000 and 124,000 to under 10,000, and the garments joined in one texture. The `Box` clip in `anim-male-v5.glb` is the movement of the third model on the same skeleton; the other clips in that file are those of version 4.

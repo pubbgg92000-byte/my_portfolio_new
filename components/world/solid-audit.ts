@@ -8,6 +8,7 @@
 import { FENCES, STREET_PIECES } from "./back-streets";
 import { NORTH_PIECES, NORTH_YARDS } from "./north-row";
 import { PIECES, pieceSize, YARDS } from "./terrace";
+import { OLD_CARS, sizeOf } from "./old-cars";
 import { PARKED as STANDING, STREET_CARS } from "./street-parking";
 import { boulders, bridge, stones } from "./beauty-pond";
 import { CITY } from "./city-forms";
@@ -142,6 +143,8 @@ export const SOLID_SOURCES: Record<string, () => Solid[]> = {
   ],
   // street-parking.ts: the cars along the kerbs, a hand narrower than their mirrors and rounded at the corners.
   "street cars": () => STANDING.map((c, i) => one(`street-car-${i}`, "parked car", box(c.x, c.z, STREET_CARS[c.model].width - .1, STREET_CARS[c.model].length - .3, c.heading))),
+  // old-cars.ts: the same allowance.
+  "old cars": () => OLD_CARS.map((c, i) => one(`old-car-${i}`, "parked car", box(c.x, c.z, sizeOf(c).width - .1, sizeOf(c).length - .3, c.heading))),
   "brook": () => [
     ...boulders.map((s,i) => one("pond-rock-"+i, "pond boulder", disc(s.x,s.z,s.radius))),
     ...[-1,1].map(side => one("brook-rail-"+side, "bridge rail", box(bridge.x,bridge.z+side*1.25,7.2,.16))),

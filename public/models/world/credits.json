@@ -70,11 +70,11 @@
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
   "helicopter": {
-    "file": "helicopter-v2.glb",
-    "title": "MH-6 Little Bird Helicopter Animated",
-    "author": "OmegaRedZA (https://sketchfab.com/OmegaRedZA)",
-    "source": "https://sketchfab.com/3d-models/mh-6-little-bird-helicopter-animated-ff51e655d05d4a05b2c0d9b274c00ed7",
-    "license": "SKETCHFAB Standard (https://sketchfab.com/licenses)"
+    "file": "helicopter-v3.glb",
+    "title": "Russian Transport Heli",
+    "author": "Mateusz Woliński (https://sketchfab.com/jeandiz)",
+    "source": "https://sketchfab.com/3d-models/russian-transport-heli-ab981d28f7124a489cd1b1992b2e467b",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
   "train": {
     "file": "train.glb",
@@ -256,6 +256,48 @@
     "title": "MOOSE - Realistic 3D Model (DEMO FREE)",
     "author": "WildMesh 3D (https://sketchfab.com/WildMesh_3D)",
     "source": "https://sketchfab.com/3d-models/moose-realistic-3d-model-demo-free-9e431c822d8d499a9e3bed2e9deb2869",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "kabir": {
+    "file": "../people/kabir-v1.glb",
+    "title": "Indian Man In Casuals",
+    "author": "Pixel_Monster (https://sketchfab.com/ar.jethin)",
+    "source": "https://sketchfab.com/3d-models/indian-man-in-casuals-fe7de2e1fbb642c9aebb7c3f698bec5e",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "rohan": {
+    "file": "../people/rohan-v1.glb",
+    "title": "Indian Man",
+    "author": "Pixel_Monster (https://sketchfab.com/ar.jethin)",
+    "source": "https://sketchfab.com/3d-models/indian-man-aa1cb70d9c4f4573a3ff7ae0a5bf82dd",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "vikram": {
+    "file": "../people/vikram-v1.glb",
+    "title": "Indian man, Punching Bag",
+    "author": "Pixel_Monster (https://sketchfab.com/ar.jethin)",
+    "source": "https://sketchfab.com/3d-models/indian-man-punching-bag-8408c80ccd9548e4bad84bc0dd8e0d7e",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "meera": {
+    "file": "../people/meera-v1.glb",
+    "title": "Indian Teenager, Woman in Hoodie",
+    "author": "Pixel_Monster (https://sketchfab.com/ar.jethin)",
+    "source": "https://sketchfab.com/3d-models/indian-teenager-woman-in-hoodie-3cffef3bcde9469aa3d1ad36755b363c",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "old-cars": {
+    "file": "parked/old-cars-v1.glb",
+    "title": "low-poly Cars",
+    "author": "MaX3Dd (https://sketchfab.com/MaX3Dd)",
+    "source": "https://sketchfab.com/3d-models/low-poly-cars-a6052152abde4da1bb103f09eb1b8b7c",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "neon-coupe": {
+    "file": "parked/neon-coupe-v1.glb",
+    "title": "Cyberpunk car",
+    "author": "4d_Bob (https://sketchfab.com/3d_Bob)",
+    "source": "https://sketchfab.com/3d-models/cyberpunk-car-b4301ff99d214d16a7a43708a5866bf0",
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   }
 }
