@@ -10,6 +10,7 @@ export const STALE_PAGE_SCRIPT = `(() => {
   const KEY = "stale-page", WAITS = [1, 3, 6, 10, 20, 30, 60];
   let missing = null, touched = false;
   const started = () => (self.webpackChunk_N_E || []).push !== Array.prototype.push;
+  const typing = () => document.activeElement && document.activeElement.matches("input, textarea, select");
   const reload = () => {
     const now = Date.now();
     const recent = JSON.parse(sessionStorage.getItem(KEY) || "[]").filter((time) => now - time < 300000);
@@ -22,11 +23,13 @@ export const STALE_PAGE_SCRIPT = `(() => {
     if (touched && !own && started()) { missing = null; return; }
     const file = own ? missing : document.querySelector('script[src*="/_next/static/chunks/webpack-"]');
     if (!file) return;
-    const typing = document.activeElement && document.activeElement.matches("input, textarea, select");
-    if (!typing) try {
+    if (!typing()) try {
       const page = await fetch(location.pathname + location.search, { cache: "no-store" });
       const newer = page.ok && !(await page.text()).includes(new URL(file.src || file.href).pathname);
-      if (newer || (page.ok && (await fetch(missing.src || missing.href, { cache: "reload" })).ok)) return reload();
+      if (newer || (page.ok && (await fetch(missing.src || missing.href, { cache: "reload" })).ok)) {
+        // Asked again: the answer can take seconds, and somebody may have begun to write.
+        if (!typing()) return reload();
+      }
     } catch { /* offline, or no session storage: stay on this page */ }
     if (turn + 1 < WAITS.length) setTimeout(check, WAITS[turn + 1] * 1000, turn + 1);
   };

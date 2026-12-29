@@ -47,14 +47,37 @@ test("a missing stylesheet is noticed too", async ({ page }) => {
 });
 
 test("someone writing a message is not interrupted", async ({ page }) => {
-  await page.route(RUNTIME, (route) => route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" }));
+  // The script is found missing once the message is there, however slow the machine is.
+  let written = () => {};
+  const writing = new Promise<void>((resolve) => { written = resolve; });
+  await page.route(RUNTIME, async (route) => { await writing; await route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" }); });
   const seen = await watch(page, "/contact", () => true);
-  await page.goto("/contact");
+  await page.goto("/contact", { waitUntil: "domcontentloaded" });
   const message = page.locator("textarea").first();
   await message.fill("Hello");
+  written();
   await page.waitForTimeout(5_000);
   await expect(message).toHaveValue("Hello");
   expect(seen).toEqual({ loads: 1, checks: 0 });
+});
+
+test("someone who begins to write while the page asks for a newer version keeps the text", async ({ page }) => {
+  await page.route(RUNTIME, (route) => route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" }));
+  let loads = 0, asked = () => {}, answer = () => {};
+  const asking = new Promise<void>((resolve) => { asked = resolve; }), answered = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route((url) => url.pathname === "/contact", async (route) => {
+    if (route.request().isNavigationRequest()) { loads += 1; return route.continue(); }
+    asked(); await answered;
+    return route.fulfill({ status: 200, contentType: "text/html", body: "<html>another version</html>" });
+  });
+  await page.goto("/contact");
+  await asking;
+  const message = page.locator("textarea").first();
+  await message.fill("Hello");
+  answer();
+  await page.waitForTimeout(2_000);
+  await expect(message).toHaveValue("Hello");
+  expect(loads).toBe(1);
 });
 
 test("a script that never comes back does not reload the page for ever", async ({ page }) => {
@@ -62,10 +85,11 @@ test("a script that never comes back does not reload the page for ever", async (
   await page.route(RUNTIME, (route) => route.fulfill({ status: 404, contentType: "text/plain", body: "Not found" }));
   const seen = await watch(page, "/contact", () => true);
   await page.goto("/contact");
-  for (let i = 0; i < 12; i += 1) {
-    await page.clock.runFor(10_000);
-    await page.waitForLoadState();
-  }
+  // The clock of the page is ours, but its requests take real time: give each check a moment to be answered.
+  const later = async () => { await page.clock.runFor(10_000); await page.waitForTimeout(300); await page.waitForLoadState(); };
+  for (let i = 0; i < 14 && seen.loads < 3; i += 1) await later();
+  expect(seen.loads).toBe(3);
+  for (let i = 0; i < 8; i += 1) await later();
   expect(seen.loads).toBe(3);
   await expect(page.locator("#contact-title")).toBeVisible();
 });
