@@ -11,7 +11,7 @@ const meet = (a: B, b: B) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.ma
 
 test("the row faces the ring road from the north, one lot after another", () => {
   NORTH_ROWS.forEach((row, i) => {
-    const lot = BUILDINGS[BUILDINGS.length - NORTH_ROWS.length + i];
+    const lot = BUILDINGS.find((b) => b.was && b.x === row.z && b.z > 130)!;
     expect([lot.x, lot.z - lot.depth / 2, lot.width]).toEqual([row.z, NORTH_FRONT, HOUSE.width * HOUSE.perLot]);
     if (i) expect(row.z - NORTH_ROWS[i - 1].z).toBe(HOUSE.width * HOUSE.perLot);
   });

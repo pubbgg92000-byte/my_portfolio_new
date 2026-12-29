@@ -3,6 +3,7 @@ import { BufferGeometry, Float32BufferAttribute, PlaneGeometry, RingGeometry } f
 import { COURT, LANES, type Rect, SLABS, STRIPS } from "./back-streets";
 import { boxAt, painted, streetAt } from "./env-geom";
 import { BUILDINGS, SURFACE } from "./layout";
+import { MORE_STRIP } from "./more-blocks";
 import { DEEP, FRONT, WALK_TOP } from "./terrace";
 
 const mid = (r: Rect) => ({ x: (r.minX + r.maxX) / 2, z: (r.minZ + r.maxZ) / 2, w: r.maxX - r.minX, d: r.maxZ - r.minZ });
@@ -31,7 +32,8 @@ function frame(r: Rect, [ix, iz]: [number, number]) {
 }
 export const backPavement = () => [
   ...SLABS.map((s) => frame(s, s.inset)),
-  ...STRIPS.map((s) => { const m = mid(s), edge = Math.min(Math.abs(s.minX), Math.abs(s.maxX)); return streetAt(boxAt(m.w, WALK_TOP, m.d, m.x, WALK_TOP / 2, m.z), (x, z) => [Math.abs(x) - edge + .4, edge === FRONT + DEEP ? 100 + Math.abs(x) - edge : 0, z]); }),
+  ...STRIPS.map((s) => { const m = mid(s); if (s === MORE_STRIP) return streetAt(boxAt(m.w, WALK_TOP, m.d, m.x, WALK_TOP / 2, m.z), (x, z) => [s.maxZ - z, 100 + z - s.minZ, x]);
+    const edge = Math.min(Math.abs(s.minX), Math.abs(s.maxX)); return streetAt(boxAt(m.w, WALK_TOP, m.d, m.x, WALK_TOP / 2, m.z), (x, z) => [Math.abs(x) - edge + .4, edge === FRONT + DEEP ? 100 + Math.abs(x) - edge : 0, z]); }),
 ];
 export const backLanes = () => LANES.map((l) => { const m = mid(l), half = (l.along === "z" ? m.w : m.d) / 2; return streetAt(flat(m.w, m.d, m.x, SURFACE.road, m.z), (x, z) => l.along === "z" ? [x - m.x, half, z] : [z - m.z, half, x]); });
 export const courtFloor = () => streetAt(flat(COURT.width, COURT.depth, COURT.x, WALK_TOP, COURT.z), (x, z) => [x, -1, z]);

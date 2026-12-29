@@ -11,6 +11,7 @@ import { contactShade } from "./contact-shadow";
 import type { Season } from "./climate";
 import { openDraws, take } from "./draw-budget";
 import { groundHeight, POND, random, type Place } from "./layout";
+import { onMoreBare } from "./more-blocks";
 import { inPicture } from "./people-view";
 import { playerState } from "./player-state";
 
@@ -82,8 +83,10 @@ function Pines({ season }: { season: Season }) {
       transform.rotation.y = rand() * 6.28;
       transform.scale.set(size * .82, size, size * .82);
       transform.updateMatrix();
+      const color = new Color().setHSL(season === "autumn" ? .1 : .24 + rand() * .12, .4, .52 + rand() * .32);
+      if (onMoreBare(x, z, 1)) continue; // the streets behind the shops
       trees.setMatrixAt(n, transform.matrix);
-      trees.setColorAt(n++, new Color().setHSL(season === "autumn" ? .1 : .24 + rand() * .12, .4, .52 + rand() * .32));
+      trees.setColorAt(n++, color);
     }
     trees.count = n;
     trees.frustumCulled = false;

@@ -14,7 +14,7 @@ export type Part = {
   color: string; /** Walls get windows; everything else is plain. */ wall: boolean; /** A stone ledge, drawn with a row of dentils. */ trim?: boolean;
   /** An iron railing: a thin box with gaps between its bars. */ rail?: boolean; /** The same, of woven wire. */ wire?: boolean; /** A shape that points along x is made that way, and then swapped to point along z. */ swap?: boolean; /** Drawn on phones too, however small. */ keep?: boolean; /** A flower; in winter a sprig of evergreen stands in its place. */ bloom?: boolean; /** Its own seed, instead of the one of the block. */ seed?: number;
 };
-export type Form = "slab" | "stepped" | "corner" | "twin" | "podium" | "house" | "terrace";
+export type Form = "slab" | "stepped" | "corner" | "twin" | "podium" | "house" | "terrace" | "loft" | "garden";
 /** How the walls look: windows in rows, glass bands, brick with small windows, upright fins, or a row of town houses. */
 export const DRESS = ["rows", "glass", "brick", "fins", "terrace"] as const;
 export type Block = { form: Form; dress: number; parts: Part[] };
@@ -100,6 +100,7 @@ export const CITY: Block[] = (() => {
       if (!same) break;
       [form, dress] = choose(b.height, b.x < 0, r);
     }
+    if (lot.more) ({ form, dress } = lot.more);
     const tint = TINTS[dress][Math.floor(r() * TINTS[dress].length)], trim = dress === 2 ? "#cdbfa8" : "#8d949a", parts: Part[] = [], { width: W, depth: D, height: H } = b;
     const add = (shape: Part["shape"], x: number, y: number, z: number, w: number, h: number, d: number, color: string, wall = false, ledge = false) => parts.push({ shape, x: b.x + x, y, z: b.z + z, w, h, d, color, wall, ...(ledge ? { trim: true } : {}) });
     /** A block with a ledge round its top. */
@@ -141,6 +142,30 @@ export const CITY: Block[] = (() => {
     } else if (form === "podium") {
       body(0, 0, W, D, 0, 8.6); body(W * .08, D * .06, W * .66, D * .66, 8.6, H); roof(W * .08, D * .06, W * .66, D * .66, H, true);
       add("box", -W * .38, 9.5, 0, W * .12, .7, D * .8, "#4f7a45");
+    } else if (form === "loft") {
+      // A brick warehouse: piers up the walls, three glazed gables on the roof, and a water tower.
+      body(0, 0, W, D, 0, H);
+      const pier = (x: number, z: number, size: number) => add("box", x, H / 2, z, size, H, size, "#94543f");
+      for (const e of [-1, 1]) {
+        for (const s of [-1, 1]) { pier(e * (W / 2 - .3), s * (D / 2 - .3), 1); pier(e * W / 6, s * (D / 2 - .1), .6); }
+        pier(e * (W / 2 - .1), 0, .6);
+      }
+      for (let k = -1; k < 2; k++) add("roof", k * W * .29, H + .7, D * .14, W * .27, 2.3, D * .58, "#8fa9b3");
+      const tx = -W * .28, tz = -D * .3;
+      for (const e of [-1, 1]) for (const s of [-1, 1]) add("box", tx + e * .85, H + 1.7, tz + s * .85, .18, 3.1, .18, "#3a3431");
+      add("tank", tx, H + 4.4, tz, 2.6, 2.6, 2.6, "#6b4a35"); add("cone", tx, H + 6.2, tz, 2.9, 1, 2.9, "#4a3a30");
+      add("box", W * .28, H + 1.9, -D * .3, 3, 2.4, 2.6, "#8b8780");
+    } else if (form === "garden") {
+      // Four steps back, each with a hedge and a few small trees along its edge.
+      const front = lot.more?.front ?? 1, tops = [.36, .6, .81, 1].map((t) => t * H);
+      tops.forEach((to, k) => {
+        const deep = D * (1 - k * .18), z = -front * (D - deep) / 2;
+        body(0, z, W, deep, k ? tops[k - 1] : 0, to);
+        if (k === 3) { roof(0, z, W, deep, H, true); return; }
+        const edge = front * (D / 2 - k * .18 * D - .55);
+        add("box", 0, to + 1.05, edge, W - .8, .8, .7, "#4f7a45");
+        for (const e of [-1, 1]) add("box", e * W * (.18 + .1 * ((k + 1) % 2)), to + 1.7, edge - front * .5, 1.3, 2.1, 1.3, k % 2 ? "#5d8a4c" : "#3f6b3b");
+      });
     } else { body(0, 0, W, D, 0, H); roof(0, 0, W, D, H, true); }
     // Awnings over some shop fronts, on the side towards the middle of the island.
     const face = b.x > 0 ? -1 : 1, cloth = CLOTH[Math.floor(r() * CLOTH.length)];
@@ -148,8 +173,8 @@ export const CITY: Block[] = (() => {
     made.push({ form, dress, parts });
   });
   BUILDINGS.forEach((b, i) => { const row = b.was && Math.abs(b.x) === 150 && TERRACES.find((t) => t.z === b.z && t.side === Math.sign(b.x)); if (row) made[i] = { form: "terrace", dress: 4, parts: terrace(row, b.x, b.width) }; });
-  NORTH_ROWS.forEach((row, i) => {
-    made[BUILDINGS.length - NORTH_ROWS.length + i] = { form: "terrace", dress: 4, parts: terrace(row, FRONT + DEEP / 2, DEEP).map((p) => {
+  NORTH_ROWS.forEach((row) => {
+    made[BUILDINGS.findIndex((b) => b.was && b.x === row.z && b.z > 130)] = { form: "terrace", dress: 4, parts: terrace(row, FRONT + DEEP / 2, DEEP).map((p) => {
       const points = p.shape === "awning" || p.shape === "handrail" || p.shape === "flight";
       return { ...p, ...north(p.x, p.z), ...(points ? { swap: true } : { w: p.d, d: p.w }) };
     }) };

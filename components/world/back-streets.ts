@@ -3,6 +3,7 @@
  * empty lots in the old town, and what stands along the kerbs. Only numbers: layout.ts takes the heights and the colliders from here,
  * env-roads.tsx draws the ground, terrace-furniture.ts the pieces, env-buildings.tsx the fence, env-grass.tsx keeps the grass away.
  */
+import { MORE_LANES, MORE_PIECES, MORE_SLABS, MORE_STRIP, nearMoreBlocks } from "./more-blocks";
 import { DEEP, FRONT, type Piece, WALK_FROM } from "./terrace";
 
 export type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -26,11 +27,13 @@ export type Slab = Rect & { inset: [x: number, z: number] };
 export const SLABS: readonly Slab[] = [
   ...LOTS.map(([side, x, z, from]): Slab => ({ ...on(side, from ?? x - HALF, x + HALF, z - HALF, z + HALF), inset: [4.2, 4.2] })),
   { ...on(-1, 176 - HALF, 176 + HALF, COURT.z - HALF - STEP / 2, COURT.z + HALF + STEP / 2), inset: [HALF - COURT.width / 2, HALF + STEP / 2 - COURT.depth / 2] },
+  ...MORE_SLABS,
 ];
 /** Strips of the same pavement without a kerb: behind the town houses, and between the ring road and the three blocks in the south-east. */
 export const STRIPS: readonly Rect[] = [
   on(-1, FRONT + DEEP, 161, -91, -39), on(-1, FRONT + DEEP, 161, 48, 117), on(1, FRONT + DEEP, 161, 39, 117), on(1, WALK_FROM, 150 - HALF, -115, -41),
   on(-1, 165, 172, 48, 63), // beside the office
+  MORE_STRIP,
 ];
 /** Asphalt between the pavements, level with the ring road. `along` says which way it runs. */
 export type Lane = Rect & { along: "x" | "z" };
@@ -42,13 +45,13 @@ export const LANES: readonly Lane[] = ([
   [on(1, 165, 187, 63, 67), "x"], [on(1, 165, 187, 89, 93), "x"], [on(1, 165, 187, -67, -63), "x"], [on(1, 165, 187, -41, -37), "x"], [on(1, 177.5, 187, -15, -11), "x"], [on(1, 170, 187, 11, 15), "x"], [on(1, 170, 187, 37, 41), "x"],
   [on(1, 139, 161, -93, -89), "x"], [on(1, 139, 161, -67, -63), "x"],
   ...[-39, -13, 13, 39].flatMap((z) => [-1, 1].map((s) => [on(s as 1 | -1, 191, 213, z - LANE / 2, z + LANE / 2), "x"])),
-] as [Rect, Lane["along"]][]).map(([r, along]) => ({ ...r, along }));
+] as [Rect, Lane["along"]][]).map(([r, along]) => ({ ...r, along })).concat(MORE_LANES);
 
 const inside = (r: Rect, x: number, z: number) => x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ;
-/** Pavement, lane or neither at a point of the two districts. */
+/** Pavement, lane or neither at a point of the two districts and of the blocks added later. */
 export function backStreetAt(x: number, z: number): "pavement" | "lane" | null {
   const far = Math.abs(x);
-  if (far < WALK_FROM || far > 213 || Math.abs(z) > 117) return null;
+  if ((far < WALK_FROM || far > 213 || Math.abs(z) > 117) && !nearMoreBlocks(x, z)) return null;
   if (SLABS.some((r) => inside(r, x, z)) || STRIPS.some((r) => inside(r, x, z))) return "pavement";
   return LANES.some((r) => inside(r, x, z)) ? "lane" : null;
 }
@@ -83,4 +86,5 @@ export const STREET_PIECES: readonly Piece[] = [
   put("post box", -166, 69, 1), put("hydrant", -165.8, 87, 1), put("bin", -165.8, 95.5), put("news", -166, 109, 1), put("phone", -166.1, -112, 1),
   put("bin", 165.8, 61.5), put("hydrant", 165.8, 87.4, -1), put("news", 166, 95.5, -1), put("post box", 166, -61, -1), put("skip", 165.75, -86.4, 1), put("crates", 160.2, -86, -1), put("bin", 160.2, -61.4),
   ...[-1, 1].flatMap((s) => [put("bin", s * 191.8, -15.8), put("hydrant", s * 191.8, 35.6, s > 0 ? -1 : 1), put("news", s * 192, 17, s > 0 ? -1 : 1), put("skip", s * 192.2, -43, s > 0 ? 1 : -1), put("phone", s * 192.1, 61, s > 0 ? -1 : 1)]),
+  ...MORE_PIECES,
 ];

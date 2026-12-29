@@ -964,6 +964,18 @@ applies to its geometry; the shader does the same for every town house with |x| 
 - `tests/north-row.spec.ts` keeps the pavement open, the bus stop clear, and the way from a visitor to each project board free.
 - West of the avenue the Lantern Quarter begins right behind the verge, so no row fits there.
 
+### The added blocks
+
+[`more-blocks.ts`](components/world/more-blocks.ts) holds six more city blocks in world coordinates: three between the north row and
+the shops of Maker Street, one at each southern corner of the ring road, and one on the empty lot in the north-east.
+
+- They come last in `BUILDINGS` and name their own shape and dress, so no other block changes. `loft` (a brick warehouse) and `garden`
+  (storeys that step back behind hedges) are shapes of `city-forms.ts` that only these blocks use.
+- Their pavements, lanes and pieces join those of `back-streets.ts`, and the walls the mesh of the city: no draw call was added.
+- `MORE_BARE` keeps grass, trees and the bushes behind the shops off their streets. Add a box there with every new lot or lane.
+- Keep the number of tree pits even, because phones plant every other pit of the whole list.
+- `tests/more-blocks.spec.ts` walks from the ring road through to Maker Street and keeps the view of the lighthouse free.
+
 ## Back streets
 
 Every city block stands on a raised pavement, with 4 m lanes of asphalt between the blocks. [`back-streets.ts`](components/world/back-streets.ts)

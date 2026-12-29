@@ -2,6 +2,7 @@
 import { banks, boulders, rails } from "./beauty-pond";
 import { OLD_CARS, sizeOf } from "./old-cars";
 import { PARKED, STREET_CARS } from "./street-parking";
+import { MORE_BLOCKS, type MoreBlock } from "./more-blocks";
 import { NORTH_FRONT, NORTH_PIECES, NORTH_ROWS, NORTH_YARDS, onNorthWalk } from "./north-row";
 import { backStreetAt, FENCES, STREET_PIECES } from "./back-streets";
 import { DEEP, HOUSE, houseHeight, onTerraceWalk, PIECES, pieceSize, TERRACES, terraceLot, WALK_TOP, YARDS } from "./terrace";
@@ -143,7 +144,7 @@ export function pavedHeight(x: number, z: number) {
   lay(SURFACE.street, x > MAKER_STREET.from - 3.1 && x < MAKER_STREET.to && Math.abs(z - MAKER_STREET.z) < MAKER_STREET.halfWidth + 1.1);
   lay(SURFACE.square, Math.hypot(x - MAKER_STREET.square.x, z - MAKER_STREET.square.z) < MAKER_STREET.square.radius);
   if (z > 120 && x < -20) lay(SURFACE.quarter, QUARTER_FLOORS.some((q) => x > q.minX && x < q.maxX && z > q.minZ && z < q.maxZ));
-  if (Math.abs(x) > 131) { const back = backStreetAt(x, z); lay(back === "lane" ? SURFACE.road : WALK_TOP, !!back || onTerraceWalk(x, z)); }
+  if (Math.abs(x) >= 131 || x > 23 && z > 124) { const back = backStreetAt(x, z); lay(back === "lane" ? SURFACE.road : WALK_TOP, !!back || onTerraceWalk(x, z)); }
   lay(WALK_TOP, onNorthWalk(x, z));
   lay(SURFACE.helipad, Math.hypot(x - 73, z - 49) < 7);
   lay(SURFACE.sand, Math.hypot(x - POND.x, z - POND.z) < POND.radius + 2);
@@ -325,7 +326,7 @@ export function ringDistance(x: number, z: number) {
   return Math.abs(rough) > 13 ? rough : ringMiddle(x, z).d;
 }
 
-type Building = { x: number; z: number; width: number; depth: number; height: number; color: string; /** The size of the lot's first block: a terrace stands there now. */ was?: { width: number; depth: number; height: number } };
+type Building = { x: number; z: number; width: number; depth: number; height: number; color: string; /** The size of the lot's first block: a terrace stands there now. */ was?: { width: number; depth: number; height: number }; /** Set for the blocks of more-blocks.ts; the others draw lots for their shape (city-forms.ts). */ more?: MoreBlock };
 
 /** Procedural city blocks east and west of the ring road. */
 export const BUILDINGS: Building[] = (() => {
@@ -352,11 +353,12 @@ export const BUILDINGS: Building[] = (() => {
       }
     }
   }
-  // The row north of the ring road comes last, so that the blocks before it keep their looks.
+  // The row north of the ring road and the blocks of more-blocks.ts come last, so that the blocks before it keep their looks.
   for (const row of NORTH_ROWS) {
     const size = { width: HOUSE.width * HOUSE.perLot, depth: DEEP, height: Math.max(...row.houses.map(houseHeight)) };
     list.push({ x: row.z, z: NORTH_FRONT + DEEP / 2, ...size, color: palette[0], was: size });
   }
+  for (const more of MORE_BLOCKS) list.push({ x: more.x, z: more.z, width: more.width, depth: more.depth, height: more.height, color: palette[0], more });
   return list;
 })();
 
