@@ -6,6 +6,7 @@ import { useLayoutEffect, useMemo, useRef } from "react";
 import { BufferGeometry, CanvasTexture, Color, DoubleSide, Float32BufferAttribute, Frustum, type InstancedMesh, MathUtils, Matrix4, Sphere, MeshStandardMaterial, Object3D, SRGBColorSpace, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import type { Season } from "./climate";
+import { behindHouse } from "./outdoors";
 import { isPhone } from "./quality";
 import { createCone } from "./view-cone";
 import { NOISE } from "./env-glsl";
@@ -362,6 +363,8 @@ function TreeGroup({ kind, variant, items, assets, season, shadows }: { kind: Tr
     items.forEach((t, i) => {
       const d = pass.cone.distance(t.x, t.z);
       if (d < shadowReach || d >= farthest || !pass.cone.sees(t.x, t.z, 5 * t.s)) return;
+      // From the avenue the house hides the whole wood behind it.
+      if (d > 60 && behindHouse(t.x, (t.y ?? 0) + 4 * t.s, t.z, 6 * t.s, camera.position.x, camera.position.y, camera.position.z)) return;
       if (clip && geo.all.boundingSphere) {
         clip.matrix.fromArray(saved.matrix, i * 16);
         clip.sphere.copy(geo.all.boundingSphere).applyMatrix4(clip.matrix);

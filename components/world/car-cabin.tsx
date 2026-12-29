@@ -9,6 +9,7 @@ import { type Bone, type Group, Matrix4, type Object3D, Quaternion, Vector3 } fr
 import { carQuat } from "./aria-ride";
 import { HERO_ID, type PersonId } from "./people-assets";
 import { Human, type HumanControl, newControl } from "./people-human";
+import { isPhone } from "./quality";
 import { ride } from "./ride";
 
 /** What the car tells the driver's body each frame. */
@@ -112,7 +113,7 @@ export function SeatedDriver({ rig }: { rig: DriverRig }) {
   const head = useRef<Bone | null>(null);
   const arms = useRef<{ upper: Object3D; fore: Object3D; hand: Object3D; out: number }[] | null>(null);
   const legs = useRef<Leg[] | null>(null);
-  const outwards = useMemo(() => new Vector3(), []);
+  const outwards = useMemo(() => new Vector3(), []), phone = useMemo(isPhone, []);
   useEffect(() => { head.current = null; arms.current = null; legs.current = null; }, []);
   // After the character's own update (its useFrame subscribed first, as a child), so that the scale below is the last word.
   useFrame(() => {
@@ -121,6 +122,8 @@ export function SeatedDriver({ rig }: { rig: DriverRig }) {
     g.visible = rig.visible;
     g.matrix.copy(rig.matrix); g.matrixWorldNeedsUpdate = true;
     if (!rig.visible) return;
+    // A car casts no shadow on a phone, so whoever sits in it must not cast one through the floor.
+    if (phone) rig.control.shadow = !rig.control.sit;
     head.current ??= findHead(g);
     // Both hands on the wheel, after the clip has played: the arm bones are put right here, as the head is below.
     if (rig.grip.on && rig.control.sit) {

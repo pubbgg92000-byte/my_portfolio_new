@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { BoxGeometry, type BufferGeometry, PerspectiveCamera, PlaneGeometry, Vector3 } from "three";
 import { draws, LIMIT, openDraws, PERSON, sharpFits } from "../components/world/draw-budget";
 import { createPatch, PER_CELL } from "../components/world/env-grass";
-import { buildExterior, type Face, faceInView, porchBehind, sortByFace, TINY } from "../components/world/mansion-exterior-geo";
+import { AVENUE, buildExterior, type Face, faceInView, onAvenue, porchBehind, sortByFace, TINY } from "../components/world/mansion-exterior-geo";
 import { roomsFromOutside } from "../components/world/mansion-derive";
 import { PAVILION } from "../components/world/gate-place";
 import { GATE } from "../components/world/layout";
@@ -128,6 +128,24 @@ test("from far away only the tiny stonework goes", () => {
   expect(far.every((t) => size(t) > TINY - .01)).toBe(true);
   expect(all.filter((t) => !kept.has(t)).every((t) => size(t) < TINY + .01)).toBe(true);
   show(() => true); expect(triangles(stone, stone.drawRange.count), "back again from close by").toEqual(all);
+});
+
+test("up the avenue the house loses only what turns its back to every place on it", () => {
+  const { stone } = buildExterior(true), show = sortByFace(stone);
+  show(() => true); const all = triangles(stone, stone.drawRange.count);
+  show(() => true, true, true); const ahead = triangles(stone, stone.drawRange.count), kept = new Set(ahead);
+  expect(ahead.length).toBeLessThan(all.length * .75);
+  const p = stone.attributes.position, v = (i: number) => new Vector3(p.getX(i), p.getY(i), p.getZ(i)), left = new Set<string>();
+  show(() => true);
+  const spots = [0, 1].flatMap((i) => [0, 1].flatMap((j) => [0, 1].map((k) => new Vector3([AVENUE.min, AVENUE.max][i][0], [AVENUE.min, AVENUE.max][j][1], [AVENUE.min, AVENUE.max][k][2])))).concat(new Vector3(0, 2.4, 224), new Vector3(-6, 3, 90));
+  for (let i = 0; i < stone.drawRange.count; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => v(stone.index!.getX(i + k))), name = [a, b, c].map((q) => q.toArray().map((n) => n.toFixed(3)).join()).join(" ");
+    if (kept.has(name)) continue;
+    const n = b.clone().sub(a).cross(c.clone().sub(a));
+    if (spots.some((eye) => n.dot(eye.clone().sub(a)) > 1e-6)) left.add(name);
+  }
+  expect([...left]).toEqual([]);
+  expect([onAvenue({ x: -4, y: 2.4, z: 224 }), onAvenue({ x: 0, y: 40, z: 224 }), onAvenue({ x: 0, y: 2, z: -80 })]).toEqual([true, false, false]);
 });
 
 test("the gate and the pavilion have a face of their own, and the roof rails go once the visitor is inside", () => {

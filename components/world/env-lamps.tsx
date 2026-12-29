@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
-import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, type Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, ShaderMaterial } from "three";
+import { AdditiveBlending, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, InstancedBufferAttribute, InstancedBufferGeometry, type Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, ShaderMaterial } from "three";
 import { glowing } from "./glow";
 import { boxAt, cylAt, merge, ringPoints } from "./env-geom";
 import { envUniforms } from "./env-state";
@@ -24,6 +24,14 @@ function poleGeometry(double: boolean): BufferGeometry {
   if (double) parts.push(boxAt(ARM, .07, .07, -ARM / 2, TOP, 0), boxAt(.62, .14, .26, -ARM, TOP - .02, 0));
   return merge(parts);
 }
+/** The same lamp from `PLAIN` metres away, where the post is a pixel wide: three sides to the post and the arm, no foot. */
+function plainPole(double: boolean): BufferGeometry {
+  const bar = (x: number) => new CylinderGeometry(.045, .045, ARM, 3, 1, true).rotateZ(Math.PI / 2).translate(x, TOP, 0);
+  const parts: BufferGeometry[] = [new CylinderGeometry(.1, .06, TOP, 3, 1, true).translate(0, TOP / 2, 0), bar(ARM / 2), boxAt(.62, .14, .26, ARM, TOP - .02, 0)];
+  if (double) parts.push(bar(-ARM / 2), boxAt(.62, .14, .26, -ARM, TOP - .02, 0));
+  return merge(parts);
+}
+const PLAIN = 70;
 function lensGeometry(double: boolean): BufferGeometry {
   const parts = [boxAt(.5, .03, .18, ARM, TOP - .1, 0)];
   if (double) parts.push(boxAt(.5, .03, .18, -ARM, TOP - .1, 0));
@@ -109,20 +117,30 @@ function LampSet({ lamps }: { lamps: Lamp[] }) {
   const kit = useMemo(() => {
     const one = lamps.filter((l) => !l.double), two = lamps.filter((l) => l.double), copies = [one.length, two.length];
     const shapes = [false, true].flatMap((double) => [poleGeometry(double), lensGeometry(double)]);
-    const poles = batchShapes([shapes[0], shapes[2]], mats.pole, copies, !isPhone()), lenses = batchShapes([shapes[1], shapes[3]], mats.lens, copies);
-    shapes.forEach((g) => g.dispose());
+    const phone = isPhone(), plain = phone ? [plainPole(false), plainPole(true)] : [];
+    const poles = batchShapes([shapes[0], shapes[2], ...plain], mats.pole, [...copies, ...plain.map(() => 0)], !phone), lenses = batchShapes([shapes[1], shapes[3]], mats.lens, copies);
+    [...shapes, ...plain].forEach((g) => g.dispose());
     const d = new Object3D();
     [one, two].forEach((list, kind) => list.forEach((l, i) => {
       d.position.set(l.x, l.y ?? 0, l.z); d.rotation.set(0, l.yaw, 0); d.updateMatrix();
       poles.mesh.setMatrixAt(poles.ids[kind][i], d.matrix); lenses.mesh.setMatrixAt(lenses.ids[kind][i], d.matrix);
     }));
-    return { poles: poles.mesh, lenses: lenses.mesh };
+    const posts = phone ? [one, two].flatMap((list, kind) => list.map((l, i) => ({ x: l.x, z: l.z, kind, id: poles.ids[kind][i], far: false }))) : [];
+    return { poles: poles.mesh, lenses: lenses.mesh, posts };
   }, [lamps, mats]);
   const pools = useRef<Mesh>(null);
   const light = useMemo(() => lightGeometry(lamps.flatMap((l) => (l.double ? [1, -1] : [1]).map((side) =>
     [l.x + Math.cos(l.yaw) * ARM * side, SURFACE.road + .02, l.z - Math.sin(l.yaw) * ARM * side, l.double ? Math.cos(l.yaw) * side : 0, l.double ? -Math.sin(l.yaw) * side : 0]))), [lamps]);
   const base = useMemo(() => new Color("#fff1cf"), []);
-  useFrame(() => {
+  const wait = useRef(0);
+  useFrame(({ camera }, dt) => {
+    if ((wait.current -= dt) <= 0) {
+      wait.current = .2;
+      for (const p of kit.posts) {
+        const far = Math.hypot(p.x - camera.position.x, p.z - camera.position.z) > PLAIN;
+        if (far !== p.far) { p.far = far; kit.poles.setGeometryIdAt(p.id, p.kind + (far ? 2 : 0)); }
+      }
+    }
     const n = envUniforms.uNight.value;
     mats.lens.color.copy(base).multiplyScalar(.45 + n * 2.2);
     if (pools.current) pools.current.visible = n > .02;

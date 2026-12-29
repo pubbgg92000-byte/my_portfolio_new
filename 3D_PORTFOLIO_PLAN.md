@@ -434,6 +434,10 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
   The scenery alone fell by about ten; `draw-budget.ts` gives part of that back to people. What shares a draw now: all water of the fountain (`tiers` in
   `env-water.tsx`), windmill towers and rotors, the hands and face of the clock, plinth and board of the visitor sign, lamps and trim of the parked row,
   the light of a car's head and tail lamps, and on phones the cabin and trim of the driven car and the hull and rotors of a helicopter (`oneDraw` in `model.tsx`).
+- The heaviest frame of every ride is the same: the south end of the avenue, looking up at the house. It went from 194k to 199k triangles down to 174k to
+  178k. From anywhere in the box `AVENUE` (`mansion-exterior-geo.ts`) the house leaves out the triangles that turn their back to all of it, trees more than
+  60 m away and wholly behind the house are not drawn, and on phones a lamp post beyond 70 m is a plainer shape and the driver casts no shadow while seated
+  (the car casts none either).
 - A see-through material that shows both sides needs `forceSinglePass`, or three.js draws it twice. `tests/draw-less.spec.ts` looks for it.
 - First load: a visitor at the gate downloads nothing of the rooms. `Mansion` fetches the front rooms 4 s later, and the cats come after
   entering. `preloadGround` and the line beside it in `world.tsx` start the first view's files side by side; add a file there when the

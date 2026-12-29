@@ -441,11 +441,17 @@ export const faceInView = (face: Face, at: { x: number; y: number; z: number }) 
 };
 
 export const TINY = .45, FAR = 210;
+/** Where the camera is on the whole way up the avenue: walking, driving or riding, from the beach to the plaza. */
+export const AVENUE = { min: [-40, 0, 75], max: [40, 14, 280] } as const;
+export const onAvenue = (at: { x: number; y: number; z: number }) => [at.x, at.y, at.z].every((v, i) => v > AVENUE.min[i] && v < AVENUE.max[i]);
+/** Whether a triangle (corner, normal) turns its front to anywhere on the avenue. The answer is exact: it is largest at a corner of that box. */
+const facesAvenue = (p: readonly number[], n: readonly number[]) => n.reduce((sum, v, i) => sum + Math.max(v * (AVENUE.min[i] - p[i]), v * (AVENUE.max[i] - p[i])), 0) > 0;
 /**
  * Sorts the first `count` corners of a merged facade by side, so the sides that face away can be left out without extra
  * draw calls. Whatever stands clear of the walls (the portico, steps and balconies), or comes
  * after `count` has no side and is always drawn. The function it returns draws only the sides that pass the test, and with
- * `tiny` off it leaves out every triangle smaller than `TINY`: from `FAR` metres away they are less than a pixel.
+ * `tiny` off it leaves out every triangle smaller than `TINY`: from `FAR` metres away they are less than a pixel. With `avenue` on it leaves
+ * out what turns its back to the whole avenue, which the card would only throw away. Not for a material that shows both sides.
  */
 export function sortByFace(geometry: BufferGeometry, count = Infinity) {
   const at = geometry.attributes.position, source = geometry.index, total = source ? source.count : at.count;
@@ -481,22 +487,26 @@ export function sortByFace(geometry: BufferGeometry, count = Infinity) {
   const edge = (a: number, b: number) => Math.hypot(at.getX(a) - at.getX(b), at.getY(a) - at.getY(b), at.getZ(a) - at.getZ(b));
   const sides = [...lists].map(([face, list]) => {
     // Larger triangles first, so that the tiny ones can be cut off at the end.
-    const large: number[] = [], small: number[] = [];
+    const large: number[] = [], small: number[] = [], ahead: number[] = [], aheadSmall: number[] = [];
     for (let i = 0; i < list.length; i += 3) {
       const [a, b, c] = [list[i], list[i + 1], list[i + 2]];
-      (Math.max(edge(a, b), edge(b, c), edge(c, a)) < TINY ? small : large).push(a, b, c);
+      const tiny = Math.max(edge(a, b), edge(b, c), edge(c, a)) < TINY;
+      (tiny ? small : large).push(a, b, c);
+      const [p, q, r] = [a, b, c].map((k) => [at.getX(k), at.getY(k), at.getZ(k)]), u = q.map((v, k) => v - p[k]), w = r.map((v, k) => v - p[k]);
+      if (facesAvenue(p, [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]])) (tiny ? aheadSmall : ahead).push(a, b, c);
     }
-    return { face, large: large.length, corners: new Uint32Array([...large, ...small]) };
+    const all = { large: large.length, corners: new Uint32Array([...large, ...small]) };
+    return { face, all, avenue: { large: ahead.length, corners: new Uint32Array([...ahead, ...aheadSmall]) } };
   });
   const index = new Uint32BufferAttribute(new Uint32Array(total), 1);
   geometry.setIndex(index);
   let shown: string | null = null;
-  return (visible: (face: Face) => boolean, tiny = true) => {
-    const now = sides.filter((s) => s.corners.length && (!s.face || visible(s.face))), key = `${tiny} ${now.map((s) => s.face).join()}`;
+  return (visible: (face: Face) => boolean, tiny = true, avenue = false) => {
+    const now = sides.filter((s) => s.all.corners.length && (!s.face || visible(s.face))), key = `${tiny} ${avenue} ${now.map((s) => s.face).join()}`;
     if (key === shown) return;
     shown = key;
     let n = 0;
-    for (const s of now) { const part = tiny ? s.corners : s.corners.subarray(0, s.large); (index.array as Uint32Array).set(part, n); n += part.length; }
+    for (const s of now) { const { corners, large } = avenue ? s.avenue : s.all, part = tiny ? corners : corners.subarray(0, large); (index.array as Uint32Array).set(part, n); n += part.length; }
     index.needsUpdate = true;
     geometry.setDrawRange(0, n);
   };

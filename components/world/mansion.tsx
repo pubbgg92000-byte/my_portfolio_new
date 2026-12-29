@@ -6,7 +6,7 @@ import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "
 import {
   BatchedMesh,
   type BufferGeometry, type Group, type InstancedMesh, type MeshBasicMaterial, type MeshPhysicalMaterial, type Material, type Mesh, type PointLight, type Object3D,
-  Box3, BoxGeometry, Frustum, PlaneGeometry, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color,
+  Box3, BoxGeometry, FrontSide, Frustum, PlaneGeometry, Sphere, Matrix4, Quaternion, SRGBColorSpace, Vector3, Euler, Color,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { profile } from "@/content/profile";
@@ -15,7 +15,7 @@ import { ContactShadows } from "./contact-shadow";
 import { doorsFacing, OUTER, inView, looksAway, roomsFor, roomsInSight } from "./mansion-sight";
 import { ANCHORS, FRAMES, PEDESTALS, PLACED, SHADES, mountSet, roomsFromOutside, ROOF, roomAt, type Frame, type Placed } from "./mansion-derive";
 import { objectUrl } from "./mansion-objects";
-import { buildExterior, type Face, faceInView, FAR, porchBehind, sideOf, sortByFace } from "./mansion-exterior-geo";
+import { buildExterior, type Face, faceInView, FAR, onAvenue, porchBehind, sideOf, sortByFace } from "./mansion-exterior-geo";
 import { GATE, insideHall, PLACES } from "./layout";
 import { PAVILION } from "./gate-place";
 import { Builder } from "./mansion-build";
@@ -138,9 +138,9 @@ function Exterior() {
     picture.setFromProjectionMatrix(toPicture.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     behind.gate = !picture.intersectsBox(GATE_BOX); behind.pavilion = !picture.intersectsSphere(PAVILION_BALL);
     // Measured to the middle of the front, so the walls are a little nearer than this from the side.
-    const near = Math.hypot(x, camera.position.y, z + 6) < FAR;
+    const near = Math.hypot(x, camera.position.y, z + 6) < FAR, avenue = onAvenue(camera.position);
     const inward = porchBehind(z, look[10], look[9]), doorway = inward && Math.abs(x) < .9;
-    for (const { k, show } of parts) show?.((face) => (k === "fresco" && face === "roof") || !behind[sideOf(face)] && !(doorway && sideOf(face) === "front") && !(inward && face === "porch") && faceInView(face, camera.position), near);
+    for (const { k, show } of parts) show?.((face) => (k === "fresco" && face === "roof") || !behind[sideOf(face)] && !(doorway && sideOf(face) === "front") && !(inward && face === "porch") && faceInView(face, camera.position), near, avenue && (mats[k] ?? mats.stone).side === FrontSide);
   });
   return <>
     <group>{parts.map(({ k, geometry }) => (
