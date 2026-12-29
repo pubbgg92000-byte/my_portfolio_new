@@ -82,26 +82,6 @@ export function facadeTexture() {
   return texture;
 }
 
-/** Soft noise used as a normal-ish ripple map for water. */
-export function rippleTexture() {
-  const texture = canvasTexture({
-    width: 256, height: 256, background: "#8080ff",
-    draw: (context) => {
-      for (let i = 0; i < 900; i++) {
-        const x = (i * 97) % 256;
-        const y = (i * 61 + (i % 7) * 13) % 256;
-        context.fillStyle = i % 2 ? "rgba(150,150,255,.35)" : "rgba(105,105,255,.35)";
-        context.beginPath();
-        context.ellipse(x, y, 10 + (i % 5) * 3, 3 + (i % 3), (i % 9) / 3, 0, Math.PI * 2);
-        context.fill();
-      }
-    },
-  });
-  texture.colorSpace = "";
-  texture.wrapS = texture.wrapT = RepeatWrapping;
-  return texture;
-}
-
 /** Stone paving slabs with subtle tone variation. */
 export function pavingTexture(repeat: number) {
   const texture = canvasTexture({

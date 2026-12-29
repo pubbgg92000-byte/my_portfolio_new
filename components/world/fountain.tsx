@@ -4,14 +4,14 @@ import { Batch } from "./batch";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useMemo, useRef } from "react";
 import {
-  AdditiveBlending, BufferAttribute, BufferGeometry, CylinderGeometry, DoubleSide, type Group, LatheGeometry, NormalBlending,
+  AdditiveBlending, BufferAttribute, BufferGeometry, CircleGeometry, CylinderGeometry, DoubleSide, type Group, LatheGeometry, NormalBlending,
   RepeatWrapping, ShaderMaterial, Vector2,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PLAZA } from "./layout";
 import { isPhone } from "./quality";
 import { useWaterMaterial } from "./env-water";
-import { canvasTexture, rippleTexture } from "./textures";
+import { canvasTexture } from "./textures";
 const SPRAY = { size: .42 };
 
 const STONE = "#dcc6a0";
@@ -126,20 +126,19 @@ function Curtains({ texture }: { texture: ReturnType<typeof canvasTexture> }) {
   );
 }
 
-function WaterDisc({ y, radius }: { y: number; radius: number; texture?: ReturnType<typeof rippleTexture> }) {
-  const material = useWaterMaterial({ centre: [PLAZA.x, PLAZA.z], shore: radius, span: 1, pond: true, shallow: "#8fdcd6", deep: "#2f93a6", waveAmp: .35, opacity: .93 });
-  return (
-    <mesh position-y={y} rotation-x={-Math.PI / 2} material={material}>
-      <circleGeometry args={[radius, 48]} />
-    </mesh>
-  );
+/** The water in the pool and in both bowls: height and radius of each, lowest first. One mesh, so one draw call. */
+const POOLS = [[POOL_Y, 6.3], [2.5, 2.9], [4.08, 1.55]] as const;
+function Pools() {
+  const material = useWaterMaterial({ centre: [PLAZA.x, PLAZA.z], shore: POOLS[0][1], span: 1, pond: true, tiers: true, shallow: "#8fdcd6", deep: "#2f93a6", waveAmp: .35, opacity: .93 });
+  const geometry = useMemo(() => mergeGeometries(POOLS.map(([y, radius]) => {
+    const disc = new CircleGeometry(radius, 48).rotateX(-Math.PI / 2).translate(0, y, 0);
+    return disc.setAttribute("aShore", new BufferAttribute(new Float32Array(disc.attributes.position.count).fill(radius), 1));
+  }))!, []);
+  return <mesh geometry={geometry} material={material} />;
 }
-
 /** Three-tier plaza fountain with a central jet, rim jets and spilling water. */
 export function Fountain() {
-  const { ripples, streaks } = useMemo(() => {
-    const ripples = rippleTexture();
-    ripples.repeat.set(3, 3);
+  const streaks = useMemo(() => {
     const streaks = canvasTexture({
       width: 64, height: 256, background: "#000000",
       draw: (context) => {
@@ -152,7 +151,7 @@ export function Fountain() {
     streaks.colorSpace = "";
     streaks.wrapS = streaks.wrapT = RepeatWrapping;
     streaks.repeat.set(10, 1);
-    return { ripples, streaks };
+    return streaks;
   }, []);
   const phone = useMemo(isPhone, []), round = phone ? 36 : 64, root = useRef<Group>(null), water = useRef<Group>(null);
   useFrame(({ camera }, delta) => {
@@ -161,8 +160,6 @@ export function Fountain() {
     if (root.current) root.current.visible = far < 180;
     // Spray is about a pixel wide from here on, and the view from the pond needs its draws.
     if (water.current) water.current.visible = far < 80;
-    ripples.offset.x += delta * 0.05;
-    ripples.offset.y += delta * 0.03;
     streaks.offset.y += delta * 1.4;
   });
 
@@ -198,10 +195,8 @@ export function Fountain() {
         <Column from={4.1} to={4.85} radius={0.18} />
         <mesh position-y={5.0} castShadow receiveShadow><sphereGeometry args={[0.28, 20, 14]} /><meshStandardMaterial color={STONE} roughness={0.75} side={DoubleSide} /></mesh>
       </Batch>
-      <WaterDisc y={POOL_Y} radius={6.3} texture={ripples} />
+      <Pools />
       <group ref={water}>
-      <WaterDisc y={2.5} radius={2.9} texture={ripples} />
-      <WaterDisc y={4.08} radius={1.55} texture={ripples} />
       <Curtains texture={streaks} />
       {/* Water in motion. */}
       <Droplets jets={jets.centre} perJet={26} life={1.35} size={0.16} opacity={0.75} />

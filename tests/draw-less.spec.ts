@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { BoxGeometry, type BufferGeometry, PerspectiveCamera, PlaneGeometry, Vector3 } from "three";
@@ -139,4 +140,11 @@ test("the gate and the pavilion have a face of their own, and the roof rails go 
   show((f) => f === "gate"); expect(drawn(g)).toBe(12);
   show((f) => f === "pavilion"); expect(drawn(g)).toBe(12);
   show(() => true); expect(drawn(g)).toBe(36);
+});
+
+test("see-through materials that show both sides are drawn once, not once for each side", () => {
+  const twice = readdirSync("components/world").filter((file) => /\.tsx?$/.test(file)).flatMap((file) =>
+    readFileSync(`components/world/${file}`, "utf8").split("\n").flatMap((line, i) =>
+      /DoubleSide/.test(line) && /transparent(: | = )?true|\btransparent\b(?!:)/.test(line) && !/forceSinglePass|new ShaderMaterial/.test(line) && !/^import|^\s*(\/\/|\*)/.test(line) ? [`${file}:${i + 1}`] : []));
+  expect(twice).toEqual([]);
 });

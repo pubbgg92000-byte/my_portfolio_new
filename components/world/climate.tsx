@@ -3,7 +3,7 @@
 import { Ridge } from "./env-ridge";
 import { useFrame } from "@react-three/fiber";
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { BoxGeometry, type BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Matrix4, MeshBasicMaterial, PlaneGeometry, RingGeometry, SphereGeometry, CanvasTexture, Color, InstancedBufferAttribute, InstancedMesh, Object3D, ShaderMaterial } from "three";
+import { BoxGeometry, type BufferGeometry, CircleGeometry, ConeGeometry, CylinderGeometry, Matrix4, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, RingGeometry, SphereGeometry, CanvasTexture, Color, InstancedBufferAttribute, InstancedMesh, Object3D, ShaderMaterial } from "three";
 import { HALL } from "./layout";
 import { Snowfall } from "./festive";
 import { Rain } from "./rain";
@@ -15,6 +15,7 @@ import { boxAt, cylAt, merge, painted } from "./env-geom";
 import { useWorldMaterial } from "./env-materials";
 import { hillHeight, HILLTOPS } from "./hills";
 import { glowing } from "./glow";
+import { batchShapes } from "./traffic-vehicles";
 import { useDispose } from "./use-dispose";
 
 export type Season = "spring" | "summer" | "autumn" | "winter";
@@ -94,38 +95,31 @@ function Particles({ kind, wind, colors }: { kind: "leaves" | "petals"; wind: nu
 
 const WHITE = "#e8ece9";
 const spin = new Matrix4();
-/** The windmills on the hilltops: the towers are one draw call, the turning rotors another. */
+/** The windmills on the hilltops: towers and turning rotors in one draw call. */
 export function Windmills({ wind }: { wind: number }) {
-  const towers = useRef<InstancedMesh>(null), rotors = useRef<InstancedMesh>(null), turn = useRef(0);
-  const parts = useMemo(() => {
+  const turn = useRef(0);
+  const kit = useMemo(() => {
     const tower = new CylinderGeometry(.65, 1.3, 30, 12); tower.translate(0, 15, 0);
     const head = new BoxGeometry(2, 2, 4); head.translate(0, 30, 0);
     const hub = new SphereGeometry(1, 12, 8);
     const blades = [0, 1, 2].map(i => { const g = new BoxGeometry(.8, 11, .2); g.translate(0, 6, 0); g.rotateZ(-.08); g.rotateZ(i * Math.PI * 2 / 3); return g; });
-    return { fixed: merge([tower, head]), rotor: merge([hub, ...blades]) };
+    const fixed = merge([tower, head]), rotor = merge([hub, ...blades]), feet = HILLTOPS.map(({ x, z }) => [x, hillHeight(x, z) - .4, z] as const);
+    const material = new MeshStandardMaterial(), { mesh, ids } = batchShapes([fixed, rotor], material, [feet.length, feet.length]);
+    fixed.dispose(); rotor.dispose();
+    const tone = new Color();
+    feet.forEach(([x, y, z], i) => { mesh.setMatrixAt(ids[0][i], spin.makeTranslation(x, y, z)); mesh.setColorAt(ids[0][i], tone.set(WHITE)); mesh.setColorAt(ids[1][i], tone.set("#f2f1e7")); });
+    return { mesh, material, feet, rotors: ids[1] };
   }, []);
-  useDispose(() => { parts.fixed.dispose(); parts.rotor.dispose(); }, [parts]);
-  const feet = useMemo(() => HILLTOPS.map(({ x, z }) => [x, hillHeight(x, z) - .4, z] as const), []);
+  useDispose(() => { kit.mesh.dispose(); kit.material.dispose(); }, [kit]);
   // Each rotor starts at its own angle, so the three never turn as one.
-  const place = (m: InstancedMesh) => { feet.forEach(([x, y, z], i) => m.setMatrixAt(i, spin.makeRotationZ(turn.current + i * 1.3).setPosition(x, y + 30, z + 2.2))); m.instanceMatrix.needsUpdate = true; };
-  useLayoutEffect(() => {
-    const t = towers.current, r = rotors.current;
-    if (!t || !r) return;
-    feet.forEach(([x, y, z], i) => t.setMatrixAt(i, spin.makeTranslation(x, y, z)));
-    t.instanceMatrix.needsUpdate = true; t.computeBoundingSphere();
-    // A rotor turns about its own hub, so the sphere found here holds for every angle.
-    place(r); r.computeBoundingSphere();
-    return () => { t.dispose(); r.dispose(); };
-  }, [feet]); // eslint-disable-line react-hooks/exhaustive-deps
-  useFrame((_, delta) => { if (!rotors.current) return; turn.current -= Math.min(delta, .1) * (.25 + wind * .6); place(rotors.current); });
-  return <>
-    <instancedMesh ref={towers} args={[parts.fixed, undefined, feet.length]}><meshStandardMaterial color={WHITE} /></instancedMesh>
-    <instancedMesh ref={rotors} args={[parts.rotor, undefined, feet.length]}><meshStandardMaterial color="#f2f1e7" /></instancedMesh>
-  </>;
+  const place = () => kit.feet.forEach(([x, y, z], i) => kit.mesh.setMatrixAt(kit.rotors[i], spin.makeRotationZ(turn.current + i * 1.3).setPosition(x, y + 30, z + 2.2)));
+  useLayoutEffect(place, [kit]); // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame((_, delta) => { turn.current -= Math.min(delta, .1) * (.25 + wind * .6); place(); });
+  return <primitive object={kit.mesh} />;
 }
 
 const DIAL_Y = 14.2;
-/** Clock tower in stone with a copper spire: walls, trim, lit parts and the hands are four draw calls. */
+/** Clock tower in stone with a copper spire: walls, trim and lit parts (with the hands before them) are three draw calls. */
 export function ClockTower({ time }: { time: Date }) {
   const minutes = time.getMinutes(), hours = time.getHours() % 12 + minutes / 60;
   const stone = useWorldMaterial("large_sandstone_blocks", { scale: .32, wet: .3, vary: .2, gain: 3.6, color: "#f1e4ca" });
@@ -157,24 +151,25 @@ export function ClockTower({ time }: { time: Date }) {
     ]);
     return { walls, trim, lit };
   }, []);
-  const hands = useMemo(() => {
+  const face = useMemo(() => {
     const list = [0, 1, 2, 3].flatMap((k) => {
       const at = side(k, DIAL_Y, 2.66), out: BufferGeometry[] = [];
       for (let i = 0; i < 12; i++) out.push(new BoxGeometry(i % 3 ? .07 : .13, i % 3 ? .2 : .32, .03).translate(0, 1.56, 0).rotateZ(-i * Math.PI / 6));
       out.push(new BoxGeometry(.1, 1.5, .05).translate(0, .62, .05).rotateZ(-minutes / 60 * Math.PI * 2), new BoxGeometry(.16, 1, .05).translate(0, .4, .09).rotateZ(-hours / 12 * Math.PI * 2), new CylinderGeometry(.13, .13, .14, 14).rotateX(Math.PI / 2).translate(0, 0, .06));
       return out.map((g) => g.applyMatrix4(at));
     });
-    return merge(list);
-  }, [minutes, hours]);
+    // `glass` dims by day to .62: the hands are painted that much lighter, so they keep their colour.
+    const dark = `#${new Color("#243c48").multiplyScalar(1 / .62).getHexString()}`;
+    return merge([fixed.lit.clone(), ...list.map((g) => { const flat = painted(g.toNonIndexed(), dark); g.dispose(); return flat; })]);
+  }, [minutes, hours, fixed]);
   const glass = useMemo(() => glowing(new MeshBasicMaterial({ vertexColors: true }), .35), []);
   useFrame(() => { glass.color.setScalar(.62 + envUniforms.uNight.value * .4); });
-  useDispose(() => hands.dispose(), [hands]);
+  useDispose(() => face.dispose(), [face]);
   useDispose(() => { Object.values(fixed).forEach(g => g.dispose()); glass.dispose(); }, [fixed, glass]);
   return <group position={[42, 0, 30]}>
     <mesh geometry={fixed.walls} material={stone} castShadow receiveShadow />
     <mesh geometry={fixed.trim} castShadow><meshStandardMaterial vertexColors roughness={.7} /></mesh>
-    <mesh geometry={fixed.lit} material={glass} />
-    <mesh geometry={hands}><meshBasicMaterial color="#243c48" /></mesh>
+    <mesh geometry={face} material={glass} />
   </group>;
 }
 

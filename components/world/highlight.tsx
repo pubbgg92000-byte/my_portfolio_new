@@ -28,7 +28,7 @@ export function WorkRings({ paused }: { paused: boolean }) {
     const glow = { color: "#6fd8ff", transparent: true, depthWrite: false, blending: AdditiveBlending, toneMapped: false, fog: false };
     return {
       map, ring: new RingGeometry(.78, .92, 40).rotateX(-Math.PI / 2), shaft: new CylinderGeometry(.85, .85, 1.1, 28, 1, true).translate(0, .55, 0),
-      ringMat: new MeshBasicMaterial({ ...glow, opacity: .95 }), shaftMat: new MeshBasicMaterial({ ...glow, map, opacity: .5, side: DoubleSide }),
+      ringMat: new MeshBasicMaterial({ ...glow, opacity: .95 }), shaftMat: new MeshBasicMaterial({ ...glow, map, opacity: .5, side: DoubleSide, forceSinglePass: true }),
     };
   }, []);
   useDispose(() => { rig.map.dispose(); rig.ring.dispose(); rig.shaft.dispose(); rig.ringMat.dispose(); rig.shaftMat.dispose(); }, [rig]);

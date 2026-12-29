@@ -5,10 +5,10 @@
  */
 type Count = { calls: number; triangles: number };
 /**
- * Under the gates: the place can grow by a few draws from one frame to the next as the camera turns, and by up to 9,000 triangles
- * on a phone while the camera arrives somewhere new.
+ * Under the gates: the place can grow by a few draws from one frame to the next as the camera turns, and by up to 15,000 triangles
+ * on a phone while the camera arrives somewhere new or a ride sets off.
  */
-export const LIMIT: Count = { calls: 142, triangles: 185_000 };
+export const LIMIT: Count = { calls: 142, triangles: 178_000 };
 /** The same for the draw calls of a phone, whose gate is 100. */
 export const PHONE_CALLS = 92;
 /** Triangles of a person, the largest of the models: in full and in low detail. Each is one draw, and one more for a shadow. */

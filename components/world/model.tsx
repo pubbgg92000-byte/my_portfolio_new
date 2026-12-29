@@ -6,7 +6,8 @@ import { type ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "
 import { jumpWatch } from "./fly-in";
 import { insideHall } from "./layout";
 import { isPhone } from "./quality";
-import { Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, MeshStandardMaterial, type Object3D, SRGBColorSpace, type Texture, Vector2, Vector3 } from "three";
+import { useDispose } from "./use-dispose";
+import { BatchedMesh, Box3, BufferAttribute, BufferGeometry, Color, Group, Matrix4, Mesh, MeshStandardMaterial, type Object3D, SRGBColorSpace, type Texture, Vector2, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
 
@@ -261,6 +262,31 @@ function takeTurning(key: string, copy: Object3D, node: string) {
   return pivot.clone();
 }
 
+/**
+ * A model with turning rotors as one draw call: hull and rotors share a material, and only the rotors' places change. Null when
+ * they do not. `turn` puts the rotors where their nodes stand now.
+ */
+function oneDraw(hull: Object3D, rotors: readonly { part: Object3D }[]) {
+  const pieces: { mesh: Mesh; at: Matrix4; part: Object3D | null }[] = [];
+  for (const [whole, part] of [[hull, null], ...rotors.map(({ part }) => [part, part])] as [Object3D, Object3D | null][]) {
+    whole.updateMatrixWorld(true);
+    // A rotor's own matrix is left out: that is the one that turns.
+    const inverse = part ? whole.matrixWorld.clone().invert() : new Matrix4();
+    whole.traverse((o) => { if ((o as Mesh).isMesh) pieces.push({ mesh: o as Mesh, at: inverse.clone().multiply(o.matrixWorld), part }); });
+  }
+  const material = pieces[0]?.mesh.material, form = (g: BufferGeometry) => `${!!g.index} ${Object.keys(g.attributes).sort()}`;
+  if (!material || Array.isArray(material) || pieces.some(({ mesh }) => mesh.material !== material || form(mesh.geometry) !== form(pieces[0].mesh.geometry))) return null;
+  const count = (of: (g: BufferGeometry) => number) => pieces.reduce((n, { mesh }) => n + of(mesh.geometry), 0);
+  const mesh = new BatchedMesh(pieces.length, count((g) => g.attributes.position.count), count((g) => g.index?.count ?? 0), material);
+  mesh.perObjectFrustumCulled = false; mesh.sortObjects = false; mesh.receiveShadow = true;
+  const ids = pieces.map((piece) => mesh.addInstance(mesh.addGeometry(piece.mesh.geometry))), matrix = new Matrix4();
+  const turn = (all = false) => pieces.forEach(({ at, part }, i) => {
+    if (part) { part.updateMatrix(); mesh.setMatrixAt(ids[i], matrix.multiplyMatrices(part.matrix, at)); } else if (all) mesh.setMatrixAt(ids[i], at);
+  });
+  turn(true); mesh.computeBoundingSphere();
+  return { mesh, turn };
+}
+
 type ModelProps = Omit<ThreeElements["group"], "scale"> & {
   name: ModelName;
   /** Target height in metres. */
@@ -279,7 +305,7 @@ type ModelProps = Omit<ThreeElements["group"], "scale"> & {
 export function Model({ name, height, length, animation, timeScale = 1, shadows = false, tint, spin = 0, ...group }: ModelProps) {
   const { scene, animations } = useGLTF((isPhone() && LITE_URLS[name]) || MODEL_URLS[name]);
   const root = useRef<Group>(null);
-  const { object, far, turn, rotors, scale, offset } = useMemo(() => {
+  const { object, far, turn, rotors, batch, scale, offset } = useMemo(() => {
     let copy: Object3D = clone(scene);
     const fix = MODEL_FIXES[name];
     if (fix?.drop) {
@@ -321,9 +347,12 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
       : measure(scene, copy);
     const factor = height ? height / size.y : length ? length / Math.max(size.x, size.z) : 1;
     const still = animation === false || !animations.length;
-    return { object: copy, far: still && !tint && fix?.far ? { at: fix.far, mesh: null as Mesh | null, made: false } : null, turn, rotors, scale: factor, offset: [-centre.x, -(fix?.groundY ?? minY), -centre.z] as const };
+    // Phones have few draw calls to spend, and no cast shadows, which would need the parts by themselves.
+    const batch = rotors.length && still && !shadows && !tint && isPhone() ? oneDraw(copy, rotors) : null;
+    return { object: copy, far: still && !tint && fix?.far ? { at: fix.far, mesh: null as Mesh | null, made: false } : null, turn, rotors, batch, scale: factor, offset: [-centre.x, -(fix?.groundY ?? minY), -centre.z] as const };
   }, [scene, animations, animation, name, height, length, shadows, tint]);
 
+  useDispose(() => batch?.mesh.dispose(), [batch]);
   const { actions, names } = useAnimations(animations, root);
   useEffect(() => {
     if (animation === false || !names.length) return;
@@ -336,6 +365,7 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
   useFrame(({ camera }, delta) => {
     if (turn && spin) turn.rotation.z += spin * Math.min(delta, .05);
     if (spin) for (const { part, axis, rate } of rotors) part.rotation[axis] += spin * rate * Math.min(delta, .05);
+    if (spin) batch?.turn();
     if (!far || !root.current) return;
     const e = root.current.matrixWorld.elements, distance = Math.hypot(camera.position.x - e[12], camera.position.y - e[13], camera.position.z - e[14]);
     const away = distance > far.at * (object.visible ? 1.05 : .95);
@@ -353,9 +383,9 @@ export function Model({ name, height, length, animation, timeScale = 1, shadows 
     <group {...group}>
       <group scale={scale}>
         <group ref={root} position={offset}>
-          <primitive object={object} />
+          <primitive object={batch?.mesh ?? object} />
           {turn && <primitive object={turn} />}
-          {rotors.map(({ part }) => <primitive key={part.uuid} object={part} />)}
+          {!batch && rotors.map(({ part }) => <primitive key={part.uuid} object={part} />)}
         </group>
       </group>
     </group>

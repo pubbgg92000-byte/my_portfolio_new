@@ -12,7 +12,7 @@ export function Ripples() {
   const rings = useRef<(Mesh | null)[]>([]);
   const kit = useMemo(() => ({
     geometry: new RingGeometry(.86, 1, 40).rotateX(-Math.PI / 2),
-    materials: [0, 1].map(() => new MeshBasicMaterial({ color: "#f3fbff", transparent: true, opacity: 0, depthWrite: false, side: DoubleSide })),
+    materials: [0, 1].map(() => new MeshBasicMaterial({ color: "#f3fbff", transparent: true, opacity: 0, depthWrite: false, side: DoubleSide, forceSinglePass: true })),
   }), []);
   useDispose(() => { kit.geometry.dispose(); kit.materials.forEach((m) => m.dispose()); }, [kit]);
   useFrame(({ clock }) => {

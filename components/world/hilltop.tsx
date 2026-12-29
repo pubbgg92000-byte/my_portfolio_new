@@ -121,7 +121,7 @@ function Campfire() {
   const kit = useMemo(() => {
     const map = flameTexture(), disc = glowDisc();
     const cards = merge([0, 1, 2].map((k) => new PlaneGeometry(.75, 1.15).translate(0, .56, 0).rotateY(k * Math.PI / 3)));
-    const fire = glowing(new MeshBasicMaterial({ map, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, toneMapped: false }), .5);
+    const fire = glowing(new MeshBasicMaterial({ map, transparent: true, blending: AdditiveBlending, depthWrite: false, side: DoubleSide, forceSinglePass: true, toneMapped: false }), .5);
     const light = new MeshBasicMaterial({ map: disc, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
     return { map, disc, cards, fire, light };
   }, []);

@@ -344,7 +344,7 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
     models[0].scene.traverse((o) => { const m = (o as Mesh).material as MeshStandardMaterial | undefined; if (m) sources.set(m.name, m); });
     const mats = carMaterials();
     // Tinted, not opaque: the driver shows through the windows.
-    mats.glass.transparent = true; mats.glass.opacity = 0.45; mats.glass.depthWrite = false; mats.glass.side = DoubleSide;
+    mats.glass.transparent = true; mats.glass.opacity = 0.45; mats.glass.depthWrite = false; mats.glass.side = DoubleSide; mats.glass.forceSinglePass = true;
     const trim = new MeshStandardMaterial({ vertexColors: true, roughness: sources.get("TRIM")?.roughness ?? 0.6, metalness: 0.15, envMapIntensity: 1.1 });
     const metal = sources.get("METAL")?.clone() ?? new MeshStandardMaterial({ color: "#b8babf", roughness: 0.28, metalness: 0.9 });
     metal.envMapIntensity = 1.2;

@@ -430,6 +430,11 @@ screen whose short side is under 600 px, and the scenery uses it to draw less:
 - Small parts in a `Batch`, kerbs, benches and signs cast no shadow on a phone. `PHONE_CALLS` in `draw-budget.ts` limits the optional people.
 - Sideways phone, 27 December 2026, worst frame of a full turn at 17:36, flying and on foot, 18 places: 184k triangles (museum) and 97 draw calls
   (dock); the city at 21:00 is 185k and rain at the gate 158k. Before these changes: 255k and 123.
+- Riding on a sideways phone, 29 December 2026, worst frame of four rides (coast by day and at night, dock, quarter): 91 to 94 draw calls (before: 98 to 104) and 194k to 198k triangles (before: 195k to 201k).
+  The scenery alone fell by about ten; `draw-budget.ts` gives part of that back to people. What shares a draw now: all water of the fountain (`tiers` in
+  `env-water.tsx`), windmill towers and rotors, the hands and face of the clock, plinth and board of the visitor sign, lamps and trim of the parked row,
+  the light of a car's head and tail lamps, and on phones the cabin and trim of the driven car and the hull and rotors of a helicopter (`oneDraw` in `model.tsx`).
+- A see-through material that shows both sides needs `forceSinglePass`, or three.js draws it twice. `tests/draw-less.spec.ts` looks for it.
 - First load: a visitor at the gate downloads nothing of the rooms. `Mansion` fetches the front rooms 4 s later, and the cats come after
   entering. `preloadGround` and the line beside it in `world.tsx` start the first view's files side by side; add a file there when the
   first view needs it. A sideways phone at 20 Mbit/s enters after 4.0 to 4.6 s with 7.2 MB (before: 6.9 s with 12.8 MB).
@@ -713,7 +718,7 @@ images are cached for a year. `/3d` also lists the projects as structured data.
 - `draw-budget.ts` keeps the optional people inside the budget. Each frame it takes the renderer's count of the frame before,
   subtracts what those people cost in it, and holds the rest (the place itself) at its recent worst, easing down by two draw
   calls a second. ARIA's body is counted; her cast shadow, each resident (body first, shadows after) and the dog ask `take()`
-  and go without when the frame is full: 142 draw calls on a desktop, 185,000 triangles on a phone. A resident who does
+  and go without when the frame is full: 142 draw calls on a desktop, 178,000 triangles on a phone. A resident who does
   not fit in full detail on a phone is drawn in low detail before being left out. The strollers and the people standing
   about outside (`Visitor` in `people.tsx`) are counted within 30 m and ask beyond it; the birds ask last (`birds.tsx`, and
   `Flyer` in `traffic.tsx`). Whoever is mounted first asks first.

@@ -12,6 +12,8 @@ import { useDispose } from "./use-dispose";
 export type WaterOptions = {
   /** Sea: centre + shore radius; depth grows outwards. Pond: depth grows towards the centre. */
   centre: [number, number]; shore: number; span: number; pond?: boolean;
+  /** Several round pools in one mesh, one above the other: each vertex says how wide its own pool is (`aShore`). */
+  tiers?: boolean;
   shallow?: string; deep?: string; waveAmp?: number; foam?: boolean; opacity?: number;
   /** Still water that freezes over in the Christmas season (see `pondIce`). */
   freezes?: boolean;
@@ -77,7 +79,7 @@ export function createWaterMaterial(o: WaterOptions) {
   });
   return new ShaderMaterial({
     uniforms, fog: true, transparent: (o.opacity ?? 1) < 1, depthWrite: (o.opacity ?? 1) >= 1,
-    vertexShader: `varying vec3 vW; uniform sampler2D uOcean; uniform vec4 uImpact, uWhale;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.); ${o.pond ? "" : `
+    vertexShader: `${o.tiers ? "attribute float aShore; varying float vShore; " : ""}varying vec3 vW; uniform sampler2D uOcean; uniform vec4 uImpact, uWhale;\n#include <fog_pars_vertex>\nvoid main(){ vec4 w = modelMatrix * vec4(position, 1.); ${o.pond ? "" : `
         float offshore = smoothstep(268.,315.,length(w.xz));
         float height = texture2D(uOcean,w.xz/96.).r*3.-1.5;
         if (uImpact.z < 7.) {
@@ -86,8 +88,8 @@ export function createWaterMaterial(o: WaterOptions) {
         }
         w.y += height * offshore * (1.-smoothstep(430.,620.,length(w.xz)));
       `}
-      vW = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
-    fragmentShader: `
+      vW = w.xyz; ${o.tiers ? "vShore = aShore; " : ""}vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;\n#include <fog_vertex>\n}`,
+    fragmentShader: `${o.tiers ? "\n      varying float vShore;" : ""}
       varying vec3 vW; uniform sampler2D uOcean; uniform vec4 uImpact, uWhale; uniform vec3 uCam, uShallow, uDeep, uShape, uAmbient; uniform float uSpan, uAmp, uTime, uSunI, uOpacity, uWet, uIce;
       ${NOISE}${SKY_FN}${MIRROR}${SHALLOWS}${o.freezes ? ICE : ""}
       #include <fog_pars_fragment>
@@ -138,7 +140,7 @@ export function createWaterMaterial(o: WaterOptions) {
         vec3 R = reflect(-V, N); R.y = abs(R.y);
         vec3 refl = shoreOver(R, mirrored(vW, R, skyColor(R) + sunShafts(R)), ${o.pond ? ".6 + dist * .02" : "1.2 + dist * .012"});
         float r = length(vW.xz - uShape.xy);
-        float depth = ${o.pond ? "1. - smoothstep(0., uShape.z, r)" : "smoothstep(uShape.z, uShape.z + uSpan, r)"};
+        float depth = ${o.pond ? `1. - smoothstep(0., ${o.tiers ? "vShore" : "uShape.z"}, r)` : "smoothstep(uShape.z, uShape.z + uSpan, r)"};
         vec3 body = mix(uShallow, uDeep, depth);
         body *= (uAmbient * 1.4 + vec3(.05)) * (1. - .6 * uNight); // little light comes back out of the water at night
         body += uSunColor * uSunI * .06 * (1. - depth);

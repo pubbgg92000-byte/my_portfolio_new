@@ -13,7 +13,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AdditiveBlending, BoxGeometry, BufferAttribute, type BufferGeometry, CanvasTexture, Color, Euler, type Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
+  AdditiveBlending, type BatchedMesh, BoxGeometry, BufferAttribute, type BufferGeometry, CanvasTexture, Color, DoubleSide, Euler, Float32BufferAttribute, type Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
   type Object3D, type PerspectiveCamera, Quaternion, Sphere, SRGBColorSpace, Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -94,6 +94,12 @@ function makeRig(baked: BakedVehicle, concept: boolean, tint?: string) {
   baked.wheels.forEach((w, k) => w.parts.forEach((p) => put(p, k + 1)));
   baked.doors?.forEach((d, k) => d.parts.forEach((p) => put(p, 5 + k)));
   baked.steering?.parts.forEach((p) => put(p, 7));
+  // On a phone the seats and the dashboard are drawn with the trim: both are plain and matt, and only their colour differs.
+  const named = (name: string) => [...sets.keys()].find((m) => m.name === name && !m.map && !m.vertexColors);
+  const trim = isPhone() ? named("TRIM") : undefined, inside = trim && named("INTERIOR");
+  const cabin = (inside && sets.get(inside)) ?? [];
+  if (trim && inside) { sets.set(trim, [...sets.get(trim)!, ...cabin]); sets.delete(inside); }
+  let seats: { mesh: BatchedMesh; ids: number[] } | null = null;
   const batches = [...sets].map(([source, shapes]) => {
     const material = source.clone();
     material.envMapIntensity = concept ? 1.2 : Math.max(1, material.envMapIntensity); material.forceSinglePass = true;
@@ -104,9 +110,15 @@ function makeRig(baked: BakedVehicle, concept: boolean, tint?: string) {
     // The parts stay within a fixed distance of the car, so the car can be culled as a whole.
     batch.mesh.frustumCulled = true; batch.mesh.perObjectFrustumCulled = false; batch.mesh.boundingSphere = new Sphere(new Vector3(0, 0.7, 0), 3);
     if (/GLASS/.test(source.name)) batch.mesh.renderOrder = 2;
+    if (inside && source === trim) {
+      const own = shapes.length - cabin.length;
+      shapes.forEach((_, k) => batch.mesh.setColorAt(batch.ids[k][0], k < own ? source.color : inside.color));
+      material.color.set("#ffffff"); material.side = DoubleSide;
+      seats = { mesh: batch.mesh, ids: batch.ids.slice(own).map(([id]) => id) };
+    }
     return { ...batch, material, parts: shapes.map((q) => q.part) };
   });
-  return { baked, batches, places: Array.from({ length: 8 }, () => new Matrix4()), lamps, tails };
+  return { baked, batches, places: Array.from({ length: 8 }, () => new Matrix4()), lamps, tails, seats: seats as { mesh: BatchedMesh; ids: number[] } | null };
 }
 type Rig = ReturnType<typeof makeRig>;
 const disposeRig = (rig: Rig) => {
@@ -218,14 +230,22 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const plane = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
     const tex = glowTexture();
     const shadow = new MeshBasicMaterial({ map: tex, color: "#000000", transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
-    const head = new MeshBasicMaterial({ map: tex, color: "#ffe2a8", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0 });
-    const tail = new MeshBasicMaterial({ map: tex, color: "#ff2410", transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false, opacity: 0 });
+    const glow = new MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
     const markMat = new MeshBasicMaterial({ color: "#050505", transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
     const marks = new InstancedMesh(plane, markMat, 260);
     marks.frustumCulled = false;
     marks.count = 0;
-    return { plane, tex, shadow, head, tail, markMat, marks };
+    return { plane, tex, shadow, glow, head: 0, tail: 0, markMat, marks };
   }, []);
+  // The light of the headlamps on the road, then that of the tail lamps: one mesh, and how strong each is stands in its colours.
+  const pools = useMemo(() => {
+    const { width, length } = specOf(curId);
+    return mergeGeometries(([["#ffe2a8", 5.5, 9, length / 2 + 4.2], ["#ff2410", width * 1.6, 3.2, -length / 2 - 1.1]] as const).map(([hex, w, l, z]) => {
+      const g = new PlaneGeometry(w, l).rotateX(-Math.PI / 2).translate(0, .016, z), c = new Color(hex);
+      return g.setAttribute("color", new Float32BufferAttribute(Array.from({ length: g.attributes.position.count }, () => [c.r, c.g, c.b, 0]).flat(), 4));
+    }))!;
+  }, [curId]);
+  useEffect(() => () => pools.dispose(), [pools]);
   const driver = useMemo(newDriverRig, []);
   const fit = useMemo(makeFittings, []);
   const lever = useMemo(newLever, []);
@@ -526,7 +546,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   useDeferredDispose(() => {
     fit.dispose();
     if (builtRef.current) disposeRig(builtRef.current.rig);
-    fx.plane.dispose(); fx.tex.dispose(); fx.shadow.dispose(); fx.head.dispose(); fx.tail.dispose(); fx.markMat.dispose(); fx.marks.dispose();
+    fx.plane.dispose(); fx.tex.dispose(); fx.shadow.dispose(); fx.glow.dispose(); fx.markMat.dispose(); fx.marks.dispose();
   });
 
   // Finding every hidden star earns gold paint.
@@ -738,7 +758,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const night = envState.night;
     // A parked, empty car keeps its lights off: no pools on the road, and two draws fewer in the dark.
     const lightsOn = awake && (night > 0.12 || envState.overcast > 0.65);
-    fx.head.opacity = lightsOn ? clamp(0.2 + night * 0.25, 0, 0.5) : 0;
+    fx.head = lightsOn ? clamp(0.2 + night * 0.25, 0, 0.5) : 0;
     const braking = awake && ((input.throttle < -0.1 && b.vf > 0.5) || input.handbrake || b.accel < -4);
     st.brake += ((braking ? 1 : 0) - st.brake) * Math.min(1, dt * 12);
     driveState.braking = clamp(st.brake, 0, 1);
@@ -748,10 +768,16 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
       // Lamps, glass and what is behind the glass are a pixel or two from this far away, and in the dark the glow on the road still shows.
       const near = Math.hypot(camera.position.x - b.x, camera.position.z - b.z) < 70;
       for (const { mesh, material } of rig.batches) if (/HEADLIGHTS|LAMP|lamps|GLASS|INTERIOR/.test(material.name)) mesh.visible = near;
+      rig.seats?.ids.forEach((id) => rig.seats!.mesh.setVisibleAt(id, near));
     }
-    fx.tail.opacity = clamp((lightsOn ? 0.18 : 0) + st.brake * 0.55, 0, 1);
+    fx.tail = clamp((lightsOn ? 0.18 : 0) + st.brake * 0.55, 0, 1);
     // Nothing to draw while the lights are off.
-    fx.head.visible = fx.head.opacity > .01; fx.tail.visible = fx.tail.opacity > .01;
+    fx.glow.visible = fx.head > .01 || fx.tail > .01;
+    if (fx.glow.visible) {
+      const strength = pools.attributes.color;
+      for (let i = 0; i < strength.count; i++) strength.setW(i, i < strength.count / 2 ? fx.head : fx.tail);
+      strength.needsUpdate = true;
+    }
 
     // The indicators: the driver's lever, or the autopilot before it turns off at a junction.
     if (!awake || st.seq) lever.set(0); else if (st.auto) lever.set(passSignal(st.auto, st.auto.at) || routeSignal(st.auto.route, st.auto.at));
@@ -894,8 +920,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
         {fit.lamps.map((m, i) => <primitive key={`lamp${i}`} object={m} />)}
         <primitive object={fit.mirror} />
         <mesh geometry={fx.plane} material={fx.shadow} position={[0, 0.012, 0]} scale={[cs.width * 1.35, 1, cs.length * 1.2]} />
-        <mesh geometry={fx.plane} material={fx.head} position={[0, 0.016, cs.length / 2 + 4.2]} scale={[5.5, 1, 9]} />
-        <mesh geometry={fx.plane} material={fx.tail} position={[0, 0.016, -cs.length / 2 - 1.1]} scale={[cs.width * 1.6, 1, 3.2]} />
+        <mesh geometry={pools} material={fx.glow} />
       </group>
       <primitive object={fx.marks} />
       <PorchCars onPick={(id) => api.current.enter(id)} />

@@ -24,26 +24,26 @@ const PARKED_IDS: string[] = [HOME_CAR, ...ROW_IDS];
 /** All of the row stands there on phones too: the far models are small enough. */
 export const rowSize = () => PORCH_CARS.length;
 
-type Class = "PAINT" | "TRIM" | "GLASS" | "LAMP";
-const CLASSES: Class[] = ["PAINT", "TRIM", "GLASS", "LAMP"];
+type Class = "PAINT" | "TRIM" | "GLASS";
+const CLASSES: Class[] = ["PAINT", "TRIM", "GLASS"];
 type Frozen = { id: string; paint: Color; geometry: Record<Class, BufferGeometry> };
 /** Colours of the parts that are not paint: they share a batch, so each carries its own. */
 const SHADE: Record<string, string> = { TRIM: "#16171a", METAL: "#9a9ea4", INTERIOR: "#2a2522", HEADLIGHTS: "#f4f1e8", LAMP_HEAD: "#f4f1e8", lamps: "#8a1510", LAMP_TAIL: "#8a1510" };
-const classOf = (name: string): Class => (name === "PAINT" ? "PAINT" : name === "GLASS" ? "GLASS" : /HEADLIGHTS|LAMP|lamps/.test(name) ? "LAMP" : "TRIM");
+const classOf = (name: string): Class => (name === "PAINT" ? "PAINT" : name === "GLASS" ? "GLASS" : "TRIM");
 
 /**
  * A baked vehicle at rest (doors shut, wheels in place, steering wheel straight) as one geometry per class. `wheel` is the radius and
  * the number of sides of the round wheels that take the place of a light model's own, which were cut down to six or nine sides.
  */
 function freeze(id: string, baked: ReturnType<typeof bakeVehicle>, paint: Color | null, wheel: { radius: number; round: number } | null): Frozen {
-  const into: Record<Class, BufferGeometry[]> = { PAINT: [], TRIM: [], GLASS: [], LAMP: [] };
+  const into: Record<Class, BufferGeometry[]> = { PAINT: [], TRIM: [], GLASS: [] };
   let own = paint;
   const put = (parts: BakedPart[], move: (g: BufferGeometry) => BufferGeometry) => {
     for (const { geometry, material } of parts) {
       const name = material.name, kind = classOf(name);
       if (name === "PAINT") own ??= material.color.clone();
       const g = plain(move(geometry.clone()));
-      into[kind].push(kind === "TRIM" || kind === "LAMP" ? painted(g, SHADE[name] ?? "#202226") : g);
+      into[kind].push(kind === "TRIM" ? painted(g, SHADE[name] ?? "#202226") : g);
     }
   };
   put(baked.bodies, (g) => g);
@@ -62,11 +62,12 @@ function freeze(id: string, baked: ReturnType<typeof bakeVehicle>, paint: Color 
 /** The cars as built in code (for the three Blender cars; the concept car has no built twin). */
 function builtFrozen(id: string): Frozen {
   const spec = CAR_SPECS.find((c) => c.id === id)!, { baked } = buildLuxury(spec);
-  const into: Record<Class, BufferGeometry[]> = { PAINT: [], TRIM: [], GLASS: [], LAMP: [] };
+  const into: Record<Class, BufferGeometry[]> = { PAINT: [], TRIM: [], GLASS: [] };
   const put = (parts: BakedPart[], at: [number, number, number] = [0, 0, 0], tilt = 0) => {
     for (const { geometry, material } of parts) {
       const kind = classOf(material.name), g = geometry.clone().rotateX(tilt).translate(...at);
-      into[kind].push(kind === "LAMP" ? painted(g, SHADE[material.name]) : g);
+      // Lamps have no colours in their vertices yet, the trim has.
+      into[kind].push(/LAMP/.test(material.name) ? painted(plain(g), SHADE[material.name]) : g);
     }
   };
   put(baked.bodies);
@@ -106,7 +107,7 @@ function Row({ cars, onPick }: { cars: Frozen[]; onPick: (id: string) => void })
     const m = luxuryMaterials("#ffffff");
     m.GLASS.opacity = .5;
     const shadow = !phone && worldQuality.tier !== "low";
-    const materials = { PAINT: m.PAINT, TRIM: m.TRIM, GLASS: m.GLASS, LAMP: m.TRIM };
+    const materials = { PAINT: m.PAINT, TRIM: m.TRIM, GLASS: m.GLASS };
     const batches = CLASSES.map((k) => {
       const batch = batchShapes(cars.map((c) => c.geometry[k]), materials[k], cars.map(() => 1), shadow && k === "PAINT");
       if (k === "GLASS") batch.mesh.renderOrder = 2;
@@ -180,7 +181,7 @@ export class Guard extends Component<{ fallback: ReactNode; children: ReactNode 
 // ---- The forecourt -----------------------------------------------------------------------------------------------------------
 /**
  * A paved apron with a bay line round each car and the driveway to the avenue, so the row does not stand on the snowy lawn. One merged
- * mesh with colours in its vertices (`forecourtMesh` in garage.ts): a single draw call, which is the only one the row adds to its four.
+ * mesh with colours in its vertices (`forecourtMesh` in garage.ts): a single draw call, which is the only one the row adds to its three.
  */
 function forecourtGeometry() {
   const { position, color } = forecourtMesh();
