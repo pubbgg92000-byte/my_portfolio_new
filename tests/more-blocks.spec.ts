@@ -32,7 +32,7 @@ test("every point of their ground is found, and no tree grows out of it", () => 
 });
 
 test("one can walk from the ring road through to Maker Street, and still see the lighthouse from its viewpoint", () => {
-  const way = [[25.5, 126], [25.5, 153.4], [80, 153.4], [80, 188]];
+  const way = [[24.4, 126], [24.4, 154.2], [80, 154.2], [80, 188]]; // past the parked cars
   way.slice(1).forEach(([x1, z1], i) => {
     const [x0, z0] = way[i], n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / .5);
     for (let k = 0; k <= n; k++) { const x = x0 + (x1 - x0) * k / n, z = z0 + (z1 - z0) * k / n, [rx, rz] = resolvePosition(x, z, .45, 0); expect(Math.hypot(rx - x, rz - z), `${x},${z}`).toBeLessThan(.001); }

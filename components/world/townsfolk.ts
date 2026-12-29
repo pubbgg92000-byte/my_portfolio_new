@@ -114,13 +114,18 @@ export class Person extends Walker {
   say(text: string, seconds = 3.4) { this.line = { text, until: this.town.time + seconds }; }
   facing(x: number, z: number) { this.faceTo = Math.atan2(x - this.position.x, z - this.position.z); }
   slideTo(x: number, z: number) { this.slide = { x0: this.position.x, z0: this.position.z, x1: x, z1: z, k: 0 }; }
-  /** The seat has its own collision, so this short move goes past the walker. */
+  /** The seat has its own collision, so this short move goes past the walker. It waits while somebody passes in front of the bench. */
   slideOn(dt: number) {
     const s = this.slide;
     if (!s) return;
-    s.k = Math.min(1, s.k + dt / .8);
-    const e = s.k * s.k * (3 - 2 * s.k);
-    this.position.x = s.x0 + (s.x1 - s.x0) * e; this.position.z = s.z0 + (s.z1 - s.z0) * e;
+    const k = Math.min(1, s.k + dt / .8), e = k * k * (3 - 2 * k), x = s.x0 + (s.x1 - s.x0) * e, z = s.z0 + (s.z1 - s.z0) * e, p = this.position;
+    const passing = this.town.people.some((o) => {
+      if (o === this || o.indoors || Math.abs(o.position.y - p.y) > 1) return false;
+      const then = Math.hypot(o.position.x - x, o.position.z - z);
+      return then < .6 && then < Math.hypot(o.position.x - p.x, o.position.z - p.z);
+    });
+    if (passing) return;
+    s.k = k; p.x = x; p.z = z;
     if (this.sitting && this.faceTo !== null) this.heading = wrapPi(this.heading + wrapPi(this.faceTo - this.heading) * Math.min(1, dt * 6));
     if (s.k === 1) { this.slide = null; this.velocity.set(0, 0, 0); if (!this.sitting) this.settled = false; }
   }

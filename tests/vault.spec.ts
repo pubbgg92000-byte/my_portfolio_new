@@ -1,4 +1,4 @@
-import { PARKED } from "../components/world/street-parking";
+import { PARKED, STANDING_CARS } from "../components/world/street-parking";
 import { expect, test } from "@playwright/test";
 import { groundHeight, LOW_TOPS, resolvePosition, SURFACE, vaultAhead } from "../components/world/layout";
 import { type Env, MOVE, newBody, stepBody } from "../components/world/people-player";
@@ -51,8 +51,10 @@ test("walking into a low wall without jumping still stops there", () => {
 
 test("nobody is squeezed into the wall behind a parked car", () => {
   const walls = [...LOW_TOPS.keys()];
+  // Collected and asserted once: `expect` gets slower the more often a test calls it, and this is every step of every walk.
+  const squeezed: string[] = [];
   let pressed = 0;
-  for (const car of PARKED) for (let k = 0; k < 24; k++) {
+  for (const car of STANDING_CARS) for (let k = 0; k < 24; k++) {
     // From all round the car, walking at it and then along it towards the wall.
     const angle = (k / 24) * Math.PI * 2, x = car.x + Math.sin(angle) * 4.4, z = car.z + Math.cos(angle) * 4.4, [fx, fz] = resolvePosition(x, z, radius, 0);
     if (Math.hypot(fx - x, fz - z) > .001) continue;
@@ -61,9 +63,10 @@ test("nobody is squeezed into the wall behind a parked car", () => {
     for (let i = 0; i < 240; i++) {
       const d = i < 120 ? [car.x - b.x, car.z - b.z] : [Math.sign(car.x) * .7, k % 2 ? .7 : -.7], n = Math.hypot(d[0], d[1]) || 1;
       stepBody(b, { dx: d[0] / n, dz: d[1] / n, run: true, jump: false }, 1 / 60, env);
-      if (b.y < SURFACE.kerb + .1) expect(walls.some((o) => inside(o, b.x, b.z)), `${b.x.toFixed(2)},${b.z.toFixed(2)} in a wall`).toBe(false);
+      if (b.y < SURFACE.kerb + .1 && walls.some((o) => inside(o, b.x, b.z))) squeezed.push(`${b.x.toFixed(2)},${b.z.toFixed(2)} in a wall`);
     }
   }
+  expect(squeezed).toEqual([]);
   expect(pressed).toBeGreaterThan(100);
 });
 

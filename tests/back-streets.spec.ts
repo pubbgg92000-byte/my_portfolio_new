@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { backStreetAt, COURT, FENCES, LANES, SLABS, STREET_PIECES, STRIPS } from "../components/world/back-streets";
 import { COAST, coastDistance } from "../components/world/coast-road";
 import { BUILDINGS, groundHeight, LANDMARKS, resolvePosition, SURFACE } from "../components/world/layout";
+import { LANE_ROWS } from "../components/world/street-parking";
 import { PIECE_SIZE, WALK_TOP } from "../components/world/terrace";
 import { treeSpots } from "../components/world/tree-spots";
 
@@ -29,7 +30,9 @@ test("pavements and lanes do not lie on one another, nor on the coast road", () 
 
 test("the lanes can be walked from end to end, at the height they are drawn", () => {
   for (const l of LANES) {
-    const x = (l.minX + l.maxX) / 2, z = (l.minZ + l.maxZ) / 2, long = l.along === "z" ? l.maxZ - l.minZ : l.maxX - l.minX;
+    // Where cars stand along one side, on the other half.
+    const row = LANE_ROWS.find((r) => r.x > l.minX && r.x < l.maxX && r.z > l.minZ && r.z < l.maxZ), aside = row ? .95 : 0;
+    const x = (l.minX + l.maxX) / 2 - aside * Math.round(Math.cos(row?.heading ?? 0)), z = (l.minZ + l.maxZ) / 2 + aside * Math.round(Math.sin(row?.heading ?? 0)), long = l.along === "z" ? l.maxZ - l.minZ : l.maxX - l.minX;
     for (let t = -long / 2 + .5; t < long / 2 - .4; t += .5) {
       const px = l.along === "x" ? x + t : x, pz = l.along === "z" ? z + t : z, [rx, rz] = resolvePosition(px, pz, .45, 0);
       if (Object.values(LANDMARKS).some((m) => Math.hypot(m.x - px, m.z - pz) < 26)) continue;

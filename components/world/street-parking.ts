@@ -25,12 +25,11 @@ export const STREET_PAINTS = ["#23262b", "#3a3f45", "#6c7075", "#a9acae", "#1f2d
 
 export type StreetCar = { x: number; z: number; heading: number; /** Which of STREET_CARS. */ model: number; paint: string };
 /** Who stands where: a place is left free now and then, nobody parks exactly in the middle or quite straight. */
-export const PARKED: readonly StreetCar[] = (() => {
-  let seed = 29;
+function park(rows: readonly ParkingRow[], seed: number): StreetCar[] {
   const next = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   const cars: StreetCar[] = [];
   let last = -1;
-  for (const row of PARKING_ROWS) for (let i = 0; i < row.places; i++) {
+  for (const row of rows) for (let i = 0; i < row.places; i++) {
     const free = next() < .16, along = (i - (row.places - 1) / 2) * PLACE + (next() - .5) * .3, aside = (next() - .5) * .12 - (row.width - 2.1) * .25, turn = (next() - .5) * .03;
     let model = Math.floor(next() * STREET_CARS.length);
     if (model === last) model = (model + 1) % STREET_CARS.length;
@@ -41,6 +40,19 @@ export const PARKED: readonly StreetCar[] = (() => {
     cars.push({ x: row.x + s * along + c * aside, z: row.z + c * along - s * aside, heading: row.heading + turn, model, paint });
   }
   return cars;
-})();
+}
+export const PARKED: readonly StreetCar[] = park(PARKING_ROWS, 29);
+
+/** Rows in the lanes of more-blocks.ts, on the asphalt along one side. No traffic comes here, so they are no bays, and nothing is cut into a pavement. */
+const EAST = Math.PI / 2;
+export const LANE_ROWS: readonly ParkingRow[] = [
+  { x: 26.35, z: 137.5, heading: 0, places: 3 }, { x: 106.9, z: 163, heading: 0, places: 2 }, // past the end of the town houses, and at the far end
+  { x: 41, z: 152.7, heading: EAST, places: 2 }, { x: 93, z: 152.7, heading: EAST, places: 2 }, // behind the town houses
+  { x: 40, z: 175.3, heading: -EAST, places: 3 }, { x: 67, z: 175.3, heading: -EAST, places: 2 }, { x: 94, z: 175.3, heading: -EAST, places: 2 }, // behind the shops
+  { x: 145, z: 118.15, heading: EAST, places: 2 }, { x: -145, z: 118.15, heading: EAST, places: 2 }, { x: 177, z: -90.15, heading: -EAST, places: 2 },
+].map((r) => ({ ...r, width: 2.1 }));
+export const LANE_CARS: readonly StreetCar[] = park(LANE_ROWS, 51);
+/** Everybody who never leaves the kerb. The cars in the lanes come last. */
+export const STANDING_CARS: readonly StreetCar[] = [...PARKED, ...LANE_CARS];
 /** Whether a point is in one of the rows, or within `reach` metres of one. */
 export const inParkingRow = (x: number, z: number, reach = 0) => PARKING_ROWS.some((r) => Math.abs(x - r.x) < r.width / 2 + reach && Math.abs(z - r.z) < rowLength(r) / 2 + reach);

@@ -20,17 +20,18 @@ function streets(id: string, [x0, z0, x1, z1]: OutsideSite["bounds"], nodes: Pt[
     cast: who.map(([person, outfit]) => ({ person, outfit })),
   };
 }
-const NORTH = 153.4, SOUTH = 174.6, ACROSS = [25.5, 54, 80, 106];
+/** The free half of each lane: cars stand along the other (street-parking.ts). */
+const NORTH = 154.2, SOUTH = 173.5, ACROSS = [25.5, 54, 80, 105];
 /** One corner block; `s` is its side of the island. The skip behind it closes the outer pavement halfway. */
 const corner = (s: 1 | -1, seed: number, who: Who) => streets(s > 0 ? "corner-east" : "corner-west", s > 0 ? [131, 117, 153, 143] : [-153, 117, -131, 143],
-  ([[133, 119], [142, 119], [151, 119], [132.5, 124.6], [132.6, 131], [132.3, 137], [132.2, 142], [142, 142.1], [151.8, 142], [151.9, 131], [151.9, 125]] as Pt[]).map(([x, z]) => [s * x, z]),
-  [[142, 124.1, 142, 1.5, 126], [132.6, 134, 135, 1.5, 134], [151.8, 141.9, 150, s > 0 ? 14 : 1, 175]].map(([x, z, lx, ly, lz]) => [s * x, z, s * lx, ly, lz]), [[s * 146, 119]], 2, 1, seed, who);
+  ([[133, 120.1], [142, 120.1], [151, 120.1], [132.5, 124.6], [132.6, 131], [132.3, 137], [132.2, 142], [142, 142.1], [151.8, 142], [151.9, 131], [151.9, 125]] as Pt[]).map(([x, z]) => [s * x, z]),
+  [[142, 124.1, 142, 1.5, 126], [132.6, 134, 135, 1.5, 134], [151.8, 141.9, 150, s > 0 ? 14 : 1, 175]].map(([x, z, lx, ly, lz]) => [s * x, z, s * lx, ly, lz]), [[s * 146, 120.1]], 2, 1, seed, who);
 
 export const NEW_STREET_SITES: OutsideSite[] = [
   streets("lanes", [23.5, 151.6, 108, 176.4],
     [...[...ACROSS, 32, 39, 46, 61, 67, 73, 87, 93, 99].flatMap((x): Pt[] => [[x, NORTH], [x, SOUTH]]), ...ACROSS.flatMap((x) => [159, 164, 169].map((z): Pt => [x, z]))],
     [[31.3, 161.6, 34, 1.5, 161.6], [57, 164, 59, 1.5, 164], [67, 171.9, 67, 1.5, 170], [93, 156.1, 93, 1.5, 158], [102.4, 161, 100, 1.5, 161], [40, 171.9, 40, 1.5, 170]],
-    [[80, 160.5], [36, 174.4]], 8, 3, 71, [["kabir", 0], ["maya", 4], ["elena", 4], ["elena", 5], ["leo", 0], ["omar", 2], ["maya", 0], ["victor", 1]]),
+    [[80, 160.5], [36, 173.4]], 8, 3, 71, [["kabir", 0], ["maya", 4], ["elena", 4], ["elena", 5], ["leo", 0], ["omar", 2], ["maya", 0], ["victor", 1]]),
   corner(1, 72, [["nina", 0], ["victor", 5]]), corner(-1, 73, [["grace", 0], ["maya", 2]]),
 ];
 
@@ -79,5 +80,5 @@ function round(x0: number, z0: number, x1: number, z1: number, r: number): Pt[] 
 }
 export const NEW_STREET_OUTINGS: Outing[] = [
   { id: "block-walk", path: round(54, NORTH, 80, SOUTH, 1.8), speed: 1.05, phone: true, group: [{ person: "elena", outfit: 3, left: .4, back: 0 }, { person: "omar", outfit: 3, left: -.4, back: .12 }] },
-  { id: "lane-run", path: round(24.7, 152.6, 107, 175.4, 1.6), speed: 2.7, group: [{ person: "nina", outfit: 0, left: 0, back: 0 }] },
+  { id: "lane-run", path: round(24.7, 154.4, 105.1, 173.4, 1.6), speed: 2.7, group: [{ person: "nina", outfit: 0, left: 0, back: 0 }] },
 ];

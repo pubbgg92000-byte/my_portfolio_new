@@ -25,7 +25,7 @@ import { POND } from "./layout";
 import { painted } from "./env-geom";
 import { trip } from "./car-trip";
 import { Model, type ModelName } from "./model";
-import { PARKED, STREET_CARS } from "./street-parking";
+import { PARKED, STANDING_CARS, STREET_CARS } from "./street-parking";
 import { bakeVehicle, batchShapes, boatMaterial, buildBoat, type BoatKind, carMaterials, PAINTS, plainWheel, turnWheel } from "./traffic-vehicles";
 import { AmbientTraffic, type Car } from "./traffic-sim";
 import { remember, type Trail, TRAIL } from "./traffic-trail";
@@ -194,18 +194,18 @@ function lighting() {
 type FleetShared = { poses: Pose[]; ready: boolean; /** Which cars are drawn just now: the traffic, then the parked ones. */ shown: boolean[] };
 
 /** A car as ModelFleet draws it. */
-type Shown = { x: number; z: number; heading: number; tag: number; brake: number; steer: number; distance: number; wheelRadius: number; length: number; width: number; standing?: { pose: Pose; paint: string } };
+type Shown = { x: number; z: number; heading: number; tag: number; brake: number; steer: number; distance: number; wheelRadius: number; length: number; width: number; standing?: { pose: Pose; paint: string }; /** Stands in a back lane, out of sight from the avenue. */ tucked?: boolean };
 /** The cars that never leave the kerb. Nobody sits in them and their lamps are out. */
-const STANDING: Shown[] = PARKED.map((c, i) => {
+const STANDING: Shown[] = STANDING_CARS.map((c, i) => {
   const m = STREET_CARS[c.model], base = new Matrix4().makeRotationY(c.heading).setPosition(c.x, ROAD_Y, c.z);
-  return { x: c.x, z: c.z, heading: c.heading, tag: (ORDINARY + c.model) * 100, brake: 0, steer: ((i * 7) % 5 - 2) * .06, distance: i * .37, wheelRadius: m.wheelRadius, length: m.length, width: m.width, standing: { pose: { base, body: base }, paint: c.paint } };
+  return { x: c.x, z: c.z, heading: c.heading, tag: (ORDINARY + c.model) * 100, brake: 0, steer: ((i * 7) % 5 - 2) * .06, distance: i * .37, wheelRadius: m.wheelRadius, length: m.length, width: m.width, standing: { pose: { base, body: base }, paint: c.paint }, tucked: i >= PARKED.length };
 });
 
 let farthest = 0;
 /** Cars worth drawing: on screen or close by, and more than a few pixels tall. */
-function drawn(cone: ReturnType<typeof createCone>, car: { x: number; z: number }) {
+function drawn(cone: ReturnType<typeof createCone>, car: { x: number; z: number; tucked?: boolean }) {
   farthest ||= isPhone() ? 120 : 220;
-  return cone.sees(car.x, car.z, 3, 26) && cone.distance(car.x, car.z) < farthest;
+  return cone.sees(car.x, car.z, 3, 26) && cone.distance(car.x, car.z) < (car.tucked ? farthest / 2 : farthest);
 }
 
 /** Moves every car (springs, bends, braking) and draws the contact shadows and the light on the road. The cars themselves are in ModelFleet. */

@@ -9,7 +9,7 @@ import { FENCES, STREET_PIECES } from "./back-streets";
 import { NORTH_PIECES, NORTH_YARDS } from "./north-row";
 import { PIECES, pieceSize, YARDS } from "./terrace";
 import { OLD_CARS, sizeOf } from "./old-cars";
-import { PARKED as STANDING, STREET_CARS } from "./street-parking";
+import { STANDING_CARS as STANDING, STREET_CARS } from "./street-parking";
 import { boulders, bridge, stones } from "./beauty-pond";
 import { CITY } from "./city-forms";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS, STEM } from "./entrance-avenue";

@@ -914,6 +914,8 @@ corner is from the middle of the road or from the kerb, and how far along. Road 
 `street-parking.ts` holds the rows of cars that always stand along the avenue and the ring road. `layout.ts` takes their colliders from
 it, `car-route.ts` the bays, and `traffic.tsx` draws them in the batches of the traffic, so they cost triangles only. After changing
 a row, run `npm run navmesh`; `tests/street-parking.spec.ts` checks that lanes and marked bays stay clear.
+`LANE_ROWS` are the rows in the lanes behind Maker Street and beside the corner blocks. No traffic goes there, so they are no bays.
+They are drawn up to half as far away as the others, and people walk on the free half of the lane (`people-new-streets.ts`).
 
 The five ordinary cars (estate, off-roader, pick-up, people carrier, older saloon) come from `scripts/blender/cars/street.py`, built and
 packed by `street.sh`. They are only seen from outside, so they have the files `near`, `lod` and `far` and no full model. Some of the
