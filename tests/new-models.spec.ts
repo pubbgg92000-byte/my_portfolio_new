@@ -16,9 +16,9 @@ type Gltf = {
 };
 function open(file: string): Gltf { const b = readFileSync(`public${file}`); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12)).toString()); }
 const triangles = (g: Gltf) => g.meshes.reduce((s, m) => s + m.primitives.reduce((n, p) => n + g.accessors[p.indices].count / 3, 0), 0);
-const NEW: PersonId[] = ["kabir", "rohan", "vikram", "meera"];
+const NEW: PersonId[] = ["kabir", "rohan", "vikram", "meera", "lakshmi"];
 
-test("the four new people have the skeleton of everybody else, one material and a light copy", () => {
+test("the new people have the skeleton of everybody else, one material and a light copy", () => {
   const bones = (g: Gltf) => g.skins![0].joints.map((j) => g.nodes[j].name);
   for (const id of NEW) {
     const p = PEOPLE[id], full = open(p.url), far = open(p.lodUrl), like = open(PEOPLE[p.gender === "f" ? "grace" : "leo"].url);

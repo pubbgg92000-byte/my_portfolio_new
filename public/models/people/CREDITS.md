@@ -45,3 +45,9 @@ The captured male walk has short steps (1.21 m per cycle), which looked hurried 
 | Meera | Indian Teenager, Woman in Hoodie | https://sketchfab.com/3d-models/indian-teenager-woman-in-hoodie-3cffef3bcde9469aa3d1ad36755b363c |
 
 Changes, all by `scripts/refit-person.mjs`: the bodies were laid on the Rocketbox skeleton above, skin under the clothes removed, the triangles cut from between 52,000 and 124,000 to under 10,000, and the garments joined in one texture. The `Box` clip in `anim-male-v5.glb` is the movement of the third model on the same skeleton; the other clips in that file are those of version 4.
+
+## Lakshmi
+
+`lakshmi-v1.glb` and `lakshmi-lod-v1.glb` are changed copies of [Indian Woman in Saree](https://sketchfab.com/3d-models/indian-woman-in-saree-b5965a93b03440dea65160f7cbac1fc7) by [Pixel_Monster](https://sketchfab.com/ar.jethin), under the [Sketchfab Standard licence](https://sketchfab.com/licenses), not CC BY.
+
+Changes, by the same script: the body was laid on the Rocketbox skeleton, hidden folds of the saree and skin under it were removed, the skirt was weighted to move as one cloth, the triangles were cut from 117,595 to under 10,000, and everything was joined in one texture. Her feet and shoes are those of Elena above (`node scripts/refit-person.mjs <download> grace-v1.glb lakshmi <out> --legs=elena-v3.glb`).

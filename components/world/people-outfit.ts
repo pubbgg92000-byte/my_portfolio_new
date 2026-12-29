@@ -3,7 +3,7 @@ import { alive, shaded } from "./people-shade";
 import { type Outfit, OUTFITS, type PersonId } from "./people-assets";
 
 /** Mean brightness (sRGB) of the cloth each outfit replaces, so folds stay as shading in the new colour. */
-const CLOTH_LEVEL: Record<PersonId, number> = { aria: .1, daniel: .1, maya: .52, elena: .4, omar: .24, victor: .12, nina: .3, leo: .3, grace: .3, mia: .3, sam: .3, kabir: .3, rohan: .3, vikram: .3, meera: .3 };
+const CLOTH_LEVEL: Record<PersonId, number> = { aria: .1, daniel: .1, maya: .52, elena: .4, omar: .24, victor: .12, nina: .3, leo: .3, grace: .3, mia: .3, sam: .3, kabir: .3, rohan: .3, vikram: .3, meera: .3, lakshmi: .3 };
 
 const cache = new WeakMap<Material, Map<number, Material>>();
 /**

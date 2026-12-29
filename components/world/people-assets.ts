@@ -1,6 +1,6 @@
 // Human characters: Microsoft Rocketbox adults (MIT) converted to GLB, plus shared motion-captured clips.
 // Pure data and blend maths, no three.js, so it is covered by tests/people.spec.ts.
-export type PersonId = "aria" | "maya" | "elena" | "daniel" | "omar" | "victor" | "nina" | "leo" | "grace" | "mia" | "sam" | "kabir" | "rohan" | "vikram" | "meera";
+export type PersonId = "aria" | "maya" | "elena" | "daniel" | "omar" | "victor" | "nina" | "leo" | "grace" | "mia" | "sam" | "kabir" | "rohan" | "vikram" | "meera" | "lakshmi";
 export type Gender = "f" | "m";
 export type PersonSpec = { id: PersonId; name: string; gender: Gender; url: string; lodUrl: string };
 
@@ -23,6 +23,7 @@ export const PEOPLE: Record<PersonId, PersonSpec> = {
   rohan: { id: "rohan", name: "Rohan", gender: "m", url: base + "rohan-v1.glb", lodUrl: base + "rohan-lod-v1.glb" },
   vikram: { id: "vikram", name: "Vikram", gender: "m", url: base + "vikram-v1.glb", lodUrl: base + "vikram-lod-v1.glb" },
   meera: { id: "meera", name: "Meera", gender: "f", url: base + "meera-v1.glb", lodUrl: base + "meera-lod-v1.glb" },
+  lakshmi: { id: "lakshmi", name: "Lakshmi", gender: "f", url: base + "lakshmi-v1.glb", lodUrl: base + "lakshmi-lod-v1.glb" },
 };
 export const VISITOR_IDS: PersonId[] = ["maya", "omar", "elena", "victor"];
 /**
@@ -33,7 +34,7 @@ export type Outfit = { tint: string; cloth: "neutral" | "warm" };
 const neutral = (...tints: string[]): Outfit[] => tints.map((tint) => ({ tint, cloth: "neutral" }));
 const warm = (...tints: string[]): Outfit[] => tints.map((tint) => ({ tint, cloth: "warm" }));
 export const OUTFITS: Record<PersonId, Outfit[]> = {
-  aria: [], daniel: [], nina: [], leo: [], grace: [], mia: [], sam: [], kabir: [], rohan: [], vikram: [], meera: [],
+  aria: [], daniel: [], nina: [], leo: [], grace: [], mia: [], sam: [], kabir: [], rohan: [], vikram: [], meera: [], lakshmi: [],
   maya: warm("#4c7a7e", "#ddd6c8", "#b5894a", "#5f5678", "#7c4a63", "#3f6652"),
   elena: neutral("#33404f", "#6b3640", "#3d5a50", "#a8967c", "#6d5f86", "#8a5a3c"),
   omar: neutral("#2f3b4d", "#5e4836", "#4d5440", "#6f7276", "#6a3f3a", "#3c5f66"),

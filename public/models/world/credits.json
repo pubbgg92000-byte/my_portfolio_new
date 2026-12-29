@@ -286,6 +286,13 @@
     "source": "https://sketchfab.com/3d-models/indian-teenager-woman-in-hoodie-3cffef3bcde9469aa3d1ad36755b363c",
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   },
+  "lakshmi": {
+    "file": "../people/lakshmi-v1.glb",
+    "title": "Indian Woman in Saree",
+    "author": "Pixel_Monster (https://sketchfab.com/ar.jethin)",
+    "source": "https://sketchfab.com/3d-models/indian-woman-in-saree-b5965a93b03440dea65160f7cbac1fc7",
+    "license": "SKETCHFAB Standard (https://sketchfab.com/licenses)"
+  },
   "old-cars": {
     "file": "parked/old-cars-v1.glb",
     "title": "low-poly Cars",

@@ -38,6 +38,7 @@ export const RESIDENTS: Resident[] = [
   { id: "otis", name: "Otis", role: "Retired sailor", person: "omar", outfit: 6, size: 1.01, home: g(13, 214), social: .9, curious: .5, lazy: .9 },
   { id: "amara", name: "Amara", role: "Student", person: "meera", outfit: 0, size: 1.02, home: g(60, 126), work: { spot: tend(-56, 183.4, -58, 182.7), from: 10, to: 15 }, social: .6, curious: .8, lazy: .5 },
   { id: "felix", name: "Felix", role: "Baker", person: "victor", outfit: 1, size: 1.06, home: g(-47, 156), work: { spot: tend(-49.6, 169.3, -49.6, 176), from: 5, to: 13 }, social: .7, curious: .3, lazy: .6 },
+  { id: "lakshmi", name: "Lakshmi", role: "Lamp seller", person: "lakshmi", outfit: 0, size: .98, home: g(-65.6, 150), work: { spot: tend(-69, 174.8, -69, 168), from: 9, to: 22 }, social: .7, curious: .4, lazy: .4, phone: true },
 ];
 
 const LOOKS: Spot[] = [

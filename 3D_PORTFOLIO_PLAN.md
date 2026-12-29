@@ -247,10 +247,11 @@ supermarket, three real cars and a CC BY-NC rhino. Their replacements:
 - **Helicopter.** `node scripts/helicopter.mjs <download> public/models/world` packs the transport helicopter of the aviation lawn and the
   light copy that phones and the one in the air use. It paints over the airline's name and the registration, so run it again
   rather than swapping the texture by hand. Each rotor is a node with its hub at its own origin.
-- **People from elsewhere.** Kabir, Rohan, Vikram and Meera are downloads that `scripts/refit-person.mjs` lays on the Rocketbox skeleton: a
+- **People from elsewhere.** Kabir, Rohan, Vikram, Meera and Lakshmi are downloads that `scripts/refit-person.mjs` lays on the Rocketbox skeleton: a
   body with Mixamo bone names and a texture per garment becomes one mesh in the atlas layout of `people-shade.ts`, with a light copy.
   The same script can carry the download's own movement over to the shared clips; that is where `Box` (gesture `box`, men only) comes
-  from. Add the person to `PEOPLE`, `OUTFITS` and `CLOTH_LEVEL`, and to `credits.json` when the licence asks for a name.
+  from. Lakshmi's saree reaches the ground: hidden folds are dropped, the skirt halves follow each other a little, and `--legs=` borrows
+  Elena's feet. Add the person to `PEOPLE`, `OUTFITS` and `CLOTH_LEVEL`, and to `credits.json` when the licence asks for a name.
 - **Old cars.** `old-cars.ts` says where the four old cars and the neon coupé stand in the back streets; layout and audit read it, so run
   `npm run navmesh` after a change. `scripts/old-cars.mjs` makes the models. On phones they come within 31 m, out of reach of the rides.
 - **Deer.** `deer-herd.ts` decides when they walk, graze and look up, and
@@ -696,7 +697,7 @@ images are cached for a year. `/3d` also lists the projects as structured data.
   off; `G` sends her away and calls her back.
 - **Memory.** `visit.ts` keeps the number of visits, the last places and exhibits, and the guide and speaker choices in
   `localStorage`, and nowhere else. A returning visitor is greeted differently and offered the last stop.
-- **Residents** (`townsfolk.ts`, drawn by `townsfolk-view.tsx`). Twelve named people with a home, a trade and hours. Each has a
+- **Residents** (`townsfolk.ts`, drawn by `townsfolk-view.tsx`). Thirteen named people with a home, a trade and hours. Each has a
   yuka `Think` brain with evaluators (duty, sights, company, rest, home time, queueing), `Vision` and a `MemorySystem`. The town
   ticks them in turn, every 0.2 s near the visitor and every second beyond 60 m, and finds neighbours with yuka's cell
   partition. They greet the visitor once, step out of the way, back off from a moving car, sit on free benches, queue at the
