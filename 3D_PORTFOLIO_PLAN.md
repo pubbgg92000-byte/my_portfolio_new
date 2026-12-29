@@ -91,6 +91,7 @@ behind it, so a change shows at once. The desktop Controls shortcut opens the ke
 | Car rides | Choosing a place outdoors in **Places** or on the map sends the visitor there by car. The map shows the route, and **V** switches to the driver's seat. **Skip the ride** jumps to the end, any driving key takes the wheel, and **Straight there** in Places turns rides off. Rooms and places within 60 m are reached at once. |
 | Map | **M** opens the island map, or the plan of the current floor inside the mansion. Marked places are quick travel: the camera flies there and lands behind the visitor. Any walking key ends the flight. A legend under the open map says what each mark means. |
 | Directory | [Directory](components/world/directory.tsx) lists all content as HTML. It is what visitors get for `/3d?fallback=1`, reduced motion, missing WebGL, a lost context or a tier-zero device, and it works without JavaScript. |
+| Visit during a deploy | The old page can be served briefly after its scripts are gone. An inline script in the root layout ([stale-page.ts](lib/stale-page.ts)) waits for the new build and reloads, at most twice in five minutes. Inside the world nothing reloads by itself; the model collection shows a message with a reload button. |
 | Model collection | Preview downloaded models. Film and game characters are left out. |
 
 | Input | On foot | In the car |

@@ -75,7 +75,12 @@ import { VisitorSign } from "./visitor-sign";
 import { DRIVE_TOGGLE_EVENT } from "./traffic-drive-physics";
 import styles from "./world.module.css";
 
-const ModelLibrary = dynamic(() => import("./model-library").then(module => module.ModelLibrary), {
+/** The site was updated while the visitor was in the world, so this part's file is gone. Without this the whole world would close. */
+function ModelsMissing() {
+  return <p role="alert" style={{ padding: 32 }}>The model collection could not load. The site may have been updated. <button type="button" onClick={() => location.reload()}>Reload the page</button></p>;
+}
+
+const ModelLibrary = dynamic(() => import("./model-library").then(module => module.ModelLibrary, () => ModelsMissing), {
   loading: () => <p style={{ padding: 32 }}>Opening your model collection…</p>,
 });
 

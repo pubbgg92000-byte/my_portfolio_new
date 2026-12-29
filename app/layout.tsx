@@ -3,6 +3,7 @@ import { Geist_Mono, Inter, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 import { CommandPalette } from "@/components/command/command-palette";
 import { buildPaletteItems } from "@/components/command/palette-items";
+import { STALE_PAGE_SCRIPT } from "@/lib/stale-page";
 
 const geist = Space_Grotesk({ subsets: ["latin"], variable: "--font-geist" });
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -112,6 +113,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en">
       <body suppressHydrationWarning className={`${geist.variable} ${inter.variable} ${mono.variable}`}>
+        <script dangerouslySetInnerHTML={{ __html: STALE_PAGE_SCRIPT }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(personJsonLd) }}
