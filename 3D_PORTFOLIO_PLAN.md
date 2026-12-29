@@ -292,6 +292,8 @@ Maker Street runs east from the avenue to a small café square. Each experiment 
 - `people-outside.ts` holds everybody beyond the plaza as data. `OUTSIDE_SITES` are areas where people stroll (both beaches, the
   city pavement, the market and the pond). `POSED_SITES` are people who stay put (fishing on the pier, at the café, on the
   loungers, on the hill). `OUTINGS` are fixed walks: joggers, a family, and a walker with a dog on a lead.
+- `people-new-streets.ts` adds the people round the blocks of `more-blocks.ts` to those three lists: strollers in the lanes and at both
+  southern corners, pairs on the benches, window shoppers, a couple walking round the block and a runner.
 - `people-outside-view.tsx` draws a group only while the visitor is within 58 m (32 m on phones), so the crowd costs nothing
   elsewhere. Phones show fewer people; set `phone` on an entry to keep it there.
 - `tree-spots.ts` places the trees and keeps them off those walks, viewpoints and loungers. The tests use the same trees.

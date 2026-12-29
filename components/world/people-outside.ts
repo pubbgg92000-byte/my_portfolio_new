@@ -6,6 +6,7 @@ import { COURT } from "./back-streets";
 import { HILLTOP } from "./hills";
 import type { HumanGesture, Look, PersonId } from "./people-assets";
 import { glanceUp } from "./people-cars";
+import { NEW_STREET_OUTINGS, NEW_STREET_POSED, NEW_STREET_SITES } from "./people-new-streets";
 import type { Agent, Hazard, PlayerInfo, Pt, Site } from "./people-crowd";
 
 /** What the renderer needs to know about anybody. */
@@ -46,6 +47,7 @@ export const OUTSIDE_SITES: OutsideSite[] = [
   area("market", MARKET, inside(MARKET), 6, [-26, -17, -8, 1, 10].map((z) => [-145.6, z, -150, 1.4, z]), [[-136, -20], [-137, 4]], 5, 2, 64, [["maya", 2], ["grace", 0], ["omar", 4], ["elena", 2], ["leo", 0]]),
   area("old-town", OLD_TOWN, oldTown, 4, [[-32, 170, -32, 1.8, 166], [-47, 171.8, -47, 1.6, 169], [-43.6, 174.6, -43.6, 3.6, 177], [-59, 170, -59, 1.6, 164], [-73.6, 169.6, -73.6, 3.4, 167], [-87, 174.6, -87, 3.4, 177]], [[-39.6, 172], [-78, 172.4]], 5, 2, 66, [["maya", 0], ["omar", 2], ["elena", 0], ["leo", 0], ["grace", 0]]),
   area("park", PARK, inside(PARK), 6, [[-88, 8, POND.x, .3, POND.z], [-72, 7.4, POND.x, .3, POND.z], [-60, 8, POND.x, .3, POND.z]], [[-80, 22], [-50, 23]], 3, 1, 65, [["elena", 3], ["leo", 0], ["grace", 0]]),
+  ...NEW_STREET_SITES,
 ];
 
 /* ---------------------------------------------------------------- staying in one place */
@@ -116,6 +118,7 @@ export const POSED_SITES: PosedSite[] = [
     { person: "omar", outfit: 3, x: fire.x - 1.4, z: fire.z - 1.9, facing: Math.atan2(1.4, 1.9), act: { gesture: "talk", on: 4, off: 8 }, look: [fire.x - 2.3, 28.6, fire.z + 1] },
     { person: "grace", outfit: 0, x: telescope.x + 2.4, z: telescope.z + .6, facing: .2, look: [0, 12, -20], act: { gesture: "look", on: 6, off: 10 } },
   ] },
+  ...NEW_STREET_POSED,
 ];
 /** Carol singers beside the plaza in the Christmas season, in an arc facing the fir. */
 export const CAROLERS: PosedSite = (() => {
@@ -183,6 +186,7 @@ export const OUTINGS: Outing[] = [
   { id: "family", path: [...arc(252, -.06, -.27, 14), ...arc(249, -.27, -.06, 14)], speed: 1, phone: true, group: [{ person: "grace", outfit: 0, left: .1, back: 0 }, { person: "mia", outfit: 0, left: -.65, back: .2 }, { person: "sam", outfit: 0, left: .5, back: 1.3 }] },
   { id: "dog-walk", path: there([58, 124.5], [104, 124.5], 2.6), speed: 1.05, group: [{ person: "omar", outfit: 2, left: 0, back: 0 }], dog: { left: .75, back: -.35 } },
   { id: "pond-walk", path: there([-98, 15.5], [-46, 15.5], 4), speed: .95, phone: true, group: [{ person: "victor", outfit: 4, left: .4, back: 0 }, { person: "sam", outfit: 0, left: -.35, back: .1 }] },
+  ...NEW_STREET_OUTINGS,
 ];
 
 /** The path as evenly spaced points, so a distance along it is a lookup. */
