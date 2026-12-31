@@ -22,6 +22,7 @@ import { passing, type Passing } from "./beauty-passing";
  *   sim.signal(sim.time)                    // "green" | "amber" | "red" for the ring road
  */
 
+import { goRound, ROUND, ROUND_ROOM } from "./traffic-round";
 import { BAYS, HOME, planRoute, ROADS, type Stop } from "./car-route";
 import { CAR_HORN_EVENT, carEvent } from "./car-events";
 import { CROSSING, RING, U_TURNS } from "./layout";
@@ -420,6 +421,8 @@ type Agent = {
   // What the car sees, refreshed a few times a second.
   gap: number; seen: number; gapAt: number; lead: number; margin: number; why: string; cap: number; limitS: number;
   still: number; honk: number;
+  /** On its way round something that stands in the lane, until this far along its path (m); 0 otherwise. `back`: reversing for the room to swing out. */
+  round: number; back: boolean; tryAt: number;
 };
 
 const mulberry = (seed: number) => () => {
@@ -431,6 +434,8 @@ const mulberry = (seed: number) => () => {
 
 const MAX_HONK = 20;
 const WAIT_TO_HONK = 6;
+/** After this long (s) something in the lane is taken to have been left there. */
+const LEFT_THERE = 4;
 
 function buildPath(route: { x: number[]; z: number[]; n: number; limit: number[] }, crossings: readonly Crossing[], portal: boolean): Path {
   const { n, x, z } = route;
@@ -510,7 +515,7 @@ export class AmbientTraffic extends TrafficSim {
   private lastHorn = -Infinity;
   private people: readonly Person[] = [];
   private small: Pt[] = [];
-  private solids: { x: number; z: number; r: number }[] = [];
+  private solids: { x: number; z: number; r: number; /** Where it first stood still, and since when. */ ax: number; az: number; since: number }[] = [];
   private kept: Pt[] = [];
   private readonly scratch: LanePoint = { x: 0, z: 0, heading: 0, curvature: 0 };
   private readonly ring: Float64Array;
@@ -538,7 +543,7 @@ export class AmbientTraffic extends TrafficSim {
       this.cars.push(car);
       this.agents.push({
         car, index, phase: "away", timer: 1 + index * 3.5, path: null, s: 0, at: 0, bay: -1, leaving: -1, visits: 0, holds: false, span: 0, go: new Set(),
-        gap: Infinity, seen: 0, gapAt: 0, lead: 0, margin: 0, why: "", cap: Infinity, limitS: Infinity, still: 0, honk: 0,
+        gap: Infinity, seen: 0, gapAt: 0, lead: 0, margin: 0, why: "", cap: Infinity, limitS: Infinity, still: 0, honk: 0, round: 0, back: false, tryAt: 0,
       });
     });
     // Some cars are already parked when the world opens, so the kerbs are not empty.
@@ -571,11 +576,16 @@ export class AmbientTraffic extends TrafficSim {
 
   /** Round things in the way: small ones (up to 0.7 m) are people, bigger ones, such as the visitor's car, are solid. */
   override setObstacles(list: readonly Obstacle[]) {
+    const before = this.solids;
     this.small.length = 0;
-    this.solids.length = 0;
+    this.solids = [];
     for (const o of list) {
       if (o.radius < 0.7) this.small.push(o);
-      else this.solids.push({ x: o.x, z: o.z, r: o.radius });
+      else {
+        // How long it has stood there: the same thing a moment ago is the one that was in the same place.
+        const was = before.find((q) => Math.hypot(q.ax - o.x, q.az - o.z) < .3);
+        this.solids.push({ x: o.x, z: o.z, r: o.radius, ax: was?.ax ?? o.x, az: was?.az ?? o.z, since: was?.since ?? this.time });
+      }
     }
   }
 
@@ -618,7 +628,7 @@ export class AmbientTraffic extends TrafficSim {
   private start(a: Agent, path: Path) {
     a.car.pass = undefined; a.car.checkedAt = undefined;
     a.path = path; a.s = 0; a.at = 0; a.phase = "drive"; a.holds = false; a.span = 0; a.go.clear(); a.still = 0; a.honk = 0; a.why = "";
-    a.gap = Infinity; a.limitS = Infinity;
+    a.gap = Infinity; a.limitS = Infinity; a.round = 0; a.back = false;
   }
   private leave(a: Agent) {
     const c = a.car;
@@ -691,7 +701,9 @@ export class AmbientTraffic extends TrafficSim {
       if (goal >= 0) path = this.planFor(a, goal);
     }
     if (!path) { goal = -1; path = this.planFor(a, -1); }
-    if (!path) { a.timer = 6; return; }
+    // Not out of the bay into the back of something that stands just ahead: there would be no room to go round it.
+    const ahead = path && path.cum.findIndex((s) => s > ROUND_ROOM + 24);
+    if (!path || this.solids.some((o) => path.x.slice(0, ahead!).some((x, i) => Math.hypot(x - o.x, path.z[i] - o.z) < RADIUS + o.r + .3))) { a.timer = 6; return; }
     a.leaving = a.bay;
     a.bay = goal;
     a.visits++;
@@ -732,10 +744,17 @@ export class AmbientTraffic extends TrafficSim {
         const span = a.phase === "drive" ? a.path?.spans[a.span] : undefined;
         if (span?.zone !== zone) continue;
         const d = span.enter - (a.s + a.car.length / 2);
-        if (d > -0.5 && d < least) { least = d; best = a; }
+        // Not one that has to wait for the car in front of it before it gets there.
+        if (d > -0.5 && d < least && (a.why === "junction" || a.gap > d) && this.exitFree(a, span.exit)) { least = d; best = a; }
       }
       if (best) { best.holds = true; this.locks[zone] = best.index; }
     });
+  }
+
+  /** Whether there is room for a car past the end of a stretch: nobody stands there or is about to, so it will not stop in the middle of it. */
+  private exitFree(a: Agent, exit: number) {
+    const p = a.path!, out = pointAt(p, Math.min(p.len, exit + a.car.length / 2 + 1), indexAt(p, exit, a.at), this.scratch), x = out.x, z = out.z;
+    return !this.agents.some((o) => o !== a && o.phase === "drive" && (o.car.v < 1 || o.car.v < 5 && o.gap < 9) && Math.hypot(o.car.x - x, o.car.z - z) < (o.car.length + a.car.length) / 2 + .5);
   }
 
   private look(a: Agent) {
@@ -772,12 +791,19 @@ export class AmbientTraffic extends TrafficSim {
     // The road ahead: sample where the front of the car will be, metre by metre.
     const near: number[] = [];
     for (const o of this.agents) if (o !== a && o.phase !== "away" && Math.abs(o.car.x - c.x) < reach + 8 && Math.abs(o.car.z - c.z) < reach + 8) near.push(o.index);
-    const walkers: { x: number; z: number; r: number; solid: boolean }[] = [];
+    const walkers: { x: number; z: number; r: number; solid: boolean; since?: number }[] = [];
     for (const q of this.small) if (Math.abs(q.x - c.x) < reach + 6 && Math.abs(q.z - c.z) < reach + 6) walkers.push({ x: q.x, z: q.z, r: 0.45, solid: false });
     for (const q of this.people) if ((q.floor ?? 0) < 1 && Math.abs(q.x - c.x) < reach + 6 && Math.abs(q.z - c.z) < reach + 6) walkers.push({ x: q.x, z: q.z, r: 0.45, solid: false });
-    for (const q of this.solids) if (Math.abs(q.x - c.x) < reach + 8 && Math.abs(q.z - c.z) < reach + 8) walkers.push({ x: q.x, z: q.z, r: q.r, solid: true });
+    for (const q of this.solids) if (Math.abs(q.x - c.x) < reach + 8 && Math.abs(q.z - c.z) < reach + 8) walkers.push({ x: q.x, z: q.z, r: q.r, solid: true, since: q.since });
     const pt = this.scratch, carHit = (2 * RADIUS + 0.2) ** 2;
-    let i = a.at;
+    const claimed: { x: number; z: number; h: number; any: boolean }[] = [];
+    if (!a.round) for (const j of near) { const o = this.agents[j], q = o.path; if (!q) continue;
+      if (o.round) for (let i = o.at; i < q.n && q.cum[i] < o.round + 3; i += 2) claimed.push({ x: q.x[i], z: q.z[i], h: q.hd[i], any: false });
+      // And the bend of a car that turns back through the divider, once it is in it: it comes out in the lane of the others.
+      const turn = o.holds ? q.spans[o.span] : undefined;
+      if (turn?.zone && !a.holds && o.s + o.car.length / 2 > turn.enter) for (let i = o.at + 3; i < q.n && q.cum[i] < turn.exit + 1; i += 2) claimed.push({ x: q.x[i], z: q.z[i], h: q.hd[i], any: true });
+    }
+    let i = a.at, standing = false;
     scan: for (let k = 0; k <= reach && k < gap + 1; k++) {
       const s = a.s + L / 2 - RADIUS + k;
       if (s > p.len) break;
@@ -793,13 +819,52 @@ export class AmbientTraffic extends TrafficSim {
           }
         }
       }
+      // The way another car needs to come round something on this side of the road and get back to its own.
+      if (k > 3 && claimed.some((q) => (q.any || Math.cos(q.h - pt.heading) < 0) && Math.hypot(q.x - pt.x, q.z - pt.z) < ROUND.near)) { take(k - 1, 0, 1, "car"); break; }
       for (const w of walkers) {
         const dx = w.x - pt.x, dz = w.z - pt.z, d2 = dx * dx + dz * dz, hit = RADIUS + w.r + (w.solid ? 0.3 : 0.6);
-        if (d2 < hit * hit) { take(Math.max(0, k - 1), 0, w.solid ? 0.7 : 0.9, w.solid ? "obstacle" : "person"); break scan; }
+        if (d2 < hit * hit) {
+          // Something that has stood in the lane for a while: far enough back to swing out round it.
+          standing = w.solid && !a.round && this.time - w.since! > LEFT_THERE;
+          take(Math.max(0, k - 1), 0, standing ? ROUND_ROOM : w.solid ? 0.7 : 0.9, w.solid ? "obstacle" : "person");
+          break scan;
+        }
         if (!w.solid && k < 16 && d2 < (RADIUS + w.r + 1.4) ** 2) cap = 4.5;
       }
     }
+    if (a.round && a.s > a.round) a.round = 0;
+    if (!standing || gap >= ROUND_ROOM - .5) a.back = false;
+    if (standing && why === "obstacle" && gap < 26 && !c.pass && this.time >= a.tryAt) {
+      a.tryAt = this.time + .4;
+      const way = goRound(p, a.at, front, L, this.solids, this.agents.filter((o) => o !== a && o.phase !== "away").map((o) => {
+        const ahead: { x: number; z: number; h: number }[] = [], q = o.phase === "drive" ? o.path : null;
+        if (q) for (let i = o.at; i < q.n && q.cum[i] < o.s + ROUND.sight; i += 2) ahead.push({ x: q.x[i], z: q.z[i], h: q.hd[i] });
+        return { x: o.car.x, z: o.car.z, heading: o.car.heading, length: o.car.length, moving: !!q, ahead };
+      }));
+      if (way) {
+        a.round = p.cum[way.end];
+        if (way.overtakes) c.pass = { start: way.start, merge: way.back, end: way.end };
+        this.look(a);
+        return;
+      }
+      // Its own bay is just past it, too near to come back in for: on to another one, or to the way out.
+      if (a.still > 12 && a.bay >= 0 && p.len - a.s < 60) {
+        const still = a.still, other = this.freeBay(), goal = other >= 0 && this.random() < .7 ? other : -1, path = this.planFor(a, goal);
+        if (path && path.len > 70) { a.bay = goal; this.start(a, path); a.still = still; return; }
+      }
+      // Stopped too close behind it: back a little, if nobody is there.
+      if (gap < ROUND_ROOM - .5 && v < .1 && a.still > 2) a.back = true;
+    }
+    if (a.back && !this.freeBehind(a)) a.back = false;
     a.gap = gap; a.seen = a.s; a.lead = lead; a.margin = margin; a.why = why; a.cap = cap; a.limitS = a.s + Math.max(0, gap - margin);
+  }
+
+  /** Whether a car can back up: nobody on foot and no car within a few metres of its tail. */
+  private freeBehind(a: Agent) {
+    const c = a.car, sin = Math.sin(c.heading), cos = Math.cos(c.heading), tail = c.length / 2;
+    if (a.s < 14) return false;
+    const near = (x: number, z: number, r: number) => { const d = -((x - c.x) * sin + (z - c.z) * cos) - tail; return d > -1 && d < r + 3 && Math.abs((x - c.x) * cos - (z - c.z) * sin) < r + 1.4; };
+    return !this.agents.some((o) => o !== a && o.phase !== "away" && near(o.car.x, o.car.z, o.car.length / 2)) && !this.small.some((q) => near(q.x, q.z, .5)) && !this.people.some((q) => (q.floor ?? 0) < 1 && near(q.x, q.z, .5));
   }
 
   // ---- driving ----
@@ -815,6 +880,13 @@ export class AmbientTraffic extends TrafficSim {
 
   private drive(a: Agent) {
     const c = a.car, p = a.path!;
+    if (a.back) {
+      c.v = Math.max(-1.2, c.v - .8 * STEP); c.a = -.8;
+      a.s += c.v * STEP; a.seen = Math.min(a.seen, a.s); c.distance += c.v * STEP;
+      this.place(a);
+      return;
+    }
+    if (c.v < 0) c.v = 0;
     // Free speed: what the road and its bends allow, the driver's liking, then the stop at the end of a bay route.
     let vFree = Math.min(c.pass ? 16 : c.v0, p.limit[Math.min(p.n - 1, a.at + 2)], a.cap);
     if (!p.portal) vFree = Math.min(vFree, Math.max(0.35, Math.sqrt(2 * 1.8 * Math.max(0, p.len - a.s))));

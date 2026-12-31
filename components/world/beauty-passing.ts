@@ -40,6 +40,9 @@ export function passing(state: Passing, path: Path, at: number, self: Pose,
     return d > -24 && d < end+12 && right > (d < 0 ? 1 : -2) && right < 5.4;
   };
   if (cars.some(o => o !== self && o !== lead && blocked(o)) || obstacles.some(blocked)) return;
+  // The road bows, so what stands far ahead is looked for along the way itself, in either lane.
+  for (let i = at; i <= at+end+12 && i < path.n; i += 2)
+    if (obstacles.some(o => Math.hypot(o.x-path.x[i], o.z-path.z[i]) < 5.4)) return;
   for (let i = at; i <= at+end+10; i += 3) {
     const x = path.x[i], z = path.z[i];
     if (path.limit[i] < 13 || (z > 95 && Math.abs(x) < 22) ||

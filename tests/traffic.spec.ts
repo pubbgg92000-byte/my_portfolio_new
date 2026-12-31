@@ -267,7 +267,7 @@ const crossingOn = (road: number, at: number): Crossing => {
 const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const insidePlaza = (x: number, z: number) => Math.hypot(x, z - 30) < 30 || (Math.abs(x) < 18 && z > -8 && z < 10) || (Math.abs(x) < 6 && z > 10 && z < 100.5);
 
-for (const seed of [3, 8, 21]) test(`ambient traffic keeps to the roads, obeys lights and people, parks in bays and comes and goes (20 minutes, seed ${seed})`, () => {
+for (const seed of [3, 8, 21, 5, 13]) test(`ambient traffic keeps to the roads, obeys lights and people, parks in bays and comes and goes (20 minutes, seed ${seed})`, () => {
   const horns: number[] = [];
   let now = 0;
   (globalThis as unknown as { window: unknown }).window = { dispatchEvent: () => { horns.push(now); return true; } };
@@ -289,7 +289,9 @@ for (const seed of [3, 8, 21]) test(`ambient traffic keeps to the roads, obeys l
     if (cycle > 50 && cycle < 80) {
       // Walks in from the pavement at walking pace, then stands on the crossing.
       const c = walkAt[Math.floor(now / 120) % 2], off = Math.max(0, c.half + 6 - (cycle - 50) * 1.4);
-      people.push({ x: c.x + c.dx * 2 - c.dz * off, z: c.z + c.dz * 2 + c.dx * off });
+      // From the pavement, not from the divider: that way they would appear in the middle of the other carriageway.
+      const out = Math.abs(ringDistance(c.x - c.dz * 4, c.z + c.dx * 4)) > Math.abs(ringDistance(c.x + c.dz * 4, c.z - c.dx * 4)) ? 1 : -1;
+      people.push({ x: c.x + c.dx * 2 - c.dz * off * out, z: c.z + c.dz * 2 + c.dx * off * out });
     }
     sim.setPeople(people);
     sim.update(STEP);
@@ -383,7 +385,9 @@ test("a car waits behind something on the road and sounds its horn no more than 
   expect(spot).not.toBeNull();
   const car = sim.cars.find((c) => c.id === victim)!;
   const stopAt = now;
-  for (; now < stopAt + 70; now += STEP) { sim.setObstacles([{ x: spot!.x, z: spot!.z, radius: 1.3 }]); sim.update(STEP); }
+  // Across both lanes, or it would go round.
+  const h = car.heading, both = [-4, -2, 0, 2, 4].map((o) => ({ x: spot!.x + Math.cos(h) * o, z: spot!.z - Math.sin(h) * o, radius: 1.3 }));
+  for (; now < stopAt + 70; now += STEP) { sim.setObstacles(both); sim.update(STEP); }
   expect(car.v).toBeLessThan(0.1);
   expect(Math.hypot(car.x - spot!.x, car.z - spot!.z)).toBeGreaterThan(1.3 + 0.95 + 1);
   delete (globalThis as unknown as { window?: unknown }).window;
@@ -424,4 +428,54 @@ test("cars take turns through the openings in the divider, and nobody gets stuck
   expect(stuck).toEqual([]);
   // Or it would prove nothing.
   expect(turned).toBeGreaterThan(20);
+});
+
+// The visitor's car left standing on the road once held up everybody behind it, until each was taken away after 90 seconds.
+type Seen = { still: number; phase: string; round: number; back: boolean; s: number; path: { len: number } | null; car: Car };
+const ROUND_FLEET = Array.from({ length: 12 }, (_, k) => ({ tag: k, length: 4.4 + (k % 4) * .2, width: 1.9, wheelbase: 2.8, wheelRadius: .35, accel: 1.6 + (k % 4) * .25, headway: .9 + (k % 3) * .2, v0: 9 + ((k * 5) % 4) * 1.2 }));
+const three = (c: { x: number; z: number; heading: number; length: number }) => [-1, 0, 1].map((k) => ({ x: c.x + Math.sin(c.heading) * k * (c.length / 2 - .95), z: c.z + Math.cos(c.heading) * k * (c.length / 2 - .95) }));
+const left = (x: number, z: number, heading: number) => [1.3, -1.3].map((o) => ({ x: x + Math.sin(heading) * o, z: z + Math.cos(heading) * o, radius: 1.3 }));
+for (const [name, x, z, heading] of [["across the avenue", -1.7, 184, 1.6], ["in one lane of the avenue", -2.4, 150, 0], ["in the other lane", 2.4, 160, 0], ["on the ring road", 125.7, 20, 0]] as const) test(`cars go round a car left ${name}, without touching it or each other`, () => {
+  const off: string[] = [];
+  let rounds = 0;
+  for (const seed of [11, 1, 7, 12]) {
+    const sim = new AmbientTraffic({ cars: ROUND_FLEET, seed }), agents = (sim as unknown as { agents: Seen[] }).agents, own = left(x, z, heading), was = agents.map(() => 0);
+    for (let t = 0; t < 600; t += .1) {
+      sim.setObstacles(own); sim.update(.1);
+      const now = agents.filter((a) => a.phase === "drive").map((a) => three(a.car));
+      agents.forEach((a, i) => {
+        if (a.phase !== "drive") return;
+        if (a.still > 80 && a.still < 80.11) off.push(`seed ${seed}, ${Math.round(t)} s: a car stands at ${a.car.x.toFixed(0)}, ${a.car.z.toFixed(0)}`);
+        if (a.round && !was[i]) rounds++;
+        was[i] = a.round;
+        if (three(a.car).some((p) => own.some((o) => Math.hypot(p.x - o.x, p.z - o.z) < 1.3 + .95))) off.push(`seed ${seed}, ${Math.round(t)} s: touches it`);
+      });
+      now.forEach((a, i) => now.slice(i + 1).forEach((b) => { if (a.some((p) => b.some((q) => Math.hypot(p.x - q.x, p.z - q.z) < 1.8))) off.push(`seed ${seed}, ${Math.round(t)} s: two cars touch at ${a[1].x.toFixed(0)}, ${a[1].z.toFixed(0)}`); }));
+    }
+  }
+  expect(off.slice(0, 8)).toEqual([]);
+  expect(rounds).toBeGreaterThan(5);
+});
+
+test("a car that had to stop right behind another one backs up a little and goes round it", () => {
+  const sim = new AmbientTraffic({ cars: ROUND_FLEET, seed: 5 }), agents = (sim as unknown as { agents: Seen[] }).agents;
+  let who: Seen | undefined;
+  for (let t = 0; t < 600 && !who; t += .1) {
+    sim.update(.1);
+    who = agents.find((a) => a.phase === "drive" && a.car.v > 8 && Math.abs(a.car.curvature) < 5e-4 && Math.abs(a.car.x) > 100 && Math.abs(a.car.z) < 60 && a.path!.len - a.s > 120);
+  }
+  const c = who!.car, sin = Math.sin(c.heading), cos = Math.cos(c.heading), at = { x: c.x, z: c.z };
+  // The visitor drives ahead of it and brakes to a stand.
+  let d = 14, v = 8, far = 0, backed = 0, last = c.heading, turn = 0;
+  for (let t = 0; t < 60; t += .1) {
+    v = Math.max(0, v - .35); d += v * .1;
+    sim.setObstacles(left(at.x + sin * d, at.z + cos * d, Math.atan2(sin, cos))); sim.update(.1);
+    if (who!.back) backed += .1;
+    far = Math.max(far, (c.x - at.x) * sin + (c.z - at.z) * cos);
+    turn = Math.max(turn, Math.abs(Math.sin(c.heading - last))); last = c.heading;
+  }
+  expect(backed).toBeGreaterThan(1);
+  expect(far).toBeGreaterThan(d + 8);
+  // It steers round, it does not jump.
+  expect(turn).toBeLessThan(.12);
 });
