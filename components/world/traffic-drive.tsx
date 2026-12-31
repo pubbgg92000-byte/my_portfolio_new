@@ -13,7 +13,7 @@ import { useGLTF } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AdditiveBlending, type BatchedMesh, BoxGeometry, BufferAttribute, type BufferGeometry, CanvasTexture, Color, DoubleSide, Euler, Float32BufferAttribute, type Group, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
+  AdditiveBlending, type BatchedMesh, BoxGeometry, BufferAttribute, type BufferGeometry, CanvasTexture, Color, DoubleSide, Euler, Float32BufferAttribute, type Group, Matrix4, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
   type Object3D, type PerspectiveCamera, Quaternion, Sphere, SRGBColorSpace, Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
@@ -39,6 +39,7 @@ import { HILL_ROAD_WIDTH, hillRoadAt } from "./hill-road";
 import { CABIN_FLOOR, blocksEntrance, boardingPoints, type CarSpec, freeRowPlace, headroom, HOME_CAR, MODEL_URLS, PORCH_CARS, specOf, setWhereabouts, whereabouts } from "./garage";
 import { CAR_BUMP_EVENT, CAR_DOOR_EVENT, CAR_HORN_EVENT, CAR_POWER_EVENT, CAR_SIGNAL_EVENT, CAR_TICK_EVENT, carEvent } from "./car-events";
 import { passing, passSignal } from "./beauty-passing";
+import { TyreMarks } from "./tyre-marks";
 import { newLever, routeSignal } from "./indicators";
 import { behindHouse } from "./outdoors";
 import { ride } from "./ride";
@@ -231,11 +232,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     const tex = glowTexture();
     const shadow = new MeshBasicMaterial({ map: tex, color: "#000000", transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
     const glow = new MeshBasicMaterial({ map: tex, vertexColors: true, transparent: true, blending: AdditiveBlending, depthWrite: false, toneMapped: false });
-    const markMat = new MeshBasicMaterial({ color: "#050505", transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -8 });
-    const marks = new InstancedMesh(plane, markMat, 260);
-    marks.frustumCulled = false;
-    marks.count = 0;
-    return { plane, tex, shadow, glow, head: 0, tail: 0, markMat, marks };
+    return { plane, tex, shadow, glow, head: 0, tail: 0, marks: new TyreMarks() };
   }, []);
   // The light of the headlamps on the road, then that of the tail lamps: one mesh, and how strong each is stands in its colours.
   const pools = useMemo(() => {
@@ -261,7 +258,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     camYaw: HOME.heading as number, look: { yaw: 0, pitch: 0, drag: false, last: -10 },
     dist: 7, pull: 1, look3: new Vector3(), ready: false,
     pitch: 0, pv: 0, roll: 0, rv: 0, heave: 0, hv: 0, brake: 0, y: 0.1, tp: 0, tr: 0,
-    acc: 0, markAt: 0, markIdx: 0, reduced: false, noTraffic: new Float32Array(sim.cars.length * 9),
+    acc: 0, reduced: false, noTraffic: new Float32Array(sim.cars.length * 9),
     m: new Matrix4(), a: new Matrix4(), b: new Matrix4(), c: new Color(),
     /** Getting in or out, the doors (driver's, passenger's) now and where they are heading. */
     seq: null as Seq | null, door: [0, 0] as [number, number], doorTo: [0, 0] as [number, number], motor: false,
@@ -546,7 +543,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
   useDeferredDispose(() => {
     fit.dispose();
     if (builtRef.current) disposeRig(builtRef.current.rig);
-    fx.plane.dispose(); fx.tex.dispose(); fx.shadow.dispose(); fx.glow.dispose(); fx.markMat.dispose(); fx.marks.dispose();
+    fx.plane.dispose(); fx.tex.dispose(); fx.shadow.dispose(); fx.glow.dispose(); fx.marks.dispose();
   });
 
   // Finding every hidden star earns gold paint.
@@ -835,20 +832,13 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     } else { ride.door = 0; }
 
     // Tyre marks while sliding or braking hard.
-    const slide = b.slip > 2.3 || (input.handbrake && Math.abs(b.vf) > 5) || (b.accel < -9 && b.vf > 8);
-    if (active && slide && worldQuality.tier !== "low" && now - st.markAt > 0.03) {
-      st.markAt = now;
-      const rs = Math.sin(b.heading), rc = Math.cos(b.heading), back = wbase / 2;
-      for (const side of [-1, 1]) {
-        const wx = b.x - rs * back - rc * side * half * .9, wz = b.z - rc * back + rs * side * half * .9;
-        st.a.makeRotationY(b.heading).setPosition(wx, st.y + 0.02, wz);
-        st.b.makeScale(0.2, 1, 0.7);
-        st.m.multiplyMatrices(st.a, st.b);
-        fx.marks.setMatrixAt(st.markIdx % 260, st.m);
-        st.markIdx++;
-      }
-      fx.marks.count = Math.min(260, st.markIdx);
-      fx.marks.instanceMatrix.needsUpdate = true;
+    // How hard: from a first squeal to a full slide.
+    const slide = !active || worldQuality.tier === "low" ? 0
+      : Math.max((b.slip - 1.9) / 1.6, input.handbrake && Math.abs(b.vf) > 3 ? (Math.abs(b.vf) - 3) / 3 : 0, b.accel < -8 && b.vf > 6 ? (-b.accel - 8) / 2 : 0);
+    const rs = Math.sin(b.heading), rc = Math.cos(b.heading), back = wbase / 2;
+    for (const wheel of [0, 1] as const) {
+      const side = wheel * 2 - 1, wx = b.x - rs * back - rc * side * half * .9, wz = b.z - rc * back + rs * side * half * .9;
+      fx.marks.lay(wheel, wx, surfaceY(wx, wz) + .02, wz, slide);
     }
 
     // The cameras. Back to the walking camera's lens when the visitor is out.
@@ -922,7 +912,7 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
         <mesh geometry={fx.plane} material={fx.shadow} position={[0, 0.012, 0]} scale={[cs.width * 1.35, 1, cs.length * 1.2]} />
         <mesh geometry={pools} material={fx.glow} />
       </group>
-      <primitive object={fx.marks} />
+      <primitive object={fx.marks.mesh} />
       <PorchCars onPick={(id) => api.current.enter(id)} />
       {wanted.map((id) => <Guard key={id} fallback={null}><Suspense fallback={null}><CarModel id={id} onLoad={gotModel} /></Suspense></Guard>)}
       <SeatedDriverMount rig={driver} />
