@@ -1006,6 +1006,12 @@ line on red, yield to anybody on or stepping on to a crossing, brake for people 
 time, and sound a horn (`CAR_HORN_EVENT`) after waiting more than 6 s, at most once in 20 s over the island. Every car
 has a seated driver on the right-hand side, merged into the car's own batch.
 
+A car that is left standing on the road (`LEFT_THERE`, 4 s), such as the visitor's, no longer holds up a lane. The next
+car stops 12.5 m behind it (`ROUND_ROOM`), waits until the lane beside it is free and goes round: `goRound` in
+`traffic-round.ts` bends the car's own path out and back. A car that stopped too close reverses first, and one whose bay
+is blocked takes another. Nobody enters a junction or a U-turn opening while the way out of it is full.
+`tests/traffic.spec.ts` leaves cars in each kind of lane.
+
 ## Cars to drive
 
 | File | What it holds |
@@ -1015,6 +1021,7 @@ has a seated driver on the right-hand side, merged into the car's own batch.
 | `porch-cars.tsx` | the row as four batches (paint, trim and metal, glass, lamps) and the `Forecourt` (apron, bay lines, driveway): five draw calls |
 | `traffic-drive.tsx` | getting in and out (`E`, the prompt names the car), driving, the horn (`H`), the seat view, “Bring my car here” |
 | `traffic-drive-physics.ts` | what stops a car: `driveObstacles`, which the residents read as well |
+| `tyre-marks.ts` | the marks of a sliding car: one joined ribbon for each rear wheel, the oldest piece reused first, one draw call once there are any |
 | `drive-state.ts`, `car-events.ts`, `ride.ts` | what the rest of the world may read: speed and steering, door, horn and bump events, the passenger seat |
 
 The electric coupé SUV is the visitor's own and waits in its bay beside the avenue; the other four stand nose out in
