@@ -1,0 +1,31 @@
+/* The screen between a click on "3D" and the first picture of the world, and the note above the plain page. */
+.waiting { display: none; }
+:global(html[data-world]) .waiting { display: block; }
+:global(html[data-world]) .plain { display: none; }
+
+.opening {
+  position: fixed; inset: 0; z-index: 20; display: grid; align-items: end; justify-items: center; padding: 24px;
+  background: #13262e url("/images/3d/opening-v1.webp") center / cover no-repeat;
+  color: #fffaf0; font-family: var(--font-inter), system-ui, sans-serif;
+}
+.winter .opening, :global(html[data-world="winter"]) .opening { background-image: url("/images/3d/opening-winter-v1.webp"); }
+.opening > div {
+  width: min(450px, 100%); margin-bottom: 22px; padding: 26px 24px 14px; border-radius: 20px; text-align: center;
+  background: #13262ef2; border: 1px solid #ffffff24; box-shadow: 0 18px 50px #0006;
+}
+.opening strong { display: block; font-family: var(--font-geist), sans-serif; font-size: clamp(26px, 5vw, 34px); line-height: 1.1; letter-spacing: -.03em; text-wrap: balance; }
+.opening i { display: block; height: 4px; margin: 20px 0 14px; border-radius: 4px; overflow: hidden; background: #ffffff24; }
+.opening i::before { content: ""; display: block; width: 38%; height: 100%; border-radius: inherit; background: #ffc779; animation: across 1.4s cubic-bezier(.6, 0, .3, 1) infinite alternate; }
+.opening p { margin: 0; font-size: 15px; line-height: 1.5; color: #e6ebe8; text-wrap: balance; }
+.opening a { display: inline-flex; align-items: center; min-height: 44px; margin-top: 4px; color: #ffcf8f; font-size: 14px; text-underline-offset: 4px; }
+.opening a:focus-visible, .note button:focus-visible { outline: 3px solid #ffc779; outline-offset: 3px; }
+@keyframes across { from { transform: translateX(-20%); } to { transform: translateX(185%); } }
+@media (prefers-reduced-motion: reduce) { .opening i::before { animation: none; width: 100%; } }
+
+.note {
+  position: relative; z-index: 2; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 20px; padding: 10px 20px;
+  background: #13262e; color: #fffaf0; font: 500 15px/1.4 var(--font-inter), system-ui, sans-serif;
+}
+.note p { margin: 0; }
+.note button { min-height: 44px; padding: 10px 20px; border: 0; border-radius: 12px; background: #ffc779; color: #19212a; font: inherit; font-weight: 600; cursor: pointer; }
+.note button:hover { background: #ffd9a3; }

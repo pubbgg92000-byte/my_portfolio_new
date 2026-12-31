@@ -24,10 +24,17 @@ const collectionJsonLd = {
   },
 };
 
+/**
+ * Runs while the page is still being read, before anything is painted: a visitor who came for the world sees it opening
+ * and not the plain page first. Without JavaScript nothing happens and the plain page stays.
+ */
+const OPENING_SCRIPT = `try{if(!new URLSearchParams(location.search).has("fallback")&&!matchMedia("(prefers-reduced-motion: reduce)").matches)document.documentElement.dataset.world=new Date().getMonth()%11>1?"summer":"winter"}catch(e){}`;
+
 export default function StudioPage() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd).replace(/</g, "\\u003c") }} />
+      <script dangerouslySetInnerHTML={{ __html: OPENING_SCRIPT }} />
       <StudioShell>
         <main className={styles.fallback}><Directory standalone /></main>
       </StudioShell>

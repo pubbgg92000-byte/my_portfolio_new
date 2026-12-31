@@ -110,7 +110,7 @@ const personJsonLd = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <body suppressHydrationWarning className={`${geist.variable} ${inter.variable} ${mono.variable}`}>
         <script dangerouslySetInnerHTML={{ __html: STALE_PAGE_SCRIPT }} />
         <script
