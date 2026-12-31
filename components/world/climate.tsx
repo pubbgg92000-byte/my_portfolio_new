@@ -9,6 +9,8 @@ import { Snowfall } from "./festive";
 import { Rain } from "./rain";
 import { isPhone } from "./quality";
 import { PETALS } from "./themes";
+import { fresh } from "./dice";
+import { mulberry32 } from "./people-crowd";
 import { floorY } from "./mansion-rooms";
 import { computeSky, envUniforms } from "./env-state";
 import { boxAt, cylAt, merge, painted } from "./env-geom";
@@ -20,7 +22,8 @@ import { useDispose } from "./use-dispose";
 
 export type Season = "spring" | "summer" | "autumn" | "winter";
 export type Weather = "clear" | "cloudy" | "rain" | "snow";
-export function calendarSeason(date: Date): Season { return (["winter", "spring", "summer", "autumn"] as Season[])[Math.floor(((date.getMonth() + 1) % 12) / 3)]; }
+/** `south`: below the equator the year runs the other way round. */
+export function calendarSeason(date: Date, south = false): Season { return (["winter", "spring", "summer", "autumn"] as Season[])[(Math.floor(((date.getMonth() + 1) % 12) / 3) + (south ? 2 : 0)) % 4]; }
 export function daylight(hour: number) { return Math.max(0, Math.sin((hour - 6) / 12 * Math.PI)); }
 /** Horizon (haze) colour for the hour; <Lighting> keeps the fog and background in step with weather each frame. */
 export function skyColor(hour: number) { return computeSky(hour, "clear").horizon.clone(); }
@@ -46,20 +49,20 @@ function Clouds({ weather, wind, hour }: { weather: Weather; wind: number; hour:
   const material = useMemo(() => new ShaderMaterial({
     uniforms: { uMap: { value: texture }, uColor: { value: new Color() }, uOpacity: { value: .65 }, uShift: { value: 0 } },
     transparent: true, depthWrite: false, fog: false,
-    vertexShader: "varying vec2 vUv; uniform float uShift; attribute vec3 aSize; void main(){ vUv = uv; vec4 c = modelViewMatrix * instanceMatrix * vec4(uShift, 0., 0., 1.); c.xy += position.xy * aSize.xy; gl_Position = projectionMatrix * c; }",
+    vertexShader: "varying vec2 vUv; uniform float uShift; attribute vec3 aSize; attribute float aFrom; void main(){ vUv = uv; float gone = mod(aFrom + uShift + 420., 840.) - 420. - aFrom; vec4 c = modelViewMatrix * (instanceMatrix * vec4(0., 0., 0., 1.) + vec4(gone, 0., 0., 0.)); c.xy += position.xy * aSize.xy; gl_Position = projectionMatrix * c; }",
     fragmentShader: "varying vec2 vUv; uniform sampler2D uMap; uniform vec3 uColor; uniform float uOpacity; void main(){ vec4 t = texture2D(uMap, vUv); gl_FragColor = vec4(uColor * mix(.8, 1.06, vUv.y), t.a * uOpacity);\n#include <colorspace_fragment>\n}",
   }), [texture]);
   useLayoutEffect(() => {
     const m = mesh.current; if (!m) return;
-    const dummy = new Object3D(), sizes = new Float32Array(puffs * 3); let k = 0;
-    for (let i = 0; i < count; i++) for (let j = 0; j < 9; j++) {
-      dummy.position.set((i * 137 % 600) - 300 + j * 7 - 28, 85 + i % 4 * 14 + Math.sin(j * 2.4 + i) * 5, (i * 211 % 600) - 300 + Math.cos(j * 1.7) * 7); dummy.updateMatrix(); m.setMatrixAt(k, dummy.matrix);
+    const dummy = new Object3D(), sizes = new Float32Array(puffs * 3), from = new Float32Array(puffs), rand = mulberry32(fresh(3)); let k = 0;
+    for (let i = 0; i < count; i++) for (let j = 0, x = rand() * 840 - 420, y = 85 + rand() * 45, z = ((i + rand()) / count - .5) * 640, long = 5 + rand() * 4; j < 9; j++) {
+      dummy.position.set(x + (j - 4) * long, y + Math.sin(j * 2.4 + i) * 5, z + Math.cos(j * 1.7 + i) * 7); from[k] = x; dummy.updateMatrix(); m.setMatrixAt(k, dummy.matrix);
       sizes[k * 3] = 28 + j % 3 * 7; sizes[k * 3 + 1] = 16 + j % 4 * 4; k++;
     }
-    m.geometry.setAttribute("aSize", new InstancedBufferAttribute(sizes, 3)); m.instanceMatrix.needsUpdate = true;
+    m.geometry.setAttribute("aFrom", new InstancedBufferAttribute(from, 1)); m.geometry.setAttribute("aSize", new InstancedBufferAttribute(sizes, 3)); m.instanceMatrix.needsUpdate = true;
   }, [count, puffs]);
   useDispose(() => { texture.dispose(); material.dispose(); }, [texture, material]);
-  useFrame(({ clock }) => { material.uniforms.uShift.value = Math.sin(clock.elapsedTime * .003 * wind) * 150; });
+  useFrame((_, delta) => { material.uniforms.uShift.value = (material.uniforms.uShift.value + Math.min(delta, .1) * (.4 + wind * .9)) % 840; });
   useLayoutEffect(() => { material.uniforms.uColor.value.set(cloudColor(hour, weather)); }, [hour, weather, material]);
   return <instancedMesh key={puffs} ref={mesh} args={[undefined, material, puffs]} frustumCulled={false}><planeGeometry args={[1, 1]} /></instancedMesh>;
 }

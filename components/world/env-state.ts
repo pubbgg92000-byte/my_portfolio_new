@@ -5,6 +5,8 @@ import type { Season, Weather } from "./climate";
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 export const envState = {
+  /** Height of the sun at midday (degrees), share of the sky under cloud (null: as the weather says) and how hard it rains (0 to 1), from the real weather. */
+  noon: 65.8, cloud: null as number | null, rainfall: 1,
   hour: 13, weather: "cloudy" as Weather, wetness: 0, snow: 0,
   night: 0, day: 1, golden: 0, blue: 0, overcast: 0, elevation: 1,
   sunDir: new Vector3(0, 1, 0), moonDir: new Vector3(0, -1, 0),
@@ -31,8 +33,9 @@ const OVERCAST = { clear: 0, cloudy: .5, rain: .85, snow: .2 } as const;
 export function computeSky(hour: number, weather: Weather) {
   const s = envState;
   const a = (hour - 6) / 12 * Math.PI;
-  s.sunDir.set(Math.cos(a) * .85, Math.sin(a), .45).normalize();
-  s.moonDir.set(-s.sunDir.x, -s.sunDir.y, -s.sunDir.z * .4).normalize();
+  // The lower the sun stands at midday, the further south it goes round and the longer the shadows are.
+  s.sunDir.set(Math.cos(a) * .85, Math.sin(a), Math.max(.12, Math.min(2.4, 1 / Math.tan(Math.max(1, s.noon) * Math.PI / 180)))).normalize();
+  s.moonDir.set(-Math.cos(a) * .85, -Math.sin(a), -.18).normalize();
   const el = s.sunDir.y;
   s.elevation = el;
   s.day = smooth(-.08, .32, el);
@@ -40,7 +43,7 @@ export function computeSky(hour: number, weather: Weather) {
   s.golden = Math.exp(-Math.pow((el - .07) / .2, 2)) * smooth(-.15, -.02, el);
   s.blue = Math.exp(-Math.pow((el + .135) / .07, 2));
   s.night = 1 - smooth(-.2, -.02, el);
-  s.overcast = OVERCAST[weather];
+  s.overcast = s.cloud !== null && (weather === "clear" || weather === "cloudy") ? s.cloud * .6 : OVERCAST[weather];
   s.hour = hour; s.weather = weather;
   s.zenith.copy(NIGHT_ZENITH).lerp(DAY_ZENITH, s.day).lerp(GOLD_ZENITH, s.golden * .6).lerp(BLUE_ZENITH, s.blue * .9);
   s.horizon.copy(NIGHT_HORIZON).lerp(DAY_HORIZON, s.day).lerp(GOLD_HORIZON, s.golden * .85).lerp(BLUE_HORIZON, s.blue * .85);

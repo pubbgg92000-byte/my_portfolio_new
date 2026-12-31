@@ -3,13 +3,16 @@
 import { useFrame } from "@react-three/fiber";
 import { type ReactNode, Suspense, useMemo, useRef, useState } from "react";
 import { BoxGeometry, type BufferGeometry, CylinderGeometry, Matrix4, MeshStandardMaterial, Quaternion, Vector3 } from "three";
+import { fresh } from "./dice";
+import { navNow } from "./nav";
+import { mulberry32 } from "./people-crowd";
 import { driveState } from "./drive-state";
 import { merge, painted } from "./env-geom";
 import { CrowdShades, useSharedCrowd, Visitor } from "./people";
 import { Dog } from "./people-dog";
 import { carWatch } from "./people-cars";
 import { createCrowd, type Hazard, type PlayerInfo, stepCrowd } from "./people-crowd";
-import { CAROLERS, createWalk, MARKET_SELLERS, type Outing, OUTINGS, type OutsideSite, OUTSIDE_SITES, POSED_SITES, posedBody, type PosedSite, stepPosed, stepWalk } from "./people-outside";
+import { CAROLERS, createWalk, MARKET_SELLERS, setFree, type Outing, OUTINGS, type OutsideSite, OUTSIDE_SITES, POSED_SITES, posedBody, type PosedSite, stepPosed, stepWalk } from "./people-outside";
 import { groundHeight } from "./layout";
 import { playerState } from "./player-state";
 import { isPhone } from "./quality";
@@ -30,7 +33,7 @@ function look(time: number): PlayerInfo {
 }
 
 function Strollers({ site, phone }: { site: OutsideSite; phone: boolean }) {
-  const crowd = useMemo(() => createCrowd(phone ? site.phone : site.people, site.seed, [], site), [site, phone]);
+  const crowd = useMemo(() => createCrowd(phone ? site.phone : site.people, fresh(site.seed), [], site), [site, phone]);
   useSharedCrowd(crowd.agents);
   useFrame(({ clock }, delta) => {
     stepCrowd(crowd, Math.min(delta, .1), look(clock.elapsedTime), cars as Hazard[]);
@@ -79,9 +82,14 @@ function Posed({ site, phone }: { site: PosedSite; phone: boolean }) {
 }
 
 function Outing({ outing }: { outing: Outing }) {
-  const walk = useMemo(() => createWalk(outing, .1), [outing]);
+  const rand = useMemo(() => mulberry32(fresh(outing.path.length * 31 + Math.floor(performance.now()))), [outing]), walk = useMemo(() => createWalk(outing, rand()), [outing, rand]), tried = useRef(0);
   useSharedCrowd(walk.bodies);
-  useFrame(({ clock }, delta) => stepWalk(walk, Math.min(delta, .1), look(clock.elapsedTime), cars as Hazard[]));
+  useFrame(({ clock }, delta) => {
+    // As soon as the navmesh is in they leave the fixed path for ways of their own.
+    const nav = walk.trail ? null : navNow();
+    if (nav && clock.elapsedTime > tried.current) { tried.current = clock.elapsedTime + 2; setFree(walk, nav, rand); }
+    stepWalk(walk, Math.min(delta, .1), look(clock.elapsedTime), cars as Hazard[]);
+  });
   return <><CrowdShades agents={walk.bodies} />{walk.bodies.map((b) => <Visitor key={b.id} agent={b} ground />)}{walk.dog ? <Suspense fallback={null}><Dog walk={walk} /></Suspense> : null}</>;
 }
 
@@ -89,7 +97,7 @@ type Entry = { id: string; box: readonly number[]; phone: boolean; reach?: numbe
 const ENTRIES: Entry[] = [
   ...OUTSIDE_SITES.map((s): Entry => ({ id: s.id, box: s.bounds, phone: s.phone > 0, draw: (phone) => <Strollers site={s} phone={phone} /> })),
   ...POSED_SITES.map((s): Entry => ({ id: s.id, box: [...s.at, ...s.at], reach: s.reach, phone: s.people.some((p) => p.phone), draw: (phone) => <Posed site={s} phone={phone} /> })),
-  ...OUTINGS.map((o): Entry => ({ id: o.id, box: [0, 1].flatMap((f) => [0, 1].map((k) => Math[f ? "max" : "min"](...o.path.map((p) => p[k])))), phone: !!o.phone, draw: () => <Outing outing={o} /> })),
+  ...OUTINGS.map((o): Entry => ({ id: o.id, box: [0, 1].flatMap((f) => [0, 1].map((k) => Math[f ? "max" : "min"](...o.path.map((p) => p[k])) + (f ? 10 : -10))), phone: !!o.phone, draw: () => <Outing outing={o} /> })),
 ];
 const away = ([x0, z0, x1, z1]: readonly number[]) => Math.hypot(Math.max(x0 - playerState.x, 0, playerState.x - x1), Math.max(z0 - playerState.z, 0, playerState.z - z1));
 

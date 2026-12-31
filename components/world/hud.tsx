@@ -1,5 +1,6 @@
 "use client";
 
+import { chord } from "./chord";
 import { BOAT_EVENT } from "./afloat";
 import { CAR_SIGNAL_EVENT } from "./car-events";
 import { useFrame, useThree } from "@react-three/fiber";
@@ -180,7 +181,7 @@ export function MiniMap({ onTravel }: { onTravel: (place: string) => void }) {
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       if ((event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
-      if (event.code === "KeyM") setLarge((value) => !value);
+      if (event.code === "KeyM" && !chord(event)) setLarge((value) => !value);
       if (event.key === "Escape") setLarge(false);
     };
     window.addEventListener("keydown", key);
@@ -294,7 +295,7 @@ export function DriveHud() {
   const view = () => { driveState.seat = !driveState.seat; setSeat(driveState.seat); };
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.code !== "KeyV" || event.repeat || (event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
+      if (event.code !== "KeyV" || event.repeat || chord(event) || (event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
       driveState.seat = !driveState.seat; setSeat(driveState.seat);
     };
     window.addEventListener("keydown", key);

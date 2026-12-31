@@ -1,5 +1,8 @@
 "use client";
 
+import { fresh } from "./dice";
+import { mulberry32 } from "./people-crowd";
+import { Glider, ring, sailings } from "./roam";
 import { passingBoats } from "./afloat";
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
@@ -126,7 +129,7 @@ function useTrafficSim(tier: QualityTier) {
       const type = order[k % order.length], sp = MODELS[type];
       return { tag: type * 100 + (k * 7) % PAINTS.length, length: sp.length, width: sp.width, wheelbase: sp.wheelbase, wheelRadius: sp.wheelRadius, accel: 1.6 + (k % 4) * 0.25, headway: 0.9 + (k % 3) * 0.2, v0: 9 + ((k * 5) % 4) * 1.2 };
     });
-    return new AmbientTraffic({ cars, seed: 11 });
+    return new AmbientTraffic({ cars, seed: fresh(11) });
   }, [tier]);
 }
 
@@ -478,12 +481,8 @@ function ModelFleet({ sim, shared, far, entered }: { sim: AmbientTraffic; shared
 
 // ---- Boats ----------------------------------------------------------------------------------
 
-const BOATS: { kind: BoatKind; radius: number; speed: number; phase: number; dir: 1 | -1 }[] = [
-  { kind: "sail", radius: 335, speed: 4.5, phase: 0.5, dir: 1 },
-  { kind: "yacht", radius: 370, speed: 8, phase: 2.6, dir: -1 },
-  { kind: "fisher", radius: 345, speed: 3.6, phase: 4.1, dir: 1 },
-  { kind: "sail", radius: 410, speed: 5.2, phase: 5.4, dir: -1 },
-  { kind: "yacht", radius: 390, speed: 6.5, phase: 1.4, dir: 1 },
+const BOATS: { kind: BoatKind; speed: number }[] = [
+  { kind: "sail", speed: 4.5 }, { kind: "yacht", speed: 8 }, { kind: "fisher", speed: 3.6 }, { kind: "sail", speed: 5.2 }, { kind: "yacht", speed: 6.5 },
 ];
 
 function Boats() {
@@ -502,19 +501,20 @@ function Boats() {
     Object.values(rig.geos).forEach((g) => g.boat.dispose());
     rig.tex.dispose(); rig.wakeMat.dispose(); rig.wakeGeo.dispose();
   }, [rig]);
-  useFrame(({ clock }) => {
+  const ways = useMemo(() => sailings(BOATS, mulberry32(fresh(61))), []);
+  useFrame(({ clock }, delta) => {
     const time = clock.elapsedTime;
     rig.tex.offset.y = -((time * 0.25) % 1);
     BOATS.forEach((b, i) => {
       const g = refs.current[i], q = bob.current[i];
       if (!g || !q) return;
-      const a = b.phase + (b.dir * b.speed * time) / b.radius;
-      g.position.set(Math.cos(a) * b.radius, 0, Math.sin(a) * b.radius);
+      const way = ways[i]; way.step(Math.min(delta, .1));
+      g.position.set(way.at[0], 0, way.at[2]);
       const here = (passingBoats[i] ??= { x: 0, z: 0, radius: rig.geos[b.kind].length / 2 + .3 });
       here.x = g.position.x; here.z = g.position.z;
-      g.rotation.y = Math.atan2(-Math.sin(a) * b.dir, Math.cos(a) * b.dir);
+      g.rotation.y = way.heading;
       q.position.y = 0.12 + Math.sin(time * 0.9 + i * 2) * 0.14 + Math.sin(time * 1.7 + i) * 0.05;
-      q.rotation.z = Math.sin(time * 0.7 + i) * 0.04 + (b.kind === "sail" ? b.dir * 0.1 : 0);
+      q.rotation.z = Math.sin(time * 0.7 + i) * 0.04 + (b.kind === "sail" ? 0.1 - way.bank * .1 : 0);
       q.rotation.x = Math.sin(time * 0.6 + i * 3) * 0.025;
     });
   });
@@ -537,50 +537,41 @@ function Boats() {
 
 // ---- Sky ------------------------------------------------------------------------------------
 
-/** Something that circles in the sky, banking into the turn. */
-function Flyer({ name, radius, height, speed, centre = [0, 0], length, phase = 0, bank = 0, animation, spin, optional, draws = 1, near }: { /** How many draws it takes. */ draws?: number; /** Metres from the camera beyond which it is too small to see. */ near?: number; /** Propeller speed (radians a second). */ spin?: number; /** Triangles of a bird that is only drawn while the frame has room (draw-budget.ts). */ optional?: number; name: ModelName; radius: number; height: number; speed: number; centre?: [number, number]; length: number; phase?: number; bank?: number; animation?: string | false }) {
-  const ref = useRef<Group>(null);
-  useFrame(({ clock, camera, gl }, delta) => {
+/** Something that flies from one random place to the next, banking into its turns. */
+function Flyer({ name, glider, length, bank = 0, animation, spin, optional, draws = 1, near }: { glider: () => Glider; /** How many draws it takes. */ draws?: number; /** Metres from the camera beyond which it is not drawn. */ near?: number; name: ModelName; length: number; bank?: number; animation?: string | false; spin?: number; optional?: number }) {
+  const ref = useRef<Group>(null), way = useMemo(glider, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useFrame(({ camera, gl }, delta) => {
     if (!ref.current) return;
-    const angle = phase + clock.elapsedTime * speed;
-    ref.current.position.set(centre[0] + Math.cos(angle) * radius, height + Math.sin(angle * 2) * 1.5, centre[1] + Math.sin(angle) * radius);
+    way.step(Math.min(delta, .1));
+    ref.current.position.set(...way.at);
     // A bird in the picture asks for its place; the people asked before it, since they are mounted first.
     if (optional) {
       const p = ref.current.position;
       openDraws(gl.info.render, delta, isPhone());
       ref.current.visible = !(near && camera.position.distanceTo(p) > near) && (!inPicture(camera, p.x, p.y - .95, p.z) || take(draws, optional));
     }
-    ref.current.rotation.order = "YXZ";
-    ref.current.rotation.set(0, -angle + (speed < 0 ? Math.PI : 0), 0);
-    // Bank into the turn (positive speed circles with the centre on its right).
-    ref.current.rotation.z = Math.sign(speed) * bank + Math.sin(angle * 3) * bank * 0.1;
+    ref.current.rotation.set(0, way.heading, way.bank * bank, "YXZ");
   });
   return <group ref={ref}><Model name={name} length={length} animation={animation} spin={spin} /></group>;
 }
+/** Above every roof and mast of the island (47 m), each at a height of its own so that they never meet. */
+const PLANE = () => new Glider([140, 84, 60], { speed: [15, 21], turn: .26, climb: 2.5, next: ring(0, 10, 0, 230, 80, 104) }, mulberry32(fresh(51)));
+const COPTER = () => new Glider([-150, 62, 40], { speed: [5, 11], turn: .3, climb: 2, next: ring(0, 30, 0, 190, 58, 72) }, mulberry32(fresh(53)));
+/** From flower to flower on the lawn by the pond. */
+const HUMMER = () => new Glider([POND.x + 10, 2.2, POND.z + 22], { speed: [1.2, 5.5], turn: 3.2, climb: 1.4, next: ring(POND.x + 10, POND.z + 22, 0, 7.5, 1.2, 3.4) }, mulberry32(fresh(57)));
 
 function Helicopter() {
-  const rig = useMemo(() => ({ light: new MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false }), lightGeo: new SphereGeometry(0.16, 8, 6) }), []);
+  const rig = useMemo(() => ({ light: new MeshBasicMaterial({ color: "#ff2a1a", toneMapped: false }), lightGeo: new SphereGeometry(0.16, 8, 6), way: COPTER() }), []);
   useDispose(() => { rig.light.dispose(); rig.lightGeo.dispose(); }, [rig]);
   const root = useRef<Group>(null), beacon = useRef<Mesh>(null);
-  const state = useMemo(() => ({ yaw: 0, bank: 0, last: [0, 0] as [number, number] }), []);
-  const route = (t: number): [number, number, number] => {
-    const u = t * 0.045;
-    return [Math.cos(u) * 170 + Math.sin(u * 3) * 25, 58 + Math.sin(u * 2) * 8, 40 + Math.sin(u) * 150 + Math.cos(u * 2) * 20];
-  };
   useFrame(({ clock }, delta) => {
-    const t = clock.elapsedTime;
-    const [x, y, z] = route(t);
-    const [nx, , nz] = route(t + 0.5);
+    rig.way.step(Math.min(delta, .1));
     if (root.current) {
-      const target = Math.atan2(nx - x, nz - z);
-      let d = target - state.yaw;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      state.yaw += d * Math.min(1, delta * 3);
-      state.bank += (clamp(-d * 2.2, -0.45, 0.45) - state.bank) * Math.min(1, delta * 2.5);
-      root.current.position.set(x, y, z);
-      root.current.rotation.set(0.07, state.yaw, state.bank, "YXZ");
+      root.current.position.set(...rig.way.at);
+      // Nose down the faster it goes.
+      root.current.rotation.set(rig.way.speed * .009, rig.way.heading, rig.way.bank * .32, "YXZ");
     }
-    if (beacon.current) beacon.current.visible = Math.floor(t * 1.5) % 2 === 0;
+    if (beacon.current) beacon.current.visible = Math.floor(clock.elapsedTime * 1.5) % 2 === 0;
   });
   return (
     <group ref={root}>
@@ -594,11 +585,11 @@ function Helicopter() {
 export function SkyLife() {
   return (
     <>
-      {!isPhone() && <Suspense fallback={null}><Flyer name="plane" animation={false} spin={27} length={9} radius={150} height={55} speed={0.11} bank={0.32} /></Suspense>}
+      {!isPhone() && <Suspense fallback={null}><Flyer name="plane" glider={PLANE} animation={false} spin={27} length={9} bank={0.5} /></Suspense>}
       <Suspense fallback={null}><Helicopter /></Suspense>
       <Birds />
       <Suspense fallback={null}>
-        <Flyer optional={2100} draws={3} near={24} name="hummingbird" length={0.5} radius={6} height={2.2} speed={0.8} centre={[POND.x + 10, POND.z + 22]} />
+        <Flyer optional={2100} draws={3} near={24} name="hummingbird" length={0.5} glider={HUMMER} />
       </Suspense>
       <Boats />
     </>

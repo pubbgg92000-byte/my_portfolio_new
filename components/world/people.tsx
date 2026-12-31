@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { DynamicDrawUsage, type Group, type InstancedMesh, Matrix4 } from "three";
+import { fresh } from "./dice";
 import { Human, type HumanControl, newControl } from "./people-human";
 import { Batch } from "./batch";
 import { count, openDraws, PERSON, sharpFits, take } from "./draw-budget";
@@ -122,7 +123,7 @@ export function useSharedCrowd(agents: readonly Standing[] | undefined) {
 
 /** Shoppers on Maker Street. Mounted with the street, and only moving while someone is close enough to see them. */
 export function Shoppers() {
-  const crowd = useMemo(() => createCrowd(PHONE() ? 3 : 7, 41, [], MAKER_SITE), []);
+  const crowd = useMemo(() => createCrowd(PHONE() ? 3 : 7, fresh(41), [], MAKER_SITE), []);
   useSharedCrowd(crowd.agents);
   const info = useRef({ x: 0, z: 0, y: 1.6 });
   const cars = useRef<Hazard[]>([]);
@@ -143,7 +144,7 @@ export function Shoppers() {
 export function Visitors() {
   const crowd = useMemo(() => {
     const n = countForScreen();
-    return n ? createCrowd(n, 2026, corridorsFor(tourViews())) : null;
+    return n ? createCrowd(n, fresh(2026), corridorsFor(tourViews())) : null;
   }, []);
   useSharedCrowd(crowd?.agents);
   const info = useRef({ x: 0, z: 0, y: 1.6 });

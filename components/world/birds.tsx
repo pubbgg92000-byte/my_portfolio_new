@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import { DoubleSide, DynamicDrawUsage, Euler, Frustum, InstancedBufferAttribute, type InstancedMesh, Matrix4, MeshStandardMaterial, Quaternion, Sphere, Vector3, Vector4 } from "three";
+import { fresh } from "./dice";
 import { birdBody } from "./bird-shape";
 import { openDraws, take } from "./draw-budget";
 import { driveState } from "./drive-state";
@@ -81,7 +82,7 @@ function gather(frame: number, shy: number) {
 
 function FlockView({ plan }: { plan: FlockPlan }) {
   const mesh = useRef<InstancedMesh>(null);
-  const flock = useMemo(() => new Flock(plan, envState.night > NIGHT), [plan]);
+  const flock = useMemo(() => new Flock(plan, envState.night > NIGHT, fresh(7)), [plan]);
   const rig = useMemo(() => {
     const body = birdBody(plan.kind), n = plan.count;
     const pose = new InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(DynamicDrawUsage), legs = new InstancedBufferAttribute(new Float32Array(n), 1).setUsage(DynamicDrawUsage);

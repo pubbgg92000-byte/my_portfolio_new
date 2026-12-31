@@ -3,6 +3,7 @@
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useMemo, useRef, useState } from "react";
 import type { Group } from "three";
+import { fresh } from "./dice";
 import { Patch } from "./contact-shadow";
 import { roomsDrawn } from "./mansion-state";
 import { floorY } from "./mansion-rooms";
@@ -37,7 +38,7 @@ function IndoorVisitor({ agent, phone }: { agent: Agent; phone: boolean }) {
 }
 
 function Wing({ site, phone }: { site: IndoorSite; phone: boolean }) {
-  const crowd = useMemo(() => createCrowd(phone ? site.phone : site.people, site.seed, corridorsFor(tourViews(), site.indoor.floor), site), [site, phone]);
+  const crowd = useMemo(() => createCrowd(phone ? site.phone : site.people, fresh(site.seed), corridorsFor(tourViews(), site.indoor.floor), site), [site, phone]);
   useSharedCrowd(crowd.agents);
   const info = useRef({ x: 0, z: 0, y: 1.6 });
   useFrame((_, delta) => {

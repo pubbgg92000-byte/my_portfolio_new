@@ -5,8 +5,7 @@ import { OutsidePeople } from "./people-outside-view";
 import { useFrame } from "@react-three/fiber";
 import { useMemo, useRef, useSyncExternalStore } from "react";
 import { type BufferGeometry, Matrix4, MeshStandardMaterial } from "three";
-import { CatmullRomCurve3, type Group, Vector3 } from "three";
-import { facingAlong } from "./motion";
+import { type Group } from "three";
 import { Quarter } from "./quarter-view";
 import { ContactShadows, type Shade } from "./contact-shadow";
 import { BUS_STOP, CONTACT_BOOTH, LANDMARKS, LIGHTHOUSE, MAKER_STREET, POND } from "./layout";
@@ -15,6 +14,9 @@ import { MakerStreet } from "./maker-street";
 import { Model, type ModelName, Near } from "./model";
 import { isPhone } from "./quality";
 import { DeerHerd } from "./deer";
+import { createHerd, DEER_SPEED, onBirdLawn, startsIn, stepHerd } from "./deer-herd";
+import { fresh } from "./dice";
+import { mulberry32 } from "./people-crowd";
 import { MarketHall } from "./market-hall";
 import { OldCars } from "./old-cars-view";
 import { canvasTexture, displayFont, releaseCanvas, textTexture } from "./textures";
@@ -46,35 +48,27 @@ function Pavilion() {
   );
 }
 
-type WildlifeRouteProps = { name: ModelName; points: [number, number][]; speed: number; height: number; phase?: number; facing?: number };
-
-/** Ground animals follow calm closed loops and turn smoothly instead of standing like props. */
-function WildlifeRoute({ name, points, speed, height, phase = 0, facing = 0 }: WildlifeRouteProps) {
+/** An animal that struts about its lawn on a way it makes up as it goes. */
+function Strutter({ name, speed, height, facing = 0 }: { name: ModelName; speed: number; height: number; facing?: number }) {
   const root = useRef<Group>(null);
-  const route = useMemo(() => new CatmullRomCurve3(points.map(([x, z]) => new Vector3(x, .04, z)), true, "centripetal"), [points]);
-  const total = useMemo(() => route.getLength(), [route]);
-  const point = useMemo(() => new Vector3(), []);
-  const tangent = useMemo(() => new Vector3(), []);
-  useFrame(({ clock }) => {
-    if (!root.current) return;
-    const t = (phase + clock.elapsedTime * speed / total) % 1;
-    route.getPointAt(t, point);
-    route.getTangentAt(t, tangent);
-    root.current.position.copy(point);
-    root.current.rotation.y = facingAlong(tangent.x, tangent.z, facing);
+  const alone = useMemo(() => {
+    const random = mulberry32(fresh(23)), herd = createHerd(startsIn(onBirdLawn, [-74, 58], 14, 1, random), onBirdLawn, fresh(29));
+    herd.deer.forEach((d) => { d.mode = "walk"; d.left = Infinity; }); return herd;
+  }, []);
+  useFrame((_, delta) => {
+    const d = alone.deer[0]; if (!root.current || !d) return;
+    stepHerd(alone, Math.min(delta, .1) * speed / DEER_SPEED, () => Infinity);
+    root.current.position.set(d.x, .04, d.z); root.current.rotation.y = d.heading + facing;
   });
   return <group ref={root}><Model name={name} height={height} timeScale={.8} shadows={!isPhone()} /></group>;
 }
 
 function Wildlife() {
-  // Round the pond, at least 1.1 m clear of every tree trunk.
-  const deerPath = useMemo(() => [[-90, -3.5], [-76, -1.5], [-62, -7.5], [-54, -20], [-56, -36], [-69, -47], [-85, -47], [-96, -37], [-99.5, -24], [-96, -10]] as [number, number][], []);
-  const creaturePath = useMemo(() => [[-91, 50], [-83, 68], [-67, 72], [-58, 56], [-69, 43]] as [number, number][], []);
   // Phones load the animals later: they are heavy, and tiny on a small screen from far away.
   const reach = isPhone() ? .6 : 1;
   return <>
-    <Near x={POND.x} z={POND.z} radius={90 * reach}><DeerHerd points={deerPath} /></Near>
-    <Near x={-76} z={57} radius={85 * reach}><WildlifeRoute name="bird-monster" height={2.25} speed={.72} phase={.45} points={creaturePath} /></Near>
+    <Near x={POND.x} z={POND.z} radius={90 * reach}><DeerHerd /></Near>
+    <Near x={-76} z={57} radius={85 * reach}><Strutter name="bird-monster" height={2.25} speed={.72} /></Near>
   </>;
 }
 

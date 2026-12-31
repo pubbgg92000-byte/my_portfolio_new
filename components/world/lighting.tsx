@@ -33,7 +33,7 @@ export function Lighting({ hour, weather, shadows }: { hour: number; weather: We
     const dt = Math.min(delta, .1);
     const wetGoal = s.weather === "rain" ? 1 : 0;
     s.wetness += (wetGoal - s.wetness) * Math.min(1, dt * (wetGoal > s.wetness ? .25 : .03));
-    u.uRain.value += ((s.weather === "rain" ? 1 : 0) - u.uRain.value) * Math.min(1, dt * .8);
+    u.uRain.value += ((s.weather === "rain" ? s.rainfall : 0) - u.uRain.value) * Math.min(1, dt * .8);
     // A visitor arrives in a winter that has been going on for a while; only a change of the weather is seen happening.
     const snowGoal = s.weather === "snow" ? 1 : 0;
     s.snow = frame.current ? s.snow + (snowGoal - s.snow) * Math.min(1, dt * .15) : snowGoal;

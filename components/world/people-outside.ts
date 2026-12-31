@@ -1,11 +1,13 @@
 // Life around the island beyond the plaza: people on the beach, the pier, the ring road, at the market, the café and the pond,
 // joggers and families out for a walk. Pure data and maths like people-crowd.ts; tests/people-outside.spec.ts simulates it.
 import { BANYAN, laneAt, QUARTER, QUARTER_BENCHES, QUARTER_SEATS } from "./quarter";
-import { BUS_STOP, BUS_STOP_SEATS, CAFE_TABLES, FESTIVE_TREE, groundHeight, MARKET_HUTS, PIER, PLAZA, POND, RING, resolvePosition } from "./layout";
+import { BUS_STOP, BUS_STOP_SEATS, CAFE_TABLES, FESTIVE_TREE, groundHeight, MARKET_HUTS, PIER, PLAZA, POND, RING, SEA_LEVEL, resolvePosition } from "./layout";
 import { COURT } from "./back-streets";
 import { HILLTOP } from "./hills";
 import type { HumanGesture, Look, PersonId } from "./people-assets";
 import { glanceUp } from "./people-cars";
+import type { Nav } from "./nav";
+import { errand, Trail, type Zone } from "./roam";
 import { NEW_STREET_OUTINGS, NEW_STREET_POSED, NEW_STREET_SITES } from "./people-new-streets";
 import type { Agent, Hazard, PlayerInfo, Pt, Site } from "./people-crowd";
 
@@ -202,28 +204,52 @@ function measure(path: Pt[]) {
   };
   return { total, at };
 }
-export type Walk = { outing: Outing; route: ReturnType<typeof measure>; s: number; speed: number; wait: number; bodies: Body[]; dog: { x: number; z: number; heading: number; y: number; stride: number } | null };
+/** `rest`: seconds the group still stands and looks about; `nextRest`: until it does so again. Only for groups that go where they like. */
+export type Walk = { outing: Outing; route: { total: number; at: (s: number) => Pt }; trail: Trail | null; rest: number; nextRest: number; rand: () => number; /** How far each walks out to the side, 1 to 0: where it is narrow they fall in behind each other. The dog comes last. */ aside: number[]; s: number; speed: number; wait: number; bodies: Body[]; dog: { x: number; z: number; heading: number; y: number; stride: number } | null };
 const place = (w: Walk, left: number, back: number) => {
   const s = w.s - back, [x, z] = w.route.at(s), [ax, az] = w.route.at(s + .6), [bx, bz] = w.route.at(s - .6), heading = Math.atan2(ax - bx, az - bz);
   return { x: x + Math.cos(heading) * left, z: z - Math.sin(heading) * left, heading };
 };
 function settle(w: Walk) {
-  w.outing.group.forEach((g, i) => Object.assign(w.bodies[i], place(w, g.left, g.back)));
+  w.outing.group.forEach((g, i) => Object.assign(w.bodies[i], place(w, g.left * w.aside[i], g.back + (1 - w.aside[i]) * .95 * i)));
   for (const b of w.bodies) b.floor = groundHeight(b.x, b.z, 0);
-  if (w.dog) { Object.assign(w.dog, place(w, w.outing.dog!.left, w.outing.dog!.back)); w.dog.y = groundHeight(w.dog.x, w.dog.z, 0); }
+  if (w.dog) { Object.assign(w.dog, place(w, w.outing.dog!.left * w.aside[w.bodies.length], w.outing.dog!.back)); w.dog.y = groundHeight(w.dog.x, w.dog.z, 0); }
 }
 export function createWalk(outing: Outing, start = 0): Walk {
   const route = measure(outing.path);
   const w: Walk = {
-    outing, route, s: start * route.total, speed: 0, wait: 0, dog: outing.dog ? { x: 0, z: 0, heading: 0, y: 0, stride: 0 } : null,
+    outing, route, trail: null, rest: 0, nextRest: 20, rand: Math.random, aside: [...outing.group.map(() => 1), 1], s: start * route.total, speed: 0, wait: 0, dog: outing.dog ? { x: 0, z: 0, heading: 0, y: 0, stride: 0 } : null,
     bodies: outing.group.map((g, id) => ({ id, person: g.person, outfit: g.outfit, x: 0, z: 0, heading: 0, stride: 0, gesture: "none", sit: false, look: null, floor: 0 })),
   };
   settle(w);
   return w;
 }
+/** The part of the island a group keeps to: its first path and a little round it. */
+export const outingZone = ({ path }: Outing): Zone => { const x = path.map((p) => p[0]), z = path.map((p) => p[1]); return [Math.min(...x) - 10, Math.min(...z) - 10, Math.max(...x) + 10, Math.max(...z) + 10]; };
+/** From here on the group goes where it likes: from one random place to the next by the navmesh, with a rest now and then. No two walks are the same. */
+export function setFree(w: Walk, nav: Nav, rand: () => number) {
+  const zone = outingZone(w.outing), from = Math.max(0, w.s - 6), start: Pt[] = [];
+  for (let s = from; s <= w.s + 2; s += .5) start.push(w.route.at(s));
+  const trail = new Trail(start, (at, heading) => errand(nav, zone, at, heading, rand, (x, z, room) => clearOf(x, z, room) && groundHeight(x, z, 0) > SEA_LEVEL));
+  trail.reach(w.s - from, 8);
+  // Nowhere to go from here (yet): they stay on their path.
+  if (trail.end < w.s - from + 6) return false;
+  Object.assign(w, { trail, rand, s: w.s - from, route: { total: Infinity, at: (s: number) => trail.at(s) }, nextRest: 15 + rand() * 50 });
+  return true;
+}
 /** They keep to their path, and stop for anybody or any car in front of them. */
 export function stepWalk(w: Walk, dt: number, visitor: PlayerInfo, cars: Hazard[] = [], others: readonly { x: number; z: number }[] = []) {
   let want = w.outing.speed;
+  if (w.trail) {
+    w.trail.reach(w.s, 8);
+    // Runners do not stop to look about.
+    if (w.rest > 0) { w.rest -= dt; want = 0; } else if (want < 2 && (w.nextRest -= dt) < 0) { w.rest = 3 + w.rand() * 9; w.nextRest = 25 + w.rand() * 70; }
+    want = Math.min(want, Math.max(0, w.trail.end - w.s - .8));
+    [...w.outing.group, ...(w.outing.dog ? [w.outing.dog] : [])].forEach((g, i) => {
+      const room = !g.left || [-2.4, -1.2, 0, .8, 1.6, 2.4, 3.2].every((ahead) => { const p = place({ ...w, s: w.s + ahead }, g.left, g.back); return clearOf(p.x, p.z, .3); });
+      w.aside[i] += Math.max(-.9 * dt, Math.min(.5 * dt, (room ? 1 : 0) - w.aside[i]));
+    });
+  }
   // Nobody stops for a visitor who flies over.
   const player = visitor && visitor.height === undefined ? visitor : null;
   const blocks = [...(player ? [{ x: player.x, z: player.z, radius: .5 }] : []), ...cars, ...others.map((o) => ({ x: o.x, z: o.z, radius: .3 }))];

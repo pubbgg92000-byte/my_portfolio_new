@@ -24,6 +24,7 @@
 .pair button:first-of-type { border-radius: 9px 0 0 9px; border-right: 0; }
 .pair button:last-of-type { border-radius: 0 9px 9px 0; }
 .pair button[aria-pressed="true"] { background: var(--ink); color: #fbf6ea; }
+.note { margin: 4px 0 0; font-size: 12px; line-height: 1.5; }
 .plain, .panel .sound button { min-height: 40px; padding: 6px 14px; border-radius: 9px; border: 1px solid rgba(23, 35, 43, .45); background: #fffdf8; color: var(--ink); }
 .panel .sound { display: flex; justify-content: space-between; min-height: 44px; }
 .panel .sound button[aria-pressed="true"] { background: var(--ink); color: #fbf6ea; }

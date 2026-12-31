@@ -4,6 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { Suspense, useEffect, useRef, useState } from "react";
 import { MathUtils, type PerspectiveCamera, Plane, Raycaster, Vector2, Vector3, type Group, type Mesh } from "three";
 import { OrbitControls } from "@react-three/drei";
+import { chord, SHIFT_DOWN, syncHeld } from "./chord";
 import { BOAT, boat, BOAT_EVENT, BOAT_TOGGLE, getOut, mustSwim, stepBoat, stepSwim, swim, SWIM, SWIM_Y } from "./afloat";
 import { ride as waves } from "./boat-view";
 import { Swimmer } from "./swimmer";
@@ -94,7 +95,7 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
   const lastMode = useRef<string>(mode);
   const blob = useRef<Group>(null);
   const seated = useRef<typeof hero.seat>(null);
-  const boatAsked = useRef(false);
+  const boatAsked = useRef(false), shiftAt = useRef(0);
   const lookedAt = useRef(-10);
   const told = useRef("");
 
@@ -102,17 +103,21 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
     const cruise = auto.current;
     const canStart = () => !touring && !boat.aboard && !swim.on && !photo.on && !flight.current && !glide.current && !bridge.current.travel;
     const isField = (target: EventTarget | null) => (target as HTMLElement | null)?.closest?.("input,textarea,select,[contenteditable]");
+    const sync = (event: KeyboardEvent | PointerEvent) => syncHeld(pressed.current, event);
     const down = (event: KeyboardEvent) => {
+      sync(event);
+      if (chord(event)) return;
+      if (event.key === "Shift" && !event.repeat) shiftAt.current = performance.now();
       if (mode === "aerial" || driveState.active || !bridge.current.enabled || isField(event.target)) return;
       if (!event.repeat) {
         const code = event.code;
-        if ((code === "KeyW" || code === "ArrowUp") && !event.altKey && !event.metaKey && !event.ctrlKey && canStart()) {
+        if ((code === "KeyW" || code === "ArrowUp") && canStart()) {
           cruise.press(code, event.timeStamp);
         } else if (code in KEYS || ["Escape", "KeyK", "KeyM", "KeyE", "KeyF", "KeyP", "KeyC", "KeyV"].includes(code)) cruise.reset();
       }
       // F lifts off or lands. It belongs to the world only without a modifier, so browser shortcuts keep working.
-      if (event.code === "KeyF" && !event.metaKey && !event.ctrlKey && !event.altKey) { if (!event.repeat) ask.current = {}; return; }
-      if (event.code === "KeyE" && (boat.near || boat.aboard) && !event.metaKey && !event.ctrlKey && !event.altKey) { if (!event.repeat) boatAsked.current = true; return; }
+      if (event.code === "KeyF") { if (!event.repeat) ask.current = {}; return; }
+      if (event.code === "KeyE" && (boat.near || boat.aboard)) { if (!event.repeat) boatAsked.current = true; return; }
       if (!(event.code in KEYS)) return;
       // Space presses the control the keyboard is on. After a mouse click it still means jump.
       if (event.code === "Space" && (event.target as HTMLElement | null)?.closest?.("button,a,summary")?.matches(":focus-visible")) return;
@@ -122,7 +127,7 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
       else pressed.current.add(event.code);
       walkTo.current = null;
     };
-    const up = (event: KeyboardEvent) => pressed.current.delete(event.code);
+    const up = (event: KeyboardEvent) => { pressed.current.delete(event.code); sync(event); };
     const clear = () => { cruise.reset(); pressed.current.clear(); jumpQueued.current = false; bridge.current.move = { forward: 0, strafe: 0, turn: 0 }; mouseMove.current = { forward: 0, strafe: 0 }; letGo(); };
     let dragging = false;
     let panning = false;
@@ -262,6 +267,7 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
     // The system took one finger away. The other thumb may still be walking.
     const cancel = (event: PointerEvent) => { if (event.pointerId === looker || fingers.has(event.pointerId)) letGo(); else clear(); };
     const context = (event: MouseEvent) => { if (bridge.current.enabled) event.preventDefault(); };
+    window.addEventListener("pointermove", sync, { passive: true });
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", clear);
@@ -274,6 +280,7 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
     window.addEventListener("pointerup", pointerUp);
     window.addEventListener("pointercancel", cancel);
     return () => {
+      window.removeEventListener("pointermove", sync);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", clear);
@@ -553,7 +560,7 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
         if (kind === "turn") turn += SIGN[code];
       }
       if (keys.has("Space")) lift += 1;
-      if (keys.has("ShiftLeft") || keys.has("ShiftRight")) lift -= 1;
+      if ((keys.has("ShiftLeft") || keys.has("ShiftRight")) && performance.now() - shiftAt.current > SHIFT_DOWN) lift -= 1;
       jumpQueued.current = false; hero.jump = false;
       // A photo is taken from where the camera hangs.
       if (shooting) { forward = strafe = turn = lift = 0; }

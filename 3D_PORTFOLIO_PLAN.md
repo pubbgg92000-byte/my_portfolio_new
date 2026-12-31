@@ -82,6 +82,18 @@ behind it, so a change shows at once. The desktop Controls shortcut opens the ke
   that the world listens to is missing from it.
 - [screen-text.ts](components/world/screen-text.ts) stores the controls shortcut, compass and visitor count preferences. Sound, quality,
   walking or flying, ARIA and the mission are kept by their own files. Season, weather, wind and camera start afresh on each visit.
+- A key pressed together with ⌘, Ctrl or Alt belongs to the computer: `chord.ts` lets go of every movement key, so a screenshot shortcut
+  does not land a visitor in flight. Ask `chord(event)` first in any new key handler.
+
+**The sky is the real one.** [app/api/live-weather](app/api/live-weather/route.ts) takes the city Vercel sees for the request, rounds its
+coordinates to half a degree and asks Open-Meteo (free for non-commercial sites, no key, named in the settings as it asks). `use-live-weather.ts` reads it
+every quarter of an hour. Weather, cloud, rain and wind follow it unless the visitor picks another in the settings; without an answer the sky is clear.
+`sun.ts` works out sunrise, sunset and the height of the sun for the day and place, and the season turns round south of the equator. A festival brings
+its decorations by the date, but snow only when it snows there or somebody picks it. `?hour=`, `?date=` or `?weather=rain` holds the world still for checking.
+
+**Nothing runs on rails.** `dice.ts` gives every visit seeds of its own; `?seed=7` repeats one. `roam.ts` makes up the ways: errands on the navmesh for
+walking groups, bends over the lawn for deer and the big bird, and a `Glider` for the plane, the helicopter, the hummingbird and the boats. Give a new
+mover one of these and not a closed path. `tests/roam.spec.ts` and `tests/deer.spec.ts` check that they touch nothing and do not repeat.
 
 | Mode | How it works |
 | --- | --- |
@@ -291,7 +303,7 @@ Maker Street runs east from the avenue to a small café square. Each experiment 
 
 - `people-outside.ts` holds everybody beyond the plaza as data. `OUTSIDE_SITES` are areas where people stroll (both beaches, the
   city pavement, the market and the pond). `POSED_SITES` are people who stay put (fishing on the pier, at the café, on the
-  loungers, on the hill). `OUTINGS` are fixed walks: joggers, a family, and a walker with a dog on a lead.
+  loungers, on the hill). `OUTINGS` start on a fixed walk and go where they like, near it, once the navmesh is in (`setFree`): joggers, a family, and a walker with a dog on a lead.
 - `people-new-streets.ts` adds the people round the blocks of `more-blocks.ts` to those three lists: strollers in the lanes and at both
   southern corners, pairs on the benches, window shoppers, a couple walking round the block and a runner.
 - `people-outside-view.tsx` draws a group only while the visitor is within 58 m (32 m on phones), so the crowd costs nothing

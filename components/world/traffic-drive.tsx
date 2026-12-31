@@ -17,6 +17,7 @@ import {
   type Object3D, type PerspectiveCamera, Quaternion, Sphere, SRGBColorSpace, Vector3,
 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
+import { chord } from "./chord";
 import { currentCar, doorPath } from "./beauty-car-clearance";
 import { passengerSpot } from "./car-walk";
 import { insideHall, pavedHeight, PIER, PLACES, resolvePosition } from "./layout";
@@ -467,7 +468,8 @@ export function DriveCar({ sim }: { sim: TrafficSim }) {
     setWhereabouts(HOME_CAR, { x: HOME.x, z: HOME.z, heading: HOME.heading, y: 0.1 });
     driveObstacles.push(...st.own);
     const down = (e: KeyboardEvent) => {
-      if (st.paused || typingTarget(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (chord(e)) { st.keys.clear(); return; }
+      if (st.paused || typingTarget(e)) return;
       const k = e.key.toLowerCase();
       if (k === "e") {
         if (e.repeat) return;

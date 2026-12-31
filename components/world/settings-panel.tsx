@@ -3,6 +3,7 @@
 import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import { ariaVoice, canSpeak } from "./aria-voice";
 import type { Season, Weather } from "./climate";
+import type { LiveWeather } from "./live-weather";
 import { CONTROLS, type Control, TOUCH } from "./controls";
 import { requestMove } from "./fly-hud";
 import { setFrameStats, useFrameStats } from "./frame-stats";
@@ -25,7 +26,8 @@ type Props = {
   camera: CameraMode; setCamera: (mode: CameraMode) => void;
   quality: QualityChoice; autoTier: QualityTier; setQuality: (choice: QualityChoice) => void;
   season: Season | "auto"; setSeason: (season: Season | "auto") => void;
-  weather: Weather; setWeather: (weather: Weather) => void;
+  weather: Weather | "auto"; setWeather: (weather: Weather | "auto") => void;
+  /** The real weather, once it is known. */ live: LiveWeather | null;
   /** `today` is what the date brings. */ theme: ThemeChoice; today: Theme | null; setTheme: (choice: ThemeChoice) => void;
   wind: number; setWind: (wind: number) => void;
 };
@@ -96,10 +98,11 @@ export function SettingsPanel(p: Props) {
         </Section>
         <Section title="Scenery">
           <Pick label="Quality" value={p.quality} onChange={p.setQuality} options={[["auto", `Auto (${p.autoTier})`], ["low", "Low"], ["medium", "Medium"], ["high", "High"]]} />
-          <Pick label="Season" value={p.season} onChange={p.setSeason} options={[["auto", "By the calendar"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]} />
-          <Pick label="Weather" value={p.weather} onChange={p.setWeather} options={[["clear", "Clear"], ["cloudy", "Cloudy"], ["rain", "Rain"], ["snow", "Snow"]]} />
+          <Pick label="Season" value={p.season} onChange={p.setSeason} options={[["auto", "Automatic"], ["spring", "Spring"], ["summer", "Summer"], ["autumn", "Autumn"], ["winter", "Winter"]]} />
+          <Pick label="Weather" value={p.weather} onChange={p.setWeather} options={[["auto", p.live ? `Live, ${p.live.temperature} °C` : "Live"], ["clear", "Clear"], ["cloudy", "Cloudy"], ["rain", "Rain"], ["snow", "Snow"]]} />
           <Pick label="Festival" value={p.theme} onChange={p.setTheme} options={[["auto", `By the date (${p.today ? LOOKS[p.today].label : "none today"})`], ["none", "None"], ...THEMES.map((id) => [id, LOOKS[id].label] as [ThemeChoice, string])]} />
           <label className={styles.pick}><span>Wind</span><input aria-label="Wind strength" type="range" min="0" max="3" step=".1" value={p.wind} onChange={(event) => p.setWind(Number(event.target.value))} /></label>
+          <p className={styles.note}>The live weather, sunrise and sunset are those {p.live?.name ? `in ${p.live.name}` : "near you"}. <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Weather data by Open-Meteo.com</a></p>
         </Section>
       </details>
       <details ref={controls}>

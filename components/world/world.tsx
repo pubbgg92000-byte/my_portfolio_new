@@ -6,9 +6,10 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { Settings, Compass, Route } from "lucide-react";
-import { type CSSProperties, type ReactNode, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type CSSProperties, type ReactNode, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { profile } from "@/content/profile";
 import { experiments, projects } from "@/content/projects/projects";
+import { chord } from "./chord";
 import { City } from "./city";
 import { Climate, calendarSeason, skyColor, type Season, type Weather } from "./climate";
 import { Directory } from "./directory";
@@ -43,6 +44,10 @@ import { DetailPanel } from "./detail-panel";
 import { framedStop, isPortrait, TOUR, setTourStep } from "./tour";
 import { Festive } from "./festive";
 import { SeasonDecor } from "./season-decor";
+import { envState } from "./env-state";
+import { HOME_PLACE, windOf } from "./live-weather";
+import { useLiveWeather } from "./use-live-weather";
+import { EVEN_DAY, skyHour, sunDay } from "./sun";
 import { greeting, isFestive, LOOKS, type Theme, themeFor, type ThemeChoice } from "./themes";
 import { ChristmasMarket } from "./festive-market";
 import { Carolers } from "./people-outside-view";
@@ -108,11 +113,17 @@ function worldTime() {
 type Panel = "directory" | "credits" | "ticket" | "places" | "models" | "detail" | null;
 type Credit = { file: string; title: string; author: string; source: string; license: string };
 
+/** With an hour, a day or a weather in the address (`&weather=rain`) the world stands still in it, for checking; else it follows the real sky. */
+const asked = () => {
+  const query = new URLSearchParams(window.location.search), weather = query.get("weather");
+  return { fixed: ["hour", "date", "weather"].some((key) => query.has(key)), weather: (["clear", "cloudy", "rain", "snow"] as Weather[]).find((w) => w === weather) ?? null };
+};
+
 /** The glass of the phone controls is clear by day and smoked after dark. */
 const hudTone = (time: Date) => { const h = time.getHours() + time.getMinutes() / 60; return h >= 6.75 && h < 17.25 ? "day" : "night"; };
 
-function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, season, weather, wind, theme, cameraMode, tier, onSlow }: { theme: Theme | null; touring: boolean; shooting: boolean; tier: QualityTier; onSlow: () => void; bridge: React.RefObject<PlayerBridge>; onTicket: () => void; entered: boolean; onReady: () => void; time: Date; season: Season; weather: Weather; wind: number; cameraMode: CameraMode }) {
-  const hour = time.getHours() + time.getMinutes() / 60 + time.getSeconds() / 3600;
+function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, sky: skyTime, season, weather, wind, theme, cameraMode, tier, onSlow }: { /** The time with the sun where it really is: 6 at sunrise, 18 at sunset. */ sky: Date; theme: Theme | null; touring: boolean; shooting: boolean; tier: QualityTier; onSlow: () => void; bridge: React.RefObject<PlayerBridge>; onTicket: () => void; entered: boolean; onReady: () => void; time: Date; season: Season; weather: Weather; wind: number; cameraMode: CameraMode }) {
+  const clock = (t: Date) => t.getHours() + t.getMinutes() / 60 + t.getSeconds() / 3600, hour = clock(skyTime);
   const sky = skyColor(hour), look = theme && LOOKS[theme], festive = look?.winter ?? false;
   const [dpr, setDpr] = useState(() => dprCap(tier, matchMedia("(pointer: coarse)").matches));
   const cap = dprCap(tier, matchMedia("(pointer: coarse)").matches);
@@ -131,8 +142,8 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       <fog attach="fog" args={[sky, weather === "rain" ? 80 : 160, weather === "rain" ? 400 : 820]} />
       <Lighting hour={hour} weather={weather} shadows={tier !== "low"} />
       <Outdoors windows>
-        <Terrain night season={season} frozen={festive} />
-        <Climate time={time} season={season} weather={weather} wind={wind} falling={look?.falling} />
+        <Terrain night season={season} frozen={festive && weather === "snow"} />
+        <Climate time={skyTime} season={season} weather={weather} wind={wind} falling={look?.falling} />
         <Festive look={look} />
         {theme ? <SeasonDecor key={theme} theme={theme} text={greeting(theme, time)} /> : null}
         {festive ? <><Carolers /><Near x={MARKET_HUTS[1].x} z={MARKET_HUTS[1].z} radius={66}><ChristmasMarket /></Near></> : null}
@@ -148,7 +159,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
       {bloom && tier === "high" && <Bloom />}
       <ViewerProbe />
       <PhotoCapture />
-      {entered && <><Hosts /><Townsfolk hour={hour} /><IndoorPeople /><Shades /><MissionBeacon paused={touring || shooting} /><HiddenStars paused={touring || shooting} /><WorkRings paused={touring || shooting} /><Fireworks /></>}
+      {entered && <><Hosts /><Townsfolk hour={clock(time)} /><IndoorPeople /><Shades /><MissionBeacon paused={touring || shooting} /><HiddenStars paused={touring || shooting} /><WorkRings paused={touring || shooting} /><Fireworks /></>}
       {entered && <Outdoors>
         <Stage delay={300}><City /></Stage>
         <Stage delay={1400}><Traffic entered={entered} /></Stage>
@@ -292,17 +303,29 @@ export function PortfolioWorld() {
   const [cameraMode, setCameraMode] = useState<CameraMode>("third");
   const [time, setTime] = useState(worldTime);
   const [seasonChoice, setSeasonChoice] = useState<Season | "auto">("auto");
-  const [weather, setWeather] = useState<Weather>(() => isFestive(worldTime()) ? "snow" : "clear");
+  const [check] = useState(asked), live = useLiveWeather(check.fixed);
+  const [weatherChoice, setWeatherChoice] = useState<Weather | "auto">(check.weather ?? "auto");
+  /** The real weather where the visitor is; without it a clear sky, or on a day looked up by its date the snow of its festival. */
+  const weather = weatherChoice !== "auto" ? weatherChoice : live?.weather ?? (check.fixed && isFestive(time) ? "snow" : "clear");
   const [themeChoice, setThemeChoice] = useState<ThemeChoice>("auto");
   const today = themeFor(time), theme = themeChoice === "auto" ? today : themeChoice === "none" ? null : themeChoice;
-  /** Christmas and New Year bring their snow, and take it with them again. */
+  /** Christmas and New Year bring their snow when somebody asks for them, and take it with them again. */
   const chooseTheme = (choice: ThemeChoice) => {
     const next = choice === "auto" ? today : choice === "none" ? null : choice, winter = next !== null && LOOKS[next].winter;
     setThemeChoice(choice);
-    if (winter) setWeather("snow"); else if (theme !== null && LOOKS[theme].winter) setWeather((now) => now === "snow" ? "clear" : now);
+    if (winter && choice !== "auto") setWeatherChoice("snow"); else if (theme !== null && LOOKS[theme].winter) setWeatherChoice((now) => now === "snow" ? "auto" : now);
   };
-  const [wind, setWind] = useState(1);
-  const season = seasonChoice === "auto" ? calendarSeason(time) : seasonChoice;
+  const [windChoice, setWind] = useState<number | null>(null), wind = windChoice ?? (live ? windOf(live.wind) : 1);
+  const place = live ?? HOME_PLACE, season = seasonChoice === "auto" ? calendarSeason(time, place.lat < 0) : seasonChoice;
+  // Sunrise, sunset and the height of the sun are those of the day and the place.
+  const day = time.toDateString(), sun = useMemo(() => check.fixed ? EVEN_DAY : sunDay(new Date(day), place), [day, place, check]);
+  const skyTime = useMemo(() => {
+    const h = skyHour(time.getHours() + time.getMinutes() / 60 + time.getSeconds() / 3600, sun), t = new Date(time);
+    t.setHours(Math.floor(h), Math.floor(h * 60 % 60), Math.floor(h * 3600 % 60)); return t;
+  }, [time, sun]);
+  envState.noon = sun.noon;
+  envState.cloud = weatherChoice === "auto" && live ? live.cloud : null;
+  envState.rainfall = weatherChoice === "auto" && live ? Math.max(.35, Math.min(1, live.rain / 4)) : 1;
   useEffect(() => { const timer = window.setInterval(() => setTime(worldTime()), 1000); return () => window.clearInterval(timer); }, []);
   const stats = useFrameStats();
   const [qualityChoice, setQualityChoice] = useState<QualityChoice>(savedQuality);
@@ -356,7 +379,7 @@ export function PortfolioWorld() {
   const nearExhibit = nearCar || driving || boat.near || boat.aboard || shooting || flyingNow ? null : nearby;
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
-      if (event.code !== "KeyE" || !nearExhibit || !bridge.current.enabled) return;
+      if (event.code !== "KeyE" || chord(event) || !nearExhibit || !bridge.current.enabled) return;
       activate(nearExhibit);
     };
     window.addEventListener("keydown", key);
@@ -396,7 +419,7 @@ export function PortfolioWorld() {
   }, [entered, panel, hidden]);
   useEffect(() => {
     const view = (event: KeyboardEvent) => {
-      if (event.code !== "KeyV" || event.repeat || !bridge.current.enabled || (event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
+      if (event.code !== "KeyV" || event.repeat || chord(event) || !bridge.current.enabled || (event.target as HTMLElement | null)?.closest?.("input,textarea,select")) return;
       // In the car, V switches between the seat and the view from behind; the dash does the switching.
       if (!driveState.active) setCameraMode((mode) => mode === "first" ? "third" : "first");
     };
@@ -510,7 +533,7 @@ export function PortfolioWorld() {
   goRef.current = travel;
   return (
     <main ref={main} tabIndex={-1} className={styles.world} data-touring={tourStep !== null || undefined} data-driving={driving || undefined} data-riding={tripMode === "riding" || undefined} data-photo={shooting || undefined} data-plain={tier === "low" || undefined}
-      data-tone={hudTone(time)} style={{ "--accent": theme ? LOOKS[theme].strings[0] : "#ffc97f" } as CSSProperties}>
+      data-tone={hudTone(skyTime)} style={{ "--accent": theme ? LOOKS[theme].strings[0] : "#ffc97f" } as CSSProperties}>
       <Canvas
         className={styles.canvas} onPointerDown={() => setSettings(null)} shadows="percentage" dpr={1} gl={{ antialias: true, powerPreference: "high-performance" }}
         frameloop={hidden || panel !== null ? "never" : "always"}
@@ -518,7 +541,7 @@ export function PortfolioWorld() {
         onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true })}
         role="img" aria-label="Interactive 3D island city with Arvind's portfolio mansion"
       >
-        <Suspense fallback={null}><Scene touring={tourStep !== null} shooting={shooting} tier={tier} onSlow={() => setAutoTier(stepDown)} cameraMode={cameraMode} time={time} season={season} weather={weather} wind={wind} theme={theme} bridge={bridge} entered={entered} onReady={() => setReady(true)} onTicket={() => setPanel("ticket")} /></Suspense>
+        <Suspense fallback={null}><Scene touring={tourStep !== null} shooting={shooting} tier={tier} onSlow={() => setAutoTier(stepDown)} cameraMode={cameraMode} time={time} sky={skyTime} season={season} weather={weather} wind={wind} theme={theme} bridge={bridge} entered={entered} onReady={() => setReady(true)} onTicket={() => setPanel("ticket")} /></Suspense>
       </Canvas>
 
       <Ambience active={entered && panel === null && !hidden} />
@@ -538,7 +561,7 @@ export function PortfolioWorld() {
           fly={driving || boat.aboard || tourStep !== null || cameraMode === "aerial" ? null : move.fly} byCar={byCar} setByCar={setByCar}
           camera={cameraMode} setCamera={(mode) => { setCameraMode(mode); setEntered(true); bridge.current.inputRevision = (bridge.current.inputRevision ?? 0) + 1; }}
           quality={qualityChoice} autoTier={autoTier} setQuality={(choice) => { saveQuality(choice); setQualityChoice(choice); }}
-          season={seasonChoice} setSeason={setSeasonChoice} weather={weather} setWeather={setWeather}
+          season={seasonChoice} setSeason={setSeasonChoice} weather={weatherChoice} setWeather={setWeatherChoice} live={live}
           theme={themeChoice} today={today} setTheme={chooseTheme} wind={wind} setWind={setWind}>
           <button type="button" onClick={() => openPanel("directory")}>Projects</button>
           <a href={profile.resumeUrl} download>Résumé</a>

@@ -4,6 +4,7 @@ import { Html } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import type { Group } from "three";
+import { fresh } from "./dice";
 import { DOG, openDraws, PERSON, take } from "./draw-budget";
 import { CAR_HORN_EVENT, type CarEventDetail } from "./car-events";
 import { driveState } from "./drive-state";
@@ -74,7 +75,7 @@ export function Townsfolk({ hour }: { hour: number }) {
     void loadNav().then(() => {
       const nav = navNow();
       if (!on || !nav) return;
-      const made = new Town(nav, phone ? RESIDENTS.filter((r) => r.phone) : RESIDENTS);
+      const made = new Town(nav, phone ? RESIDENTS.filter((r) => r.phone) : RESIDENTS, fresh(7));
       made.settle(clock.current);
       town.now = made; setLive(made);
     });
