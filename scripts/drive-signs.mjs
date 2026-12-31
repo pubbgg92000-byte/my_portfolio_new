@@ -16,8 +16,8 @@ const shops = [
 ];
 const boards = [
   ["Systems", "Layouts", "Components", "Tests", "Automation"],
-  ["Team and client work", "టీమ్ పని"],
-  ["Independent builds", "సొంత పని"],
+  ["HITEC City", "హైటెక్ సిటీ"],
+  ["Gachibowli", "గచ్చిబౌలి"],
 ];
 const arrow = `<svg viewBox="0 0 40 40"><path d="M20 4v28M8 21l12 12 12-12" fill="none" stroke="#fff" stroke-width="5"/></svg>`;
 const html = `<style>
@@ -36,7 +36,7 @@ const html = `<style>
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({ viewport: { width: 2048, height: 2048 } });
 await page.setContent(html); await page.evaluate(() => document.fonts.ready);
-for (const [id, name] of [["shops", "drive-shops-v1"], ["boards", "drive-boards-v1"]]) {
+for (const [id, name] of [["shops", "drive-shops-v1"], ["boards", "drive-boards-v2"]]) {
   const png = `${process.env.TMPDIR ?? "/tmp"}/${name}.png`;
   await page.locator(`#${id}`).screenshot({ path: png });
   execFileSync("python3", ["-c", "import sys;from PIL import Image;Image.open(sys.argv[1]).convert('RGB').save(sys.argv[2],quality=84,method=6)", png, `public/images/site/${name}.webp`]);

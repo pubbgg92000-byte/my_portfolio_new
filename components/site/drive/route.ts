@@ -3,11 +3,13 @@ export const clamp = (value: number, low = 0, high = 1) => Math.min(high, Math.m
 export const smooth = (a: number, b: number, value: number) => { const t = clamp((value - a) / (b - a)); return t * t * (3 - 2 * t); };
 export const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
-export const BRIDGE_END = 236, CITY_END = 1010, ROAD_END = 1500;
+export const BRIDGE_END = 236, CITY_END = 1090, ROAD_END = 1580;
 export const HALF_ROAD = 7, PAVEMENT = 5, LAMP_GAP = 28, LANE = 3.3;
 
+/** Where the bends begin and end: also used by the shaders in light.ts. */
+export const BENDS = [245, 360, 1010, 1170] as const;
 /** Sideways position of the centre line. Straight on the bridge, gentle bends in town, straight again into the light. */
-export const centre = (z: number) => smooth(245, 360, z) * (1 - smooth(950, 1090, z)) * 26 * Math.sin((z - 250) / 92);
+export const centre = (z: number) => smooth(BENDS[0], BENDS[1], z) * (1 - smooth(BENDS[2], BENDS[3], z)) * 26 * Math.sin((z - 250) / 92);
 /** Direction of the road, in radians from straight ahead. */
 export const heading = (z: number) => Math.atan((centre(z + .5) - centre(z - .5)));
 export const onRoad = (z: number, d: number): [x: number, z: number] => {
@@ -15,25 +17,34 @@ export const onRoad = (z: number, d: number): [x: number, z: number] => {
   return [centre(z) + d * Math.cos(turn), z - d * Math.sin(turn)];
 };
 
-export type StopKind = "start" | "skills" | "board" | "light";
-/** `side` is the side of the road the hoarding stands on: 1 left, -1 right. */
+export type StopKind = "start" | "pylon" | "shop" | "skills" | "board" | "light";
+/** `side` is the side of the road the hoarding or shop stands on: 1 left, -1 right. The words take the other side. */
 export type Stop = { kind: StopKind; z: number; side: 1 | -1; slug?: string };
 export const STOPS: readonly Stop[] = [
-  { kind: "start", z: 34, side: 1 },
-  { kind: "skills", z: 246, side: -1 },
-  { kind: "board", z: 352, side: -1, slug: "meals-sdk-monorepo" },
-  { kind: "board", z: 442, side: 1, slug: "apex-admin-panels" },
-  { kind: "board", z: 532, side: -1, slug: "apex-design-system" },
-  { kind: "board", z: 622, side: 1, slug: "mivi-official-website" },
-  { kind: "board", z: 740, side: -1, slug: "staffly" },
-  { kind: "board", z: 830, side: 1, slug: "studioflow" },
-  { kind: "board", z: 920, side: -1, slug: "interview-coach" },
-  { kind: "light", z: 1120, side: 1 },
+  { kind: "start", z: 34, side: -1 },
+  { kind: "pylon", z: 124, side: -1 },
+  { kind: "shop", z: 268, side: 1 },
+  { kind: "skills", z: 346, side: -1 },
+  { kind: "board", z: 440, side: -1, slug: "meals-sdk-monorepo" },
+  { kind: "board", z: 530, side: 1, slug: "apex-admin-panels" },
+  { kind: "board", z: 620, side: -1, slug: "apex-design-system" },
+  { kind: "board", z: 710, side: 1, slug: "mivi-official-website" },
+  { kind: "board", z: 826, side: -1, slug: "staffly" },
+  { kind: "board", z: 914, side: 1, slug: "studioflow" },
+  { kind: "board", z: 1002, side: -1, slug: "interview-coach" },
+  { kind: "light", z: 1210, side: -1 },
 ];
+/** Index of the first hoarding; the others follow it without a gap. */
+export const FIRST_BOARD = STOPS.findIndex(({ kind }) => kind === "board");
+/** The grocery: its middle on the road, and its width. */
+export const SHOP = { z: 285, width: 19 };
+export type Shot = "chase" | "low" | "left" | "right" | "drone";
+/** The camera between two stops: one shot per leg, so the same view does not come twice in a row. */
+export const LEGS: readonly Shot[] = ["low", "left", "right", "low", "chase", "right", "low", "drone", "right", "low", "drone"];
 /** Hoardings stand a little past the place where the car slows down. */
 export const boardAt = ({ z, side }: Stop) => ({ z: z + 15, d: side * 18 });
 /** The overhead signs: row in the picture, and where. */
-export const GANTRIES = [{ row: 0, z: 284 }, { row: 1, z: 322 }, { row: 2, z: 690 }] as const;
+export const GANTRIES = [{ row: 0, z: 384 }, { row: 1, z: 416 }, { row: 2, z: 776 }] as const;
 
 /**
  * Where the car is for a journey value: whole numbers are stops, the parts between are road.
@@ -50,14 +61,15 @@ export function journey(at: number) {
 export type Sky = { top: number[]; mid: number[]; low: number[]; glow: number[]; night: number };
 const hex = (value: number) => [16, 8, 0].map((shift) => { const c = ((value >> shift) & 255) / 255; return c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; });
 const DAY: [z: number, sky: Sky][] = [
-  [30, { top: hex(0x0d2440), mid: hex(0x3f6486), low: hex(0xe79a63), glow: hex(0xff9a55), night: .72 }],
-  [220, { top: hex(0x0a1a30), mid: hex(0x27435f), low: hex(0xa9705a), glow: hex(0xd9713f), night: .9 }],
-  [380, { top: hex(0x060d18), mid: hex(0x12263a), low: hex(0x3d4658), glow: hex(0x6a4a3a), night: 1 }],
-  [880, { top: hex(0x070f1c), mid: hex(0x172c42), low: hex(0x4d5467), glow: hex(0x7a5648), night: 1 }],
-  [1010, { top: hex(0x2f5273), mid: hex(0x90a3ad), low: hex(0xf3b584), glow: hex(0xffb070), night: .38 }],
-  [1120, { top: hex(0x6f9cbd), mid: hex(0xcfcac0), low: hex(0xf3bd88), glow: hex(0xe8955a), night: 0 }],
+  [30, { top: hex(0x1f4a78), mid: hex(0x6b93b2), low: hex(0xf6ad72), glow: hex(0xff9a55), night: .6 }],
+  [230, { top: hex(0x1a3d68), mid: hex(0x4d7396), low: hex(0xe39a70), glow: hex(0xe8814c), night: .76 }],
+  [380, { top: hex(0x122c50), mid: hex(0x305478), low: hex(0x8d7a88), glow: hex(0x8a5c48), night: .82 }],
+  [715, { top: hex(0x14305a), mid: hex(0x3a5f86), low: hex(0x9c8792), glow: hex(0xa06a50), night: .78 }],
+  [800, { top: hex(0x3f76a6), mid: hex(0xa3bccb), low: hex(0xf8bf90), glow: hex(0xffb070), night: .26 }],
+  [880, { top: hex(0x5a9ccf), mid: hex(0xbcd3de), low: hex(0xfbdcb8), glow: hex(0xf0a868), night: .03 }],
+  [1210, { top: hex(0x62a8dc), mid: hex(0xcbe0ea), low: hex(0xf6efdf), glow: hex(0xe8b078), night: 0 }],
 ];
-/** Light over the route: blue hour, night, sunrise. */
+/** Light over the route: dusk, evening, morning. */
 export function skyAt(z: number): Sky {
   const next = DAY.findIndex(([at]) => at > z);
   if (next === 0) return DAY[0][1];

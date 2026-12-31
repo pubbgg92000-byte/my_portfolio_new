@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { casePath } from "../content/projects/catalog-types";
 import { catalog } from "../content/projects/catalog";
-import { STOPS } from "../components/site/drive/route";
+import { FIRST_BOARD, STOPS } from "../components/site/drive/route";
 import { hoardings, skills } from "../content/site";
 import { experiments, projects } from "../content/projects/projects";
 
@@ -117,6 +117,7 @@ const stopAt = (page: Page, i: number) => page.locator("[data-stop]").nth(i).eva
 
 for (const [width, height] of [[1440, 900], [390, 844]]) {
   test(`the drive stops at every project at ${width} px, with readable words and nothing covered`, async ({ page }) => {
+    test.slow(); // twelve stops, and each waits for the car to arrive
     await page.setViewportSize({ width, height });
     await page.goto("/");
     await live(page);
@@ -138,7 +139,7 @@ test("a hoarding turns to the picture that is asked for, by scrolling and by cho
   await page.goto("/");
   await live(page);
   const stop = page.locator("#projects"), on = stop.locator('[aria-pressed="true"]');
-  await stopAt(page, 2);
+  await stopAt(page, FIRST_BOARD);
   await expect(on).toHaveText("Phone screens and plan pages");
   await stop.evaluate((item) => scrollTo({ top: item.getBoundingClientRect().top + scrollY + (item.clientHeight - innerHeight) * .6, behavior: "instant" }));
   await expect(on).toHaveText("The same flows, a second brand");
@@ -179,6 +180,61 @@ test("the route bar and links go to a stop, and the keyboard never rests on hidd
   }
 });
 
+test("the first visit glides in from the lake, a later one starts at the car", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await live(page);
+  const drive = page.locator(".drive");
+  await expect(drive).toHaveAttribute("data-entry", "");
+  // The words and the ways on are there from the first moment.
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  await expect(page.getByRole("link", { name: "Drive me through" })).toBeInViewport();
+  await expect(drive).not.toHaveAttribute("data-entry", "", { timeout: 15_000 });
+  await expect(page.locator(".route")).toHaveCSS("opacity", "1");
+  await page.reload();
+  await live(page);
+  await expect(drive).not.toHaveAttribute("data-entry", "");
+});
+
+test("a new chapter is named on the road, and a jump cuts instead of rushing", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await live(page);
+  await page.evaluate((i) => { const [a, b] = [i - 1, i].map((k) => { const box = document.querySelectorAll("[data-stop]")[k].getBoundingClientRect(); return box.top + scrollY + (box.height - innerHeight) / 2; }); scrollTo({ top: (a + b) / 2, behavior: "instant" }); }, FIRST_BOARD);
+  await expect(page.locator(".wipe")).toHaveClass(/on/);
+  await expect(page.locator(".chapter")).toHaveText("With teams");
+  await expect.poll(() => page.locator(".chapter").evaluate((item) => Number(getComputedStyle(item).opacity))).toBeGreaterThan(.9);
+  await stopAt(page, FIRST_BOARD);
+  await expect.poll(() => page.locator(".chapter").evaluate((item) => Number(getComputedStyle(item).opacity))).toBe(0);
+  await expect(page.locator(".route-now")).toContainText("Meals SDK & Monorepo");
+});
+
+test("a case study opens through its hoarding, and Back returns to that stop", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await live(page);
+  await stopAt(page, FIRST_BOARD + 1);
+  const card = page.locator("[data-stop]").nth(FIRST_BOARD + 1).locator(".stop-text");
+  await expect.poll(() => card.evaluate((item) => Number(getComputedStyle(item).opacity))).toBe(1);
+  await card.getByRole("link", { name: /Case study/ }).click();
+  await expect(page.locator(".drive")).toHaveAttribute("data-into", "");
+  await expect(page).toHaveURL(/\/projects\/apex-admin-panels$/);
+  await page.goBack();
+  await live(page);
+  await expect(page.locator(".route-now")).toContainText("Apex Admin Panels");
+  await expect.poll(() => card.evaluate((item) => Number(getComputedStyle(item).opacity))).toBe(1);
+});
+
+test("links still open when motion is turned off after the scene has started", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await live(page);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".drive")).toHaveAttribute("data-drive", "none");
+  await page.locator("#projects").getByRole("link", { name: /Case study/ }).click();
+  await expect(page).toHaveURL(/\/projects\/meals-sdk-monorepo$/);
+});
+
 for (const [name, setup] of Object.entries({
   "reduced motion": (page: Page) => page.emulateMedia({ reducedMotion: "reduce" }),
   "no WebGL": (page: Page) => page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; }),
@@ -197,7 +253,7 @@ for (const [name, setup] of Object.entries({
     }
     await page.evaluate(() => scrollTo(0, 0));
     await page.getByRole("link", { name: "See the work" }).click();
-    await expect(page.getByRole("heading", { name: "Team and client work" })).toBeInViewport();
+    await expect(page.getByRole("heading", { name: "With teams" })).toBeInViewport();
   });
 }
 
@@ -217,7 +273,7 @@ test("leaving and returning gives the graphics context back", async ({ page }) =
   await page.goto("/");
   for (let visit = 0; visit < 3; visit++) {
     await live(page);
-    await page.locator(".skill-work").getByRole("link", { name: "Staffly", exact: true }).evaluate((link: HTMLElement) => link.click());
+    await page.locator("#independent").getByRole("link", { name: /Case study/ }).evaluate((link: HTMLElement) => link.click());
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Staffly");
     await expect.poll(() => page.evaluate(() => (window as unknown as { alive: () => number }).alive())).toBe(0);
     await page.goBack();

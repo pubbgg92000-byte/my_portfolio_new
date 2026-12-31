@@ -2,12 +2,13 @@
 
 import { useEffect, useRef, type ReactNode } from "react";
 import { Pause, Play } from "lucide-react";
-import { clamp, journey, smooth, STOPS } from "./route";
+import { useRouter } from "next/navigation";
+import { clamp, FIRST_BOARD, journey, smooth, STOPS } from "./route";
 import type { DriveScene, Picture } from "./scene";
 
 /** Same condition as in site.css: motion is welcome and there is room for a picture beside or above the words. */
 const LIVE = "(min-height: 480px) and (prefers-reduced-motion: no-preference) and (scripting: enabled)";
-const PLAY = "drive:play";
+const PLAY = "drive:play", SEEN = "drive:seen", ENTRY = 4.2;
 
 /** Starts the drive without scrolling. Without the live scene it is a plain link to the work. */
 export function DriveButton() {
@@ -21,17 +22,19 @@ export function DriveButton() {
  * there is a still picture of the same view. `data-drive` is `none` where that is not possible, and the sections then
  * show their own pictures.
  */
-export function Drive({ sets, labels, children }: { sets: readonly (readonly Picture[])[]; labels: readonly string[]; children: ReactNode }) {
-  const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), given = useRef(sets);
+export function Drive({ sets, stops, children }: { sets: readonly (readonly Picture[])[]; stops: readonly { chapter: string; label: string }[]; children: ReactNode }) {
+  const root = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null), given = useRef(sets), router = useRef(useRouter()), names = useRef(stops);
 
   useEffect(() => {
     const drive = root.current!, surface = canvas.current!, wanted = matchMedia(LIVE), header = document.querySelector<HTMLElement>(".site-header");
     const sections = [...drive.querySelectorAll<HTMLElement>("[data-stop]")], texts = sections.map((item) => item.querySelector<HTMLElement>(".stop-text")!);
     const line = drive.querySelector<HTMLElement>(".route-line")!, marks = [...drive.querySelectorAll<HTMLAnchorElement>(".route a")], playing = drive.querySelector<HTMLButtonElement>(".route-play")!;
+    const chapter = drive.querySelector<HTMLElement>(".chapter")!, wipe = drive.querySelector<HTMLElement>(".wipe")!, now = drive.querySelector<HTMLElement>(".route-now")!;
     const plain = () => { texts.forEach((text) => { text.style.cssText = ""; text.removeAttribute("data-away"); }); };
     const off = () => { drive.dataset.drive = "none"; plain(); };
     let scene: DriveScene | null = null, starting = false, gone = false, seen = true;
-    let frame = 0, last = 0, at = 0, goal = 0, z = STOPS[0].z, speed = 0, slow = 0, cap = 1.5, tier: 0 | 1 | 2 = innerWidth < 861 ? 1 : 2, current = -1, auto = 0, autoAt = 0;
+    let frame = 0, last = 0, at = 0, goal = 0, z = STOPS[0].z, speed = 0, slow = 0, cap = 1.5, tier: 0 | 1 | 2 = innerWidth < 861 ? 1 : 2, current = -1, auto = 0, autoAt = 0, entry = 1, cutting = 0, legend = -1;
+    const into = { board: 0, t: 0, going: "" };
     const pointer = { x: 0, y: 0 }, lean = { x: 0, y: 0 };
     const pictures = given.current.map(() => 0), chosen = given.current.map(() => -1), scrolled = given.current.map(() => 0);
     let pins: { top: number; room: number }[] = [], view = { w: 0, h: 0 };
@@ -44,7 +47,7 @@ export function Drive({ sets, labels, children }: { sets: readonly (readonly Pic
       scene?.size(width, height, Math.min(devicePixelRatio, cap));
     };
     /** The scroll position at which a stop is squarely in view. */
-    const restAt = (i: number) => i === 0 ? 0 : pins[i].top + pins[i].room * (i === pins.length - 1 ? 1 : .5);
+    const restAt = (i: number) => i === 0 ? 0 : pins[i].top + pins[i].room * .5;
     const target = () => {
       const y = scrollY;
       for (let i = 0; i < pins.length - 1; i++) { const a = restAt(i), b = restAt(i + 1); if (y < b) return i + clamp((y - a) / (b - a)); }
@@ -61,16 +64,21 @@ export function Drive({ sets, labels, children }: { sets: readonly (readonly Pic
         // Out of sight, but still there for the keyboard and for screen readers: focus drives to its stop.
         text.toggleAttribute("data-away", shown < .5);
       });
-      const side = STOPS[stop].kind === "light" ? 0 : sections[stop].dataset.side === "right" ? -1 : 1;
-      drive.style.setProperty("--left", String(side > 0 ? hold : 0)); drive.style.setProperty("--right", String(side < 0 ? hold : 0));
+      // Between two chapters the name of the next one stands over the city.
+      const { from, part } = journey(at), next = names.current[Math.min(from + 1, names.current.length - 1)].chapter, turning = next !== names.current[from].chapter;
+      if (turning && legend !== from) { legend = from; chapter.textContent = next; }
+      const loud = turning ? smooth(.34, .46, part) * (1 - smooth(.6, .72, part)) : 0;
+      chapter.style.opacity = String(loud); chapter.style.transform = `translate3d(${(.53 - part) * 24}vw, 0, 0)`;
+      drive.style.setProperty("--start", String(stop === 0 ? hold : 0));
       line.style.transform = `scaleX(${at / (STOPS.length - 1)})`;
       if (stop !== current) {
         current = stop;
         drive.dataset.place = STOPS[stop].kind;
+        now.firstElementChild!.textContent = names.current[stop].chapter; now.lastElementChild!.textContent = names.current[stop].label;
         marks.forEach((mark, i) => { if (i === stop) mark.setAttribute("aria-current", "step"); else mark.removeAttribute("aria-current"); });
         chosen.fill(-1);
       }
-      const board = stop - 2;
+      const board = stop - FIRST_BOARD;
       if (board >= 0 && board < pictures.length) {
         const { top, room } = pins[stop], many = given.current[board].length, now = Math.min(many - 1, Math.floor(clamp((scrollY - top) / Math.max(1, room), 0, .999) * many));
         if (now !== scrolled[board]) { scrolled[board] = now; chosen[board] = -1; }
@@ -81,24 +89,31 @@ export function Drive({ sets, labels, children }: { sets: readonly (readonly Pic
 
     const stopAuto = () => { if (!auto) return; auto = 0; playing.setAttribute("aria-pressed", "false"); };
     const startAuto = () => { auto = 1; autoAt = scrollY; playing.setAttribute("aria-pressed", "true"); wake(); };
-    const draw = (now: number) => {
+    const draw = (now2: number) => {
       frame = 0;
+      // Reading `matches` in a frame can swallow the change event, so the frame acts on it as well.
+      if (scene && !wanted.matches) off();
       if (!scene || !seen || document.hidden || !wanted.matches) { last = 0; return; }
-      const gap = last ? now - last : 16, seconds = Math.min(gap, 50) / 1000; last = now;
+      const gap = last ? now2 - last : 16, seconds = Math.min(gap, 100) / 1000; last = now2;
       if (auto) {
-        const { hold } = journey(goal), i = Math.round(goal), pace = view.h * (.62 - .47 * hold * (sections[i]?.dataset.many === undefined ? 1 : .82));
+        const { hold } = journey(goal), i = Math.round(goal);
+        // Slow enough to read a card: about eight seconds at a hoarding, a little less at the shorter stops.
+        const rest = STOPS[i].kind !== "board" ? .15 : sections[i].dataset.many === undefined ? .085 : .135, pace = view.h * (.62 - (.62 - rest) * hold);
         autoAt += pace * seconds; scrollTo({ top: autoAt, behavior: "instant" });
         if (goal >= STOPS.length - 1) stopAuto();
       }
       goal = target();
       const ease = (rate: number) => 1 - Math.exp(-seconds * rate);
-      // Jumping to a far stop should not rush the whole city past.
-      if (Math.abs(goal - at) > 1.6) { at = goal - Math.sign(goal - at) * .55; drive.classList.remove("drive-cut"); void drive.offsetWidth; drive.classList.add("drive-cut"); z = journey(at).z; }
-      at += (goal - at) * ease(5.5);
+      // A jump to a far stop does not rush the whole city past: something passes the camera, and the car is there.
+      if (Math.abs(goal - at) > 1.6 && !cutting) { cutting = now2; wipe.classList.remove("on"); void wipe.offsetWidth; wipe.classList.add("on"); }
+      if (cutting && now2 - cutting > 300) { cutting = 0; if (Math.abs(goal - at) > .6) { at = goal - Math.sign(goal - at) * .3; z = journey(at).z; } }
+      if (!cutting) at += (goal - at) * ease(5.5);
+      if (entry < 1) { entry = Math.min(1, entry + seconds / ENTRY * (goal > .02 ? 5 : 1)); if (entry === 1) drive.removeAttribute("data-entry"); }
+      if (into.going) { into.t = Math.min(1, into.t + seconds / .8); if (into.t === 1) { router.current.push(into.going); into.going = ""; } }
       const next = journey(at).z; speed += (clamp((next - z) / Math.max(seconds, .001), -34, 34) - speed) * ease(8); z = next;
       lean.x += (pointer.x - lean.x) * ease(3); lean.y += (pointer.y - lean.y) * ease(3);
       words(); day();
-      scene.draw({ at, seconds, time: now / 1000, speed, pointer: lean, pictures });
+      scene.draw({ at, seconds, time: now2 / 1000, speed: speed + (entry < 1 ? 9 * (1 - entry) : 0), pointer: lean, pictures, entry, into });
       // Slow machines first lose pixels, then the reflections, then the glow.
       if (gap > 24 && gap < 250) slow++; else if (slow > 0) slow -= .5;
       if (slow > 40) { slow = 0; if (cap > 1.05 && devicePixelRatio > 1) cap = Math.max(1, cap - .35); else if (tier > 0) { tier = tier === 2 ? 1 : 0; scene.tier(tier); } else if (cap > .7) cap -= .15; measure(); }
@@ -117,8 +132,11 @@ export function Drive({ sets, labels, children }: { sets: readonly (readonly Pic
         scene = made; made.tier(tier); measure(); at = goal = target(); z = journey(at).z;
         await made.warm();
         if (gone) return;
+        // The opening glide belongs to the first visit that starts at the top.
+        let first = false; try { first = !sessionStorage.getItem(SEEN); sessionStorage.setItem(SEEN, "1"); } catch {}
+        if (first && scrollY < 40) { entry = 0; drive.dataset.entry = ""; }
         words();
-        made.draw({ at, seconds: 0, time: performance.now() / 1000, speed: 0, pointer: lean, pictures });
+        made.draw({ at, seconds: 0, time: performance.now() / 1000, speed: 0, pointer: lean, pictures, entry, into });
         drive.dataset.drive = "live";
         wake();
       } catch (error) { if (process.env.NODE_ENV !== "production") console.error(error); if (!gone) off(); }
@@ -132,12 +150,17 @@ export function Drive({ sets, labels, children }: { sets: readonly (readonly Pic
     const go = (i: number, behavior: ScrollBehavior = "instant") => scrollTo({ top: restAt(i) + (i && i < pins.length - 1 ? -pins[i].room * .3 : 0), behavior });
     const onClick = (event: MouseEvent) => {
       const item = event.target as HTMLElement, button = item.closest<HTMLButtonElement>("[data-picture]"), mark = item.closest<HTMLAnchorElement>(".route a");
-      if (button) { const i = sections.indexOf(button.closest<HTMLElement>("[data-stop]")!) - 2; chosen[i] = Number(button.dataset.picture); stopAuto(); }
+      if (button) { const i = sections.indexOf(button.closest<HTMLElement>("[data-stop]")!) - FIRST_BOARD; chosen[i] = Number(button.dataset.picture); stopAuto(); }
       if (mark && drive.dataset.drive === "live") { event.preventDefault(); stopAuto(); go(marks.indexOf(mark)); }
+      const study = item.closest<HTMLAnchorElement>('.stop-board a[href^="/projects/"]');
+      if (study && drive.dataset.drive === "live" && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
+        event.preventDefault(); stopAuto();
+        if (!into.going) { into.board = sections.indexOf(study.closest<HTMLElement>("[data-stop]")!) - FIRST_BOARD; into.going = study.getAttribute("href")!; into.t = .001; drive.dataset.into = ""; }
+      }
       if (item.closest(".route-play")) { if (auto) stopAuto(); else startAuto(); }
     };
     // Tabbing reaches words of a stop that is not in view yet: drive there.
-    const onFocus = (event: FocusEvent) => { const i = sections.findIndex((item) => item.contains(event.target as Node)); if (scene && i >= 0 && Math.abs(target() - i) > .3 && (event.target as HTMLElement).matches(":focus-visible")) go(i); };
+    const onFocus = (event: FocusEvent) => { const i = sections.findIndex((item) => item.contains(event.target as Node)); if (drive.dataset.drive === "live" && i >= 0 && Math.abs(target() - i) > .3 && (event.target as HTMLElement).matches(":focus-visible")) go(i); };
     const onKey = (event: KeyboardEvent) => { if (!(event.target as HTMLElement).closest?.(".route-play, [data-drive] .button-key")) stopAuto(); };
     const inView = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; if (seen) wake(); else stopAuto(); });
     const resized = new ResizeObserver(() => { measure(); wake(); });
@@ -152,7 +175,7 @@ export function Drive({ sets, labels, children }: { sets: readonly (readonly Pic
       wanted.removeEventListener("change", changed); surface.removeEventListener("webglcontextlost", lost); drive.removeEventListener("click", onClick); drive.removeEventListener("focusin", onFocus);
       removeEventListener("scroll", day); removeEventListener("pointermove", onPointer); removeEventListener("keydown", onKey);
       removeEventListener("wheel", stopAuto); removeEventListener("touchstart", stopAuto); removeEventListener(PLAY, startAuto);
-      document.removeEventListener("visibilitychange", wake); scene?.dispose(); plain(); delete drive.dataset.drive; header?.removeAttribute("data-day");
+      document.removeEventListener("visibilitychange", wake); scene?.dispose(); plain(); delete drive.dataset.drive; header?.removeAttribute("data-day"); drive.removeAttribute("data-into"); drive.removeAttribute("data-entry");
     };
   }, []);
 
@@ -160,14 +183,17 @@ export function Drive({ sets, labels, children }: { sets: readonly (readonly Pic
     <div ref={root} className="drive">
       <div className="drive-track"><div className="drive-view">
         <picture>
-          <source media="(max-aspect-ratio: 95/100)" srcSet="/images/site/drive-start-tall-v1.webp" />
-          <img src="/images/site/drive-start-v1.webp" srcSet="/images/site/drive-start-v1-1200.webp 1200w, /images/site/drive-start-v1.webp 1920w" sizes="100vw" width={1920} height={1080} alt="" fetchPriority="high" decoding="async" />
+          <source media="(max-aspect-ratio: 95/100)" srcSet="/images/site/drive-open-tall-v1.webp" />
+          <img src="/images/site/drive-open-v1.webp" srcSet="/images/site/drive-open-v1-1200.webp 1200w, /images/site/drive-open-v1.webp 1920w" sizes="100vw" width={1920} height={1080} alt="" fetchPriority="high" decoding="async" />
         </picture>
         <canvas ref={canvas} aria-hidden="true" />
         <div className="drive-scrim" aria-hidden="true" />
+        <p className="chapter" aria-hidden="true" />
+        <div className="wipe" aria-hidden="true" />
         <nav className="route" aria-label="Stops on the drive">
           <button type="button" className="route-play" aria-pressed="false"><Play aria-hidden="true" /><Pause aria-hidden="true" /><span className="sr-only">Drive by itself</span></button>
-          <div><span className="route-line" aria-hidden="true" /><ol>{labels.map((label, i) => <li key={label} style={{ left: `${i / (labels.length - 1) * 100}%` }}><a href={i === 0 ? "#home" : i === 1 ? "#skills" : i === labels.length - 1 ? "#index" : "#projects"}><span>{label}</span></a></li>)}</ol></div>
+          <p className="route-now" aria-hidden="true"><span>{stops[0].chapter}</span><strong>{stops[0].label}</strong></p>
+          <div><span className="route-line" aria-hidden="true" /><ol>{stops.map(({ label }, i) => <li key={label} style={{ left: `${i / (stops.length - 1) * 100}%` }}><a href={i < FIRST_BOARD ? "#home" : i === stops.length - 1 ? "#index" : "#projects"}><span>{label}</span></a></li>)}</ol></div>
         </nav>
       </div></div>
       {children}

@@ -12,10 +12,10 @@ import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPa
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { buildCity, ribbon, WATER, type Board, type Picture } from "./city";
 import { createLight, dome, glows, lakeShader, patch, roadShader } from "./light";
-import { boardAt, clamp, CITY_END, HALF_ROAD, heading, journey, LANE, mix, onRoad, ROAD_END, skyAt, smooth, STOPS } from "./route";
+import { boardAt, clamp, CITY_END, FIRST_BOARD, HALF_ROAD, heading, journey, LANE, LEGS, mix, onRoad, PAVEMENT, ROAD_END, SHOP, skyAt, smooth, STOPS, type Shot } from "./route";
 
 export type { Picture };
-export type Frame = { at: number; seconds: number; time: number; speed: number; pointer: { x: number; y: number }; pictures: readonly number[] };
+export type Frame = { at: number; seconds: number; time: number; speed: number; pointer: { x: number; y: number }; pictures: readonly number[]; /** 0–1: the opening glide, 1 when it is over. */ entry: number; /** The hoarding the camera flies into, and how far it has come. */ into: { board: number; t: number } };
 /** 2: reflections and glow. 1: glow. 0: plain. */
 export type Tier = 0 | 1 | 2;
 export type DriveScene = { size(width: number, height: number, ratio: number): void; draw(frame: Frame): void; tier(next: Tier): void; warm(): Promise<void>; dispose(): void };
@@ -96,7 +96,7 @@ export async function createScene(canvas: HTMLCanvasElement, sets: readonly (rea
   const air = new HemisphereLight(0xffffff, 0x222222, 1), fill = new AmbientLight(0xffffff, .1); scene.add(air, fill);
   const maker = new PMREMGenerator(renderer), studio = new Scene(), studioSky = new Mesh(back.geometry, back.material); studioSky.frustumCulled = false; studio.add(studioSky);
   const paintSky = (z: number) => { const s = skyAt(z); light.uTop.value.fromArray(s.top); light.uMid.value.fromArray(s.mid); light.uLow.value.fromArray(s.low); light.uGlow.value.fromArray(s.glow); light.uNight.value = s.night; return s; };
-  const rooms = [34, 600, 1120].map((z) => { paintSky(z); const target = maker.fromScene(studio, .02, .1, 10); return { z, target }; });
+  const rooms = [34, 600, 1210].map((z) => { paintSky(z); const target = maker.fromScene(studio, .02, .1, 10); return { z, target }; });
   maker.dispose();
   await breathe();
 
@@ -114,6 +114,8 @@ export async function createScene(canvas: HTMLCanvasElement, sets: readonly (rea
     if (stop.kind === "start") { set(p, z - 8.4, 6, 1.25); set(l, z + 26, 1.2, 7.4); return tall ? 0 : .13; }
     if (tall && stop.kind === "skills") { set(p, z - 13, 4.4, 2.4); set(l, z + 30, .6, 3.4); return 0; }
     if (stop.kind === "skills") { set(p, z - 9.5, 5.6, 1.8); set(l, z + 30, .4, 5.4); return tall ? 0 : .18; }
+    if (stop.kind === "pylon") { set(p, z - 12, tall ? 1 : -2.4, 1.5); set(l, z + 40, tall ? 1.5 : -1, tall ? 10 : 15); return tall ? 0 : .13; }
+    if (stop.kind === "shop") { set(p, z - (tall ? 9 : 5), -8.4, 2.1); set(l, SHOP.z, HALF_ROAD + PAVEMENT, tall ? 3.4 : 4); return tall ? 0 : -.17; }
     if (stop.kind === "light") { set(p, z - 13, tall ? 1.6 : -2, 3.2); set(l, z + 40, 2, 5); return 0; }
     // The car stands in line with the hoarding: near and large on one side of the road, further off on the other.
     const board = boardAt(stop), left = stop.side > 0;
@@ -122,32 +124,54 @@ export async function createScene(canvas: HTMLCanvasElement, sets: readonly (rea
   };
 
   let lens = 38;
+  /** Camera on the way between two stops. */
+  const travel = (shot: Shot, z: number, p: Vector3, l: Vector3) => {
+    if (shot === "low") { set(p, z - 8.8, tall ? 1.4 : .4, 1.15); set(l, z + 20, 1, 3.4); }
+    else if (shot === "left") { set(p, z - 6.6, 6.5, 1.7); set(l, z + 12, -1.5, 2.6); }
+    else if (shot === "right") { set(p, z - 7.4, -5.4, 1.9); set(l, z + 11, 5, 3); }
+    else if (shot === "drone") { set(p, z - 23, -1.5, 10.5); set(l, z + 9, 1.4, 2.4); }
+    else { set(p, z - 10.8, 1, 3.1); set(l, z + 15, .6, 2.5); }
+  };
   const pose = (at: number, frame: Frame) => {
-    const { z, hold, stop } = journey(at);
+    const { z: road, hold, stop, from } = journey(at);
+    // The car rolls in while the camera comes down from the lake.
+    const down = smooth(0, 1, frame.entry), z = road - (1 - down) * 26;
+    const shift = poseFor(stop, z, a, b) * hold * down;
     camera.fov = lens * (STOPS[stop].kind === "board" && !tall ? mix(1, .8, hold) : 1);
-    const shift = poseFor(stop, z, a, b) * hold;
-    set(place, z - 10.8, 1, 3.1); set(look, z + 15, .6, 2.5);
+    travel(LEGS[from], z, place, look);
     place.lerp(a, hold); look.lerp(b, hold);
+    if (down < 1) {
+      a.set(tall ? 34 : 62, tall ? 7 : 5, -62); b.set(tall ? 0 : 22, 17, 92);
+      const early = 1 - (1 - down) ** 1.6;
+      place.lerpVectors(a, place, early); place.y += Math.sin(down * Math.PI) * (tall ? 1.5 : 9); look.lerpVectors(b, look, down);
+    }
+    const board = frame.into.t > 0 ? boards[frame.into.board] : undefined, dive = board ? smooth(0, 1, frame.into.t) : 0;
+    if (board) {
+      const tan = Math.tan(camera.fov * Math.PI / 360), away = Math.min(board.height / 2 / tan, board.width / 2 / (tan * camera.aspect)) * .92;
+      place.lerp(a.copy(board.at).addScaledVector(board.facing, away), dive); look.lerp(board.at, Math.min(1, dive * 1.5));
+    }
     camera.position.copy(place); camera.up.set(0, 1, 0); camera.lookAt(look);
-    camera.rotateY(-frame.pointer.x * .035); camera.rotateX(-frame.pointer.y * .02);
-    camera.setViewOffset(width, height, -shift * width, tall ? height * (STOPS[stop].kind === "light" ? .15 * (1 - hold) : mix(.1, .22, hold)) : 0, width, height);
+    camera.rotateY(-frame.pointer.x * .035 * (1 - dive)); camera.rotateX(-frame.pointer.y * .02 * (1 - dive));
+    const lift = tall ? height * (STOPS[stop].kind === "light" ? .15 * (1 - hold) : mix(.1, .2, hold)) * down : 0;
+    camera.setViewOffset(width, height, -shift * width * (1 - dive), lift * (1 - dive), width, height);
     return z;
   };
 
-  const draw = (frame: Frame) => {
+  const draw = (given: Frame) => {
+    // Development only: scripts/drive-stills.mjs photographs the first frame of the entry, or any other view.
+    const view = process.env.NODE_ENV !== "production" ? canvas.dataset.view : undefined, frame = view === "entry" ? { ...given, entry: 0 } : given;
     const at = clamp(frame.at, 0, STOPS.length - 1), z = pose(at, frame), s = paintSky(z), turn = heading(z);
     light.uTime.value = frame.time;
-    // Development only: scripts/drive-stills.mjs looks at the bridge from the lake.
-    if (process.env.NODE_ENV !== "production" && canvas.dataset.view) {
-      const [px, py, pz, lx, ly, lz, wide] = canvas.dataset.view.split(",").map(Number);
-      camera.clearViewOffset(); camera.fov = wide; camera.position.set(px, py, pz); camera.lookAt(lx, ly, lz); camera.updateProjectionMatrix();
+    if (view && view !== "entry") {
+      const [px, py, pz, lx, ly, lz, wide] = view.split(",").map(Number);
+      camera.clearViewOffset(); camera.fov = wide || camera.fov; camera.position.set(px, py, pz); camera.lookAt(lx, ly, lz); camera.updateProjectionMatrix();
     }
     // Lights of the world
     fog.color.copy(light.uLow.value).lerp(light.uMid.value, .55);
     air.color.copy(light.uTop.value).lerp(light.uMid.value, .5); air.groundColor.copy(light.uLow.value).multiplyScalar(.4); air.intensity = mix(3.4, 1.6, s.night); fill.intensity = mix(.5, .1, s.night);
-    const room = rooms.reduce((best, item) => Math.abs(item.z - z) < Math.abs(best.z - z) ? item : best);
+    const room = rooms[z < 300 ? 0 : z < 790 ? 1 : 2];
     if (scene.environment !== room.target.texture) scene.environment = room.target.texture;
-    scene.environmentIntensity = z > 860 ? mix(.9, .75, smooth(860, 1100, z)) : 1;
+    scene.environmentIntensity = mix(.8, 1, s.night);
     renderer.toneMappingExposure = mix(1.2, 1.12, s.night);
     // Car
     const [x, zz] = onRoad(z, LANE);
@@ -169,11 +193,11 @@ export async function createScene(canvas: HTMLCanvasElement, sets: readonly (rea
     const first = Math.floor((zz - 14) / 28) * 28 + 14;
     passing.forEach((lamp, i) => { const lz = first + (i > 1 ? 28 : 0), [lx, lzz] = onRoad(lz, i % 2 ? 6.6 : -6.6); lamp.position.set(lx, 7.2, lzz); lamp.intensity = lz > CITY_END ? 0 : 150 * s.night; });
     boards.forEach((board: Board, i) => {
-      const near = Math.abs(at - (i + 2)) < 1.7;
-      if (near || at > i) board.load();
+      const near = Math.abs(at - (i + FIRST_BOARD)) < 1.7;
+      if (near || at > i + FIRST_BOARD - 2) board.load();
       board.show(frame.pictures[i] ?? 0); if (near) board.step(frame.seconds);
     });
-    lake.plane.visible = z < 330; road.plane.visible = !canvas.dataset.view;
+    lake.plane.visible = z < 300; road.plane.visible = camera.position.y > 0;
     const reflecting = quality === 2;
     road.plane.onBeforeRender = reflecting ? road.reflect : () => {}; lake.plane.onBeforeRender = reflecting ? lake.reflect : () => {};
     road.uniforms.uMirror.value = lake.uniforms.uMirror.value = reflecting ? 1 : 0;

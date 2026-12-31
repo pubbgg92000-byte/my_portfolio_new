@@ -4,7 +4,7 @@ import {
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { cables, facades, glows, signs, slats, solid, type Light } from "./light";
-import { boardAt, BRIDGE_END, CITY_END, GANTRIES, HALF_ROAD, heading, LAMP_GAP, onRoad, PAVEMENT, ROAD_END, smooth, STOPS } from "./route";
+import { boardAt, BRIDGE_END, CITY_END, GANTRIES, HALF_ROAD, heading, LAMP_GAP, onRoad, PAVEMENT, ROAD_END, SHOP, smooth, STOPS } from "./route";
 
 export type Picture = { src: string; width: number; height: number };
 export const WATER = -9;
@@ -63,7 +63,7 @@ export function autoRickshaw() {
 }
 
 /** A ball whose faces share their corners, so it can be pushed into shape and still look smooth. */
-const round = (radius: number, detail: number) => { const ball: BufferGeometry = new IcosahedronGeometry(radius, detail); ball.deleteAttribute("uv"); ball.deleteAttribute("normal"); return mergeVertices(ball); };
+const round = (radius: number, detail: number) => { const ball: BufferGeometry = new IcosahedronGeometry(radius, detail); ball.deleteAttribute("uv"); ball.deleteAttribute("normal"); const whole = mergeVertices(ball); whole.computeVertexNormals(); return whole; };
 
 const loadTexture = async (src: string) => {
   const blob = await (await fetch(src)).blob(), bitmap = await createImageBitmap(blob, { imageOrientation: "flipY", colorSpaceConversion: "none" });
@@ -72,7 +72,7 @@ const loadTexture = async (src: string) => {
   return map;
 };
 
-export type Board = { show(i: number, now?: boolean): void; step(seconds: number): boolean; load(): Promise<void>; at: Vector3; height: number; count: number };
+export type Board = { show(i: number, now?: boolean): void; step(seconds: number): boolean; load(): Promise<void>; at: Vector3; facing: Vector3; width: number; height: number; count: number };
 
 function makeBoard(stop: (typeof STOPS)[number], pictures: readonly Picture[], light: Light, steel: Material, lampSpots: number[][]): { group: Group; board: Board } {
   const { z, d } = boardAt(stop), [x, zz] = onRoad(z, d), h = Math.min(9, Math.max(7.1, BOARD_W * pictures[0].height / pictures[0].width)), base = 4.6;
@@ -96,7 +96,7 @@ function makeBoard(stop: (typeof STOPS)[number], pictures: readonly Picture[], l
   const fit = (i: number, into: Vector4) => { const have = pictures[i].width / pictures[i].height, want = BOARD_W / h; if (have > want) { const w = want / have; into.set(w, 1, (1 - w) / 2, 0); } else { const v = have / want; into.set(1, v, 0, 1 - v); } };
   let shown = 0, turning = false, loading: Promise<void> | null = null;
   const board: Board = {
-    at: new Vector3(x, base + h / 2, zz), height: h, count: pictures.length,
+    at: new Vector3(x, base + h / 2, zz), facing: new Vector3(Math.sin(group.rotation.y), 0, Math.cos(group.rotation.y)), width: BOARD_W, height: h, count: pictures.length,
     load: () => loading ??= Promise.all(pictures.map(async ({ src }, i) => { maps[i] = await loadTexture(src).catch(() => null); })).then(() => undefined),
     show(i, now = false) {
       if (!maps[i] || (i === shown && face.visible)) return;
@@ -122,11 +122,12 @@ export async function buildCity(light: Light, sets: readonly (readonly Picture[]
   const lampSpots: number[][] = [], props: Box[] = [], near = (z: number, d: number) => { const [x, at] = onRoad(z, d); return { x, z: at, turn: heading(z) }; };
   const stops = STOPS.filter(({ kind }) => kind === "board");
   /** Keeps the view between car and hoarding free. */
-  const clear = (z: number, side: number, room = 0) => !stops.some((stop) => stop.side === side && z > stop.z - 8 - room && z < stop.z + 30 + room);
-  const seen = (z: number, side: number) => !stops.some((stop) => (stop.side === side && z > stop.z - 26 && z < stop.z + 34) || (stop.side !== side && z > stop.z - 22 && z < stop.z + 5));
+  const shopFree = (z: number, side: number, room: number) => side < 0 || Math.abs(z - SHOP.z) > SHOP.width / 2 + room;
+  const clear = (z: number, side: number, room = 0) => shopFree(z, side, room) && !stops.some((stop) => stop.side === side && z > stop.z - 8 - room && z < stop.z + 30 + room);
+  const seen = (z: number, side: number) => (side < 0 ? z < 250 || z > 282 : z < 258 || z > 302) && !stops.some((stop) => (stop.side === side && z > stop.z - 26 && z < stop.z + 34) || (stop.side !== side && z > stop.z - 22 && z < stop.z + 5));
 
   // Ground, pavements, kerbs
-  const ground = boxes([{ x: 0, y: -2.06, z: 1240, w: 2600, h: 2, d: 2008, color: 0x6b5a48 }, { x: 0, y: WATER - 1, z: 238, w: 2600, h: -WATER + .94, d: 3, color: 0x6b6256 }], solid(light, { rough: .5 }));
+  const ground = boxes([{ x: 0, y: -2.06, z: 1240, w: 2600, h: 2, d: 2008, color: 0x6b5a48 }, { x: 0, y: -2.03, z: 1720, w: 2600, h: 2, d: 1240, color: 0x5d6b35 }, { x: 0, y: WATER - 1, z: 238, w: 2600, h: -WATER + .94, d: 3, color: 0x6b6256 }], solid(light, { rough: .5 }));
   world.add(ground);
   for (const side of [1, -1]) {
     const walk = new Mesh(ribbon(BRIDGE_END, CITY_END, side > 0 ? HALF_ROAD : -HALF_ROAD - PAVEMENT, side > 0 ? HALF_ROAD + PAVEMENT : -HALF_ROAD, .17), solid(light, { rough: .4 }));
@@ -191,13 +192,27 @@ export async function buildCity(light: Light, sets: readonly (readonly Picture[]
     // A small sign that sticks out over the pavement, readable from the road
     if (r() < .6) { const p = near(z - w * .1, side * (HALF_ROAD + PAVEMENT - 1.3)); plates.push({ x: p.x, y: 6.2 + r() * 2, z: p.z, turn: p.turn + Math.PI, w: 2.9, h: .72, cell: plate++ % 16 }); }
   }
+  // The grocery: a lit front, a wide sign, an awning and crates on the pavement
+  const front = HALF_ROAD + PAVEMENT + .3, shopAt = near(SHOP.z, front + 7);
+  houses.push({ ...shopAt, y: 0, w: 14, h: 10.7, d: SHOP.width, color: 0xd9b46a, seed: .137, street: 1 });
+  ledges.push({ ...near(SHOP.z, front + 7), y: 10.5, w: 14.8, h: .9, d: SHOP.width + .5, color: 0xb0a48f }, { ...near(SHOP.z, front + .1), y: 7, w: 1.6, h: .18, d: SHOP.width + .2, color: 0xb0a48f });
+  const shopSign = near(SHOP.z, front - .5);
+  plates.push({ x: shopSign.x, y: 3.98, z: shopSign.z, turn: shopSign.turn - Math.PI / 2, w: 11.4, h: 2.85, cell: 1 });
+  for (let k = 0; k < 14; k++) ledges.push({ ...near(SHOP.z - 9.1 + k * 1.4, front - 1.15), y: 3.35, w: 2.5, h: .07, d: 1.4, tilt: -.24, color: k % 2 ? 0xf2e7cf : 0xc23f1b });
+  const fruit: { x: number; y: number; z: number; s: number; color: number }[] = [], colors = [0xd8371f, 0xf0a020, 0x5f9a2e, 0xe9d24a, 0x8a3f6b, 0xe8792a, 0x3f7f38];
+  for (let k = 0; k < 11; k++) for (const [row, y] of [[0, .17], [1, .72]] as const) {
+    const z = SHOP.z - 7.6 + k * 1.52, d = front - 1.75 + row * .8, color = colors[(k * 3 + row * 2) % colors.length];
+    if (k === 5) continue;
+    ledges.push({ ...near(z, d), y: y + .12, w: .78, h: .36, d: 1.34, color: 0x9a6b3c });
+    for (let i = 0; i < 15; i++) { const p = near(z - .5 + (i % 5) * .25, d - .24 + Math.floor(i / 5) * .24); fruit.push({ x: p.x, y: y + .5 + r() * .05, z: p.z, s: .13 + r() * .025, color }); }
+  }
   const glassy = [0x24323d, 0x2b3540, 0x1d2b30, 0x33383e, 0x27303c];
   for (let i = 0; i < 230; i++) {
-    const z = 330 + r() * 900, side = r() < .5 ? 1 : -1, d = side * (46 + r() ** 1.4 * 420), w = 18 + r() * 22, depth = 18 + r() * 18, [x, at] = onRoad(Math.min(z, 1000), d);
-    if (z > 880 && Math.abs(d) < 60 + (z - 880) * .75) continue;
-    const tall = (38 + r() ** 2 * 118) * (1 - .5 * smooth(180, 460, Math.abs(d))) * (z > 900 ? .6 : 1);
-    houses.push({ x, y: 0, z: at + Math.max(0, z - 1000), w, h: tall, d: depth, turn: (r() - .5) * .8, color: glassy[Math.floor(r() * glassy.length)], seed: r(), street: 0 });
-    if (tall > 95) lampSpots.push([x, tall + 2, at + Math.max(0, z - 1000), 5, 1, .1, .06]);
+    const z = 330 + r() * 980, side = r() < .5 ? 1 : -1, d = side * (46 + r() ** 1.4 * 420), w = 18 + r() * 22, depth = 18 + r() * 18, [x, at] = onRoad(Math.min(z, CITY_END - 10), d);
+    if (z > CITY_END - 130 && Math.abs(d) < 60 + (z - CITY_END + 130) * .75) continue;
+    const tall = (38 + r() ** 2 * 118) * (1 - .5 * smooth(180, 460, Math.abs(d))) * (z > CITY_END - 110 ? .6 : 1);
+    houses.push({ x, y: 0, z: at + Math.max(0, z - CITY_END + 10), w, h: tall, d: depth, turn: (r() - .5) * .8, color: glassy[Math.floor(r() * glassy.length)], seed: r(), street: 0 });
+    if (tall > 95) lampSpots.push([x, tall + 2, at + Math.max(0, z - CITY_END + 10), 5, 1, .1, .06]);
   }
   const city = boxes(houses, facades(light)), sizes = new Float32Array(houses.length * 3), looks = new Float32Array(houses.length * 2);
   houses.forEach(({ w, h, d, seed, street }, i) => { sizes.set([w, h, d], i * 3); looks.set([seed, street], i * 2); });
@@ -210,7 +225,7 @@ export async function buildCity(light: Light, sets: readonly (readonly Picture[]
   world.add(tankMesh);
 
   // Signs
-  const [shops, roads] = await Promise.all([loadTexture("/images/site/drive-shops-v1.webp"), loadTexture("/images/site/drive-boards-v1.webp")]);
+  const [shops, roads] = await Promise.all([loadTexture("/images/site/drive-shops-v1.webp"), loadTexture("/images/site/drive-boards-v2.webp")]);
   const shopSigns = new InstancedMesh(new PlaneGeometry(1, 1), signs(light, { uMap: { value: shops }, uOn: { value: .9 } }), plates.length), cells = new Float32Array(plates.length * 4);
   plates.forEach(({ x, y, z, turn: at, w, h, cell }, i) => {
     dummy.position.set(x, y + h / 2, z); dummy.rotation.set(0, at, 0); dummy.scale.set(w, h, 1); dummy.updateMatrix(); shopSigns.setMatrixAt(i, dummy.matrix);
@@ -240,7 +255,7 @@ export async function buildCity(light: Light, sets: readonly (readonly Picture[]
   }));
   const trees: { x: number; z: number; s: number; y: number }[] = [];
   for (const side of [1, -1]) for (let z = 272; z < CITY_END + 20; z += 14) { if (!seen(z, side) || r() < .3) continue; const at = near(z + 7 + r() * 3, side * (9.4 + r())); trees.push({ x: at.x, z: at.z, s: 1.7 + r() * 1, y: 4.3 + r() * 1.2 }); }
-  for (let i = 0; i < 90; i++) { const z = 1000 + r() * 440, side = r() < .5 ? 1 : -1, [x, at] = onRoad(z, side * (17 + r() ** 1.5 * 170)); trees.push({ x, z: at, s: 2 + r() * 2.4, y: 3.6 + r() * 1.6 }); }
+  for (let i = 0; i < 90; i++) { const z = CITY_END - 10 + r() * 450, side = r() < .5 ? 1 : -1, [x, at] = onRoad(z, side * (17 + r() ** 1.5 * 170)); trees.push({ x, z: at, s: 2 + r() * 2.4, y: 3.6 + r() * 1.6 }); }
   const crown = new InstancedMesh(leaves, solid(light, { rough: 1 }), trees.length);
   trees.forEach(({ x, y, z, s }, i) => { dummy.position.set(x, y + s * .4, z); dummy.rotation.set(0, r() * 6.3, 0); dummy.scale.set(s, s, s); dummy.updateMatrix(); crown.setMatrixAt(i, dummy.matrix); crown.setColorAt(i, tone.setHSL(.24 + r() * .07, .3, .13 + r() * .06)); props.push({ x, y: 0, z, w: .24, h: y, d: .24, color: 0x4a3a2c }); });
   world.add(crown);
@@ -252,18 +267,21 @@ export async function buildCity(light: Light, sets: readonly (readonly Picture[]
   const rocks: number[][] = [];
   const pile = (x: number, y: number, z: number, s: number) => { const many = 3 + Math.floor(r() * 4); for (let i = 0; i < many; i++) { const a = r() * 6.3, k = s * (.5 + r() * .6); rocks.push([x + Math.cos(a) * s * 1.1, y + k * .45, z + Math.sin(a) * s * 1.1, k]); } rocks.push([x, y + s * 1.25, z, s * .78]); if (r() < .6) rocks.push([x + s * .2, y + s * 2.25, z, s * .5]); };
   for (let i = 0; i < 26; i++) { const side = i % 2 ? 1 : -1; pile(side * (20 + r() * 230), WATER, 226 + r() * 8, 2.6 + r() * 4.4); }
-  for (let i = 0; i < 40; i++) { const z = 1035 + r() * 400, side = i % 2 ? 1 : -1, [x, at] = onRoad(z, side * (15 + r() ** 1.3 * 110)); pile(x, 0, at, 1.7 + r() * 5.6); }
+  for (let i = 0; i < 40; i++) { const z = CITY_END + 25 + r() * 410, side = i % 2 ? 1 : -1, [x, at] = onRoad(z, side * (15 + r() ** 1.3 * 110)); pile(x, 0, at, 1.7 + r() * 5.6); }
   const boulders = new InstancedMesh(rock, stone, rocks.length);
   rocks.forEach(([x, y, z, s], i) => { dummy.position.set(x, y, z); dummy.rotation.set((r() - .5) * .5, r() * 6.3, (r() - .5) * .5); dummy.scale.set(s * (1 + r() * .35), s * (.72 + r() * .2), s); dummy.updateMatrix(); boulders.setMatrixAt(i, dummy.matrix); boulders.setColorAt(i, tone.setHSL(.07 + r() * .03, .16 + r() * .08, .4 + r() * .1)); });
   world.add(boulders);
+  const produce = new InstancedMesh(round(1, 1), steel, fruit.length);
+  fruit.forEach(({ x, y, z, s, color }, i) => { produce.setMatrixAt(i, matrix.makeScale(s, s, s).setPosition(x, y, z)); produce.setColorAt(i, tone.setHex(color)); });
+  produce.instanceMatrix.needsUpdate = true; world.add(produce);
   // Far hills
   const hills = new InstancedMesh(rock, solid(light, { rough: .3 }), 26);
-  for (let i = 0; i < 26; i++) { const a = -1.25 + 2.5 * i / 25; dummy.position.set(Math.sin(a) * 1350, -20, 900 + Math.cos(a) * 1050); dummy.rotation.set(0, r() * 6, 0); dummy.scale.set(170 + r() * 120, 50 + r() * 62, 120); dummy.updateMatrix(); hills.setMatrixAt(i, dummy.matrix); hills.setColorAt(i, tone.setHex(0x54564d)); }
+  for (let i = 0; i < 26; i++) { const a = -1.25 + 2.5 * i / 25; dummy.position.set(Math.sin(a) * 1350, -20, 1000 + Math.cos(a) * 1050); dummy.rotation.set(0, r() * 6, 0); dummy.scale.set(170 + r() * 120, 50 + r() * 62, 120); dummy.updateMatrix(); hills.setMatrixAt(i, dummy.matrix); hills.setColorAt(i, tone.setHex(0x54564d)); }
   world.add(hills);
 
   // Parked autos
   const autos: Matrix4[] = [];
-  for (const [z, side] of [[272, 1], [276, 1], [330, 1], [395, -1], [399.5, -1], [404, -1], [470, -1], [556, 1], [560.6, 1], [655, -1], [708, 1], [712, 1], [775, 1], [868, -1], [872.4, -1], [952, 1]]) { const at = near(z, side * 5.9); dummy.position.set(at.x, .02, at.z); dummy.rotation.set(0, at.turn + (side < 0 ? Math.PI : 0), 0); dummy.scale.setScalar(1.12); dummy.updateMatrix(); autos.push(dummy.matrix.clone()); }
+  for (const [z, side] of [[372, 1], [402, -1], [406.4, -1], [486, -1], [490.5, -1], [580, 1], [584.5, 1], [672, -1], [760, 1], [764.5, 1], [790, -1], [874, -1], [878.4, -1], [962, 1], [1050, -1]]) { if (!seen(z, side)) continue; const at = near(z, side * 5.9); dummy.position.set(at.x, .02, at.z); dummy.rotation.set(0, at.turn + (side < 0 ? Math.PI : 0), 0); dummy.scale.setScalar(1.12); dummy.updateMatrix(); autos.push(dummy.matrix.clone()); }
   const rick = new InstancedMesh(autoRickshaw(), paint, autos.length); autos.forEach((m, i) => rick.setMatrixAt(i, m)); world.add(rick);
 
   world.add(boxes(props, steel));

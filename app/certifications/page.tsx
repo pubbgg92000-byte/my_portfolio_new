@@ -12,7 +12,7 @@ export const metadata = pageMetadata({
 
 export default function CertificationsPage() {
   return (
-    <InnerPage title="Certifications" intro="Courses, training and subjects I taught myself.">
+    <InnerPage title="Certifications" intro="Courses, training and subjects I taught myself." view="street">
       <ol className="timeline">
         {certificates.map(({ title, by, year }) => (
           <li key={title}><p className="timeline-when">{year}</p><div><h2>{title}</h2><p className="timeline-where">{by}</p></div></li>

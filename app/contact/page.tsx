@@ -14,7 +14,7 @@ export const metadata = pageMetadata({
 
 export default function ContactPage() {
   return (
-    <InnerPage title="Contact" intro="Send a message here, or write to me directly.">
+    <InnerPage title="Contact" intro="Send a message here, or write to me directly." view="shore">
       <div className="contact-page">
         <ContactForm heading="h2" />
         <aside aria-label="Direct contact">

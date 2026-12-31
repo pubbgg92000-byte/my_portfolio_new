@@ -1,3 +1,4 @@
+import { BENDS, CITY_END } from "./route";
 import { AdditiveBlending, BackSide, Color, DoubleSide, ShaderMaterial, Vector3, type IUniform } from "three";
 
 /** One set of light values for everything that is drawn, so the whole city changes together. */
@@ -13,7 +14,7 @@ uniform vec3 uTop, uMid, uLow, uGlow, uCar; uniform float uNight, uTime, uFog, u
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y); }
-float centre(float z) { return smoothstep(245., 360., z) * (1. - smoothstep(950., 1090., z)) * 26. * sin((z - 250.) / 92.); }
+float centre(float z) { return smoothstep(${BENDS[0]}., ${BENDS[1]}., z) * (1. - smoothstep(${BENDS[2]}., ${BENDS[3]}., z)) * 26. * sin((z - 250.) / 92.); }
 vec3 sky(vec3 d) {
   float h = max(d.y, 0.), ahead = .5 + .5 * normalize(d.xz + vec2(0., 1e-4)).y;
   vec3 c = mix(mix(uMid * .8, uLow, ahead * ahead), uMid, smoothstep(0., .2, h));
@@ -28,7 +29,7 @@ vec3 lamps(vec3 p, vec3 n) {
     float far = dot(to, to);
     sum += max(dot(n, to) / sqrt(far) * .8 + .2, 0.) / (far + 9.);
   }
-  return vec3(1., .57, .24) * sum * 46. * uNight * (1. - smoothstep(985., 1030., p.z));
+  return vec3(1., .57, .24) * sum * 46. * uNight * (1. - smoothstep(${CITY_END - 25}., ${CITY_END + 20}., p.z));
 }
 vec3 ambient(vec3 n) { return mix(uMid, uTop, .5 + .5 * n.y) * .75 + uLow * (.25 + .35 * max(n.z, 0.)) + uGlow * max(dot(n, normalize(vec3(.1, .25, 1.))), 0.) * (1. - uNight) * 1.7; }
 vec3 air(vec3 c, vec3 p) { vec3 to = p - cameraPosition; float far = length(to) * uFog; vec3 d = to / max(length(to), .001); d.y = max(d.y, .012); return mix(c, sky(d), 1. - exp(-far * far - far * .35)); }

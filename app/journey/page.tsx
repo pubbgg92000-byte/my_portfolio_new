@@ -12,7 +12,7 @@ export const metadata = pageMetadata({
 
 export default function JourneyPage() {
   return (
-    <InnerPage title="My journey" intro="From machines, to a shop counter, to the web.">
+    <InnerPage title="My journey" intro="From machines, to a shop counter, to the web." view="bridge">
       <ol className="timeline">
         {journey.map(({ period, title, place, text, skills }) => (
           <li key={title} className="node-card">

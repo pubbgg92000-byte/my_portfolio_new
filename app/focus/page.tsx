@@ -16,7 +16,7 @@ export const metadata = pageMetadata({
 
 export default function FocusPage() {
   return (
-    <InnerPage title="Current focus" intro="What I am building and learning at the moment.">
+    <InnerPage title="Current focus" intro="What I am building and learning at the moment." view="morning">
       <dl className="facts">
         <div><dt>Building</dt><dd><ul>{building.map(({ slug, text }) => <li key={slug}><Link href={casePath(slug)}>{findProject(slug)?.title}</Link>. {text}.</li>)}</ul></dd></div>
         <div><dt>Learning</dt><dd>{learning.join(", ")}.</dd></div>

@@ -29,7 +29,10 @@ and its sources are in [home-drive-plan.md](home-drive-plan.md).
 | [scene.ts](../components/site/drive/scene.ts) | Cars, camera, reflections, glow and one frame |
 | [drive.tsx](../components/site/drive/drive.tsx) | Connects it to the page: scroll, route bar, "Drive me through", keyboard, fallbacks |
 
-- The words of a hoarding are `hoardings` in `content/site.ts`, in the order of `STOPS` in `route.ts`. A test compares them.
+- The words of a hoarding are `hoardings` in `content/site.ts`, in the order of `STOPS` in `route.ts`. A test compares them. The earlier stops are `beginnings`, and the chapter names are `chapters`.
+- Camera: `poseFor` in `scene.ts` is the view at a stop, `LEGS` in `route.ts` the shot between two. `entry` is the opening glide, `into` the flight into a hoarding before its case study opens. A jump of more than 1.6 stops swaps the place behind `.wipe`.
+- Words sit on `.card`: paper colour, so their contrast does not depend on the picture. Only the first stop has white words, on a shade.
+- The smaller pages show a still of the same city: the `view` of `InnerPage`.
 - The road's bend is written twice, in `route.ts` and at the top of `light.ts`. Change both.
 - Three.js arrives after the page has loaded. Until then the opening picture is there, taken from the same scene.
 - A slow device first gets fewer pixels, then no reflections, then no glow. Phones start without reflections. It draws only while the
@@ -41,7 +44,7 @@ and its sources are in [home-drive-plan.md](home-drive-plan.md).
 ```sh
 node scripts/drive-signs.mjs                          # shop signs and road boards (needs a Mac for the Telugu face)
 npm run dev                                           # then, in a second terminal:
-node scripts/drive-stills.mjs http://localhost:3000   # opening and closing pictures
+node scripts/drive-stills.mjs http://localhost:3000   # opening, closing and small-page pictures; add part of a name to take only those
 ```
 
 [morph.tsx](../components/site/morph.tsx) lets a case study open out of the picture that was clicked, with the browser's own view

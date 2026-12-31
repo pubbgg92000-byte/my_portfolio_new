@@ -62,8 +62,9 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
         </figure>
 
         <div className="study-body">
-          <section aria-labelledby="overview"><h2 id="overview">Overview</h2><div><p className="study-lead">{overview}</p>{problem ? <p>{problem}</p> : null}</div></section>
-          <section aria-labelledby="part"><h2 id="part">{category === "professional" ? "What I worked on" : "What it does"}</h2><ul>{contributions.map((item) => <li key={item}>{item}</li>)}</ul></section>
+          <section aria-labelledby="overview"><h2 id="overview">In short</h2><p className="study-lead">{overview}</p></section>
+          {problem ? <section aria-labelledby="problem"><h2 id="problem">The problem</h2><p>{problem}</p></section> : null}
+          <section aria-labelledby="part"><h2 id="part">{category === "professional" ? "What I did" : "What it does"}</h2><ul>{contributions.map((item) => <li key={item}>{item}</li>)}</ul></section>
           {decisions?.length ? (
             <section aria-labelledby="choices"><h2 id="choices">{category === "professional" ? "How it is built" : "Choices"}</h2><div className="choices">{decisions.map((item) => <div key={item.title}><h3>{item.title}</h3><p>{item.text}</p></div>)}</div></section>
           ) : null}
