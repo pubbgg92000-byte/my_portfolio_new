@@ -17,26 +17,24 @@ Check the working tree before editing and preserve unrelated changes.
 - Use the existing Next.js App Router and strict TypeScript conventions. Use
   `@/` for imports from the project root. Keep server logic on the server and
   add `"use client"` where browser APIs, hooks or interactions require it.
-- Use `app/globals.css` for classic pages and `components/world/world.module.css`
-  for world UI. Reuse existing typography, variables and breakpoints. Tailwind
+- Use `components/site/site.css` (scoped to `.site`) for the 2D pages, `components/world/world.module.css`
+  for world UI, and `app/globals.css` only for what every route shares. Reuse existing typography, variables and breakpoints. Tailwind
   appears in portfolio content but is not configured for this application.
 
 ## Edit content at its source
 
 | Change | Check together |
 | --- | --- |
-| Projects and experiments | Edit `content/projects/projects.ts`. Keep slugs unique and stable. Projects generate case studies and sitemap entries. Experiments link to live sites or source. Hang each one in a room with `tryout()` in `mansion-rooms.ts`; pictures are 16:9 in `public/images/experiments/`. Check filters, galleries, pagination and the command palette. |
-| Profile, skills and journey | Start with `content/profile.ts`. Check `components/sections/portfolio-sections.tsx`, `components/experience/experience-evolution.tsx`, hero copy and `app/layout.tsx` for separately maintained text. Keep personal claims and dates grounded in supplied content. |
-| Navigation and routes | Check `components/nav/site-header.tsx`, `components/command/palette-items.ts`, footer links, `app/sitemap.ts` and page metadata. Preserve existing deep links and home scroll restoration. |
+| Projects and experiments | Edit `content/projects/projects.ts` and `content/projects/catalog.ts` together: the first is shared with the 3D world, the second holds the case study. Keep slugs unique and stable. Every project has a page at `/projects/<slug>` and a sitemap entry. Hang each experiment in a room with `tryout()` in `mansion-rooms.ts`; pictures are 16:9 in `public/images/experiments/`. State the kind of each picture (`real-screenshot`, `design-frame` or `cover`) and never show customer data. |
+| Profile, skills and journey | Start with `content/profile.ts` (3D world, palette) and `content/site.ts` (2D pages). Keep personal claims and dates grounded in supplied content. |
+| Navigation and routes | Check `components/site/site-header.tsx`, `components/command/palette-items.ts`, `components/site/site-footer.tsx`, `app/sitemap.ts` and page metadata. Preserve existing deep links and home scroll restoration. |
 | Contact and GitHub | Check `app/actions/contact.ts` and `lib/github.ts`. Keep validation, the honeypot and error handling. Use `.env.local` for private settings. Never put secrets in client code, public assets or demo credentials. |
-| Images and résumé | Check `public/resume.pdf` and its links. Use versioned filenames for changed images under `public/images/` because of immutable caching in `next.config.ts`. The same goes for every `-vN` model, texture and video: a changed file needs a new number. JSON is exempt. Preserve the hero’s WebP sequence, first frame, video fallback and deferred GSAP loading. |
+| Images and résumé | Check `public/resume.pdf` and its links. Use versioned filenames for changed images under `public/images/` because of immutable caching in `next.config.ts`. The same goes for every `-vN` model, texture and video: a changed file needs a new number. JSON is exempt. The hero object exists twice: `scripts/blender/assembly/build.py` renders it, `components/site/stage/model.ts` draws it live. Change both, then run `scripts/site-images.py`. |
 
 ### When project order or counts change
 
-1. Review `components/projects/featured-projects.tsx` and `tests/smoke.spec.ts`.
-   The professional filter matches category text. The tests currently expect
-   four professional project rows and seven total. Change expectations only
-   when the intended content changes.
+1. Review the features in `app/page.tsx` and the counts in `tests/site.spec.ts`: four professional, eight
+   independent and three creative projects, 15 in all. Change expectations only when the intended content changes.
 2. Review `PROJECT_SLOTS` (seven, one per project) and `SHOPS` (eight, one per
    experiment) in `components/world/layout.ts`, both in array order, and the
    `exhibits` in `components/world/mansion-rooms.ts`, which name projects and

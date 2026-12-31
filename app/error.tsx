@@ -2,30 +2,13 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { RotateCcw } from "lucide-react";
-import { SiteHeader } from "@/components/nav/site-header";
-import { PortfolioFooter } from "@/components/sections/portfolio-sections";
+import { InnerPage } from "@/components/site/inner-page";
 
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  useEffect(() => {
-    console.error(error);
-  }, [error]);
-
+  useEffect(() => { console.error(error); }, [error]);
   return (
-    <main className="secondary-page">
-      <SiteHeader />
-      <section className="story-section not-found-section" aria-labelledby="error-title">
-        <p className="section-kicker">Something went wrong</p>
-        <h1 id="error-title">This page hit an error.</h1>
-        <p>Try loading it again. If it keeps happening, head back home and the rest of the site will still work.</p>
-        <div className="not-found-actions">
-          <button type="button" className="hero-button primary" onClick={reset}>
-            <RotateCcw aria-hidden="true" />Try again
-          </button>
-          <Link className="hero-button secondary" href="/">Back home</Link>
-        </div>
-      </section>
-      <PortfolioFooter />
-    </main>
+    <InnerPage title="This page hit an error" intro="Try it again. If it keeps happening, the rest of the site still works.">
+      <p className="hero-actions"><button type="button" className="button button-key" onClick={reset}>Try again</button><Link className="button" href="/">Home</Link></p>
+    </InnerPage>
   );
 }

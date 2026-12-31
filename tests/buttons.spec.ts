@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test("gallery buttons advance, go back and close the screenshot", async ({ page }) => {
   await page.goto("/projects/staffly");
-  await page.getByRole("button", { name: /^Enlarge screenshot/ }).first().click();
+  await page.getByRole("button", { name: /^Enlarge picture/ }).first().click();
   const viewer = page.getByRole("dialog", { name: /screenshots/i });
   const position = viewer.locator(".gallery-lightbox-count");
   await expect(position).toHaveText(/^1 \/ /);

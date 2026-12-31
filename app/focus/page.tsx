@@ -1,9 +1,13 @@
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { SiteHeader } from "@/components/nav/site-header";
-import { CurrentFocusSection, LearningNowSection, PortfolioFooter } from "@/components/sections/portfolio-sections";
+import { LatestRepos } from "@/components/site/github";
+import { InnerPage } from "@/components/site/inner-page";
+import { siteViewport } from "@/components/site/site-shell";
 import { pageMetadata } from "@/lib/page-metadata";
+import { findProject } from "@/content/projects/catalog";
+import { casePath } from "@/content/projects/catalog-types";
+import { building, learning } from "@/content/site";
 
+export const viewport = siteViewport;
 export const metadata = pageMetadata({
   title: "Current focus",
   description: "What Arvind M is learning and building right now: React, Next.js, AI agents, automation workflows, and interactive web products.",
@@ -12,14 +16,13 @@ export const metadata = pageMetadata({
 
 export default function FocusPage() {
   return (
-    <main className="secondary-page">
-      <SiteHeader />
-      <div className="page-topbar">
-        <Link className="secondary-back" href="/"><ArrowLeft aria-hidden="true" />Back home</Link>
-      </div>
-      <LearningNowSection heading="h1" />
-      <CurrentFocusSection />
-      <PortfolioFooter />
-    </main>
+    <InnerPage title="Current focus" intro="What I am building and learning at the moment.">
+      <dl className="facts">
+        <div><dt>Building</dt><dd><ul>{building.map(({ slug, text }) => <li key={slug}><Link href={casePath(slug)}>{findProject(slug)?.title}</Link>. {text}.</li>)}</ul></dd></div>
+        <div><dt>Learning</dt><dd>{learning.join(", ")}.</dd></div>
+      </dl>
+      <h2 className="sr-only">Activity</h2>
+      <LatestRepos count={6} />
+    </InnerPage>
   );
 }

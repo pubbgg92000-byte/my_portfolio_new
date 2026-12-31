@@ -1,9 +1,9 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { SiteHeader } from "@/components/nav/site-header";
-import { CertificationsSection, PortfolioFooter } from "@/components/sections/portfolio-sections";
+import { InnerPage } from "@/components/site/inner-page";
+import { siteViewport } from "@/components/site/site-shell";
 import { pageMetadata } from "@/lib/page-metadata";
+import { certificates } from "@/content/site";
 
+export const viewport = siteViewport;
 export const metadata = pageMetadata({
   title: "Certifications",
   description: "Courses, training, and self-directed learning milestones from Arvind M across frontend development, automation testing, and AI tooling.",
@@ -12,13 +12,13 @@ export const metadata = pageMetadata({
 
 export default function CertificationsPage() {
   return (
-    <main className="secondary-page">
-      <SiteHeader />
-      <div className="page-topbar">
-        <Link className="secondary-back" href="/"><ArrowLeft aria-hidden="true" />Back home</Link>
-      </div>
-      <CertificationsSection heading="h1" />
-      <PortfolioFooter />
-    </main>
+    <InnerPage title="Certifications" intro="Courses, training and subjects I taught myself.">
+      <ol className="timeline">
+        {certificates.map(({ title, by, year }) => (
+          <li key={title}><p className="timeline-when">{year}</p><div><h2>{title}</h2><p className="timeline-where">{by}</p></div></li>
+        ))}
+      </ol>
+      <p className="links"><a href="/resume.pdf" target="_blank" rel="noreferrer">See them in my résumé (PDF)</a></p>
+    </InnerPage>
   );
 }

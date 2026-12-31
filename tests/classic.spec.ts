@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const INNER_PAGES = ["/contact", "/resume", "/journey", "/focus", "/certifications"];
-const CLASSIC_PAGES = ["/", "/projects/staffly", ...INNER_PAGES];
+const CLASSIC_PAGES = ["/", "/projects/staffly", "/projects/openflow", ...INNER_PAGES];
 
 for (const path of CLASSIC_PAGES) {
   test(`${path} steps through its headings and has no text too small to read`, async ({ page }) => {
@@ -25,27 +25,6 @@ test("the journey names the same college for each course as the résumé", async
   await expect(course("Bachelor of Technology")).toContainText("Holy Mary Group of Institutions");
   await page.goto("/resume");
   await expect(page.locator(".resume-summary")).toContainText("B.Tech Mechanical Engineering, Holy Mary Group of Institutions. Diploma Mechanical Engineering, St. Mary's Group of Institutions.");
-});
-
-test("on a project card nothing covers the year, and no tag is cut off", async ({ page }) => {
-  await page.goto("/");
-  for (const width of [360, 390, 768, 781, 1000, 1440]) {
-    await page.setViewportSize({ width, height: 844 });
-    const wrong = await page.locator(".project-row").evaluateAll((rows) => rows.flatMap((row) => {
-      const card = row.getBoundingClientRect();
-      const links = [...row.querySelectorAll(".project-links a")].map((link) => link.getBoundingClientRect());
-      const covered = [...row.querySelectorAll(".project-meta > *")].filter((item) => {
-        const a = item.getBoundingClientRect();
-        return a.width > 0 && links.some((b) => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom);
-      });
-      const cut = [...row.querySelectorAll(".project-tags i")].filter((tag) => {
-        const a = tag.getBoundingClientRect();
-        return a.width > 0 && (a.right > card.right || a.bottom > card.bottom);
-      });
-      return [...covered, ...cut].map((item) => item.textContent);
-    }));
-    expect(wrong, `at ${width}`).toEqual([]);
-  }
 });
 
 test("every inner page has one main heading and a link past the header", async ({ page }) => {
@@ -83,18 +62,22 @@ test("the first wrong field gets the focus", async ({ page }) => {
 test.describe("without JavaScript", () => {
   test.use({ javaScriptEnabled: false });
 
-  test("the contact form still answers, and no loading screen stays", async ({ page }) => {
+  test("the contact form still answers, and the home page is complete", async ({ page }) => {
     await page.goto("/contact");
     await page.getByRole("button", { name: "Send message" }).click();
     await expect(page.locator(".form-status")).toContainText(/fix the highlighted/i);
     await page.goto("/");
-    await expect(page.locator(".hero-loader")).toBeHidden();
+    await expect(page.locator(".project-row")).toHaveCount(15);
+    await expect(page.locator(".stage-still")).toBeVisible();
+    // Without the live object every step shows its own picture.
+    for (const picture of await page.locator(".layer-still").all()) await expect(picture).toBeVisible();
+    await expect(page.locator('[data-reveal="wait"]')).toHaveCount(0);
   });
 });
 
 test("Back returns to the same spot on the home page, a normal visit starts at the top", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
-  const link = page.locator('footer a[href="/journey"], .footer-links a[href="/journey"]').first();
+  const link = page.locator('footer a[href="/journey"]');
   await link.scrollIntoViewIfNeeded();
   // The page is settled when it no longer grows.
   await page.waitForTimeout(1500);
@@ -114,9 +97,9 @@ test("Back returns to the same spot on the home page, a normal visit starts at t
 
 test("nothing in the header touches its neighbour at any width", async ({ page }) => {
   await page.goto("/contact");
-  for (const width of [360, 780, 781, 861, 900, 1024, 1100, 1180, 1280, 1281, 1380, 1381, 1440]) {
+  for (const width of [320, 360, 430, 768, 860, 861, 900, 1024, 1280, 1440, 1920]) {
     await page.setViewportSize({ width, height: 800 });
-    const boxes = await page.locator(".main-nav > .wordmark, .main-nav nav a, .main-nav .nav-actions > *, .main-nav > .mobile-menu-toggle").evaluateAll((items) =>
+    const boxes = await page.locator(".bar > .wordmark, .bar-nav a, .bar-end > *").evaluateAll((items) =>
       items.map((item) => ({ name: item.textContent || item.className, box: item.getBoundingClientRect() }))
         .filter(({ box }) => box.width > 0).sort((a, b) => a.box.left - b.box.left)
         .map(({ name, box }) => ({ name, left: box.left, right: box.right, height: box.height })));
@@ -132,7 +115,7 @@ test("a link to the projects leaves their heading below the header", async ({ pa
   await page.goto("/#projects");
   await page.waitForTimeout(1500);
   const heading = await page.locator("#projects h2").first().boundingBox();
-  const header = await page.locator(".main-nav").boundingBox();
+  const header = await page.locator(".site-header").boundingBox();
   expect(heading!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
 });
 

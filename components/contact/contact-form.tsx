@@ -89,7 +89,7 @@ export function ContactForm({ heading: Heading = "h3" }: { heading?: "h2" | "h3"
       </div>
 
       <div className="contact-form-footer">
-        <button type="submit" className="hero-button primary" disabled={pending}>
+        <button type="submit" className="button button-key" disabled={pending}>
           {pending
             ? <><Loader2 className="spin" aria-hidden="true" />Sending…</>
             : <>Send message<Send aria-hidden="true" /></>}

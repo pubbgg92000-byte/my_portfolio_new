@@ -1,0 +1,5 @@
+@import url("https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=block");
+*{box-sizing:border-box;margin:0}body{font:400 17px/1.5 Archivo;color:#171815;background:#f4f2ed;overflow:hidden;-webkit-font-smoothing:antialiased}
+img{display:block}.bar{height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 56px;border-bottom:1px solid #d7d6cf;font-size:16px}.bar b{font-size:20px;font-stretch:112%;letter-spacing:-.03em}.bar span+span{margin-left:28px}
+.btn{display:inline-block;padding:14px 22px;border:1px solid #171815;border-radius:6px;font-weight:560;margin-right:12px}.key{background:#b93a19;border-color:#b93a19;color:#fff}
+.m .bar{height:56px;padding:0 20px}.m .hide{display:none}

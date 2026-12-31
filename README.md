@@ -1,8 +1,8 @@
 # Mangalarapu Arvind | Frontend Developer & AI Automation Engineer
 
 This portfolio presents Arvind’s projects, experiments and career in two ways.
-The [classic site](http://localhost:3001/) pairs a scroll-driven robot animation with
-filterable work and case studies. The [3D portfolio](http://localhost:3001/3d) lets
+The [2D site](http://localhost:3001/) puts the work first: large features, a searchable
+index of all projects and a case study for each. The [3D portfolio](http://localhost:3001/3d) lets
 visitors explore an island on foot or by car, tour a mansion with ARIA or open a readable directory.
 
 ## Run locally
@@ -22,7 +22,7 @@ need network access for the Google fonts configured in [app/layout.tsx](app/layo
 
 | Route | What to try |
 | --- | --- |
-| `/` | Scroll through the 300-frame WebP hero, filter projects and experiments, and browse skills and recent GitHub activity. |
+| `/` | See the selected work, watch the object being built layer by layer, search or filter all projects (`/?type=creative&find=three#index` can be shared), play short clips in the creative lab, and see recent GitHub activity. |
 | `/projects/[slug]` | Open [Staffly](http://localhost:3001/projects/staffly) for a case study and follow the previous or next project links. |
 | `/journey`, `/focus`, `/certifications` | Explore career milestones, current learning and credentials. |
 | `/resume`, `/contact` | Preview or download the résumé and send a message. Email delivery needs configuration. |
@@ -48,18 +48,18 @@ from [.env.example](.env.example) into an untracked `.env.local` and restart Nex
 ## Where to make changes
 
 The app uses Next.js 15 App Router, React 19 and strict TypeScript. Styling lives in
-[global CSS](app/globals.css) and the [world CSS module](components/world/world.module.css).
-The hero loads GSAP and ScrollTrigger after hydration. The 3D route uses Three.js,
+[site.css](components/site/site.css) for the 2D pages, [global CSS](app/globals.css) for what every route shares, and the
+[world CSS module](components/world/world.module.css). [V4 architecture](docs/architecture-v4.md) explains the 2D site. The 3D route uses Three.js,
 React Three Fiber and Drei.
 
 | Change | Start here |
 | --- | --- |
-| Project or experiment | [Typed content](content/projects/projects.ts) feeds the filters, command palette, directory and exhibits. Only `projects` get local case-study routes. |
-| Bio, skills, career or contact | [Profile](content/profile.ts) supplies the world and palette. Check [classic sections](components/sections/portfolio-sections.tsx) and [career timeline](components/experience/experience-evolution.tsx) for separately written copy. |
+| Project or experiment | [Typed content](content/projects/projects.ts) feeds the command palette, 3D directory and exhibits. [The catalog](content/projects/catalog.ts) adds the case study for the 2D site; every project needs an entry in both. |
+| Bio, skills, career or contact | [Profile](content/profile.ts) supplies the world and palette. [Site content](content/site.ts) holds the 2D copy, skill layers, journey and certificates. |
 | Résumé or media | Replace [the résumé PDF](public/resume.pdf) or add media under `public/images/` and `public/videos/`. Use a new filename for changed images because `/images/*` is cached as immutable for a year. |
-| Hero animation | 150 frames in `public/images/hero-v2/` and a video for phones, drawn by [hero.tsx](components/hero/hero.tsx). The original 300 frames are in Git at `09e2062` (`public/images/robot-frames/`); the suited figure that stood here in between, with its Blender scripts, is at `55d2015`. |
-| 3D world on the homepage | [world-preview.tsx](components/home/world-preview.tsx) plays a film recorded in the world (`public/videos/world-v1.mp4`, and `world-phone-v1.mp4` for phones) and links to four places with `/3d?place=`. Pictures are in `public/images/3d/`. |
-| Homepage and navigation | [Homepage](app/page.tsx), [hero](components/hero/hero.tsx), [header](components/nav/site-header.tsx) and [palette items](components/command/palette-items.ts). |
+| Hero object | The live [stage](components/site/stage/stage.tsx) and its rendered stills are drawn from the same measurements; see [V4 architecture](docs/architecture-v4.md). |
+| 3D world on the homepage | Not linked in V4 until approved. `linkWorld` in [site content](content/site.ts) shows one quiet link in the creative lab. |
+| Homepage and navigation | [Homepage](app/page.tsx), [header](components/site/site-header.tsx), [styles](components/site/site.css) and [palette items](components/command/palette-items.ts). |
 | Mansion, controls or models | See the [3D implementation and roadmap](3D_PORTFOLIO_PLAN.md) for exhibit placement, asset credits and testing. |
 
 When adding a project, choose a unique slug and include descriptive image alt text.

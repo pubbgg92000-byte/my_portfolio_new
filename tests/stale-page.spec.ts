@@ -91,7 +91,7 @@ test("a script that never comes back does not reload the page for ever", async (
   expect(seen.loads).toBe(3);
   for (let i = 0; i < 8; i += 1) await later();
   expect(seen.loads).toBe(3);
-  await expect(page.locator("#contact-title")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Contact" })).toBeVisible();
 });
 
 test("a page that starts normally never checks or reloads", async ({ page }) => {

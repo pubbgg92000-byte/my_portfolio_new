@@ -2,11 +2,10 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2, X, ZoomIn } from "lucide-react";
-import { responsiveImage } from "@/lib/responsive-image";
+import { sources } from "@/components/site/sources";
+import type { Asset } from "@/content/projects/catalog-types";
 
-type GalleryImage = { src: string; alt: string; caption: string };
-
-export function ProjectGallery({ images, title }: { images: GalleryImage[]; title: string }) {
+export function ProjectGallery({ images, title }: { images: readonly Asset[]; title: string }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState<number | null>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
@@ -47,11 +46,11 @@ export function ProjectGallery({ images, title }: { images: GalleryImage[]; titl
       <div className="project-gallery-grid">
         {images.map((image, i) => (
           <figure key={image.src}>
-            <button type="button" onClick={() => open(i)} aria-label={`Enlarge screenshot: ${image.caption}`}>
-              <img {...responsiveImage(image.src)} sizes="(max-width: 780px) 100vw, 50vw" alt={image.alt} loading="lazy" decoding="async" />
+            <button type="button" onClick={() => open(i)} aria-label={`Enlarge picture: ${image.caption}`}>
+              <img {...sources(image)} width={image.width} height={image.height} sizes="(max-width: 780px) 100vw, 50vw" alt={image.alt} loading="lazy" decoding="async" />
               <span aria-hidden="true"><ZoomIn /></span>
             </button>
-            <figcaption>{image.caption}</figcaption>
+            <figcaption>{image.kind === "design-frame" ? "Design frame. " : ""}{image.caption}</figcaption>
           </figure>
         ))}
       </div>

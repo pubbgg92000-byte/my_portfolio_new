@@ -1,24 +1,28 @@
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
-import { SiteHeader } from "@/components/nav/site-header";
-import { PortfolioFooter, ResumeSection } from "@/components/sections/portfolio-sections";
+import { PrintButton } from "@/components/site/print-button";
+import { InnerPage } from "@/components/site/inner-page";
+import { siteViewport } from "@/components/site/site-shell";
 import { pageMetadata } from "@/lib/page-metadata";
+import { profile } from "@/content/profile";
+import { resumeFacts } from "@/content/site";
 
+export const viewport = siteViewport;
 export const metadata = pageMetadata({
-  title: "Resume",
-  description: "Preview or download Arvind M's resume: frontend developer experience, education, and skills across React, Svelte, JavaScript, and AI automation.",
+  title: "Résumé",
+  description: "Preview or download Arvind M's résumé: frontend developer experience, education, and skills across React, Svelte, JavaScript, and AI automation.",
   path: "/resume",
 });
 
 export default function ResumePage() {
   return (
-    <main className="secondary-page">
-      <SiteHeader />
-      <div className="page-topbar">
-        <Link className="secondary-back" href="/"><ArrowLeft aria-hidden="true" />Back home</Link>
-      </div>
-      <ResumeSection heading="h1" />
-      <PortfolioFooter />
-    </main>
+    <InnerPage title="Résumé" intro="Mangalarapu Arvind, software developer. The PDF has the full version.">
+      <p className="hero-actions">
+        <a className="button button-key" href={profile.resumeUrl} target="_blank" rel="noreferrer">Open PDF<span className="sr-only"> (opens in new tab)</span></a>
+        <a className="button" href={profile.resumeUrl} download>Download</a>
+        <PrintButton />
+      </p>
+      <dl className="facts resume-summary">
+        {resumeFacts.map(({ label, value }) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
+      </dl>
+    </InnerPage>
   );
 }

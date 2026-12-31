@@ -1,184 +1,97 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, ExternalLink, Github, Image as ImageIcon } from "lucide-react";
-import { SiteHeader } from "@/components/nav/site-header";
+import { ArrowLeft, ArrowRight } from "lucide-react";
 import { ProjectGallery } from "@/components/projects/project-gallery";
-import { responsiveImage } from "@/lib/responsive-image";
-import { PortfolioFooter } from "@/components/sections/portfolio-sections";
+import { ProjectLinks } from "@/components/site/links";
+import { Shot } from "@/components/site/shot";
+import { SiteShell, siteViewport } from "@/components/site/site-shell";
+import { catalog, findProject } from "@/content/projects/catalog";
+import { casePath, CATEGORY_LABEL } from "@/content/projects/catalog-types";
 import { projects } from "@/content/projects/projects";
-import { ProjectBackButton } from "./project-back-button";
 import { pageMetadata } from "@/lib/page-metadata";
 
-type ProjectPageProps = {
-  params: Promise<{ slug: string }>;
-};
+type ProjectPageProps = { params: Promise<{ slug: string }> };
 
-export function generateStaticParams() {
-  return projects.map((project) => ({ slug: project.slug }));
-}
+export const viewport = siteViewport;
+export const dynamicParams = false;
+export const generateStaticParams = () => catalog.map(({ slug }) => ({ slug }));
 
 export async function generateMetadata({ params }: ProjectPageProps) {
-  const { slug } = await params;
-  const project = projects.find((item) => item.slug === slug);
-
+  const project = findProject((await params).slug);
   if (!project) return {};
-
   // The share image comes from opengraph-image.tsx in this segment.
-  return pageMetadata({ title: project.title, description: project.summary, path: `/projects/${project.slug}`, image: null });
+  return pageMetadata({ title: project.title, description: project.summary, path: casePath(project.slug), image: null });
 }
 
-export default async function ProjectDetailPage({ params }: ProjectPageProps) {
-  const { slug } = await params;
-  const projectIndex = projects.findIndex((item) => item.slug === slug);
-  const project = projects[projectIndex];
+/** Only the employee account is a published demo. The project's README keeps the administrator accounts private. */
+const demoFor = (slug: string) => projects.find((item) => item.slug === slug)?.demoCredentials?.find(({ role }) => role === "Employee");
 
+export default async function ProjectPage({ params }: ProjectPageProps) {
+  const { slug } = await params;
+  const at = catalog.findIndex((item) => item.slug === slug);
+  const project = catalog[at];
   if (!project) notFound();
 
-  const previousProject = projects[projectIndex - 1];
-  const nextProject = projects[projectIndex + 1];
-  const gallery = project.gallery ?? (project.image ? [{ ...project.image, caption: "Project preview" }] : []);
+  const { title, category, kind, summary, role, teamContext, status, year, stack, cover, assets, overview, problem, contributions, decisions, limits, links } = project;
+  const pictures = [...(cover ? [cover] : []), ...assets];
+  const before = catalog[at - 1], after = catalog[at + 1];
+  const demo = demoFor(slug);
 
   return (
-    <main className="project-detail-page">
-      <SiteHeader activeSection="projects" />
-      <div className="page-topbar">
-        <ProjectBackButton />
-        <span className="page-topbar-count">Project {String(projectIndex + 1).padStart(2, "0")} of {String(projects.length).padStart(2, "0")}</span>
-      </div>
-
-      <section className="project-detail-hero" aria-labelledby="project-detail-title">
-        <div>
-          <p>{project.category}</p>
-          <h1 id="project-detail-title">{project.title}</h1>
-          <span>{project.summary}</span>
-          <div className="project-detail-meta">
-            <strong>{project.year}</strong>
-            <strong>{project.role ?? project.status}</strong>
+    <SiteShell>
+      <article className="wrap study">
+        <p className="back"><Link href={`/#project-${slug}`}><ArrowLeft aria-hidden="true" />All projects</Link></p>
+        <header className="study-head">
+          <div>
+            <h1>{title}</h1>
+            <p className="study-summary">{summary}</p>
+            {links.length ? <ProjectLinks project={project} study={false} /> : null}
           </div>
-          {project.liveUrl || project.githubUrl ? (
-            <div className="project-detail-actions">
-              {project.liveUrl ? (
-                <a href={project.liveUrl} target="_blank" rel="noreferrer" aria-label={`View live website: ${project.title} (opens in new tab)`}>
-                  View live website
-                  <ExternalLink aria-hidden="true" />
-                </a>
-              ) : null}
-              {project.githubUrl ? (
-                <a className="ghost" href={project.githubUrl} target="_blank" rel="noreferrer" aria-label={`View source: ${project.title} on GitHub (opens in new tab)`}>
-                  View source
-                  <Github aria-hidden="true" />
-                </a>
-              ) : null}
-            </div>
+          <dl>
+            <div><dt>Type</dt><dd>{CATEGORY_LABEL[category]}. {kind}</dd></div>
+            <div><dt>My role</dt><dd>{role}</dd></div>
+            <div><dt>Setting</dt><dd>{teamContext}{year ? `, ${year.replace("-", "–")}` : ""}</dd></div>
+            <div><dt>Status</dt><dd>{status}</dd></div>
+            <div><dt>Built with</dt><dd>{stack.join(", ")}</dd></div>
+          </dl>
+        </header>
+
+        <figure className="study-cover">
+          <Shot asset={cover} title={title} kind={kind} sizes="(max-width: 860px) 100vw, 92vw" priority />
+          {cover?.caption ? <figcaption>{cover.kind === "design-frame" ? "Design frame. " : ""}{cover.caption}</figcaption> : null}
+        </figure>
+
+        <div className="study-body">
+          <section aria-labelledby="overview"><h2 id="overview">Overview</h2><div><p className="study-lead">{overview}</p>{problem ? <p>{problem}</p> : null}</div></section>
+          <section aria-labelledby="part"><h2 id="part">{category === "professional" ? "What I worked on" : "What it does"}</h2><ul>{contributions.map((item) => <li key={item}>{item}</li>)}</ul></section>
+          {decisions?.length ? (
+            <section aria-labelledby="choices"><h2 id="choices">{category === "professional" ? "How it is built" : "Choices"}</h2><div className="choices">{decisions.map((item) => <div key={item.title}><h3>{item.title}</h3><p>{item.text}</p></div>)}</div></section>
+          ) : null}
+          <section aria-labelledby="limits"><h2 id="limits">Good to know</h2><ul>{limits.map((item) => <li key={item}>{item}</li>)}</ul></section>
+          {demo ? (
+            <section aria-labelledby="demo">
+              <h2 id="demo">Try it</h2>
+              <div>
+                <p>Sign in to the employee portal with the published demo account. All people in it are fictional.</p>
+                <dl className="demo"><div><dt>Email</dt><dd><code>{demo.email}</code></dd></div><div><dt>Password</dt><dd><code>{demo.password}</code></dd></div></dl>
+                <p className="links"><a href={demo.loginUrl} target="_blank" rel="noreferrer">Open the employee portal<span className="sr-only"> (opens in new tab)</span></a></p>
+              </div>
+            </section>
           ) : null}
         </div>
 
-        {project.image ? (
-          <figure>
-            <img {...responsiveImage(project.image.src)} sizes="(max-width: 780px) 100vw, 50vw" alt={project.image.alt} fetchPriority="high" decoding="async" />
-          </figure>
-        ) : (
-          <aside className="project-detail-placeholder">
-            <ImageIcon aria-hidden="true" />
-            <span>Project visuals can be added here</span>
-          </aside>
-        )}
-      </section>
-
-      <section className="project-detail-body" aria-label={`${project.title} details`}>
-        <div className="project-detail-copy">
-          <h2>Overview</h2>
-          {project.role && <p className="section-kicker">{project.status}</p>}
-          <p>{project.detail?.intro ?? project.summary}</p>
-        </div>
-
-        <div className="project-detail-panel">
-          <p className="section-kicker">Stack</p>
-          <div className="project-tags">{project.technologies.map((item) => <i key={item}>{item}</i>)}</div>
-        </div>
-
-        {project.contributions ? (
-          <div className="project-detail-panel">
-            <p className="section-kicker">Contribution</p>
-            <ul className="detail-list">
-              {project.contributions.map((item) => (
-                <li key={item}><Check aria-hidden="true" />{item}</li>
-              ))}
-            </ul>
-          </div>
+        {pictures.length > 1 ? (
+          <section className="study-pictures" aria-labelledby="pictures">
+            <h2 id="pictures">Pictures</h2>
+            <ProjectGallery images={pictures} title={title} />
+          </section>
         ) : null}
 
-        {project.detail?.responsibilities ? (
-          <details className="project-detail-panel" open>
-            <summary className="section-kicker">Responsibilities</summary>
-            <ul className="detail-list">
-              {project.detail.responsibilities.map((item) => (
-                <li key={item}><Check aria-hidden="true" />{item}</li>
-              ))}
-            </ul>
-          </details>
-        ) : null}
-
-        {project.detail?.outcome ? (
-          <div className="project-detail-copy project-detail-outcome">
-            <h2>Outcome</h2>
-            <p>{project.detail.outcome}</p>
-          </div>
-        ) : null}
-      </section>
-
-      {gallery.length ? (
-        <section className="project-gallery" aria-labelledby="gallery-title">
-          <header>
-            <p className="section-kicker">Screens</p>
-            <h2 id="gallery-title">Project visuals</h2>
-          </header>
-          <ProjectGallery images={gallery} title={project.title} />
-        </section>
-      ) : null}
-
-      {project.demoCredentials?.length ? (
-        <section className="project-demo-access" aria-labelledby="demo-access-title">
-          <header>
-            <p className="section-kicker">Demo access</p>
-            <h2 id="demo-access-title">Try the Staffly portals</h2>
-            <span>Use these demo accounts to explore the role-specific admin and employee experiences.</span>
-          </header>
-          <div>
-            {project.demoCredentials.map((credential) => (
-              <article key={credential.role}>
-                <strong>{credential.role} portal</strong>
-                <dl>
-                  <div><dt>Email</dt><dd><code>{credential.email}</code></dd></div>
-                  <div><dt>Password</dt><dd><code>{credential.password}</code></dd></div>
-                </dl>
-                <a href={credential.loginUrl} target="_blank" rel="noreferrer">
-                  Open {credential.role} login
-                  <ExternalLink aria-hidden="true" />
-                </a>
-              </article>
-            ))}
-          </div>
-        </section>
-      ) : null}
-
-      <nav className="project-pagination" aria-label="Browse other projects">
-        {previousProject ? (
-          <Link href={`/projects/${previousProject.slug}`} className="prev">
-            <span><ArrowLeft aria-hidden="true" />Previous project</span>
-            <strong>{previousProject.title}</strong>
-          </Link>
-        ) : <span className="spacer" aria-hidden="true" />}
-        <Link href="/#projects" className="all">All projects</Link>
-        {nextProject ? (
-          <Link href={`/projects/${nextProject.slug}`} className="next">
-            <span>Next project<ArrowRight aria-hidden="true" /></span>
-            <strong>{nextProject.title}</strong>
-          </Link>
-        ) : <span className="spacer" aria-hidden="true" />}
-      </nav>
-
-      <PortfolioFooter />
-    </main>
+        <nav className="study-next" aria-label="Browse other projects">
+          {before ? <Link href={casePath(before.slug)}><span><ArrowLeft aria-hidden="true" />Previous</span><strong>{before.title}</strong></Link> : <i />}
+          {after ? <Link href={casePath(after.slug)}><span>Next<ArrowRight aria-hidden="true" /></span><strong>{after.title}</strong></Link> : <i />}
+        </nav>
+      </article>
+    </SiteShell>
   );
 }
