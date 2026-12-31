@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { projects } from "../content/projects/projects";
+import { PLACES } from "../components/world/layout";
+import { needsGraphicsCard } from "./webgl";
 
 test("home renders hero, header and projects", async ({ page }) => {
   await page.goto("/");
@@ -157,4 +159,44 @@ test("reduced motion keeps a keyboard-accessible collection at 360px", async ({ 
   await expect(page).toHaveURL(/#work$/);
   await expect(page.locator("canvas")).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+test("scrolling, clicking or typing while the 3D world opens does not call it off", async ({ page }) => {
+  await page.goto("/");
+  await needsGraphicsCard(page);
+  // A list of graphics cards comes from another site; without it the world opens all the same.
+  await page.route("https://unpkg.com/**", (route) => route.abort());
+  await page.goto("/3d", { waitUntil: "commit" });
+  const opening = page.getByText("Opening the 3D world");
+  await expect(opening).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Museum directory" })).toBeHidden();
+  await page.mouse.wheel(0, 60);
+  await page.mouse.click(5, 5);
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("canvas").first()).toBeVisible({ timeout: 25_000 });
+});
+
+test("the plain page leads into the 3D world, also with reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  for (const path of ["/3d", "/3d?fallback=1"]) {
+    await page.goto(path);
+    await expect(page.getByRole("navigation", { name: "Museum directory" })).toBeVisible();
+    await expect(page.locator("canvas")).toHaveCount(0);
+  }
+  await needsGraphicsCard(page);
+  await page.getByRole("button", { name: "Open the 3D world" }).click();
+  await expect(page.locator("canvas").first()).toBeVisible({ timeout: 25_000 });
+  await expect(page).toHaveURL(/\/3d$/);
+});
+
+test("the home page shows the 3D world, and each picture opens it at a real place", async ({ page, request }) => {
+  await page.goto("/");
+  const world = page.locator("#world");
+  await expect(world.getByRole("link", { name: "Enter the 3D world" })).toHaveAttribute("href", "/3d");
+  const links = await world.locator('a[href*="place="]').evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get("place")));
+  expect(links).toHaveLength(4);
+  for (const id of links) expect(PLACES.map((place) => place.id), id ?? "").toContain(id);
+  for (const file of ["/videos/world-v1.mp4", "/videos/world-phone-v1.mp4", "/images/3d/world-film-v1.webp", "/images/3d/opening-v1.webp", "/images/3d/opening-winter-v1.webp"]) expect((await request.get(file)).status(), file).toBe(200);
+  await world.scrollIntoViewIfNeeded();
+  await world.getByRole("button", { name: /(Pause|Play) the film/ }).click();
 });

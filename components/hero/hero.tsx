@@ -327,7 +327,7 @@ export function Hero() {
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       moveX((event.clientX / window.innerWidth - .5) * 8);
       moveY((event.clientY / window.innerHeight - .5) * 8);
-      gsap.set(".cursor-ring", { x: event.clientX, y: event.clientY });
+      gsap.set(".cursor-ring", { x: event.clientX, y: event.clientY, opacity: 1 });
     };
     window.addEventListener("pointermove", onPointerMove);
     const onResize = () => {
@@ -425,12 +425,12 @@ export function Hero() {
             <span className="line-experiences" aria-hidden="true">Experiences</span>
           </h1>
           <p data-boot className="hero-summary">I build web apps and automate everyday work.</p>
-          <div className="hero-actions"><a data-boot className="hero-button primary" href="#projects">Projects <ArrowRight /></a><a data-boot className="hero-button secondary" href="/3d">Explore 3D <Box /></a></div>
+          <div className="hero-actions"><a data-boot className="hero-button primary" href="#projects">Projects <ArrowRight /></a><a data-boot className="hero-button secondary" href="/3d">Explore in 3D <Box /></a></div>
           <div data-boot className="hero-socials"><a href="https://github.com/pubbgg92000-byte" target="_blank" rel="noreferrer" aria-label="GitHub"><Github /></a><a href="https://www.linkedin.com/in/mangalarapu-arvind-dev/" target="_blank" rel="noreferrer" aria-label="LinkedIn"><Linkedin /></a><a href="mailto:mangalarapuarvind@gmail.com" aria-label="Email"><Mail /></a></div>
         </div>
 
         <div data-boot className="tech-dock"><p>Core technologies</p>{tech.map(({ name, icon: Icon }) => <div key={name}><Icon aria-hidden="true" /><span>{name}</span></div>)}</div>
-        <a data-boot className="scroll-hint" href="#projects"><ArrowDown /> Scroll to activate</a>
+        <a data-boot className="scroll-hint" href="#world"><ArrowDown /> Scroll</a>
       </section>
     </main>
   );

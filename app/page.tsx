@@ -1,4 +1,5 @@
 import { Hero } from "@/components/hero/hero";
+import { WorldPreview } from "@/components/home/world-preview";
 import { FeaturedProjects } from "@/components/projects/featured-projects";
 import { GithubActivity } from "@/components/github/github-activity";
 import {
@@ -20,6 +21,7 @@ export default function Home() {
       <link rel="preload" as="image" href="/images/hero-v2/frame_000000.webp" type="image/webp" fetchPriority="high" />
       <HomeScrollMemory />
       <Hero />
+      <WorldPreview />
       <FeaturedProjects />
       <AboutSection />
       <LearningNowSection className="mobile-secondary-section" />

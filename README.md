@@ -58,6 +58,7 @@ React Three Fiber and Drei.
 | Bio, skills, career or contact | [Profile](content/profile.ts) supplies the world and palette. Check [classic sections](components/sections/portfolio-sections.tsx) and [career timeline](components/experience/experience-evolution.tsx) for separately written copy. |
 | Résumé or media | Replace [the résumé PDF](public/resume.pdf) or add media under `public/images/` and `public/videos/`. Use a new filename for changed images because `/images/*` is cached as immutable for a year. |
 | Hero animation | 150 frames in `public/images/hero-v2/` and a video for phones, drawn by [hero.tsx](components/hero/hero.tsx). The original 300 frames are in Git at `09e2062` (`public/images/robot-frames/`); the suited figure that stood here in between, with its Blender scripts, is at `55d2015`. |
+| 3D world on the homepage | [world-preview.tsx](components/home/world-preview.tsx) plays a film recorded in the world (`public/videos/world-v1.mp4`, and `world-phone-v1.mp4` for phones) and links to four places with `/3d?place=`. Pictures are in `public/images/3d/`. |
 | Homepage and navigation | [Homepage](app/page.tsx), [hero](components/hero/hero.tsx), [header](components/nav/site-header.tsx) and [palette items](components/command/palette-items.ts). |
 | Mansion, controls or models | See the [3D implementation and roadmap](3D_PORTFOLIO_PLAN.md) for exhibit placement, asset credits and testing. |
 

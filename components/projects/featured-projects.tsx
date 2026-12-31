@@ -31,43 +31,6 @@ const experimentIcons = {
   "mood-clock": Clock,
 } as const;
 
-const techIcons: Record<string, string> = {
-  "next.js": "N",
-  react: "⚛",
-  "react 19": "⚛",
-  typescript: "TS",
-  javascript: "JS",
-  dart: "D",
-  flutter: "F",
-  sveltekit: "S",
-  "tailwind css": "TW",
-  gsap: "G",
-  "framer motion": "FM",
-  lenis: "L",
-  nestjs: "NJS",
-  postgresql: "PG",
-  prisma: "P",
-  sqlite: "SQL",
-  supabase: "SB",
-  python: "PY",
-  docker: "D",
-  playwright: "PW",
-  "three.js": "3D",
-  r3f: "R3F",
-  vite: "V",
-  storybook: "SB",
-  eleventy: "11",
-  html: "H",
-  "rest apis": "API",
-  "api integration": "API",
-  "provider apis": "API",
-  "telegram bot": "TG",
-  "hugging face": "HF",
-  automation: "⚙",
-  pdf: "PDF",
-  cli: ">_",
-};
-
 function LinkPending() {
   const { pending } = useLinkStatus();
   return pending ? <Loader2 className="spin link-pending" aria-hidden="true" /> : null;
@@ -89,22 +52,6 @@ const filters: { key: FilterKey; label: string; match: (technologies: string[], 
       /automation|\bai\b|job-search|tooling/i.test(category),
   },
 ];
-
-function techSlug(name: string) {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
-}
-
-function TechTag({ name }: { name: string }) {
-  const normalized = name.toLowerCase();
-  const label = techIcons[normalized] ?? name.slice(0, 2).toUpperCase();
-
-  return (
-    <i>
-      <span className={`tech-chip-icon tech-${techSlug(name)}`} aria-hidden="true">{label}</span>
-      {name}
-    </i>
-  );
-}
 
 export function FeaturedProjects() {
   const [openExperiment, setOpenExperiment] = useState<string | null>(null);
@@ -152,13 +99,12 @@ export function FeaturedProjects() {
         <p className="filter-empty">No featured projects use this filter yet. The experiments below might.</p>
       ) : null}
       <div className="project-list">
-        {visibleProjects.map((project, index) => (
+        {visibleProjects.map((project) => (
           <article
             id={`project-${project.slug}`}
             className="project-row"
             key={project.slug}
           >
-            <span className="project-number">0{index + 1}</span>
             <div className="project-main">
               <p>{project.category}</p>
               <h3>
@@ -180,7 +126,7 @@ export function FeaturedProjects() {
                     onClick={() => rememberProjectPosition(project.slug)}
                     tabIndex={-1}
                   >
-                    <img {...responsiveImage(project.image.src)} sizes="(max-width: 780px) 100vw, 620px" alt={project.image.alt} loading="lazy" decoding="async" />
+                    <img {...responsiveImage(project.image.src)} sizes="(max-width: 780px) 100vw, (max-width: 1000px) 50vw, 680px" alt={project.image.alt} loading="lazy" decoding="async" />
                   </Link>
                 </figure>
               ) : null}
@@ -207,7 +153,7 @@ export function FeaturedProjects() {
                   </div>
                 </details>
               ) : null}
-              <div className="project-tags">{project.technologies.map((item) => <TechTag key={item} name={item} />)}</div>
+              <div className="project-tags">{project.technologies.map((item) => <i key={item}>{item}</i>)}</div>
             </div>
             <div className="project-meta"><span>{project.status}</span><strong>{project.year}</strong></div>
             <div className="project-links">
@@ -258,7 +204,7 @@ export function FeaturedProjects() {
                   <ChevronDown aria-hidden="true" />
                 </button>
                 <span>{experiment.summary}</span>
-                <div className="project-tags">{experiment.technologies.map((item) => <TechTag key={item} name={item} />)}</div>
+                <div className="project-tags">{experiment.technologies.map((item) => <i key={item}>{item}</i>)}</div>
                 <div className="experiment-links">
                   {experiment.githubUrl ? (
                     <a href={experiment.githubUrl} target="_blank" rel="noreferrer" aria-label={`${experiment.title} source code`}><Github /></a>
