@@ -27,7 +27,7 @@ const timeline = [
     arc: "Mechanical Engineer",
     scale: "small",
     title: "Mechanical Engineering",
-    place: "Holy Mary Group of Institutions",
+    place: "St. Mary's Group of Institutions",
     type: "Mechanical Engineering Diploma",
     body: "2017",
     skillsTitle: "Core strengths",
@@ -39,7 +39,7 @@ const timeline = [
     arc: "Mechanical Engineer",
     scale: "small",
     title: "Bachelor of Technology",
-    place: "St. Mary's Group of Institutions",
+    place: "Holy Mary Group of Institutions",
     type: "Mechanical Engineering",
     body: "2017-2021",
     skillsTitle: "Core strengths",
@@ -338,7 +338,7 @@ export function ExperienceEvolution() {
                 <p>{item.place}</p>
                 <h2>{item.title}</h2>
                 <strong>{item.type}</strong>
-                <span>{item.body}</span>
+                {item.body !== item.year && <span>{item.body}</span>}
                 {item.skills?.length ? (
                   <div className="node-skills">
                     <b>{"skillsTitle" in item ? item.skillsTitle : "Focus"}</b>

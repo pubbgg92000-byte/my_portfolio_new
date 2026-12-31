@@ -18,6 +18,15 @@ for (const path of CLASSIC_PAGES) {
   });
 }
 
+test("the journey names the same college for each course as the résumé", async ({ page }) => {
+  await page.goto("/journey");
+  const course = (title: string) => page.locator(".node-card").filter({ has: page.getByRole("heading", { name: title, exact: true }) });
+  await expect(course("Mechanical Engineering")).toContainText("St. Mary's Group of Institutions");
+  await expect(course("Bachelor of Technology")).toContainText("Holy Mary Group of Institutions");
+  await page.goto("/resume");
+  await expect(page.locator(".resume-summary")).toContainText("B.Tech Mechanical Engineering, Holy Mary Group of Institutions. Diploma Mechanical Engineering, St. Mary's Group of Institutions.");
+});
+
 test("on a project card nothing covers the year, and no tag is cut off", async ({ page }) => {
   await page.goto("/");
   for (const width of [360, 390, 768, 781, 1000, 1440]) {
