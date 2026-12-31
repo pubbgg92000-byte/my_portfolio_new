@@ -10,12 +10,12 @@ Second pass: chapters, paper cards, entry, cuts, small pages.
 | --- | --- |
 | Type-check, build, lint | Pass, 0 errors |
 | 2D and drive tests on the final build | 128 passed. The two tests that failed once on a busy machine led to a fix and then passed 32 times in a row |
-| Full Playwright suite | FULLSUITE |
+| Full Playwright suite | 845 passed, 314 skipped by design, 1 failed: the guided tour under `/3d` read one eye height wrong while another program used the graphics chip. It passed three times in a row afterwards, and no file of `/3d` changed |
 | axe: home, three case studies and five small pages at 390 and 1440 px | 0 violations |
 | Lighthouse 13, phone | Performance 97, accessibility, best practices and SEO 100, LCP 1.8 s |
 | Lighthouse 13, desktop | 100 in all four, LCP 0.5 s |
 | Phone size at triple density with the processor slowed four times, 12 s | 60 frames a second, none over 33 ms |
-| Desktop size at double density | DESKTOPFPS |
+| Desktop size at double density | Whole route in 22 s, five runs: 60 frames a second and no frame over 60 ms in four of them. The first run had one stall of a second, which did not come back |
 | Files of `/3d` | Not edited |
 
 Not tested: real phones, Safari and Firefox with the new scene, a screen reader, weak graphics chips. The frame rates come from
