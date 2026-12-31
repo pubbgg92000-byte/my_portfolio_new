@@ -36,6 +36,11 @@ CARS = {
                           rails=(-1.9, .3), doors=(-1.06, .14, 1.12), lamps="tall", nose=(.6, .28)),
     "town-saloon": car(4.95, 1.84, 1.52, -1.40, .33, .92, 1.42, [(-1.75, 0), (-1.12, 1), (-.02, 1), (.72, 0)], [(-1.28, -.50), (-.42, .42)], (.06, .66), (-1.68, -1.18), .84, .93,
                        doors=(-1.22, -.46, .60), lamps="wide", strip=.54, tum=.12, nose=(.34, .26)),
+    # How the two downloaded cars (downloads.py) look from far away, to their measures.
+    "hill-wagon": car(4.16, 1.80, 1.51, -1.03, .362, 1.10, 1.75, [(-1.94, 0), (-1.84, 1), (.38, 1), (.95, 0)], [(-1.72, -1.0), (-.86, -.28), (-.15, .66)], (.45, .9), (-1.93, -1.86), 1.04, 1.08,
+                      doors=(-.93, -.21, .74), lamps="tall", tum=.05, roofedge=.12, nose=(.2, .14), cladding=True, levels=("far",)),
+    "compact-suv": car(4.37, 1.83, 1.295, -1.357, .333, 1.02, 1.48, [(-2.0, 0), (-1.42, 1), (.04, 1), (.98, 0)], [(-1.56, -1.12), (-1.02, -.28), (-.18, .66)], (.12, .91), (-1.93, -1.5), .95, 1.1,
+                       rails=(-1.3, -.1), doors=(-1.07, -.23, .76), lamps="wide", tum=.12, nose=(.52, .3), cladding=True, levels=("far",)),
 }
 
 _role = B.role
@@ -182,7 +187,7 @@ def main():
     for cid, c in CARS.items():
         if B.WANT and cid not in B.WANT:
             continue
-        for level in LEVELS:
+        for level in c.get("levels", LEVELS):
             bpy.ops.wm.read_factory_settings(use_empty=True)
             B.make_materials()
             objs = build(c, level)

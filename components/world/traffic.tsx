@@ -120,7 +120,7 @@ type Tmp = { a: Matrix4; b: Matrix4; m: Matrix4; c: Color };
  */
 function useTrafficSim(tier: QualityTier) {
   return useMemo(() => {
-    const order = [4, 1, 5, 8, 0, 7, 2, 6, 3, 4, 8, 0];
+    const order = [9, 1, 10, 8, 0, 7, 2, 6, 3, 4, 5, 10];
     const count = tier === "low" || isPhone() ? 6 : 12;
     const cars = Array.from({ length: count }, (_, k) => {
       const type = order[k % order.length], sp = MODELS[type];
@@ -328,7 +328,7 @@ function FineModels({ onReady }: { onReady: (models: Models) => void }) {
 }
 
 /**
- * The cars as five batches (one draw call per material, all four models together, driver included): paint, trim and metal
+ * The cars as five batches (one draw call per material, all models together, driver included): paint, trim and metal
  * (the trim also holds the drivers, in vertex colours), glass, and the lamps. Nothing is drawn until the models have loaded.
  * The finer models follow once a car comes near; they join the same batches, for the nearest cars only (traffic-near.ts).
  */

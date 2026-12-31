@@ -10,5 +10,7 @@ The five ordinary cars of the street (`estate`, `off-roader`, `pick-up`, `people
 `<id>-near-v1.glb`, `<id>-lod-v1.glb` and `<id>-far-v1.glb`) were made the same way on 28 December 2026 by
 [`scripts/blender/cars/street.py`](../../../scripts/blender/cars/street.py); `street.sh` builds and packs them.
 
-They depict no real car. No make, model, badge, logo, grille shape or light signature of an existing car was copied,
+The hill wagon and the compact SUV are not among them: they come from downloaded models, see [CREDITS.md](CREDITS.md).
+
+The cars above depict no real car. No make, model, badge, logo, grille shape or light signature of an existing car was copied,
 and no real car name appears in the files.

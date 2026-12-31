@@ -35,6 +35,11 @@ test("each ordinary car has its three files", () => {
   for (const { id } of STREET_CARS) for (const level of ["near", "lod", "far"]) expect(existsSync(`public/models/vehicles/${id}-${level}-v1.glb`), `${id} ${level}`).toBe(true);
 });
 
+test("whoever drives an ordinary car keeps the head below its roof", () => {
+  // driverGeometry in traffic.tsx: the head sits .72 m above the seat, and the hair ends .165 m above its middle.
+  for (const { id, seat, roof } of STREET_CARS) expect(Math.min(seat[1] + .72, roof - .12) + .165, id).toBeLessThan(roof - .02);
+});
+
 test("the cars in the lanes stand on the asphalt, stop a body and leave room to walk past", () => {
   expect(LANE_CARS.length).toBeGreaterThan(14);
   expect(STANDING_CARS.slice(PARKED.length)).toEqual(LANE_CARS);

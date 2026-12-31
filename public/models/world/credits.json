@@ -306,5 +306,19 @@
     "author": "4d_Bob (https://sketchfab.com/3d_Bob)",
     "source": "https://sketchfab.com/3d-models/cyberpunk-car-b4301ff99d214d16a7a43708a5866bf0",
     "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "hill-wagon": {
+    "file": "../vehicles/hill-wagon-near-v1.glb",
+    "title": "Bolero (changed)",
+    "author": "Waseem Kadri",
+    "source": "https://sketchfab.com/3d-models/bolero-9f1e594c45e24012b50992bbfeeecda0",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
+  },
+  "compact-suv": {
+    "file": "../vehicles/compact-suv-near-v1.glb",
+    "title": "Suv Car (changed)",
+    "author": "Futurealiti",
+    "source": "https://sketchfab.com/3d-models/suv-car-a8cb5f05f13341af8b1cfc0958f88260",
+    "license": "CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)"
   }
 }

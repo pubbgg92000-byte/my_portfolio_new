@@ -925,6 +925,10 @@ The five ordinary cars (estate, off-roader, pick-up, people carrier, older saloo
 packed by `street.sh`. They are only seen from outside, so they have the files `near`, `lod` and `far` and no full model. Some of the
 moving traffic uses them too.
 
+Two more, the hill wagon and the compact SUV, are downloaded models (CC BY, see `public/models/vehicles/CREDITS.md`) turned into the same
+form by `scripts/blender/cars/downloads.py`: no badges or plates, the six materials of the street cars, hidden parts dropped, wheels about
+their hubs. `downloads.sh <folder with the originals>` rebuilds and packs them; the originals stay outside the repository.
+
 ## Town houses
 
 Eight lots beside the ring road (|x| = 150) hold rows of four houses each: brick, brownstone, limestone, and a shop in most rows.

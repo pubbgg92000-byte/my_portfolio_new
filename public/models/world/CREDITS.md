@@ -53,7 +53,7 @@ The wild-* models were simplified and their textures resized for this site.
 ## Related credits
 
 - [Animals](../animals/CREDITS.md): the stag and does in the park.
-- [Vehicles](../vehicles/CREDITS.md): the car you can drive and the retro cars in traffic.
+- [Vehicles](../vehicles/CREDITS.md): the car you can drive, the retro cars in traffic and the cars on the streets.
 - [Studio models](../studio/CREDITS.md) include RobotExpressive and the traffic sedan.
 - [City building](../city/CREDITS.md) records the original Simple Building download.
 - [Ground textures](../../textures/ground/CREDITS.md) and [museum materials](../../textures/museum/CREDITS.md) list the Poly Haven sources.
