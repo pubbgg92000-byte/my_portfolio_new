@@ -315,7 +315,8 @@ export function bakeVehicle(scene: Object3D): BakedVehicle {
     const geometry = floatGeometry(mesh.geometry).applyMatrix4(mesh.matrixWorld);
     const part = { geometry, material: mesh.material as MeshStandardMaterial };
     let key: string | null = null;
-    for (let n: Object3D | null = o; n && !key; n = n.parent) key = n.name.match(WHEEL)?.[0] ?? n.name.match(/^(door_f[lr]|steering)$/)?.[0] ?? null;
+    // The outermost name counts: a front and a rear wheel can share one mesh, and what is inside then carries the name of the front one.
+    for (let n: Object3D | null = o; n; n = n.parent) key = n.name.match(WHEEL)?.[0] ?? n.name.match(/^(door_f[lr]|steering)$/)?.[0] ?? key;
     if (key) (found[key] ??= []).push(part); else bodies.push(part);
   });
   const wheels = ["wheel_fl", "wheel_fr", "wheel_rl", "wheel_rr"].filter((k) => found[k]).map((k) => {

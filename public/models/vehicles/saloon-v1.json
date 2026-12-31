@@ -62,11 +62,11 @@
   ]
  },
  "lod": {
-  "url": "/models/vehicles/saloon-lod-v1.glb",
+  "url": "/models/vehicles/saloon-lod-v2.glb",
   "triangles": 1944
  },
  "far": {
-  "url": "/models/vehicles/saloon-far-v1.glb",
+  "url": "/models/vehicles/saloon-far-v2.glb",
   "triangles": 644
  }
 }

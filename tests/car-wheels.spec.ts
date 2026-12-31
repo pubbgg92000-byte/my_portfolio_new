@@ -2,14 +2,15 @@ import { expect, test } from "@playwright/test";
 import { NodeIO } from "@gltf-transform/core";
 import { ALL_EXTENSIONS } from "@gltf-transform/extensions";
 import { MeshoptDecoder } from "meshoptimizer";
-import { readdirSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { type BufferGeometry, Matrix4, Vector3 } from "three";
+import { Box3, type BufferGeometry, Matrix4, type Object3D, Vector3 } from "three";
+import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { APRON, CABIN_FLOOR, CAR_SPECS, PORCH_CARS, whereabouts } from "../components/world/garage";
 import { pavedHeight } from "../components/world/layout";
 import { newBody, STEP as DRIVE_STEP, stepDrive } from "../components/world/traffic-drive-physics";
 import { AmbientTraffic, STEP } from "../components/world/traffic-sim";
-import { plainWheel, turnWheel } from "../components/world/traffic-vehicles";
+import { bakeVehicle, plainWheel, turnWheel } from "../components/world/traffic-vehicles";
 
 // Pure logic: no browser, no WebGL.
 test.skip(({ isMobile }) => !!isMobile, "logic only");
@@ -46,6 +47,28 @@ test("the rims of every car face outwards on both sides, as the game turns its w
     const wheels = await rims(file);
     expect(wheels.length, file).toBe(4);
     for (const w of wheels) expect(w.out, `${file} ${w.name}`).toBeGreaterThan(.005);
+  }
+});
+
+test("every car has four wheels of its own that turn about their own hubs, as the game puts it together", async () => {
+  await MeshoptDecoder.ready;
+  Object.assign(globalThis, { self: globalThis });
+  const files = readdirSync(dir).filter((f) => f.endsWith(".glb") && !/retro/.test(f));
+  for (const file of files) {
+    const data = readFileSync(join(dir, file)), loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const { scene } = await new Promise<{ scene: Object3D }>((done, fail) => loader.parse(data.buffer.slice(data.byteOffset, data.byteOffset + data.length) as ArrayBuffer, "", done, fail));
+    const { wheels } = bakeVehicle(scene);
+    expect(wheels.length, file).toBe(4);
+    wheels.forEach((w, i) => {
+      const box = new Box3();
+      w.parts.forEach(({ geometry }) => { geometry.computeBoundingBox(); box.union(geometry.boundingBox!); });
+      const size = box.getSize(new Vector3());
+      // One wheel is about as long as it is high; a front and a rear one together are as long as the car.
+      expect(size.z, `${file} wheel ${i}`).toBeLessThan(size.y * 1.15);
+      expect(size.y, `${file} wheel ${i}`).toBeLessThan(.9);
+      expect(w.hub[1], `${file} wheel ${i}`).toBeLessThan(.45);
+      expect(Math.sign(w.hub[2]), `${file} wheel ${i} is in ${i < 2 ? "front" : "the rear"}`).toBe(i < 2 ? 1 : -1);
+    });
   }
 });
 
@@ -145,7 +168,7 @@ test("the cabin floor the driver's feet stand on is the floor of each model", as
   await MeshoptDecoder.ready;
   const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ "meshopt.decoder": MeshoptDecoder });
   for (const spec of CAR_SPECS) {
-    const doc = await io.read(join(dir, `${spec.id}-v1.glb`)), x = spec.seatDriver[0], z = .2, at = new Matrix4(), heights: number[] = [];
+    const doc = await io.read(join(dir, `${spec.id}-v2.glb`)), x = spec.seatDriver[0], z = .2, at = new Matrix4(), heights: number[] = [];
     for (const n of doc.getRoot().listNodes()) n.getMesh()?.listPrimitives().filter((q) => q.getMaterial()?.getName() === "INTERIOR").forEach((q) => {
       at.fromArray(n.getWorldMatrix());
       const position = q.getAttribute("POSITION")!, index = q.getIndices()!, corner = (i: number) => new Vector3().fromArray(position.getElement(index.getScalar(i), [])).applyMatrix4(at);

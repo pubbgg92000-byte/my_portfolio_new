@@ -96,7 +96,7 @@ function wakeTexture() {
 
 /**
  * The four original cars modelled in Blender (public/models/vehicles). Sizes, seat and steering wheel come from each
- * <id>-v1.json; the light files (`lod` for desktops, `far` for phones) hold only body, glass and four wheels. The `near` files,
+ * <id>-v1.json; the models are at -v2. The light files (`lod` for desktops, `far` for phones) hold only body, glass and four wheels. The `near` files,
  * cut from the full models, are for the cars that pass close by.
  */
 const MODELS = [
@@ -108,7 +108,7 @@ const MODELS = [
 ] as const;
 /** The first of the ordinary cars, which have no full model: their finest file for a phone is the plain one of the desktops. */
 const ORDINARY = MODELS.length - STREET_CARS.length;
-const modelUrl = (id: string, level: "far" | "lod" | "near") => `/models/vehicles/${id}-${level}-v1.glb`;
+const modelUrl = (id: string, level: "far" | "lod" | "near") => `/models/vehicles/${id}-${level}-v${STREET_CARS.some((c) => c.id === id) ? 1 : 2}.glb`;
 
 type Pose = { base: Matrix4; body: Matrix4 };
 type Spring = { pitch: number; pv: number; roll: number; rv: number; heave: number; hv: number };

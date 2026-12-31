@@ -338,11 +338,13 @@ def role(c, s, side, zm, cm):
         n = "PAINT"
         if c["roof"] and s == 7 and cm > 0.10:
             g0, g1 = c["door_glass"]
-            n = "GLASS" if g0 <= zm <= g1 else ("TRIM" if g0 - 0.09 <= zm <= g1 + 0.09 else "PAINT")
+            n = "GLASS" if g0 <= zm <= g1 else ("TRIM" if g0 - 0.09 <= zm else "PAINT")  # in front of the window: the dark corner behind the mirror
         return pre + n
     if c["roof"]:
         if s == 7 and cm > 0.10 and in_any(zm, c["side_glass"]):
             return "GLASS"
+        if s == 7 and cm > 0.03 and in_any(zm, [c["wind"]]) and zm > c["door_glass"][1]:
+            return "TRIM"
         if s in (8, 9) and (in_any(zm, [c["wind"]]) or in_any(zm, [c["rear"]])) and cm > 0.03:
             return "GLASS"
     return "PAINT"
@@ -736,7 +738,7 @@ def build_car(cid, c):
         ys_ = [lerp(y0, y1, i / ny) for i in range(ny + 1)]
         dst = {"head": lamp_h, "tail": lamp_t, "trim": body, "metal": body}[kind]
         slot = {"head": "LAMP_HEAD", "tail": "LAMP_TAIL", "trim": "TRIM", "metal": "METAL"}[kind]
-        patch_z(bvh, xs, ys_, face == "front", slot, dst, off=0.006 if kind != "trim" else 0.004)
+        patch_z(bvh, xs, ys_, face == "front", slot, dst, off=(0.006 if kind != "trim" else 0.004) + (0.02 if c.get("_lod") == 1 else 0))  # the coarse shell bulges through a plate that lies closer
     for side in (() if LV else (1, -1)):
         for zq in (dz0, dz1):
             yl = c["_yb"](zq) + 0.22
@@ -850,6 +852,7 @@ def roadster_extra(c, body, glass, bvh):
 
 
 # ---------------------------------------------------------------- the four cars
+# The side glass must end in front of the rear glass (a hand's width or more): where the two overlap no pillar is left, only its foot.
 CARS = {
     "ev-coupe-suv": dict(
         name="Electric coupé SUV", electric=True, L=4.80, W=1.92, wb=2.90, zfa=1.45, zra=-1.45, track=1.64, r=0.375, tw=0.245, rimk=0.70, spokes=5,
@@ -858,7 +861,7 @@ CARS = {
         crown=0.03, yrk=[(-2.4, 1.675), (2.4, 1.675)], tum=0.13, gbase=0.17, roofedge=0.17, nose=(0.62, 0.5),
         cab=[(-2.4, 0), (-2.1, 0), (-0.65, 1), (0.16, 1), (1.05, 0), (2.4, 0)],
         roof=True, open=None, door=(-0.25, 0.88), door_smax=8, door_glass=(-0.17, 0.74),
-        side_glass=[(-1.6, -0.50)], wind=(0.22, 0.98), rear=(-1.85, -0.72), cab_z=(-1.0, 0.83),
+        side_glass=[(-0.84, -0.30)], wind=(0.22, 0.98), rear=(-1.85, -0.97), cab_z=(-1.0, 0.83),
         hip=(0.37, 0.62, -0.12), lining=0.075, handle=(0.30, 0.86), mirror=(0.80, 1.14),
         rear_seat=[(-0.82, 0.64)],
         patches=[("head", "front", -0.70, 0.70, 0.62, 0.655, 36, 1), ("head", "front", 0.46, 0.78, 0.585, 0.685, 8, 2), ("head", "front", -0.78, -0.46, 0.585, 0.685, 8, 2),
@@ -873,7 +876,7 @@ CARS = {
         crown=0.035, yrk=[(-2.4, 1.375), (2.4, 1.375)], tum=0.14, gbase=0.17, roofedge=0.17, nose=(0.75, 0.45),
         cab=[(-2.375, 0), (-2.05, 0), (-1.0, 1), (-0.15, 1), (0.60, 0), (2.375, 0)],
         roof=True, open=None, door=(-1.0, 0.42), door_smax=8, door_glass=(-0.92, 0.28),
-        side_glass=[(-1.7, -1.05)], wind=(-0.10, 0.52), rear=(-1.90, -1.05), cab_z=(-1.30, 0.40),
+        side_glass=[], wind=(-0.10, 0.52), rear=(-1.90, -1.12), cab_z=(-1.30, 0.40),
         hip=(0.36, 0.34, -0.56), lining=0.065, handle=(-0.55, 0.60), mirror=(0.34, 0.97),
         rear_seat=[],
         patches=[("head", "front", 0.34, 0.78, 0.50, 0.60, 12, 2), ("head", "front", -0.78, -0.34, 0.50, 0.60, 12, 2),
@@ -1071,7 +1074,7 @@ def main():
             cl = dict(c0)
             cl["_lod"] = lv
             lo = build_car(cid, cl)
-            cd[tag] = {"url": f"/models/vehicles/{cid}-{tag}-v1.glb", "triangles": tri_count(lo)}
+            cd[tag] = {"url": f"/models/vehicles/{cid}-{tag}-v2.glb", "triangles": tri_count(lo)}
             export(os.path.join(OUT, f"{cid}-{tag}-raw.glb"))
             print("LOD", cid, tag, cd[tag]["triangles"], [(o.name, tri_count([o])) for o in lo if o.name.startswith("wheel_fl") or o.name in ("body", "glass")])
         bpy.ops.wm.read_factory_settings(use_empty=True)

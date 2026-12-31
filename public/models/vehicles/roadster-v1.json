@@ -62,11 +62,11 @@
   ]
  },
  "lod": {
-  "url": "/models/vehicles/roadster-lod-v1.glb",
+  "url": "/models/vehicles/roadster-lod-v2.glb",
   "triangles": 1842
  },
  "far": {
-  "url": "/models/vehicles/roadster-far-v1.glb",
+  "url": "/models/vehicles/roadster-far-v2.glb",
   "triangles": 570
  }
 }

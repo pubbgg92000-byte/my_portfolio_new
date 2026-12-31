@@ -48,7 +48,7 @@
  },
  "roofDriver": 1.298,
  "roofPassenger": 1.298,
- "triangles": 13308,
+ "triangles": 13332,
  "bounds": {
   "min": [
    -1.059,
@@ -62,11 +62,11 @@
   ]
  },
  "lod": {
-  "url": "/models/vehicles/grand-tourer-lod-v1.glb",
-  "triangles": 2000
+  "url": "/models/vehicles/grand-tourer-lod-v2.glb",
+  "triangles": 1972
  },
  "far": {
-  "url": "/models/vehicles/grand-tourer-far-v1.glb",
-  "triangles": 647
+  "url": "/models/vehicles/grand-tourer-far-v2.glb",
+  "triangles": 639
  }
 }

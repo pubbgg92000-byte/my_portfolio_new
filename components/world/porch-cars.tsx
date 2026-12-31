@@ -1,12 +1,12 @@
 "use client";
 
 // The cars that stand (or have been left) anywhere but under the driver's hands: one batch per material class, so the whole row
-// is four draw calls (paint, trim and metal, glass, lamps). It is drawn from the light Blender models (`-lod`, on phones `-far`);
-// while they load, or if they fail, from the cars built in code. The car the visitor drove last is drawn by traffic-drive.tsx
+// is four draw calls (paint, trim and metal, glass, lamps). It is drawn from the light Blender models (`-lod`, on phones `-far`)
+// and, once the visitor comes near one of them, from finer ones (`-near`, on phones `-lod`); while they load, or if they fail, from the cars built in code. The car the visitor drove last is drawn by traffic-drive.tsx
 // instead and is hidden here.
 import { useGLTF } from "@react-three/drei";
 import { useFrame } from "@react-three/fiber";
-import { Component, type ReactNode, Suspense, useMemo } from "react";
+import { Component, type ReactNode, Suspense, useMemo, useState } from "react";
 import { BoxGeometry, BufferGeometry, Color, Float32BufferAttribute, Matrix4, MeshStandardMaterial, type Object3D, type Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { painted } from "./env-geom";
@@ -109,7 +109,7 @@ function Row({ cars, onPick }: { cars: Frozen[]; onPick: (id: string) => void })
     const shadow = !phone && worldQuality.tier !== "low";
     const materials = { PAINT: m.PAINT, TRIM: m.TRIM, GLASS: m.GLASS };
     const batches = CLASSES.map((k) => {
-      const batch = batchShapes(cars.map((c) => c.geometry[k]), materials[k], cars.map(() => 1), shadow && k === "PAINT");
+      const batch = batchShapes(cars.map((c) => c.geometry[k]), materials[k], cars.map(() => 1), shadow && k !== "GLASS"); // the trim holds the tyres: without their shadow a car seems to float
       if (k === "GLASS") batch.mesh.renderOrder = 2;
       return batch;
     });
@@ -157,17 +157,32 @@ function BuiltRow({ onPick }: { onPick: (id: string) => void }) {
   const cars = useMemo(() => PARKED_IDS.filter((id) => CAR_SPECS.some((c) => c.id === id)).map(builtFrozen), []);
   return <Row cars={cars} onPick={onPick} />;
 }
-/** The light Blender models of the row. */
-function ModelRow({ onPick }: { onPick: (id: string) => void }) {
+/** The Blender models of the row, the light ones or (`fine`) those for a visitor who stands beside them. */
+function ModelRow({ onPick, fine = false }: { onPick: (id: string) => void; fine?: boolean }) {
   const phone = useMemo(isPhone, []);
-  const urls = PARKED_IDS.map((id) => (phone ? MODEL_URLS[id].far ?? MODEL_URLS[id].lod : MODEL_URLS[id].lod));
+  const urls = PARKED_IDS.map((id) => { const { lod, far, near } = MODEL_URLS[id]; return (phone ? !fine && far : fine && near) || lod; });
   const scenes = useGLTF(urls).map((g) => g.scene) as Object3D[];
   const key = scenes.map((o) => o.uuid).join();
   const cars = useMemo(() => PARKED_IDS.map((id, i) => {
     const spec = specOf(id), concept = id === "concept";
-    return freeze(id, bakeVehicle(scenes[i]), concept ? null : new Color(spec.paint), concept ? null : { radius: spec.wheelRadius, round: phone ? 18 : 24 });
-  }), [key, phone]); // eslint-disable-line react-hooks/exhaustive-deps
+    return freeze(id, bakeVehicle(scenes[i]), concept ? null : new Color(spec.paint), concept || fine && !phone ? null : { radius: spec.wheelRadius, round: phone ? 18 : 24 });
+  }), [key, phone, fine]); // eslint-disable-line react-hooks/exhaustive-deps
   return <Row cars={cars} onPick={onPick} />;
+}
+
+/** Metres from the nearest parked car at which the finer models come and go. */
+const FINE = { in: 26, out: 34 };
+/** The light models, and the finer ones while the visitor is near a parked car. The light row stands there until the finer files are in. */
+function NearRow({ onPick }: { onPick: (id: string) => void }) {
+  const [fine, setFine] = useState(false);
+  useFrame(({ camera }) => {
+    let d = Infinity;
+    for (const id of PARKED_IDS) { const at = id !== fleet.current && whereabouts(id); if (at) d = Math.min(d, Math.hypot(camera.position.x - at.x, camera.position.z - at.z)); }
+    const next = d < (fine ? FINE.out : FINE.in);
+    if (next !== fine) setFine(next);
+  });
+  const light = <ModelRow onPick={onPick} />;
+  return fine ? <Guard fallback={light}><Suspense fallback={light}><ModelRow onPick={onPick} fine /></Suspense></Guard> : light;
 }
 
 /** Shows `fallback` if anything below throws (a model that will not load). */
@@ -206,7 +221,7 @@ export function PorchCars({ onPick }: { onPick: (id: string) => void }) {
       <Forecourt />
       <Guard fallback={<BuiltRow onPick={onPick} />}>
         <Suspense fallback={<BuiltRow onPick={onPick} />}>
-          <ModelRow onPick={onPick} />
+          <NearRow onPick={onPick} />
         </Suspense>
       </Guard>
     </>

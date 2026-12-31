@@ -8,7 +8,7 @@ for cid in ["ev-coupe-suv", "grand-tourer", "saloon", "roadster"]:
     sc = bpy.context.scene
     for k, tag in enumerate(["", "-lod", "-far"]):
         before = set(bpy.data.objects)
-        bpy.ops.import_scene.gltf(filepath=os.path.join(D, f"{cid}{tag}-v1.glb"))
+        bpy.ops.import_scene.gltf(filepath=os.path.join(D, f"{cid}{tag}-v2.glb"))
         for o in set(bpy.data.objects) - before:
             o.location.y += (1 - k) * 5.8   # blender -Y is the car's front: full model at the back, far at the front
     for m in bpy.data.materials:

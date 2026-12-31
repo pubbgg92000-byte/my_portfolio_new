@@ -48,7 +48,7 @@
  },
  "roofDriver": 1.588,
  "roofPassenger": 1.588,
- "triangles": 13012,
+ "triangles": 13076,
  "bounds": {
   "min": [
    -0.964,
@@ -62,11 +62,11 @@
   ]
  },
  "lod": {
-  "url": "/models/vehicles/ev-coupe-suv-lod-v1.glb",
-  "triangles": 2036
+  "url": "/models/vehicles/ev-coupe-suv-lod-v2.glb",
+  "triangles": 2000
  },
  "far": {
-  "url": "/models/vehicles/ev-coupe-suv-far-v1.glb",
+  "url": "/models/vehicles/ev-coupe-suv-far-v2.glb",
   "triangles": 674
  }
 }

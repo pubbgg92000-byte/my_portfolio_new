@@ -7,7 +7,7 @@ import suv from "../../public/models/vehicles/ev-coupe-suv-v1.json";
 import gt from "../../public/models/vehicles/grand-tourer-v1.json";
 import saloon from "../../public/models/vehicles/saloon-v1.json";
 import roadster from "../../public/models/vehicles/roadster-v1.json";
-import { pavedHeight } from "./layout";
+import { pavedHeight, SURFACE } from "./layout";
 
 type V3 = [number, number, number];
 export type CarSpec = {
@@ -28,8 +28,8 @@ export type CarSpec = {
   url?: string;
   paint: string;
 };
-/** Light versions of a model for the parked row (`lod`) and for phones (`far`). */
-export type ModelUrls = { full: string; lod: string; far: string | null };
+/** Light versions of a model: for the parked row from afar and on phones close by (`lod`), for the row close by (`near`), and for phones (`far`). */
+export type ModelUrls = { full: string; lod: string; far: string | null; near: string | null };
 
 const DIR = "/models/vehicles/";
 /** Cars that have no roof. */
@@ -41,7 +41,7 @@ function fromJson(j: typeof suv, paint: string): CarSpec {
     id: j.id, name: j.name, electric: j.electric, length: j.length, width: j.width, height: j.height, wheelbase: j.wheelbase, track: j.track, wheelRadius: j.wheelRadius,
     seatDriver: j.seatDriver as V3, seatPassenger: j.seatPassenger as V3, eyeDriver: j.eyeDriver as V3,
     steering: { at: j.steering.at as V3, tilt: j.steering.tilt }, doorFl: { hinge: j.doorFl.hinge as V3 }, doorFr: { hinge: j.doorFr.hinge as V3 },
-    roofDriver: j.roofDriver, roofPassenger: j.roofPassenger, triangles: j.triangles, url: `${DIR}${j.id}-v1.glb`, paint,
+    roofDriver: j.roofDriver, roofPassenger: j.roofPassenger, triangles: j.triangles, url: `${DIR}${j.id}-v2.glb`, paint,
   };
 }
 /** The driver's head room: from the hips to the roof lining (an open car has none to speak of). */
@@ -53,8 +53,8 @@ export const CAR_SPECS: CarSpec[] = [
 ];
 export const HOME_CAR = "ev-coupe-suv";
 export const MODEL_URLS: Record<string, ModelUrls> = Object.fromEntries([
-  ...[suv, gt, saloon, roadster].map((j) => [j.id, { full: `${DIR}${j.id}-v1.glb`, lod: j.lod.url, far: j.far.url }] as const),
-  ["concept", { full: "/models/vehicles/concept-car-v1.glb", lod: "/models/vehicles/concept-car-lod-v1.glb", far: null }],
+  ...[suv, gt, saloon, roadster].map((j) => [j.id, { full: `${DIR}${j.id}-v2.glb`, lod: j.lod.url, far: j.far.url, near: `${DIR}${j.id}-near-v2.glb` }] as const),
+  ["concept", { full: "/models/vehicles/concept-car-v1.glb", lod: "/models/vehicles/concept-car-lod-v1.glb", far: null, near: null }],
 ]);
 
 /** The sizes of the shapes built in code, the fallback while a model loads. `open` has no roof or rear window. */
@@ -123,6 +123,10 @@ export function drivewayFrom(c: Spot): [number, number][] {
 
 /** Height of the asphalt the row stands on. Nearer the door the forecourt's pavers lie a little above it. */
 export const APRON = .03;
+/** The paving lies this far above any pavers under it. */
+const OVER = .008;
+/** Longest step (m) between two corners of the driveway. */
+const STEP = 2.2;
 /**
  * The paving the row stands on, as flat triangles with a colour each: the apron, the driveway as far as the avenue's lane, and a bay
  * line round each car. Every triangle is wound to face up: a face seen from behind is lit from below and comes out nearly black.
@@ -130,16 +134,28 @@ export const APRON = .03;
  */
 export function forecourtMesh() {
   const position: number[] = [], color: number[] = [];
+  /**
+   * Height of a corner: a little above the pavers if there are some within a step of the strip, or the two would flicker through each
+   * other. The road itself is higher: the driveway ends under it.
+   */
+  const lie = (x: number, z: number) => {
+    let h = APRON;
+    for (const dx of [-STEP, 0, STEP]) for (const dz of [-STEP, 0, STEP]) { const p = pavedHeight(x + dx, z + dz); if (p < SURFACE.road / 1.5) h = Math.max(h, p + OVER); }
+    return h;
+  };
   type P = [number, number];
   /** a → b → c → e must run anticlockwise seen from above (north up). */
-  const quad = (a: P, b: P, c: P, e: P, y: number, rgb: [number, number, number]) => {
-    for (const [x, z] of [a, b, c, a, c, e]) { position.push(x, y, z); color.push(...rgb); }
+  const quad = (a: P, b: P, c: P, e: P, at: (x: number, z: number) => number, rgb: [number, number, number]) => {
+    for (const [x, z] of [a, b, c, a, c, e]) { position.push(x, at(x, z), z); color.push(...rgb); }
   };
   const asphalt: [number, number, number] = [.2, .21, .23], paint: [number, number, number] = [.82, .8, .72];
   const first = PORCH_CARS[0], last = PORCH_CARS[PORCH_CARS.length - 1];
   // The apron: from just in front of the porch to a little beyond the way out of the row.
   const x0 = first.x - 2.7, x1 = last.x + 2.7, z0 = first.z - 2.9, z1 = first.z + 8.3;
-  quad([x0, z0], [x0, z1], [x1, z1], [x1, z0], APRON, asphalt);
+  // The pavers end at x 40: a piece on them and a piece beside them.
+  const xm = 40;
+  quad([x0, z0], [x0, z1], [xm, z1], [xm, z0], () => SURFACE.forecourt + OVER, asphalt);
+  quad([xm, z0], [xm, z1], [x1, z1], [x1, z0], () => APRON, asphalt);
   // The driveway: a ribbon along the way out as far as the lane of the avenue, wider than a car.
   const way = drivewayFrom(last).filter((p, i) => i % 2 === 0 && p[1] > z1 - 1 && p[0] > 8);
   const edges = way.map(([x, z], i) => {
@@ -147,12 +163,13 @@ export function forecourtMesh() {
     const nx = -(bz - az) / l * 2.1, nz = (bx - ax) / l * 2.1;
     return { left: [x - nx, z - nz] as P, right: [x + nx, z + nz] as P };
   });
-  for (let i = 1; i < edges.length; i++) quad(edges[i - 1].left, edges[i - 1].right, edges[i].right, edges[i].left, APRON, asphalt);
+  for (let i = 1; i < edges.length; i++) quad(edges[i - 1].left, edges[i - 1].right, edges[i].right, edges[i].left, lie, asphalt);
+  const line = (x: number, z: number) => lie(x, z) + .015;
   // Bay lines: both sides and the back of each bay.
   for (const c of PORCH_CARS) {
     const half = specOf(c.id).width / 2 + .35, front = c.z - 2.6, back = c.z + 2.9;
-    for (const side of [-1, 1]) quad([c.x + side * half - .05, front], [c.x + side * half - .05, back], [c.x + side * half + .05, back], [c.x + side * half + .05, front], .045, paint);
-    quad([c.x - half, front - .1], [c.x - half, front], [c.x + half, front], [c.x + half, front - .1], .045, paint);
+    for (const side of [-1, 1]) quad([c.x + side * half - .05, front], [c.x + side * half - .05, back], [c.x + side * half + .05, back], [c.x + side * half + .05, front], line, paint);
+    quad([c.x - half, front - .1], [c.x - half, front], [c.x + half, front], [c.x + half, front - .1], line, paint);
   }
   return { position, color, way };
 }

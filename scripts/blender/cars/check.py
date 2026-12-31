@@ -35,7 +35,7 @@ def tri_bvh(objs):
 
 def check(cid):
     print("CHECK", cid)
-    path = os.path.join(DIR, f"{cid}-v1.glb")
+    path = os.path.join(DIR, f"{cid}-v2.glb")
     meta = json.load(open(os.path.join(DIR, f"{cid}-v1.json")))
     size = os.path.getsize(path)
     ok(size <= 450 * 1024, f"{cid}: {size} bytes > 450 kB")
@@ -134,13 +134,13 @@ def check(cid):
 
 
 def check_lod(cid, tag, max_tris, max_wheel):
-    path = os.path.join(DIR, f"{cid}-{tag}-v1.glb")
+    path = os.path.join(DIR, f"{cid}-{tag}-v2.glb")
     meta = json.load(open(os.path.join(DIR, f"{cid}-v1.json")))
     full = None
     print("CHECK", cid, tag)
-    ok(meta.get(tag, {}).get("url") == f"/models/vehicles/{cid}-{tag}-v1.glb", f"{cid}-{tag}: json url")
+    ok(meta.get(tag, {}).get("url") == f"/models/vehicles/{cid}-{tag}-v2.glb", f"{cid}-{tag}: json url")
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    bpy.ops.import_scene.gltf(filepath=os.path.join(DIR, f"{cid}-v1.glb"))
+    bpy.ops.import_scene.gltf(filepath=os.path.join(DIR, f"{cid}-v2.glb"))
     fmn, fmx = [1e9] * 3, [-1e9] * 3
     for o in bpy.data.objects:
         if o.type == "MESH":

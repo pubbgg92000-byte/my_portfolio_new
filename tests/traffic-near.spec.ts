@@ -23,7 +23,7 @@ test("a car at the edge does not flicker between the two", () => {
 
 test("the near models stay light", () => {
   for (const id of ["ev-coupe-suv", "grand-tourer", "saloon", "roadster"]) {
-    const file = readFileSync(`public/models/vehicles/${id}-near-v1.glb`), json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()) as {
+    const file = readFileSync(`public/models/vehicles/${id}-near-v2.glb`), json = JSON.parse(file.subarray(20, 20 + file.readUInt32LE(12)).toString()) as {
       accessors: { count: number }[]; meshes: { primitives: { indices: number }[] }[]; nodes: { name?: string }[];
     };
     const triangles = json.meshes.flatMap((m) => m.primitives).reduce((n, p) => n + json.accessors[p.indices].count / 3, 0);

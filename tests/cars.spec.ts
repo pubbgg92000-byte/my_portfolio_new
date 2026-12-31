@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ALL_SPECS, blocksEntrance, boardingPoints, carCircles, CAR_SPECS, drivewayFrom, forecourtMesh, headroom, HOME_CAR, MODEL_URLS, OPEN_CARS, PORCH_CARS, SIT_HIP, specOf } from "../components/world/garage";
 import { bayAt, HILL_STOPS, HOME, newPilot, pilot, porchBay, remaining, routeFor, stopsFor, type Stop } from "../components/world/car-route";
-import { CIRCLE_OBSTACLES, LOGGIA, MARKET_WALLS, PORTICO, resolvePosition, STEPS } from "../components/world/layout";
+import { CIRCLE_OBSTACLES, LOGGIA, MARKET_WALLS, pavedHeight, PORTICO, resolvePosition, STEPS, SURFACE } from "../components/world/layout";
 import { HILL_PARKING, HILL_ROAD, HILL_TURN, padCut } from "../components/world/hill-road";
 import { exitBeside, MAX_GRADE, newBody, STEP, stepDrive, worldFromLayout, type World } from "../components/world/traffic-drive-physics";
 import { buildLuxury } from "../components/world/traffic-vehicles";
@@ -142,13 +142,17 @@ test("the forecourt paving faces up everywhere, and the driveway is one strip wi
   const strip: { ax: number; az: number; bx: number; bz: number; cx: number; cz: number }[] = [];
   for (let i = 0; i < position.length; i += 9) {
     const [ax, ay, az, bx, by, bz, cx, cy, cz] = position.slice(i, i + 9);
-    // Flat, a few centimetres over the ground.
-    expect(ay === by && by === cy && ay > 0 && ay < .06, `triangle ${i / 9} at height ${ay}`).toBe(true);
+    // Nearly flat, a few centimetres over the ground, and above whatever pavers it covers: at the same height the two flicker through each other.
+    expect(Math.min(ay, by, cy) > 0 && Math.max(ay, by, cy) < .09 && Math.max(ay, by, cy) - Math.min(ay, by, cy) < .04, `triangle ${i / 9} at heights ${ay} ${by} ${cy}`).toBe(true);
+    for (let u = 0; u <= 1; u += .1) for (let v = 0; u + v <= 1; v += .1) {
+      const x = ax + (bx - ax) * u + (cx - ax) * v, y = ay + (by - ay) * u + (cy - ay) * v, z = az + (bz - az) * u + (cz - az) * v, ground = pavedHeight(x, z);
+      if (ground < SURFACE.road / 1.5) expect(y - ground, `paving at ${x.toFixed(1)},${z.toFixed(1)}`).toBeGreaterThan(.004);
+    }
     // The y of the normal: a triangle that faces down is drawn from behind, lit from below and nearly black.
     const ny = (bz - az) * (cx - ax) - (bx - ax) * (cz - az);
     expect(ny, `triangle ${i / 9} near ${ax.toFixed(1)},${az.toFixed(1)} faces down`).toBeGreaterThan(0);
     up++;
-    if (color[i] < .5 && i >= 18) strip.push({ ax, az, bx, bz, cx, cz });
+    if (color[i] < .5 && i >= 36) strip.push({ ax, az, bx, bz, cx, cz });
   }
   expect(up).toBeGreaterThan(40);
   // The driveway: two triangles to a step, each quad starting on the edge the one before ended on.
