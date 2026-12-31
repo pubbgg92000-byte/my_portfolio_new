@@ -87,6 +87,7 @@ export function SiteHeader({ home }: { home: boolean }) {
           <button type="button" className="icon-button" onClick={search} aria-label="Search the site">
             <Search aria-hidden="true" />
           </button>
+          <Link className="bar-contact" href="/#contact">Contact</Link>
           <a className="bar-resume" href="/resume.pdf" target="_blank" rel="noreferrer">
             Résumé<ArrowUpRight aria-hidden="true" /><span className="sr-only"> (PDF, opens in new tab)</span>
           </a>

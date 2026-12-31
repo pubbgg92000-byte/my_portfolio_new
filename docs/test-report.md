@@ -14,6 +14,7 @@
 | axe: home and three case studies at 390 and 1440 px | 0 violations |
 | Sideways scroll and errors: 5 pages at 9 widths, 320 to 1920 px | None |
 | Scrolling the live object, 1440 × 800 at double density, one Mac | Half of the frames within 16.7 ms, 99% within 18.7 ms, none over 33 ms. The same with the processor slowed four times |
+| WebKit, the engine of Safari: desktop and iPhone 14 profile | Live object, stories, case study, Back and menu work, no errors |
 | Files of `/3d` | Not edited |
 
 The full suite was not run again after the corrections; the 138 tests were. Five reviewers then attacked the page and two
@@ -31,7 +32,7 @@ object was added.
 
 ## Not tested
 
-Real phones, Safari itself, Firefox, a screen reader, INP from real visitors, weak graphics chips, and sending a real contact message.
+Real phones, Safari itself, Firefox (its test build does not start on this macOS), a screen reader, INP from real visitors, weak graphics chips, and sending a real contact message.
 Phone results are emulated.
 
 ## Limits

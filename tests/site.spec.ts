@@ -190,6 +190,15 @@ test("on a phone the first project is near, and Explore my work goes straight to
   expect((await page.locator("#work-title").boundingBox())!.y).toBeGreaterThan(56);
 });
 
+test("a phone reaches the contact section in one tap from the header", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/", { waitUntil: "networkidle" });
+  await page.locator(".bar-contact").click();
+  await expect(page.locator("#contact-title")).toBeInViewport({ timeout: 10_000 });
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(page.locator(".bar-contact")).toBeHidden();
+});
+
 test("a project told in steps changes its picture with the text", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/", { waitUntil: "networkidle" });

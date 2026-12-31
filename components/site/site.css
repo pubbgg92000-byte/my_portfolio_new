@@ -56,7 +56,8 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 .icon-button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; background: none; }
 .icon-button:hover { color: var(--oxide-deep); }
 .bar-resume { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 4px; font-weight: 560; font-size: 16px; }
-.bar-resume:hover { color: var(--oxide-deep); }
+.bar-resume:hover, .bar-contact:hover { color: var(--oxide-deep); }
+.bar-contact { display: none; align-items: center; min-height: 44px; padding: 0 4px; font-weight: 560; font-size: 16px; }
 .bar-menu { display: none; min-height: 44px; padding: 0 0 0 12px; border: 0; background: none; font-size: 16px; font-weight: 560; }
 .menu { position: absolute; inset: 100% 0 auto; background: var(--paper); border-bottom: 1px solid var(--line); max-height: calc(100dvh - var(--bar)); overflow: auto; }
 .menu nav { display: grid; padding-block: var(--s4) var(--s5); }
@@ -364,6 +365,8 @@ body:has(.gallery-lightbox[open]) { overflow: hidden; }
   .bar-nav, .bar .icon-button { display: none; }
   .bar-end { margin-left: auto; gap: var(--s3); }
   .bar-menu { display: inline-flex; align-items: center; }
+  /* The smallest phones have no room for it; there it is in the menu. */
+  @media (min-width: 360px) { .bar-contact { display: inline-flex; } }
   .stage-view { order: 1; padding-inline: calc(var(--gutter) - 12px); }
   /* The build becomes a row of cards to swipe through: each swipe adds a part, and the projects stay near. */
   .layers { order: 2; grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: min(80vw, 400px); gap: var(--s5); padding-block: var(--s5) var(--s4); overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
