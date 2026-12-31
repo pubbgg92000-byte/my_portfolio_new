@@ -109,7 +109,7 @@ export default async function ProjectDetailPage({ params }: ProjectPageProps) {
         ) : null}
 
         {project.detail?.responsibilities ? (
-          <details className="project-detail-panel">
+          <details className="project-detail-panel" open>
             <summary className="section-kicker">Responsibilities</summary>
             <ul className="detail-list">
               {project.detail.responsibilities.map((item) => (

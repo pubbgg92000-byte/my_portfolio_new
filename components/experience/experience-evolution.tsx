@@ -316,7 +316,7 @@ export function ExperienceEvolution() {
   return (
     <section id="experience" ref={rootRef} className="experience-evolution" aria-labelledby="experience-title">
       <header className="evolution-hero">
-        <h2 id="experience-title">My journey</h2>
+        <h1 id="experience-title">My journey</h1>
         <div className="evolution-map" aria-label="Growth path">
           {["2017", "Mechanical Engineering", "Business", "Frontend Developer", "Applied AI", "Today"].map((item) => (
             <strong key={item}>{item}</strong>

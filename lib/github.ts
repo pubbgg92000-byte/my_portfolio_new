@@ -39,14 +39,14 @@ async function githubFetch<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-/** Public profile + six most recently pushed, non-fork repos. Null when GitHub is unreachable. */
+/** Public profile + six most recently pushed repos, without forks and the repo that only holds the profile text. Null when GitHub is unreachable. */
 export async function getGithubActivity(): Promise<GithubActivityData | null> {
   try {
     const [profile, repos] = await Promise.all([
       githubFetch<GithubProfile>(`/users/${GITHUB_USER}`),
       githubFetch<GithubRepo[]>(`/users/${GITHUB_USER}/repos?sort=pushed&per_page=12&type=owner`),
     ]);
-    return { profile, repos: repos.filter((repo) => !repo.fork).slice(0, 6) };
+    return { profile, repos: repos.filter((repo) => !repo.fork && repo.name !== profile.login).slice(0, 6) };
   } catch (error) {
     console.warn("GitHub activity unavailable:", error instanceof Error ? error.message : error);
     return null;

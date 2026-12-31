@@ -1,21 +1,34 @@
 "use client";
 
-import { useActionState, useId } from "react";
+import { useActionState, useEffect, useId, useRef } from "react";
 import { CheckCircle2, Loader2, Send, TriangleAlert } from "lucide-react";
 import { sendContactMessage, type ContactState } from "@/app/actions/contact";
+import { safeAction } from "@/lib/safe-action";
 
 const initialState: ContactState = { status: "idle" };
+
+const send = safeAction<ContactState>(sendContactMessage, (formData) => ({
+  status: "error",
+  message: "Your message did not get through. Check your connection and try again, or email me directly.",
+  values: { name: String(formData.get("name") ?? ""), email: String(formData.get("email") ?? ""), message: String(formData.get("message") ?? "") },
+}));
 
 export function ContactForm() {
   // React 19: pending flips while the server action runs, and the form
   // resets to defaultValue afterwards, so errors echo values back.
-  const [state, formAction, pending] = useActionState(sendContactMessage, initialState);
+  const [state, formAction, pending] = useActionState(send, initialState);
+  const form = useRef<HTMLFormElement>(null);
   const id = useId();
   const errors = state.fieldErrors ?? {};
   const values = state.values ?? {};
 
+  // The button was disabled while sending, which dropped the focus.
+  useEffect(() => {
+    if (state.fieldErrors) form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
+  }, [state]);
+
   return (
-    <form action={formAction} className="contact-form" noValidate aria-busy={pending} aria-describedby={`${id}-status`}>
+    <form ref={form} action={formAction} className="contact-form" noValidate aria-busy={pending} aria-describedby={`${id}-status`}>
       <div className="contact-form-head">
         <h3>Send a message</h3>
       </div>

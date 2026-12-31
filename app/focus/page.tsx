@@ -17,7 +17,7 @@ export default function FocusPage() {
       <div className="page-topbar">
         <Link className="secondary-back" href="/"><ArrowLeft aria-hidden="true" />Back home</Link>
       </div>
-      <LearningNowSection />
+      <LearningNowSection heading="h1" />
       <CurrentFocusSection />
       <PortfolioFooter />
     </main>

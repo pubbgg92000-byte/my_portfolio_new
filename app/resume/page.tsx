@@ -17,7 +17,7 @@ export default function ResumePage() {
       <div className="page-topbar">
         <Link className="secondary-back" href="/"><ArrowLeft aria-hidden="true" />Back home</Link>
       </div>
-      <ResumeSection />
+      <ResumeSection heading="h1" />
       <PortfolioFooter />
     </main>
   );

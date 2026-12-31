@@ -29,7 +29,7 @@ Check the working tree before editing and preserve unrelated changes.
 | Profile, skills and journey | Start with `content/profile.ts`. Check `components/sections/portfolio-sections.tsx`, `components/experience/experience-evolution.tsx`, hero copy and `app/layout.tsx` for separately maintained text. Keep personal claims and dates grounded in supplied content. |
 | Navigation and routes | Check `components/nav/site-header.tsx`, `components/command/palette-items.ts`, footer links, `app/sitemap.ts` and page metadata. Preserve existing deep links and home scroll restoration. |
 | Contact and GitHub | Check `app/actions/contact.ts` and `lib/github.ts`. Keep validation, the honeypot and error handling. Use `.env.local` for private settings. Never put secrets in client code, public assets or demo credentials. |
-| Images and résumé | Check `public/resume.pdf` and its links. Use versioned filenames for changed images under `public/images/` because of immutable caching in `next.config.ts`. Preserve the hero’s WebP sequence, first frame, video fallback and deferred GSAP loading. |
+| Images and résumé | Check `public/resume.pdf` and its links. Use versioned filenames for changed images under `public/images/` because of immutable caching in `next.config.ts`. The same goes for every `-vN` model, texture and video: a changed file needs a new number. JSON is exempt. Preserve the hero’s WebP sequence, first frame, video fallback and deferred GSAP loading. |
 
 ### When project order or counts change
 

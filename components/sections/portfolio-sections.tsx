@@ -166,6 +166,9 @@ const contactCards = [
   { label: "Resume", value: "Download PDF", href: "/resume.pdf", icon: Download },
 ];
 
+/** `heading` is "h1" where the section is the subject of its own page. */
+type SectionProps = { className?: string; heading?: "h1" | "h2" };
+
 export function AboutSection() {
   return (
     <section id="about" className="story-section about-section" aria-labelledby="about-title">
@@ -207,11 +210,11 @@ export function AboutSection() {
   );
 }
 
-export function LearningNowSection({ className = "" }: { className?: string }) {
+export function LearningNowSection({ className = "", heading: Heading = "h2" }: SectionProps) {
   return (
     <section className={`story-section learning-now ${className}`.trim()} aria-labelledby="learning-now-title">
       <header>
-        <h2 id="learning-now-title">Learning now</h2>
+        <Heading id="learning-now-title">Learning now</Heading>
       </header>
       <div>
         {currentlyLearning.map(({ label, icon: Icon }) => (
@@ -263,12 +266,12 @@ export function SkillsSection() {
   );
 }
 
-export function ResumeSection({ className = "" }: { className?: string }) {
+export function ResumeSection({ className = "", heading: Heading = "h2" }: SectionProps) {
   return (
     <section id="resume" className={`story-section resume-section ${className}`.trim()} aria-labelledby="resume-title">
       <header>
         <div>
-          <h2 id="resume-title">Résumé</h2>
+          <Heading id="resume-title">Résumé</Heading>
         </div>
         <div className="resume-actions">
           <a href="/resume.pdf" target="_blank" rel="noreferrer"><ArrowUpRight aria-hidden="true" />Preview</a>
@@ -316,7 +319,7 @@ export function CurrentFocusSection({ className = "" }: { className?: string }) 
   );
 }
 
-export function CertificationsSection({ className = "" }: { className?: string }) {
+export function CertificationsSection({ className = "", heading: Heading = "h2" }: SectionProps) {
   const containerRef = useRef<HTMLElement>(null);
   const [progress, setProgress] = useState(0);
   const [activeIndexes, setActiveIndexes] = useState<number[]>([]);
@@ -380,7 +383,7 @@ export function CertificationsSection({ className = "" }: { className?: string }
       style={{ "--timeline-progress": progress } as React.CSSProperties}
     >
       <header>
-        <h2 id="cert-title">Certifications</h2>
+        <Heading id="cert-title">Certifications</Heading>
       </header>
       <div className="certificate-timeline">
         {certificates.map((item, index) => (
@@ -430,11 +433,11 @@ function ContactCard({ item }: { item: typeof contactCards[0] }) {
   );
 }
 
-export function ContactSection({ className = "" }: { className?: string }) {
+export function ContactSection({ className = "", heading: Heading = "h2" }: SectionProps) {
   return (
     <section id="contact" className={`story-section contact-section ${className}`.trim()} aria-labelledby="contact-title">
       <header>
-        <h2 id="contact-title">Get in touch</h2>
+        <Heading id="contact-title">Get in touch</Heading>
       </header>
       <div className="availability-strip">
         <strong><Check aria-hidden="true" />Available</strong>

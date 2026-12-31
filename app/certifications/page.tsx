@@ -17,7 +17,7 @@ export default function CertificationsPage() {
       <div className="page-topbar">
         <Link className="secondary-back" href="/"><ArrowLeft aria-hidden="true" />Back home</Link>
       </div>
-      <CertificationsSection />
+      <CertificationsSection heading="h1" />
       <PortfolioFooter />
     </main>
   );

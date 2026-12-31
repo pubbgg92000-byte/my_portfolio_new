@@ -30,7 +30,7 @@ export async function sendContactMessage(_previous: ContactState, formData: Form
   const values = { name, email, message };
 
   const fieldErrors: ContactState["fieldErrors"] = {};
-  if (name.length < 2) fieldErrors.name = "Please enter your name.";
+  if (name.length < 2) fieldErrors.name = "Please enter your name (at least 2 characters).";
   if (!EMAIL_PATTERN.test(email)) fieldErrors.email = "Please enter a valid email address.";
   if (message.length < 10) fieldErrors.message = "Tell me a little more (at least 10 characters).";
   if (Object.keys(fieldErrors).length) {

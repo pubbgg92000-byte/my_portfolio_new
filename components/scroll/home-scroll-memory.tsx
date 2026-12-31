@@ -3,6 +3,11 @@
 import { useLayoutEffect } from "react";
 
 const SCROLL_KEY = "portfolioHomeScroll";
+/** When the visitor last went Back or Forward without a page load. */
+let historyMoveAt = -Infinity;
+let leftHome = false;
+if (typeof window !== "undefined") window.addEventListener("popstate", () => { historyMoveAt = performance.now(); });
+
 const USER_INPUT_EVENTS = ["wheel", "touchstart", "keydown", "pointerdown"] as const;
 
 export function HomeScrollMemory() {
@@ -14,7 +19,10 @@ export function HomeScrollMemory() {
     }
 
     const navigation = window.performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
-    const isReload = navigation?.type === "reload";
+    // `navigation` describes how the document was loaded, so it only counts for the first page shown in it.
+    const firstPage = !leftHome && navigation?.name.split("#")[0] === window.location.href.split("#")[0];
+    const returning = (firstPage && navigation?.type !== "navigate") || performance.now() - historyMoveAt < 5000;
+    historyMoveAt = -Infinity;
     const restoreTimers: number[] = [];
     let savedScrollY: number | null = null;
     let userTookOver = false;
@@ -33,7 +41,7 @@ export function HomeScrollMemory() {
       // Never fight the user: once they scroll or type, stop re-snapping.
       if (userTookOver) return;
 
-      if (isReload && savedScrollY !== null) {
+      if (returning && savedScrollY !== null) {
         window.scrollTo({ top: savedScrollY, behavior: "instant" });
         return;
       }
@@ -79,6 +87,8 @@ export function HomeScrollMemory() {
     window.addEventListener("pagehide", save);
 
     return () => {
+      // The address changes a moment later.
+      window.setTimeout(() => { leftHome = window.location.pathname !== "/"; });
       restoreTimers.forEach(window.clearTimeout);
       window.removeEventListener("heroFramesReady", onHeroReady);
       USER_INPUT_EVENTS.forEach((event) => window.removeEventListener(event, stopRestoring));

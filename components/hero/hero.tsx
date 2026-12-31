@@ -368,7 +368,7 @@ export function Hero() {
     <main ref={root} className="portfolio-hero">
       <a className="skip-link" href="#projects">Skip hero animation</a>
       <div className="cursor-ring" aria-hidden="true" />
-      <SiteHeader activeSection={activeSection} />
+      <SiteHeader activeSection={activeSection} skipLink={false} />
 
       <section id="home" className="hero-stage" aria-labelledby="hero-title">
         <div className="ambient-rings" aria-hidden="true" />
@@ -410,6 +410,7 @@ export function Hero() {
           <em>Loading... {frameLoadProgress}%</em>
           <i />
         </div>
+        <noscript><style>{".hero-loader { display: none }"}</style></noscript>
 
         <div className="hero-content">
           <p data-boot className="hero-label"><i /> Frontend developer</p>

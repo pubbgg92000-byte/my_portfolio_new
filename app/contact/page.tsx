@@ -17,7 +17,7 @@ export default function ContactPage() {
       <div className="page-topbar">
         <Link className="secondary-back" href="/"><ArrowLeft aria-hidden="true" />Back home</Link>
       </div>
-      <ContactSection />
+      <ContactSection heading="h1" />
       <PortfolioFooter />
     </main>
   );
