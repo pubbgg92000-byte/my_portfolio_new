@@ -3,8 +3,8 @@ import type { Metadata } from "next";
 type ShareImage = { url: string; width: number; height: number; type: string; alt: string };
 
 const siteImage: ShareImage = {
-  url: "/og-image-v4.png", width: 1200, height: 630, type: "image/png",
-  alt: "Engineering in motion. Arvind M, Frontend Developer and Product Builder, beside a web page built as machined parts.",
+  url: "/og-image-v5.png", width: 1200, height: 630, type: "image/png",
+  alt: "Engineering in motion. Arvind M, Frontend Developer and Product Builder, on a lit cable bridge at dusk with an orange car driving into the city.",
 };
 /** Photo of the real 3D world. Use a new file name when it changes: files in /images are cached for a year. */
 export const worldImage: ShareImage = {

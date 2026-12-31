@@ -2,7 +2,8 @@ import { existsSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { casePath } from "../content/projects/catalog-types";
 import { catalog } from "../content/projects/catalog";
-import { layers } from "../content/site";
+import { STOPS } from "../components/site/drive/route";
+import { hoardings, skills } from "../content/site";
 import { experiments, projects } from "../content/projects/projects";
 
 /** A press before the page has started does nothing, so press until it answers. */
@@ -24,7 +25,14 @@ test("the catalog holds every project once, with a case study that is complete a
       expect(alt.length, src).toBeGreaterThan(10);
     }
   }
-  for (const { slug } of layers.flatMap(({ work }) => work)) if (slug) expect(catalog.some((item) => item.slug === slug), slug).toBe(true);
+  for (const { slug } of skills.flatMap(({ work }) => work)) if (slug) expect(catalog.some((item) => item.slug === slug), slug).toBe(true);
+  // Every hoarding names each of its pictures, and stands on the road in this order.
+  for (const { slug, pictures, captions } of hoardings) {
+    const item = catalog.find((project) => project.slug === slug)!;
+    expect(captions.length, slug).toBe(pictures.length + 1);
+    expect(item.cover && pictures.every((n) => item.assets[n]), slug).toBeTruthy();
+  }
+  expect(STOPS.flatMap(({ slug }) => slug ?? [])).toEqual(hoardings.map(({ slug }) => slug));
 });
 
 test("every case study opens with its title, role, status and links", async ({ request }) => {
@@ -103,59 +111,95 @@ test("the header names the section on screen, and Back returns to the one before
   await expect(nav.locator("[aria-current]")).toHaveText("About");
 });
 
-test("the object takes over from its picture on a large screen, builds with scrolling and ends on real screens", async ({ page }) => {
+const live = (page: Page) => expect(page.locator(".drive")).toHaveAttribute("data-drive", "live", { timeout: 20_000 });
+/** Puts a stop squarely in view. */
+const stopAt = (page: Page, i: number) => page.locator("[data-stop]").nth(i).evaluate((item) => scrollTo({ top: item.getBoundingClientRect().top + scrollY + (item.clientHeight - innerHeight) * .1, behavior: "instant" }));
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`the drive stops at every project at ${width} px, with readable words and nothing covered`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await live(page);
+    for (let i = 0; i < STOPS.length; i++) {
+      await stopAt(page, i);
+      const text = page.locator("[data-stop]").nth(i).locator(".stop-text");
+      await expect.poll(() => text.evaluate((item) => Number(getComputedStyle(item).opacity))).toBe(1);
+      await expect(page.locator(".route a[aria-current]")).toHaveCount(1);
+      // First and last words stay between the header and the route bar.
+      const [first, last] = await text.evaluate((item) => { const shown = [...item.children].filter((child) => child.getClientRects().length); return [shown[0].getBoundingClientRect().top, shown.at(-1)!.getBoundingClientRect().bottom]; });
+      expect(first, `stop ${i}`).toBeGreaterThan(width > 860 ? 60 : 52);
+      expect(last, `stop ${i}`).toBeLessThan(height - 50);
+    }
+  });
+}
+
+test("a hoarding turns to the picture that is asked for, by scrolling and by choice", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
-  const stage = page.locator(".stage");
-  await expect(stage).toHaveAttribute("data-stage", "live", { timeout: 20_000 });
-  await expect(page.locator(".stage-still")).toBeHidden();
-  // The canvas is not empty where the object stands.
-  const box = (await page.locator(".stage canvas").boundingBox())!;
-  expect(box.width).toBe(1440);
-  const last = page.locator('[data-layer="screen"]');
-  await last.evaluate((item) => scrollTo({ top: item.getBoundingClientRect().bottom + scrollY - innerHeight - 10, behavior: "instant" }));
-  await expect(page.locator("[data-screen][data-on]")).toContainText("Interview Coach");
-  await last.evaluate((item) => scrollTo({ top: item.getBoundingClientRect().top + scrollY - 60, behavior: "instant" }));
-  await expect(page.locator("[data-screen][data-on]")).toContainText("Staffly");
-  await expect(last.getByRole("link", { name: "Staffly" })).toBeInViewport();
+  await live(page);
+  const stop = page.locator("#projects"), on = stop.locator('[aria-pressed="true"]');
+  await stopAt(page, 2);
+  await expect(on).toHaveText("Phone screens and plan pages");
+  await stop.evaluate((item) => scrollTo({ top: item.getBoundingClientRect().top + scrollY + (item.clientHeight - innerHeight) * .6, behavior: "instant" }));
+  await expect(on).toHaveText("The same flows, a second brand");
+  await stop.getByRole("button", { name: "And a third, from client settings" }).click();
+  await expect(on).toHaveText("And a third, from client settings");
+});
+
+test("it drives by itself when asked, and any scroll takes the wheel back", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await live(page);
+  await page.getByRole("link", { name: "Drive me through" }).click();
+  await expect(page.locator(".route-play")).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(300);
+  await page.mouse.move(700, 300);
+  await page.mouse.wheel(0, 40);
+  await expect(page.locator(".route-play")).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(400);
+  const before = await page.evaluate(() => scrollY);
+  await page.waitForTimeout(500);
+  expect(Math.abs(await page.evaluate(() => scrollY) - before)).toBeLessThan(3);
+});
+
+test("the route bar and links go to a stop, and the keyboard never rests on hidden words", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#independent");
+  await live(page);
+  const shown = (name: string) => expect.poll(() => page.locator(".stop-text", { has: page.getByRole("heading", { name, exact: true }) }).evaluate((item) => Number(getComputedStyle(item).opacity))).toBeGreaterThan(.95);
+  await shown("Staffly");
+  await page.getByRole("navigation", { name: "Stops on the drive" }).getByRole("link", { name: "Mivi Official Website" }).click();
+  await shown("Mivi Official Website");
+  await page.locator("#projects a").first().focus();
+  for (let press = 0; press < 9; press++) {
+    await page.keyboard.press("Tab");
+    const text = page.locator(".stop-text:has(:focus)");
+    expect(await text.count(), `press ${press}`).toBe(1);
+    await expect.poll(() => text.evaluate((item) => Number(getComputedStyle(item).opacity))).toBeGreaterThan(.9);
+  }
 });
 
 for (const [name, setup] of Object.entries({
-  "a phone": (page: Page) => page.setViewportSize({ width: 390, height: 844 }),
   "reduced motion": (page: Page) => page.emulateMedia({ reducedMotion: "reduce" }),
   "no WebGL": (page: Page) => page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; }),
 })) {
-  test(`with ${name} every layer has its own picture and nothing waits to appear`, async ({ page }) => {
+  test(`with ${name} every stop is a normal section with its own pictures`, async ({ page }) => {
     await setup(page);
     await page.goto("/", { waitUntil: "networkidle" });
-    await page.waitForTimeout(800);
-    await expect(page.locator(".stage-still")).toBeVisible();
-    const pictures = page.locator(".layer-still");
-    await expect(pictures).toHaveCount(6);
+    await expect(page.locator(".drive")).toHaveAttribute("data-drive", "none");
+    await expect(page.locator(".route")).toBeHidden();
+    const pictures = page.locator(".stop-own img");
+    await expect(pictures).toHaveCount(hoardings.reduce((sum, { captions }) => sum + captions.length, 0));
     for (const picture of await pictures.all()) {
       await picture.scrollIntoViewIfNeeded();
       await expect(picture).toBeVisible();
       await expect.poll(() => picture.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
     }
-    if (name === "reduced motion") await expect(page.locator('[data-reveal="wait"]')).toHaveCount(0);
+    await page.evaluate(() => scrollTo(0, 0));
+    await page.getByRole("link", { name: "See the work" }).click();
+    await expect(page.getByRole("heading", { name: "Team and client work" })).toBeInViewport();
   });
 }
-
-test("pointing at or focusing a finished project puts it on the screen, and focus never rests on faded words", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
-  await expect(page.locator(".stage")).toHaveAttribute("data-stage", "live", { timeout: 20_000 });
-  await page.locator('[data-layer="glass"] a').first().focus();
-  for (let press = 0; press < 8; press++) {
-    await page.keyboard.press("Tab");
-    const layer = page.locator("[data-layer] > div:has(:focus)");
-    if (!(await layer.count())) break;
-    await expect.poll(() => layer.evaluate((item) => Number(getComputedStyle(item).opacity))).toBeGreaterThan(.95);
-    const screen = page.locator("[data-screen]:has(:focus)");
-    if (await screen.count()) await expect(screen).toHaveAttribute("data-on", "");
-  }
-  await until(() => page.locator('[data-screen="0"]').hover(), () => expect(page.locator("[data-screen][data-on]")).toContainText("Staffly", { timeout: 800 }));
-});
 
 test("leaving and returning gives the graphics context back", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -172,22 +216,13 @@ test("leaving and returning gives the graphics context back", async ({ page }) =
   });
   await page.goto("/");
   for (let visit = 0; visit < 3; visit++) {
-    await expect(page.locator(".stage")).toHaveAttribute("data-stage", "live", { timeout: 20_000 });
-    await page.getByRole("link", { name: "Staffly", exact: true }).first().evaluate((link: HTMLElement) => link.click());
+    await live(page);
+    await page.locator(".skill-work").getByRole("link", { name: "Staffly", exact: true }).evaluate((link: HTMLElement) => link.click());
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Staffly");
     await expect.poll(() => page.evaluate(() => (window as unknown as { alive: () => number }).alive())).toBe(0);
     await page.goBack();
   }
   expect(warnings).toEqual([]);
-});
-
-test("on a phone the first project is near, and Explore my work goes straight to it", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/", { waitUntil: "networkidle" });
-  expect(await page.locator("#projects").evaluate((item) => item.getBoundingClientRect().top)).toBeLessThan(844 * 2.2);
-  await page.getByRole("link", { name: "Explore my work" }).click();
-  await expect.poll(async () => (await page.locator("#work-title").boundingBox())!.y).toBeLessThan(220);
-  expect((await page.locator("#work-title").boundingBox())!.y).toBeGreaterThan(56);
 });
 
 test("a phone reaches the contact section in one tap from the header", async ({ page }) => {
@@ -199,20 +234,9 @@ test("a phone reaches the contact section in one tap from the header", async ({ 
   await expect(page.locator(".bar-contact")).toBeHidden();
 });
 
-test("a project told in steps changes its picture with the text", async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/", { waitUntil: "networkidle" });
-  const story = page.locator(".story").first(), now = story.locator('[data-place="now"]');
-  const middle = (n: number) => story.locator("[data-step]").nth(n).evaluate((item) => scrollTo({ top: item.getBoundingClientRect().top + scrollY + item.clientHeight / 2 - innerHeight / 2, behavior: "instant" }));
-  for (const [step, picture] of [[0, "meals-phones"], [2, "meals-second"], [3, "meals-third"], [1, "meals-7"]] as const) {
-    await middle(step);
-    await expect(now.locator("img")).toHaveAttribute("src", new RegExp(picture));
-  }
-});
-
 test("a case study opens from its picture, by click and by keyboard, and Back returns", async ({ page }) => {
-  await page.goto("/#independent", { waitUntil: "networkidle" });
-  const link = page.locator(".feature h3").getByRole("link", { name: "StudioFlow" });
+  await page.goto("/#index", { waitUntil: "networkidle" });
+  const link = page.locator(".project-row h3").getByRole("link", { name: "StudioFlow" });
   await link.scrollIntoViewIfNeeded();
   await link.click();
   await expect(page).toHaveURL(/\/projects\/studioflow$/);

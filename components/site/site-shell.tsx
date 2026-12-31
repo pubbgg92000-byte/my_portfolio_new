@@ -16,7 +16,7 @@ export function SiteShell({ children, home = false }: { children: React.ReactNod
       <a className="skip" href="#content">Skip to content</a>
       <SiteHeader home={home} />
       <main id="content" tabIndex={-1}>{children}</main>
-      <SiteFooter />
+      <SiteFooter drive={home} />
       <Reveal />
       <Morph />
     </div>

@@ -8,8 +8,8 @@ test("home says who, what and where to go before any script runs", async ({ page
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(/engineering in\smotion/i);
   await expect(page.locator(".hero-who")).toHaveText(/Arvind M\s*Frontend Developer & Product Builder/);
-  await expect(page.getByRole("link", { name: "Explore my work" })).toHaveAttribute("href", "#projects");
-  await expect(page.locator(".hero").getByRole("link", { name: /view résumé/i })).toHaveAttribute("href", "/resume.pdf");
+  await expect(page.locator(".stop-start .button-key")).toHaveAttribute("href", "#projects");
+  await expect(page.locator(".stop-start").getByRole("link", { name: /view résumé/i })).toHaveAttribute("href", "/resume.pdf");
   await expect(page.locator(".site-header")).toBeVisible();
   await expect(page.locator(".project-row")).toHaveCount(catalog.length);
 });
@@ -55,7 +55,7 @@ test("open graph image renders for a project", async ({ request }) => {
 
 const SHARED_PAGES = [
   ...["/3d", "/3d/walk"].map((path) => ({ path, image: "/images/3d/share-card" })),
-  ...["/contact", "/resume", "/journey", "/focus", "/certifications"].map((path) => ({ path, image: "/og-image-v4.png" })),
+  ...["/contact", "/resume", "/journey", "/focus", "/certifications"].map((path) => ({ path, image: "/og-image-v5.png" })),
   ...catalog.map(({ slug }) => ({ path: `/projects/${slug}`, image: `/projects/${slug}/opengraph-image` })),
 ];
 

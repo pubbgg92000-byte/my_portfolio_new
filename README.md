@@ -22,7 +22,7 @@ need network access for the Google fonts configured in [app/layout.tsx](app/layo
 
 | Route | What to try |
 | --- | --- |
-| `/` | See the selected work, watch the object being built layer by layer, search or filter all projects (`/?type=creative&find=three#index` can be shared), play short clips in the creative lab, and see recent GitHub activity. |
+| `/` | Drive through a small Hyderabad where each project is a hoarding by the road, then search or filter all projects (`/?type=creative&find=three#index` can be shared), play short clips in the creative lab, and see recent GitHub activity. |
 | `/projects/[slug]` | Open [Staffly](http://localhost:3001/projects/staffly) for a case study and follow the previous or next project links. |
 | `/journey`, `/focus`, `/certifications` | Explore career milestones, current learning and credentials. |
 | `/resume`, `/contact` | Preview or download the résumé and send a message. Email delivery needs configuration. |
@@ -57,7 +57,7 @@ React Three Fiber and Drei.
 | Project or experiment | [Typed content](content/projects/projects.ts) feeds the command palette, 3D directory and exhibits. [The catalog](content/projects/catalog.ts) adds the case study for the 2D site; every project needs an entry in both. |
 | Bio, skills, career or contact | [Profile](content/profile.ts) supplies the world and palette. [Site content](content/site.ts) holds the 2D copy, skill layers, journey and certificates. |
 | Résumé or media | Replace [the résumé PDF](public/resume.pdf) or add media under `public/images/` and `public/videos/`. Use a new filename for changed images because `/images/*` is cached as immutable for a year. |
-| Hero object | The live [stage](components/site/stage/stage.tsx) and its rendered stills are drawn from the same measurements; see [V4 architecture](docs/architecture-v4.md). |
+| Home page drive | Stops and road are in [route.ts](components/site/drive/route.ts), the words in `hoardings` of [site.ts](content/site.ts); see [V4 architecture](docs/architecture-v4.md). |
 | 3D world on the homepage | Not linked in V4 until approved. `linkWorld` in [site content](content/site.ts) shows one quiet link in the creative lab. |
 | Homepage and navigation | [Homepage](app/page.tsx), [header](components/site/site-header.tsx), [styles](components/site/site.css) and [palette items](components/command/palette-items.ts). |
 | Mansion, controls or models | See the [3D implementation and roadmap](3D_PORTFOLIO_PLAN.md) for exhibit placement, asset credits and testing. |

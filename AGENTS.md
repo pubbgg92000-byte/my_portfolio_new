@@ -29,11 +29,11 @@ Check the working tree before editing and preserve unrelated changes.
 | Profile, skills and journey | Start with `content/profile.ts` (3D world, palette) and `content/site.ts` (2D pages). Keep personal claims and dates grounded in supplied content. |
 | Navigation and routes | Check `components/site/site-header.tsx`, `components/command/palette-items.ts`, `components/site/site-footer.tsx`, `app/sitemap.ts` and page metadata. Preserve existing deep links and home scroll restoration. |
 | Contact and GitHub | Check `app/actions/contact.ts` and `lib/github.ts`. Keep validation, the honeypot and error handling. Use `.env.local` for private settings. Never put secrets in client code, public assets or demo credentials. |
-| Images and résumé | Check `public/resume.pdf` and its links. Use versioned filenames for changed images under `public/images/` because of immutable caching in `next.config.ts`. The same goes for every `-vN` model, texture and video: a changed file needs a new number. JSON is exempt. The hero object exists twice: `scripts/blender/assembly/build.py` renders it, `components/site/stage/model.ts` draws it live. Change both, then run `scripts/site-images.py`. |
+| Images and résumé | Check `public/resume.pdf` and its links. Use versioned filenames for changed images under `public/images/` because of immutable caching in `next.config.ts`. The same goes for every `-vN` model, texture and video: a changed file needs a new number. JSON is exempt. The home page drive keeps its words in `hoardings` (`content/site.ts`) in the order of `STOPS` (`components/site/drive/route.ts`); its signs and stills come from `scripts/drive-signs.mjs` and `scripts/drive-stills.mjs`. |
 
 ### When project order or counts change
 
-1. Review the features in `app/page.tsx` and the counts in `tests/site.spec.ts`: four professional, eight
+1. Review `hoardings` in `content/site.ts`, `STOPS` in `components/site/drive/route.ts` and the counts in `tests/site.spec.ts`: four professional, eight
    independent and three creative projects, 15 in all. Change expectations only when the intended content changes.
 2. Review `PROJECT_SLOTS` (seven, one per project) and `SHOPS` (eight, one per
    experiment) in `components/world/layout.ts`, both in array order, and the

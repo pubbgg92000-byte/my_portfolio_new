@@ -3,16 +3,15 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Clip } from "@/components/site/clip";
 import { CopyEmail } from "@/components/site/copy-email";
-import { Feature, mustFind } from "@/components/site/feature";
+import { mustFind } from "@/components/site/must-find";
 import { LatestRepos } from "@/components/site/github";
 import { ProjectLinks } from "@/components/site/links";
 import { ProjectIndex, type IndexItem } from "@/components/site/project-index";
-import { sources } from "@/components/site/sources";
 import { SiteShell, siteViewport } from "@/components/site/site-shell";
-import { Stage } from "@/components/site/stage/stage";
-import { Story } from "@/components/site/story";
+import { Drive, DriveButton } from "@/components/site/drive/drive";
+import { Shot } from "@/components/site/shot";
 import { HomeScrollMemory } from "@/components/scroll/home-scroll-memory";
-import { journeyShort, layers, site, type Proof } from "@/content/site";
+import { hoardings, journeyShort, site, skills, type Proof } from "@/content/site";
 import { catalog } from "@/content/projects/catalog";
 import { casePath, CATEGORY_LABEL } from "@/content/projects/catalog-types";
 import { profile, profileEmailUrl } from "@/content/profile";
@@ -23,8 +22,8 @@ const description = `${site.intro} See ${catalog.length} projects: professional 
 export const metadata: Metadata = {
   title: { absolute: title }, description,
   alternates: { canonical: "/" },
-  openGraph: { type: "website", locale: "en_US", url: "/", siteName: "Arvind Portfolio", title, description, images: [{ url: "/og-image-v4.png", width: 1200, height: 630, alt: "Engineering in motion. Arvind M, Frontend Developer and Product Builder, beside a web page built as machined parts." }] },
-  twitter: { card: "summary_large_image", title, description, images: ["/og-image-v4.png"] },
+  openGraph: { type: "website", locale: "en_US", url: "/", siteName: "Arvind Portfolio", title, description, images: [{ url: "/og-image-v5.png", width: 1200, height: 630, alt: "Engineering in motion. Arvind M, Frontend Developer and Product Builder, on a lit cable bridge at dusk with an orange car driving into the city." }] },
+  twitter: { card: "summary_large_image", title, description, images: ["/og-image-v5.png"] },
 };
 
 /** Only what the list shows crosses to the browser, plus one string of searchable words. */
@@ -34,8 +33,11 @@ const indexItems: IndexItem[] = catalog.map(({ slug, title: name, category, kind
 }));
 
 const lab = ["forest-life", "sculpt-verse", "3d-animal-world"].map(mustFind);
-/** Independent work only: live captures of sites Arvind designed and built alone. */
-const showing = ["staffly", "pro-shoot", "interview-coach"].map(mustFind);
+/** Project, words and pictures of each hoarding on the drive. */
+const boards = hoardings.map(({ slug, text, pictures, captions }) => {
+  const project = mustFind(slug);
+  return { project, text, captions, shots: [project.cover!, ...pictures.map((n) => project.assets[n])] };
+});
 
 const evidence = ({ slug, label, url }: Proof) => slug
   ? <Link key={label} href={casePath(slug)}>{label}</Link>
@@ -46,14 +48,14 @@ export default function Home() {
     <SiteShell home>
       <HomeScrollMemory />
 
-      <Stage screens={showing.map(({ cover }) => sources(cover!).src)}>
-        <section id="home" className="hero wrap" aria-labelledby="hero-title" data-stop>
-          <div className="hero-text">
+      <Drive sets={boards.map(({ shots }) => shots.map(({ src, width, height }) => ({ src: encodeURI(src), width, height })))} labels={["Start", "Skills", ...boards.map(({ project }) => project.title), "Daylight"]}>
+        <section id="home" className="stop stop-start" aria-labelledby="hero-title" data-stop>
+          <div className="stop-text">
             <p className="hero-who"><strong>{site.name}</strong><span>{site.role}</span><span>{site.place}</span></p>
             <h1 id="hero-title">Engineering <br />in&nbsp;motion</h1>
             <p className="hero-intro">{site.intro} {site.proof}</p>
             <p className="hero-actions">
-              <a className="button button-key" href="#projects" data-press>Explore my work<ArrowRight aria-hidden="true" /></a>
+              <DriveButton />
               <a className="button" href={profile.resumeUrl} target="_blank" rel="noreferrer">View résumé<span className="sr-only"> (PDF, opens in new tab)</span></a>
             </p>
             <p className="hero-links">
@@ -63,70 +65,46 @@ export default function Home() {
             </p>
           </div>
         </section>
-        <section id="skills" className="layers wrap" aria-labelledby="skills-title">
-          <h2 id="skills-title" className="sr-only">Skills, one layer at a time</h2>
-          {layers.map(({ part, title: name, text, tools, work, alt }, i) => (
-            <div key={part} className="layer" data-stop data-layer={part}>
-              <img className="layer-still" src={`/images/site/build-${i + 1}-v1.webp`} width={900} height={760} alt={alt} loading="lazy" decoding="async" />
-              <div>
-                <h3>{name}</h3>
-                <p>{text}</p>
-                <p className="stack">{tools}</p>
-                <p className="layer-work"><span>Seen in</span>{work.map(evidence)}</p>
-              </div>
-            </div>
-          ))}
-          <div className="layer layer-last" data-stop data-layer="screen" data-section="projects">
-            <img className="layer-still" src="/images/site/build-6-v1.webp" width={900} height={760} alt="The closed object facing the front, with the Staffly dashboard on its screen." loading="lazy" decoding="async" />
-            <div>
-              <h3>Close it, and it is a product</h3>
-              <p>Three I designed and built on my own, from the first screen to the last.</p>
-              <ul className="layer-screens">
-                {showing.map((project, i) => <li key={project.slug} data-screen={i}><Link href={casePath(project.slug)}>{project.title}<ArrowRight aria-hidden="true" /></Link><span>{project.kind}</span></li>)}
-              </ul>
-            </div>
+        <section id="skills" className="stop stop-skills" aria-labelledby="skills-title" data-stop>
+          <div className="stop-text">
+            <h2 id="skills-title">Five things I bring to a build</h2>
+            <ul className="skill-list">
+              {skills.map(({ title: name, text, tools, work }) => (
+                <li key={name}>
+                  <h3>{name}</h3>
+                  <p className="skill-text">{text}</p>
+                  <p className="stack">{tools}</p>
+                  <p className="skill-work"><span className="sr-only">Seen in </span>{work.map(evidence)}</p>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
-      </Stage>
-
-      <section id="projects" className="block wrap" aria-labelledby="work-title">
-        <header className="block-head">
-          <h2 id="work-title">Professional work</h2>
-          <p>Team and client projects. I worked on the frontend; each case study says which part.</p>
-        </header>
-        <Story
-          slug="meals-sdk-monorepo"
-          text="Several meal brands, one codebase. I built client-facing screens and connected plans, subscriptions and client settings to the API, using parts the next brand could reuse."
-          steps={[
-            { picture: 0, title: "One brand", text: "Home, meal plans, how it works and a blog." },
-            { picture: 1, title: "The same flows, a second brand", text: "Plan page and landing page. New colours and pictures, same parts underneath." },
-            { picture: 2, title: "And a third", text: "Brand differences are read from client settings, not from a copy of the code." },
-          ]}
-        />
-        <div className="trio">
-          <Feature slug="apex-admin-panels" layout="half" sizes="(max-width: 860px) 100vw, 44vw" text="Dashboards for departures, purchases and payments, where every row carries dates, amounts and actions and still has to read at a glance." />
-          <Feature slug="apex-design-system" layout="half" sizes="(max-width: 860px) 100vw, 44vw" text="Svelte components with documented props and controls, so separate products keep the same spacing and behaviour." />
-        </div>
-        <Feature slug="mivi-official-website" layout="right" sizes="(max-width: 860px) 100vw, 55vw" text="Product and campaign pages for a consumer audio brand, built to supplied designs for desktop, phone and banner sizes." />
-      </section>
-
-      <section id="independent" className="block wrap" aria-labelledby="independent-title">
-        <header className="block-head">
-          <h2 id="independent-title">Independent builds</h2>
-          <p>Products I designed and built myself, from the interface to the database.</p>
-        </header>
-        <Story
-          slug="staffly"
-          text="HR for small companies in two portals. Administrators manage people, leave and documents. Employees check in and ask for time off."
-          steps={[
-            { picture: 0, title: "Find anyone", text: "Search and filters for status and department, on every record." },
-            { picture: 1, title: "Know who changed what", text: "Each administrative action lands in an audit log that can be filtered by action, resource and date." },
-            { picture: 2, title: "Employees get their own side", text: "Leave balances, requests and their state, without the controls that are not theirs." },
-          ]}
-        />
-        <Feature slug="studioflow" layout="left" sizes="(max-width: 860px) 100vw, 55vw" text="An editing studio's day in one app. Editors report from a private link, and nothing reaches the customer until an admin approves it." />
-        <Feature slug="interview-coach" layout="right" sizes="(max-width: 860px) 100vw, 55vw" text="Upload a résumé and practise the questions it invites. Each answer gets a score, feedback and the follow-up an interviewer would likely ask." />
-      </section>
+        {boards.map(({ project, shots, text, captions }, i) => (
+          <section key={project.slug} id={i === 0 ? "projects" : i === 4 ? "independent" : `stop-${project.slug}`} className="stop stop-board" aria-labelledby={`stop-title-${project.slug}`} data-stop data-side={i % 2 ? "right" : "left"} data-many={shots.length > 1 ? "" : undefined} data-section={i === 0 ? "projects" : undefined}>
+            {i === 0 ? <h2 className="stop-group">Team and client work</h2> : i === 4 ? <h2 className="stop-group">Independent builds</h2> : null}
+            <article className="stop-text">
+              <h3 id={`stop-title-${project.slug}`}><Link href={casePath(project.slug)}>{project.title}</Link></h3>
+              <p className="stop-kind">{project.kind}. {project.role}, {project.teamContext.toLowerCase()}.</p>
+              <p>{text}</p>
+              <p className="stack">{project.stack.slice(0, 5).join(", ")}</p>
+              <ProjectLinks project={project} />
+              {shots.length > 1 ? (
+                <ul className="stop-turns" aria-label={`Pictures of ${project.title} on the hoarding`}>
+                  {captions.map((caption, n) => <li key={caption}><button type="button" data-picture={n} aria-pressed={n === 0}><span>{caption}</span></button></li>)}
+                </ul>
+              ) : null}
+              <div className="stop-own">{shots.map((shot) => <Shot key={shot.src} asset={shot} title={project.title} kind={project.kind} sizes="(max-width: 860px) 100vw, 44vw" />)}</div>
+            </article>
+          </section>
+        ))}
+        <section className="stop stop-light" data-stop>
+          <div className="stop-text">
+            <p className="stop-morning">Seven stops down. All {catalog.length} projects are just ahead.</p>
+            <p className="links"><a href="#index">See every project<ArrowRight aria-hidden="true" /></a></p>
+          </div>
+        </section>
+      </Drive>
 
       <section id="index" className="block wrap" aria-labelledby="index-title">
         <header className="block-head">
@@ -181,6 +159,10 @@ export default function Home() {
       </section>
 
       <section id="contact" className="contact" aria-labelledby="contact-title">
+        <picture>
+          <source media="(max-aspect-ratio: 95/100)" srcSet="/images/site/drive-lake-tall-v1.webp" />
+          <img src="/images/site/drive-lake-v1.webp" srcSet="/images/site/drive-lake-v1-1200.webp 1200w, /images/site/drive-lake-v1.webp 1920w" sizes="100vw" width={1920} height={1200} alt="The lit cable bridge from the start of the drive, seen from the lake at dusk." loading="lazy" decoding="async" />
+        </picture>
         <div className="wrap">
           <div>
             <h2 id="contact-title">Tell me what you are building</h2>
@@ -195,11 +177,8 @@ export default function Home() {
               <a href={profile.resumeUrl} target="_blank" rel="noreferrer">Résumé<span className="sr-only"> (PDF, opens in new tab)</span></a>
             </p>
           </div>
-          <img
-            src="/images/site/assembly-closed-v2.webp" srcSet="/images/site/assembly-closed-v2-800.webp 800w, /images/site/assembly-closed-v2-1200.webp 1200w" sizes="(max-width: 860px) 90vw, 50vw"
-            width={1700} height={1530} alt="The same machined web page, now fully assembled." loading="lazy" decoding="async"
-          />
         </div>
+        <p className="contact-name" aria-hidden="true">{site.name}</p>
       </section>
     </SiteShell>
   );

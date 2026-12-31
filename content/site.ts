@@ -14,41 +14,50 @@ export const site = {
 } as const;
 
 export type Proof = { slug?: string; label: string; url?: string };
-/** One layer of the object on the home page: a skill, how it is used, its tools and where to see it. */
-export type Layer = { part: string; title: string; text: string; tools: string; work: readonly Proof[]; alt: string };
+/** A skill on the overhead sign of the drive: how it is used, its tools and where to see it. */
+export type Skill = { title: string; text: string; tools: string; work: readonly Proof[] };
 
-export const layers: readonly Layer[] = [
+export const skills: readonly Skill[] = [
   {
-    part: "chassis", title: "Start with the system", tools: "Node.js, NestJS, REST, PostgreSQL, Prisma, Cloudflare D1",
+    title: "Start with the system", tools: "Node.js, NestJS, REST, PostgreSQL, Prisma, Cloudflare D1",
     text: "Role-based access, separate data per client and records that can be traced and restored. The part nobody sees carries the rest.",
     work: [{ slug: "staffly", label: "Staffly" }, { slug: "nexadesk", label: "NexaDesk" }, { slug: "studioflow", label: "StudioFlow" }],
-    alt: "The graphite chassis of the object on its own.",
   },
   {
-    part: "plate", title: "Cut one layout for many brands", tools: "SvelteKit, Next.js, TypeScript, Tailwind CSS",
+    title: "Cut one layout for many brands", tools: "SvelteKit, Next.js, TypeScript, Tailwind CSS",
     text: "Brand differences stay in styling and data, so a new client site does not start from zero.",
     work: [{ slug: "meals-sdk-monorepo", label: "Meals SDK" }],
-    alt: "An aluminium plate with a page layout milled out of it joins the chassis.",
   },
   {
-    part: "blocks", title: "Fill it with parts that repeat", tools: "Svelte, React, TypeScript, Storybook",
+    title: "Fill it with parts that repeat", tools: "Svelte, React, TypeScript, Storybook",
     text: "Components with documented props, and the states in between: loading, empty and error.",
     work: [{ slug: "apex-design-system", label: "Apex Design System" }, { slug: "apex-admin-panels", label: "Apex Admin Panels" }],
-    alt: "White content blocks sit in the openings of the plate.",
   },
   {
-    part: "glass", title: "Check it before anyone else does", tools: "Playwright, Selenium basics, accessibility checks",
+    title: "Check it before anyone else does", tools: "Playwright, Selenium basics, accessibility checks",
     text: "Browser tests that run before a release, at phone and desktop sizes.",
     work: [{ label: "Tests of this site", url: "https://github.com/pubbgg92000-byte/my_portfolio_new/tree/main/tests" }],
-    alt: "A sheet of clear glass covers the blocks.",
   },
   {
-    part: "key", title: "Make the next step one press", tools: "Gemini, OpenAI, n8n, agent workflows",
+    title: "Make the next step one press", tools: "Gemini, OpenAI, n8n, agent workflows",
     text: "Automation that takes a repeated job away, and model features with limits and fallbacks.",
     work: [{ slug: "interview-coach", label: "Resume Interview Coach" }, { slug: "openflow", label: "OpenFlow" }],
-    alt: "One orange key drops into the opening of the glass.",
   },
 ];
+
+/**
+ * The hoardings on the drive, in the order of the road (`STOPS` in components/site/drive/route.ts).
+ * `pictures` counts in the project's own `assets`; the cover always comes first. `caption` names every picture.
+ */
+export const hoardings = [
+  { slug: "meals-sdk-monorepo", text: "Several meal brands, one codebase. I built client-facing screens and connected plans, subscriptions and client settings to the API.", pictures: [0, 1, 2], captions: ["Phone screens and plan pages", "One brand: home, plans and blog", "The same flows, a second brand", "And a third, from client settings"] },
+  { slug: "apex-admin-panels", text: "Dashboards for departures, purchases and payments. Every row carries dates, amounts and actions and still has to read at a glance.", pictures: [], captions: ["Departures, figures blurred"] },
+  { slug: "apex-design-system", text: "Svelte components with documented props and controls, so separate products keep the same spacing and behaviour.", pictures: [0, 2], captions: ["The Button page in Storybook", "Navigation, cards and form controls", "ActivitySlot in Storybook"] },
+  { slug: "mivi-official-website", text: "Product and campaign pages for a consumer audio brand, built to supplied designs for desktop, phone and banner sizes.", pictures: [0, 1], captions: ["Black Friday campaign", "Gaming earbuds product page", "Design contest and its form"] },
+  { slug: "staffly", text: "HR for small companies in two portals. Administrators manage people, leave and documents. Employees check in and ask for time off.", pictures: [0, 1, 2], captions: ["Admin dashboard", "Find anyone, by status or department", "Know who changed what", "The employee side: leave and requests"] },
+  { slug: "studioflow", text: "An editing studio's day in one app. Editors report from a private link, and nothing reaches the customer until an admin approves it.", pictures: [], captions: ["Dashboard with demo data"] },
+  { slug: "interview-coach", text: "Upload a résumé and practise the questions it invites. Each answer gets a score, feedback and a likely follow-up.", pictures: [], captions: ["Setting up a practice session"] },
+] as const;
 
 export type JourneyStep = { period: string; title: string; place: string; text?: string; skills: readonly string[] };
 

@@ -16,37 +16,36 @@ it in array order. A slug that exists in only one of them fails the build or a t
 `components/site/site.css` is scoped to `.site`. `app/globals.css` went from 127 KB to 5 KB: what is left is the page
 base, the command palette and print rules, which `/3d` also uses. Those rules are copied unchanged.
 
-## The object and the stage
+## The drive
 
-One object leads the first part of the home page. It is described twice, from the same measurements:
+The first half of the home page is a road. Scrolling drives a car along it; every stop is a normal section of the page. The idea
+and its sources are in [home-drive-plan.md](home-drive-plan.md).
 
-| Where | What for |
+| File in `components/site/drive` | What it does |
 | --- | --- |
-| [build.py](../scripts/blender/assembly/build.py) | Blender renders of the hero, the six steps and the closed object |
-| [model.ts](../components/site/stage/model.ts) | The live version, drawn in the browser with Three.js. No model file is loaded |
+| [route.ts](../components/site/drive/route.ts) | The road, the stops, the car's pace and the time of day. Plain numbers, tested in `tests/home-drive.spec.ts` |
+| [light.ts](../components/site/drive/light.ts) | One set of light values and all materials: sky, street lamps, windows, wet road, lake, cables, turning hoardings |
+| [city.ts](../components/site/drive/city.ts) | Builds bridge, houses, towers, signs, trees and granite. The same city on every visit, no model files |
+| [scene.ts](../components/site/drive/scene.ts) | Cars, camera, reflections, glow and one frame |
+| [drive.tsx](../components/site/drive/drive.tsx) | Connects it to the page: scroll, route bar, "Drive me through", keyboard, fallbacks |
+
+- The words of a hoarding are `hoardings` in `content/site.ts`, in the order of `STOPS` in `route.ts`. A test compares them.
+- The road's bend is written twice, in `route.ts` and at the top of `light.ts`. Change both.
+- Three.js arrives after the page has loaded. Until then the opening picture is there, taken from the same scene.
+- A slow device first gets fewer pixels, then no reflections, then no glow. Phones start without reflections. It draws only while the
+  drive is on screen.
+- Reduced motion, no WebGL, no script, data saver, or a window under 480 px high: each stop is a plain section with its own pictures. The same condition is written in `site.css` and `drive.tsx`.
+- Stops that are out of view stay in the keyboard and screen reader order. Focus drives to them.
+- The two downloaded cars are credited in the footer of the home page.
 
 ```sh
-blender -b -P scripts/blender/assembly/build.py -- RENDERS --px 1700 --samples 160
-python3 scripts/site-images.py assembly RENDERS   # hero and closed object
-python3 scripts/site-images.py stages RENDERS     # the six steps
+node scripts/drive-signs.mjs                          # shop signs and road boards (needs a Mac for the Telugu face)
+npm run dev                                           # then, in a second terminal:
+node scripts/drive-stills.mjs http://localhost:3000   # opening and closing pictures
 ```
 
-- [timeline.ts](../components/site/stage/timeline.ts) turns a scroll position into places and angles. It is plain numbers,
-  so `tests/stage.spec.ts` checks it without a browser: which parts are in place at each step, no jumps, no text covered.
-- [scene.ts](../components/site/stage/scene.ts) holds light, materials, floor shadow and the screens.
-- [stage.tsx](../components/site/stage/stage.tsx) connects them to the page. The still picture is in the HTML. Three.js arrives
-  after the page has loaded, in small slices, draws the object in the same place and fades in. It draws only while something
-  moves, stops when it is out of sight, and lowers its resolution on slow machines.
-- It runs only from 861 px wide and 560 px high, with motion allowed, JavaScript on and data saving off. Everyone else, and any
-  browser without WebGL, gets the rendered picture of each step beside its text. The same condition is written in `site.css` and
-  `stage.tsx`; change both together.
-- `BUILT` and `ANGLES` in `timeline.ts` are repeated at the end of `build.py`. Change both, then render again.
-
-## Stories and transitions
-
-[story.tsx](../components/site/story.tsx) tells a project in steps: the pictures share one frame that stays beside the text.
-On a phone each step has its own picture. [morph.tsx](../components/site/morph.tsx) lets a case study open out of the picture
-that was clicked, with the browser's own view transitions. Without them, links work as usual.
+[morph.tsx](../components/site/morph.tsx) lets a case study open out of the picture that was clicked, with the browser's own view
+transitions. Without them, links work as usual.
 
 ## Font
 

@@ -1,4 +1,24 @@
-# V4 test report
+# Test report: home page drive
+
+1 January 2027, branch `feat/home-city-drive`, production build on one Mac.
+
+![Six stops of the drive](screenshots/v4/drive.jpg)
+
+| Check | Result |
+| --- | --- |
+| Type-check, build, lint | Pass, 0 errors |
+| Full Playwright suite | 836 passed, 314 skipped by design, 0 failed |
+| 2D, drive and button tests again on the final build (car credit and shorter image script added after the full run) | 122 passed |
+| axe: home and three case studies at 390 and 1440 px | 0 violations |
+| Driving by itself for 12 to 20 s: 1440 × 900 at double density; 390 × 844 and 1920 × 1080 with the processor slowed four times | About 56 to 60 frames a second on average, 1 to 5 frames over 34 ms |
+| Lighthouse 13, phone | Performance 95 and 96, accessibility 100, LCP 2.3 s |
+| Lighthouse 13, desktop | 100 in performance, accessibility, best practices and SEO |
+| Files of `/3d` | Not edited |
+
+Not tested: real phones, Safari and Firefox with the new scene, a screen reader, weak graphics chips. The frame rates come from
+one fast Mac. The report below is about the version before the drive.
+
+# V4 test report, before the drive
 
 31 December 2026, branch `feat/portfolio-v4-engineering-in-motion`, production build on one Mac.
 

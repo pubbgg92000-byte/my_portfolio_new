@@ -68,9 +68,9 @@ test.describe("without JavaScript", () => {
     await expect(page.locator(".form-status")).toContainText(/fix the highlighted/i);
     await page.goto("/");
     await expect(page.locator(".project-row")).toHaveCount(15);
-    await expect(page.locator(".stage-still")).toBeVisible();
-    // Without the live object every step shows its own picture.
-    for (const picture of await page.locator(".layer-still").all()) await expect(picture).toBeVisible();
+    await expect(page.locator(".drive-view picture img")).toBeVisible();
+    // Without the live scene every stop shows its own pictures.
+    for (const picture of await page.locator(".stop-own img").all()) await expect(picture).toBeVisible();
     await expect(page.locator('[data-reveal="wait"]')).toHaveCount(0);
   });
 });
@@ -114,7 +114,7 @@ test("nothing in the header touches its neighbour at any width", async ({ page }
 test("a link to the projects leaves their heading below the header", async ({ page }) => {
   await page.goto("/#projects");
   await page.waitForTimeout(1500);
-  const heading = await page.locator("#projects h2").first().boundingBox();
+  const heading = await page.locator("#projects h3").boundingBox();
   const header = await page.locator(".site-header").boundingBox();
   expect(heading!.y).toBeGreaterThanOrEqual(header!.y + header!.height);
 });

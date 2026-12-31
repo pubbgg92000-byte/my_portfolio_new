@@ -31,7 +31,7 @@ site was tested with a screen reader. "MB" is what the desktop visit downloaded.
 
 ## What V4 takes from this
 
-1. **One object, one sentence.** The memorable sites have a single motif. V4 has the assembly and one headline.
+1. **One object, one sentence.** The memorable sites have a single motif. V4 has the drive and one headline.
 2. **No gate, no loader.** Five of the twenty showed almost nothing to read before a click. V4's first paint is complete without JavaScript.
 3. **The list beats the show.** Ömer Kılıç and Marvin Pham are the quickest to use because a plain list stays in reach. V4
    puts all 15 projects in one searchable list.

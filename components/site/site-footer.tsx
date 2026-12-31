@@ -2,7 +2,8 @@ import Link from "next/link";
 import { profile, profileEmailUrl } from "@/content/profile";
 import { site } from "@/content/site";
 
-export function SiteFooter() {
+/** `drive` adds the credit for the car models, which only the home page shows. */
+export function SiteFooter({ drive = false }: { drive?: boolean }) {
   return (
     <footer className="site-footer">
       <div className="wrap">
@@ -20,6 +21,11 @@ export function SiteFooter() {
           <a href={profile.socials.linkedin} target="_blank" rel="noreferrer">LinkedIn<span className="sr-only"> (opens in new tab)</span></a>
           <a href={profileEmailUrl}>Email</a>
         </nav>
+        {drive ? (
+          <p className="footer-credit">
+            <span>Cars on the drive: <a href="https://sketchfab.com/3d-models/bolero-9f1e594c45e24012b50992bbfeeecda0" target="_blank" rel="noreferrer">Bolero by Waseem Kadri<span className="sr-only"> (opens in new tab)</span></a> and <a href="https://sketchfab.com/3d-models/suv-car-a8cb5f05f13341af8b1cfc0958f88260" target="_blank" rel="noreferrer">Suv Car by Futurealiti<span className="sr-only"> (opens in new tab)</span></a>, both changed, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0<span className="sr-only"> (opens in new tab)</span></a>. The city is my own.</span>
+          </p>
+        ) : null}
       </div>
     </footer>
   );
