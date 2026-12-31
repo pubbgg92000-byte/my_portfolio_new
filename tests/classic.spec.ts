@@ -114,7 +114,7 @@ test("Back returns to the same spot on the home page, a normal visit starts at t
 
 test("nothing in the header touches its neighbour at any width", async ({ page }) => {
   await page.goto("/contact");
-  for (const width of [360, 780, 861, 900, 1024, 1100, 1180, 1280, 1281, 1440]) {
+  for (const width of [360, 780, 781, 861, 900, 1024, 1100, 1180, 1280, 1281, 1380, 1381, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     const boxes = await page.locator(".main-nav > .wordmark, .main-nav nav a, .main-nav .nav-actions > *, .main-nav > .mobile-menu-toggle").evaluateAll((items) =>
       items.map((item) => ({ name: item.textContent || item.className, box: item.getBoundingClientRect() }))

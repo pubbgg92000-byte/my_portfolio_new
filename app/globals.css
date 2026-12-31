@@ -6322,7 +6322,7 @@ body:has(.command-palette[open]) {
 }
 
 /* Keep the opening view focused on the work. */
-@media (min-width: 861px) { .main-nav nav a, .main-nav .nav-contact { display: inline-flex; align-items: center; min-height: 36px; } .main-nav nav a::before { top: 0; } }
+@media (min-width: 781px) { .main-nav nav a, .main-nav .nav-contact { display: inline-flex; align-items: center; min-height: 36px; } .main-nav nav a::before { top: 0; } }
 .project-detail-meta strong { padding: 0; background: none; border: none; text-wrap: balance; }
 .project-detail-meta { gap: 8px 16px; margin-top: 16px; }
 .project-detail-meta strong:first-child { color: var(--orange); }
@@ -6374,7 +6374,7 @@ body:has(.command-palette[open]) {
 .nav-contact b { font: inherit; white-space: pre; }
 .nav-contact { gap: 0; }
 .nav-contact span { margin-left: 11px; }
-@media (min-width: 861px) and (max-width: 1280px) {
+@media (min-width: 861px) and (max-width: 1380px) {
   .main-nav { grid-template-columns: auto auto auto; justify-content: space-between; }
   .main-nav nav { gap: 22px; }
   .nav-actions { gap: 12px; }
