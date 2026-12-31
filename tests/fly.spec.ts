@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { FLY, landingSpot, newFly, standable, stepFly, takeOffSpot, topSpeed, type FlyInput } from "../components/world/fly";
-import { BEACH_RADIUS, EYE_HEIGHT, groundHeight, insideHall, resolvePosition, SEA_LEVEL } from "../components/world/layout";
+import { FLY, landingSpot, newFly, standable, stepFly, takeOffSpot, topSpeed, vantageSpot, type FlyInput } from "../components/world/fly";
+import { BEACH_RADIUS, EYE_HEIGHT, groundHeight, insideHall, PLACES, resolvePosition, SEA_LEVEL } from "../components/world/layout";
 import { ROOF } from "../components/world/mansion-derive";
-import { insideSolid } from "../components/world/solid-bvh";
+import { blockedAt } from "../components/world/fly-in";
+import { insideSolid, pushOut, sightBlock } from "../components/world/solid-bvh";
+import { treeSpots } from "../components/world/tree-spots";
+import { Vector3 } from "three";
 
 test.skip(({ isMobile }) => !!isMobile, "logic only");
 
@@ -118,4 +121,34 @@ test("taking off and landing keep the place and the heading", () => {
   expect(checked).toBeGreaterThan(100);
   expect(close / checked).toBeGreaterThan(.9);
   expect(ROOF.y).toBeGreaterThan(10);
+});
+
+test("flying to a place ends in the open, with no tree in front of what it shows", () => {
+  const trees = treeSpots(false).filter((t) => t.kind !== "shrub"), off: string[] = [];
+  for (const place of PLACES.filter((p) => p.floor === undefined)) {
+    const g = groundHeight(place.position[0], place.position[1], 0), v = vantageSpot(place, g, blockedAt), eye = new Vector3(...v.spot), look = new Vector3(...v.look);
+    if (pushOut(eye.clone(), FLY.radius) || insideHall(eye.x, eye.z, eye.y)) off.push(`${place.id}: the camera would be pushed away`);
+    if (v.pitch < -.7) off.push(`${place.id}: looks straight down (${v.pitch.toFixed(2)})`);
+    // The view points at what it is meant to show, unless the place asks for another height.
+    const turn = Math.atan2(-(look.x - eye.x), -(look.z - eye.z)) - v.yaw;
+    if (Math.abs(Math.sin(turn / 2)) > .01) off.push(`${place.id}: looks past its subject`);
+    // Crowns are about 3.5 m wide each way at scale 1 and start at 2 m. The last few metres belong to the subject.
+    const length = eye.distanceTo(look), way = look.clone().sub(eye).divideScalar(length);
+    for (let d = 0; d < length - 5; d += .5) {
+      const at = eye.clone().addScaledVector(way, d), h = at.y - groundHeight(at.x, at.z, 0);
+      const tree = trees.find((t) => h > 1.5 && h < 8 * t.s && Math.hypot(t.x - at.x, t.z - at.z) < 3.5 * t.s);
+      if (tree) { off.push(`${place.id}: a tree at ${tree.x.toFixed(0)},${tree.z.toFixed(0)} is in the way`); break; }
+    }
+    if (place.hover) { const wall = sightBlock(eye, look); if (wall !== null && wall < 5) off.push(`${place.id}: something stands ${wall.toFixed(0)} m in front`); }
+  }
+  expect(off).toEqual([]);
+});
+
+test("a camera exactly on a wall is moved off it, not up to the roof", () => {
+  for (const [x, z] of [[0, -53], [-50, -40], [-50, -20]]) {
+    const at = new Vector3(x, 9, z);
+    expect(pushOut(at, FLY.radius)).toBe(true);
+    expect(at.y).toBeCloseTo(9, 1);
+    expect(Math.hypot(at.x - x, at.z - z)).toBeLessThan(1);
+  }
 });

@@ -115,7 +115,7 @@ test("a long hidden-tab frame is clamped", () => {
 
 // ---- Drivable car (pure physics) ----
 import { collideCircles, exitSpot, newBody, PARKED, STEP as DRIVE_STEP, stepDrive, worldFromLayout } from "../components/world/traffic-drive-physics";
-import { insideHall, MEDIAN, medianOpen, ringDistance, ringMiddle } from "../components/world/layout";
+import { insideHall, MEDIAN, medianOpen, ringDistance, ringMiddle, U_TURNS } from "../components/world/layout";
 
 const open = { resolve: (x: number, z: number): [number, number] => [x, z], blocked: () => false };
 
@@ -401,4 +401,27 @@ test("ambient routes and parking spots never touch the plaza, the forecourt or t
   for (const c of sim.cars) expect(insidePlaza(c.x, c.z) && sim.state(c) !== "away").toBe(false);
   expect(BAYS.filter((b) => b.road < 3 && b !== HOME).every((b) => !insidePlaza(b.x, b.z))).toBe(true);
   expect(sim.cars.length).toBe(SPECS.length);
+});
+
+// Two cars that turned back through the same opening from both sides once met head-on in it and stood there until they were taken away.
+test("cars take turns through the openings in the divider, and nobody gets stuck (20 minutes, 8 seeds)", () => {
+  type Inside = { still: number; phase: string; car: { x: number; z: number } };
+  const fleet = Array.from({ length: 12 }, (_, k) => ({ tag: k, length: 4.4 + (k % 4) * .2, width: 1.9, wheelbase: 2.8, wheelRadius: .35, accel: 1.6 + (k % 4) * .25, headway: .9 + (k % 3) * .2, v0: 9 + ((k * 5) % 4) * 1.2 }));
+  const stuck: string[] = [];
+  let turned = 0;
+  for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+    const sim = new AmbientTraffic({ cars: fleet, seed }), agents = (sim as unknown as { agents: Inside[] }).agents, inside = agents.map(() => false);
+    for (let t = 0; t < 1200; t += .1) {
+      sim.update(.1);
+      agents.forEach((a, i) => {
+        if (a.phase === "drive" && a.still > 60 && a.still < 60.11) stuck.push(`seed ${seed}, ${Math.round(t)} s: a car stands at ${a.car.x.toFixed(0)}, ${a.car.z.toFixed(0)}`);
+        const now = a.phase === "drive" && U_TURNS.some((u) => Math.hypot(a.car.x - u.x, a.car.z - u.z) < 2);
+        if (now && !inside[i]) turned++;
+        inside[i] = now;
+      });
+    }
+  }
+  expect(stuck).toEqual([]);
+  // Or it would prove nothing.
+  expect(turned).toBeGreaterThan(20);
 });

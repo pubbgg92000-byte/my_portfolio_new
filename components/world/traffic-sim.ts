@@ -24,7 +24,7 @@ import { passing, type Passing } from "./beauty-passing";
 
 import { BAYS, HOME, planRoute, ROADS, type Stop } from "./car-route";
 import { CAR_HORN_EVENT, carEvent } from "./car-events";
-import { CROSSING } from "./layout";
+import { CROSSING, RING, U_TURNS } from "./layout";
 
 export type Lane = {
   length: number;
@@ -398,8 +398,8 @@ type Path = {
   n: number; x: number[]; z: number[]; cum: number[]; hd: number[]; cv: number[]; limit: number[]; len: number;
   /** Where the stop lines of crossings lie along the route, in metres: the crossing's index and the distance. */
   lines: { c: number; s: number }[];
-  /** The stretches inside the junction. */
-  spans: { enter: number; exit: number }[];
+  /** The stretches where cars take turns: the junction (zone 0) and U-turns through an opening in the divider (from 1). */
+  spans: { zone: number; enter: number; exit: number }[];
   portal: boolean;
 };
 export type AmbientSpec = { tag: number; length: number; width: number; wheelbase: number; wheelRadius: number; accel: number; headway: number; v0: number };
@@ -420,7 +420,6 @@ type Agent = {
   // What the car sees, refreshed a few times a second.
   gap: number; seen: number; gapAt: number; lead: number; margin: number; why: string; cap: number; limitS: number;
   still: number; honk: number;
-  /** The car it waits behind, and seconds during which it ignores other cars to untangle a mutual block. */
 };
 
 const mulberry = (seed: number) => () => {
@@ -460,8 +459,21 @@ function buildPath(route: { x: number[]; z: number[]; n: number; limit: number[]
   for (let i = 0, from = -1; i < n; i++) {
     const inside = inJunction(x[i], z[i]);
     if (inside && from < 0) from = i;
-    if ((!inside || i === n - 1) && from >= 0) { spans.push({ enter: cum[from], exit: cum[inside ? i : i - 1] }); from = -1; }
+    if ((!inside || i === n - 1) && from >= 0) { spans.push({ zone: 0, enter: cum[from], exit: cum[inside ? i : i - 1] }); from = -1; }
   }
+  // Two cars that turn back through the same opening from both sides would meet head-on in it.
+  U_TURNS.forEach((u, k) => {
+    const across = (i: number) => (Math.abs(u.x) === RING.halfWidth ? x[i] - u.x : z[i] - u.z), away = (i: number) => Math.hypot(x[i] - u.x, z[i] - u.z);
+    for (let i = 1; i < n; i++) {
+      if (away(i) > u.half || across(i - 1) * across(i) > 0) continue;
+      let from = i, to = i;
+      while (from > 0 && away(from - 1) < 14 && Math.abs(cv[from - 1]) > .015) from--;
+      while (to < n - 1 && away(to + 1) < 14 && Math.abs(cv[to + 1]) > .015) to++;
+      spans.push({ zone: k + 1, enter: cum[from], exit: cum[to] });
+      i = to;
+    }
+  });
+  spans.sort((a, b) => a.enter - b.enter);
   return { n, x, z, cum, hd, cv, limit, len: cum[n - 1], lines, spans, portal };
 }
 
@@ -493,7 +505,8 @@ export class AmbientTraffic extends TrafficSim {
   private readonly spots: number[];
   private clock = 0;
   private tick = 0;
-  private lock = -1;
+  /** The car that has the junction, and each opening in the divider, to itself. -1 when free. */
+  private locks = Array.from({ length: U_TURNS.length + 1 }, () => -1);
   private lastHorn = -Infinity;
   private people: readonly Person[] = [];
   private small: Pt[] = [];
@@ -613,7 +626,7 @@ export class AmbientTraffic extends TrafficSim {
     a.car.pass = undefined;
     a.phase = "away"; a.path = null; a.bay = -1; a.leaving = -1; a.holds = false; a.why = ""; a.visits = 0;
     a.timer = 8 + this.random() * 20;
-    if (this.lock === a.index) this.lock = -1;
+    this.locks.forEach((index, zone) => { if (index === a.index) this.locks[zone] = -1; });
   }
 
   private signalLeft(t = this.time) {
@@ -698,24 +711,31 @@ export class AmbientTraffic extends TrafficSim {
     for (const a of list) if (a.phase === "drive") this.look(a);
   }
 
-  /** The junction takes one car at a time: the nearest car that wants it gets it. */
+  /** The junction and the openings take one car at a time: the nearest car that wants one gets it. */
   private junction() {
     const list = this.agents;
-    if (this.lock >= 0) {
-      const h = list[this.lock], span = h.path?.spans[h.span];
-      if (h.phase !== "drive" || !h.holds || !span) { h.holds = false; this.lock = -1; }
-      else if (h.s - h.car.length / 2 > span.exit) { h.holds = false; h.span++; this.lock = -1; }
-    }
-    if (this.lock >= 0) return;
-    let best: Agent | null = null, least = 30;
     for (const a of list) {
-      if (a.phase !== "drive" || !a.path) continue;
-      const span = a.path.spans[a.span];
-      if (!span) continue;
-      const d = span.enter - (a.s + a.car.length / 2);
-      if (d > -0.5 && d < least) { least = d; best = a; }
+      // Past a stretch it never had to ask for, such as one it started in.
+      const span = a.phase === "drive" && !a.holds ? a.path?.spans[a.span] : undefined;
+      if (span && a.s - a.car.length / 2 > span.exit) a.span++;
     }
-    if (best) { best.holds = true; this.lock = best.index; }
+    this.locks.forEach((index, zone) => {
+      if (index >= 0) {
+        const h = list[index], span = h.path?.spans[h.span];
+        if (h.phase !== "drive" || !span) h.holds = false;
+        if (!h.holds || span?.zone !== zone) this.locks[zone] = -1;
+        else if (h.s - h.car.length / 2 > span.exit) { h.holds = false; h.span++; this.locks[zone] = -1; }
+        else return;
+      }
+      let best: Agent | null = null, least = 30;
+      for (const a of list) {
+        const span = a.phase === "drive" ? a.path?.spans[a.span] : undefined;
+        if (span?.zone !== zone) continue;
+        const d = span.enter - (a.s + a.car.length / 2);
+        if (d > -0.5 && d < least) { least = d; best = a; }
+      }
+      if (best) { best.holds = true; this.locks[zone] = best.index; }
+    });
   }
 
   private look(a: Agent) {

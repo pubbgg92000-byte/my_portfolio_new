@@ -196,7 +196,8 @@ export function soleHeight(x: number, z: number, previous: number = FLOOR_BASE) 
   return h;
 }
 
-export type Place = { upper?: boolean; floor?: number; pitch?: number; id: string; label: string; position: [number, number]; yaw: number; description?: string };
+/** `hover` is where flying to the place ends and what it looks at, for places that a spot straight behind them does not show well (fly.ts). */
+export type Place = { hover?: { from: [number, number, number]; at: [number, number, number] }; upper?: boolean; floor?: number; pitch?: number; id: string; label: string; position: [number, number]; yaw: number; description?: string };
 /** Viewing spots that belong to a picture; quick travel arrives a little further back (see the end of this file). */
 const framed: Place["position"][] = [];
 const frameView = (room: string, index = 0, upper = false): Pick<Place, "position" | "yaw" | "upper" | "floor"> => {
@@ -231,20 +232,20 @@ export const PLACES: Place[] = [
   { id: "dock", label: "Arrival dock", position: [0, 270], yaw: 0 },
   { id: "clock", label: "Clock tower · live local time", position: [-8, 47], yaw: -1.244, pitch: .2, description: "Shows your own local time" },
   { id: "plaza", label: "Fountain plaza", position: [11, 43], yaw: 0.7, description: "Three-tier fountain in front of the mansion" },
-  { id: "park", label: "Pond park", position: [-56, 6], yaw: 0.9, description: "Benches and reeds round the pond, with deer beyond" },
-  { id: "pavilion", label: "Experiments pavilion", position: [62, 16], yaw: 0 },
-  { id: "city", label: "City district", position: [60, 124], yaw: -0.93, description: "Ring road traffic and the city skyline" },
+  { id: "park", label: "Pond park", position: [-56, 6], yaw: 0.9, hover: { from: [-52, 20, -14], at: [-84, 0, -16] }, description: "Benches and reeds round the pond, with deer beyond" },
+  { id: "pavilion", label: "Experiments pavilion", position: [62, 16], yaw: 0, hover: { from: [84, 12, -6], at: [62, 3, -22] } },
+  { id: "city", label: "City district", position: [60, 124], yaw: -0.93, hover: { from: [70, 16, 112], at: [110, 10, 90] }, description: "Ring road traffic and the city skyline" },
   { id: "beach", label: "Beach & pier", position: [0, 226], yaw: Math.PI, description: "Sand on both sides, and the pier with the contact booth" },
-  { id: "projects", label: "Project Avenue", position: [9.2, 70], yaw: 2.67, description: "A display for every project along the avenue" },
+  { id: "projects", label: "Project Avenue", position: [9.2, 70], yaw: 2.67, hover: { from: [0, 12, 68], at: [0, 2, 102] }, description: "A display for every project along the avenue" },
   { id: "makers", label: "Maker Street", position: [12, MAKER_STREET.z], yaw: -Math.PI / 2, description: "Eight shops, one for each experiment, and a café" },
-  { id: "quarter", label: "Lantern Quarter", position: [-13, QUARTER.street.z], yaw: Math.PI / 2, description: "Old town: narrow alleys with a clockmaker, a bookshop and more to find" },
-  { id: "skills", label: "Skills Garden", position: [0, -58], yaw: 0, description: "One glowing pillar per skill group" },
-  { id: "journey", label: "Journey Walk", position: [-72, -47], yaw: 0, description: "Career milestones along a lantern path" },
+  { id: "quarter", label: "Lantern Quarter", position: [-13, QUARTER.street.z], yaw: Math.PI / 2, hover: { from: [-10, 14, QUARTER.street.z], at: [-60, 2, QUARTER.street.z] }, description: "Old town: narrow alleys with a clockmaker, a bookshop and more to find" },
+  { id: "skills", label: "Skills Garden", position: [0, -58], yaw: 0, hover: { from: [0, 9, -55], at: [0, 1.4, -78] }, description: "One glowing pillar per skill group" },
+  { id: "journey", label: "Journey Walk", position: [-72, -47], yaw: 0, hover: { from: [-72, 6, -47], at: [-72, 2, -73] }, description: "Career milestones along a lantern path" },
   { id: "contact", label: "Contact Pier", position: [0, 284], yaw: Math.PI, description: "Email, résumé and socials at the end of the pier" },
-  { id: "lighthouse", label: "Lighthouse Point", position: [118, 139], yaw: -2.42, description: "Striped lighthouse with a rotating beam" },
-  { id: "aviation", label: "Aviation lawn", position: [65, 68], yaw: -.72, description: "A helicopter and a vintage plane. Press E beside one to see the island from the air" },
-  { id: "sculpture", label: "Sculpture grove", position: [-77, 75], yaw: 0, description: "Creatures among trees" },
-  { id: "architecture", label: "Architecture garden", position: [64, -68], yaw: 0, description: "Downloaded gallery house and loft displays" },
+  { id: "lighthouse", label: "Lighthouse Point", position: [118, 139], yaw: -2.42, hover: { from: [122, 10, 146], at: [LIGHTHOUSE.x, 15, LIGHTHOUSE.z] }, description: "Striped lighthouse with a rotating beam" },
+  { id: "aviation", label: "Aviation lawn", position: [65, 68], yaw: -.72, hover: { from: [72, 6, 70], at: [80, 2, 54] }, description: "A helicopter and a vintage plane. Press E beside one to see the island from the air" },
+  { id: "sculpture", label: "Sculpture grove", position: [-77, 75], yaw: 0, hover: { from: [-77, 6, 78], at: [-77, 2, 60] }, description: "Creatures among trees" },
+  { id: "architecture", label: "Architecture garden", position: [64, -68], yaw: 0, hover: { from: [64, 9, -64], at: [64, 1, -86] }, description: "Downloaded gallery house and loft displays" },
   // Beside the gap in the deck's west rail, looking east at the drum and its dome (observatory.ts DECK and OBSERVATORY).
   { id: "observatory", label: "Hilltop observatory", position: [SUMMIT.x - 3.5, SUMMIT.z - 5.2], yaw: -Math.PI / 2, pitch: .1, description: "A dome that opens after dark, a telescope and a deck over the whole island. Drive up or walk the lantern trail" },
   { id: "coast", label: "Tropical coast", position: [-30, 240], yaw: 2.45, description: "Beach grasses, water and the tropical island" },

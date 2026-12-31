@@ -1,7 +1,7 @@
 // Free flight: the camera's motion, its limits and the way down to the ground. No React, so tests/fly.spec.ts runs it without a
 // browser. Player.tsx owns the camera and calls these once per frame.
 import { Vector3 } from "three";
-import { BEACH_RADIUS, EYE_HEIGHT, groundHeight, insideHall, ISLAND_RADIUS, resolvePosition, SEA_LEVEL } from "./layout";
+import { BEACH_RADIUS, EYE_HEIGHT, groundHeight, insideHall, ISLAND_RADIUS, type Place, resolvePosition, SEA_LEVEL } from "./layout";
 import { ROOF } from "./mansion-derive";
 import { insideSolid, pushOut } from "./solid-bvh";
 
@@ -173,15 +173,22 @@ export function takeOffSpot(x: number, g: number, z: number, rise = 3): Vector3 
   return spot;
 }
 
-/** The hover that places are flown to: behind the place (`yaw` is how the view ends up), above it, looking at it. */
-export function vantageSpot(x: number, z: number, g: number, yaw: number, blocked: (x: number, y: number, z: number) => boolean): { spot: [number, number, number]; pitch: number } {
+export type Vantage = { spot: [number, number, number]; yaw: number; pitch: number; look: [number, number, number] };
+/** The hover that places are flown to: their own, or behind the place (its `yaw` is how the view ends up), above it, looking at it. `g` is the ground there. */
+export function vantageSpot({ position: [x, z], yaw, hover, pitch }: Pick<Place, "position" | "yaw" | "hover" | "pitch">, g: number, blocked: (x: number, y: number, z: number) => boolean): Vantage {
+  if (hover) {
+    const [dx, dy, dz] = hover.at.map((v, i) => v - hover.from[i]);
+    return { spot: hover.from, yaw: Math.atan2(-dx, -dz), pitch: Math.atan2(dy, Math.hypot(dx, dz)), look: hover.at };
+  }
+  const look: Vantage["look"] = [x, g + 1.5, z];
   for (const [back, up] of [[12, 7], [8, 8], [16, 12], [6, 14], [0, 24]]) {
     const sx = x + Math.sin(yaw) * back, sz = z + Math.cos(yaw) * back, sy = g + up;
     if (!blocked(sx, sy, sz) && Math.hypot(sx, sz) < FLY.wall && !insideHall(sx, sz, sy)) {
       p.set(sx, sy, sz);
       pushOut(p, FLY.radius);
-      return { spot: [p.x, p.y, p.z], pitch: Math.atan2(-(p.y - (g + 1.5)), Math.max(back, 3)) };
+      const down = Math.atan2(-(p.y - (g + 1.5)), Math.max(back, 3));
+      return { spot: [p.x, p.y, p.z], yaw, pitch: Math.max(down, pitch ?? down), look };
     }
   }
-  return { spot: [x, g + 30, z], pitch: -.6 };
+  return { spot: [x, g + 30, z], yaw, pitch: Math.max(-.6, pitch ?? -.6), look };
 }

@@ -454,11 +454,11 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
       if (place.floor !== undefined || insideHall(x, z, floorY)) setMove("walk", false, "Walking: this place is on foot");
       else {
         hover = true;
-        const v = vantageSpot(x, z, floorY, place.yaw, blockedAt), to = new Vector3(...v.spot), from = camera.position.clone();
-        const turn = MathUtils.euclideanModulo(place.yaw - yaw.current + Math.PI, Math.PI * 2) - Math.PI, toYaw = yaw.current + turn, toPitch = Math.max(v.pitch, place.pitch ?? v.pitch);
+        const v = vantageSpot(place, floorY, blockedAt), to = new Vector3(...v.spot), from = camera.position.clone();
+        const turn = MathUtils.euclideanModulo(v.yaw - yaw.current + Math.PI, Math.PI * 2) - Math.PI, toYaw = yaw.current + turn, toPitch = v.pitch;
         const far = Math.hypot(from.x - to.x, from.z - to.z);
         const path = far > 35 && !state.reducedMotion ? planFlight([from.x, from.y, from.z], v.spot, toYaw, true, isPhone()) : null;
-        flight.current = { from, to, fromYaw: yaw.current, toYaw, fromPitch: pitch.current, toPitch, t: state.reducedMotion ? 1 : 0, floor: floorY, hover: true, path: path ?? undefined, view: path ? viewTrack(path, { yaw: camera.rotation.y, pitch: camera.rotation.x }, [x, floorY + 1.5, z], { yaw: toYaw, pitch: toPitch }) : undefined };
+        flight.current = { from, to, fromYaw: yaw.current, toYaw, fromPitch: pitch.current, toPitch, t: state.reducedMotion ? 1 : 0, floor: floorY, hover: true, path: path ?? undefined, view: path ? viewTrack(path, { yaw: camera.rotation.y, pitch: camera.rotation.x }, v.look, { yaw: toYaw, pitch: toPitch }) : undefined };
         state.travel = null; walkTo.current = null;
         pressed.current.clear(); jumpQueued.current = false;
         state.move = { forward: 0, strafe: 0, turn: 0 };

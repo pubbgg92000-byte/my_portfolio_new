@@ -1,7 +1,7 @@
 // The solid world outdoors as one mesh in a bounding-volume tree (three-mesh-bvh): the tall things at their real heights,
 // whatever stops a visitor on the ground, tree trunks and posts. Flying and the cameras outdoors ask it; walking keeps its
 // own colliders (layout.ts), and rooms have theirs (camera-walls.ts). No React, so tests/solid-bvh.spec.ts can run it.
-import { BoxGeometry, DoubleSide, Ray, Vector3 } from "three";
+import { BoxGeometry, DoubleSide, Ray, Triangle, Vector3 } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { MeshBVH } from "three-mesh-bvh";
 import { TALL } from "./fly-in";
@@ -54,7 +54,7 @@ const within = (x: number, y: number, z: number) => SOLIDS.some((s) => y > s.y0 
 /** Inside something solid, or under the ground. */
 export const insideSolid = (x: number, y: number, z: number) => y < groundHeight(x, z, 0) || within(x, y, z);
 
-const hit = { point: new Vector3(), distance: 0, faceIndex: 0 }, way = new Vector3(), ray = new Ray();
+const hit = { point: new Vector3(), distance: 0, faceIndex: 0 }, way = new Vector3(), face = new Triangle(), ray = new Ray();
 /**
  * Moves a ball out of whatever solid thing it touches or is inside of, and on to the ground if it is under it.
  * True when it had to move. For anything that flies: call it after every step.
@@ -84,7 +84,11 @@ export function pushOut(p: Vector3, radius: number, again = true): boolean {
     const found = bvh.closestPointToPoint(p, hit, 0, radius);
     if (!found || found.distance >= radius) { settled = true; break; }
     way.copy(p).sub(found.point);
-    if (way.lengthSq() < 1e-10) way.set(0, 1, 0); else way.normalize();
+    if (way.lengthSq() < 1e-10) {
+      // Exactly on a face: straight out of it. Upwards would end on the roof of whatever it is.
+      const { index, attributes: { position } } = bvh.geometry, i = hit.faceIndex * 3, corner = (k: number) => (index ? index.getX(i + k) : i + k);
+      face.setFromAttributeAndIndices(position, corner(0), corner(1), corner(2)).getNormal(way);
+    } else way.normalize();
     p.copy(found.point).addScaledVector(way, clear);
     moved = true;
   }

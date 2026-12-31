@@ -152,6 +152,8 @@ export class Aria extends Walker {
     if (topic?.id !== this.topic?.id) {
       // What she said about a room is out of place in the next one.
       if (this.say?.id.startsWith("room:") && this.say.id === this.topic?.id) this.say = null;
+      // And about a place, once a flight has reached another one.
+      if (topic?.id.startsWith("place:") && this.say?.id.startsWith("place:") && this.say.id !== topic.id) this.say = null;
       this.topic = topic; this.since = t;
     }
     if (this.say && t > this.say.until) this.say = null;

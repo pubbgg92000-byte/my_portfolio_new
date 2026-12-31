@@ -70,3 +70,15 @@ test("the greeting remembers the last visit", () => {
   expect(back.title).toBe("Welcome back!"); expect(back.text).toContain("West gallery"); expect(back.go).toBe("gallery-w");
   expect(placeFor("room:theatre")?.id).toBe("theatre"); expect(placeFor("painting:x")).toBeNull();
 });
+test("what she says about a place does not follow a flight to the next one", () => {
+  const aria = new Aria(0, 0, 200), land = (x: number, z: number, seconds: number) => {
+    const v = { ...visitor(x, groundHeight(x, z, 0), z), fly: true, lift: 7 };
+    for (let i = 0; i < seconds / DT; i++) { aria.keepUp(DT, nav, v, () => true); aria.before(); aria.update(DT); aria.after(DT, nav); }
+    return aria.say?.id;
+  };
+  aria.hush();
+  land(118, 139, 7); // whatever she says first, about taking off
+  expect(land(118, 139, 1)).toBe("place:lighthouse");
+  expect(land(-77, 75, .5)).not.toBe("place:lighthouse");
+  expect(land(-77, 75, 2)).toBe("place:sculpture");
+});

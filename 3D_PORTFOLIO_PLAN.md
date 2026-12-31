@@ -487,6 +487,8 @@ autopilot as plain functions. `car-trip.ts` holds the current ride, and
 - The ring road's divider is open at `U_TURNS` in `layout.ts`: opposite the hill road, and on the east and west sides. A route
   turns back there only when that saves a real detour (`TURN_COST`), and the same opening leads across to the hill road. The
   road paint, the lamps, the planting, the colliders and the map all read `medianOpen`. `tests/u-turns.spec.ts` drives them all.
+  Traffic takes turns through each opening, one car at a time, as it does through the junction (`Path.spans` and `locks` in
+  `traffic-sim.ts`): two cars that turned back from both sides met head-on in it.
 - The ring road is 16 m wide with four lanes (`RING` and `RING_LANES` in `layout.ts`). `CROSSING` is the one source for the
   zebra, its stop lines and its signal poles.
 - `coast-road.ts` is the loop round the island. The layout, the hills, the grass shader, the trees, the map and the car all
@@ -864,7 +866,9 @@ foot. `F` or the Fly button switches (`fly-hud.tsx`); the footer line shows the 
   obstacle (`landingSpot`). Taking off rises 3 m from where the visitor stands, outside only. Both keep the heading.
 - `playerState.fly` is true in flight; `playerState.y` is then the camera's height and `playerState.ground` the land
   below. ARIA, the residents, the sounds and the cars read these.
-- Picking a place in flight ends in a hover above and behind it. The tour and a car put the visitor on foot. Other code
+- Picking a place in flight ends in a hover above and behind it. A place that this does not show well (a tree, a wall
+  or too steep a view) has its own `hover` in `PLACES`: where the camera stops and what it looks at. `tests/fly.spec.ts`
+  checks them all. The tour and a car put the visitor on foot. Other code
   asks for that with `requestMove({ fly: false, persist: false })`.
 - The places list goes “Straight there” for a flier and “By car” for a walker until the visitor picks one of the two
   (`byCar` in `world.tsx`): somebody in the air is not pushed into a car.
