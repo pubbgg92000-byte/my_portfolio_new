@@ -326,7 +326,7 @@ export function PortfolioWorld() {
   const screenText = useScreenText();
   const openSettings = (at: "all" | "controls") => { setPanel(null); setSettings(at); };
   // The welcome card is gone after entering: start the keyboard at the top of the controls again.
-  const main = useRef<HTMLElement>(null);
+  const main = useRef<HTMLElement>(null), sheet = useRef<HTMLDivElement>(null);
   useEffect(() => { if (entered) main.current?.focus({ preventScroll: true }); }, [entered]);
   const openPanel = (next: Panel) => { setSettings(null); setPanel(next); };
   const openDetail = (next: WorldPanel) => { setDetail(next); openPanel("detail"); };
@@ -401,6 +401,13 @@ export function PortfolioWorld() {
     window.addEventListener("keydown", view);
     return () => window.removeEventListener("keydown", view);
   }, []);
+  useEffect(() => {
+    // A window takes the keyboard with it, and hands it back to what opened it.
+    if (!panel || panel === "places") return;
+    const before = document.activeElement as HTMLElement | null, home = main.current;
+    if (!sheet.current?.contains(before)) sheet.current?.focus({ preventScroll: true });
+    return () => { (before?.isConnected && before !== document.body ? before : home)?.focus({ preventScroll: true }); };
+  }, [panel]);
   useEffect(() => {
     const close = (event: KeyboardEvent) => { if (event.key === "Escape") { setPanel(null); setSettings(null); } };
     window.addEventListener("keydown", close);
@@ -562,7 +569,7 @@ export function PortfolioWorld() {
 
       {panel && panel !== "places" ? (
         <div className={styles.overlay} onClick={() => setPanel(null)}>
-          <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={panel === "detail" && detail ? detailName(detail) : PANEL_NAMES[panel]} onClick={(event) => event.stopPropagation()}>
+          <div ref={sheet} tabIndex={-1} className={styles.sheet} role="dialog" aria-modal="true" aria-label={panel === "detail" && detail ? detailName(detail) : PANEL_NAMES[panel]} onClick={(event) => event.stopPropagation()}>
             <button type="button" className={styles.close} onClick={() => setPanel(null)} aria-label="Close">✕</button>
             {panel === "directory" ? <Directory /> : null}
             {panel === "credits" ? <Credits /> : null}

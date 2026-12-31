@@ -107,7 +107,7 @@ function makeMirror() {
 export function getMansionMaterials(): MansionMaterials {
   if (cache) return cache;
   const mk = (map: Texture | undefined, normal: Texture | undefined, rough: number, metal = 0, books = false) => {
-    const m = new MeshStandardMaterial({ vertexColors: true, map, normalMap: normal, roughness: rough, metalness: metal });
+    const m = new MeshStandardMaterial({ vertexColors: true, map: map ?? null, normalMap: normal ?? null, roughness: rough, metalness: metal });
     if (normal) m.normalScale.set(0.45, 0.45);
     return withFill(m, books);
   };

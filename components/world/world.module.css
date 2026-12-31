@@ -83,6 +83,7 @@
 .overlay { position: absolute; inset: 0; background: rgba(15, 28, 35, 0.35); }
 /* A panel fills the window; what is in it keeps a readable width. */
 .sheet { position: absolute; inset: 0; overflow: auto; overscroll-behavior: contain; background: #faf7f0; }
+.sheet:focus { outline: 0; }
 .sheet > :not(.close) { max-width: 1320px; margin-inline: auto; }
 .sheet > .detailPage { max-width: none; }
 .sheet > .ticket { max-width: min(820px, calc(100% - 32px)); }

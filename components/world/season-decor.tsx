@@ -43,7 +43,7 @@ function flags(colors: readonly string[]) {
 /** Where the greeting hangs: over the avenue, one cloth on each side of the light string, and on the balcony between the middle columns. `off` is how far a cloth hangs from its place. */
 export const BANNERS = [
   { x: 0, y: 5.35, z: 86, width: 9, off: .2, back: true },
-  { x: 0, y: floorY(1) + .42, z: -1.1, width: 7.8, off: .02, back: false },
+  { x: 0, y: floorY(1) + .42, z: -1.1, width: 7.8, off: .02, back: true },
 ] as const;
 export const BANNER_RATIO = 8;
 /** Height of the white strip under the greeting, as a part of the picture. */

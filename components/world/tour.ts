@@ -52,16 +52,16 @@ const exhibit = (title: string, text: string, id: string, room: string, index: n
 export const TOUR: TourStop[] = [
   stop("Welcome", `Hi, I’m ARIA! Arvind is a ${profile.role}. In 13 short stops you’ll see the projects, skills and career. Follow me to the mansion.`, "entrance", 8, 3.4),
   stop("The Mansion", "Columns, a pediment and a green dome: every room inside holds a part of the portfolio.", "entrance", 10, 1.8, {}, { id: "tour-front", label: "Mansion", position: [0, 21], pitch: 0.28 }),
-  stop("Entrance hall", "Marble floors, a guestbook and the way to every wing. Doors lead west, east and ahead to the grand hall.", "museum", 3.6, 1.3),
+  stop("Entrance hall", "Marble floors and the way to every wing. Doors lead west, east and ahead to the grand hall.", "museum", 3.6, 1.3),
   stop("Grand Hall", "Mirrors, chandeliers and gilded panels. Galleries open to the west and east, the rotunda lies ahead.", "hall", 4.5, 1.6),
-  stop("Rotunda", "Under the green dome two staircases climb to the upper floors, where the art and experiments wait.", "rotunda", 4, 1.5),
+  stop("Rotunda", "Under the green dome two staircases climb to the upper floors, where the art and experiments wait.", "rotunda", 4.5, 1.6, {}, { id: "tour-rotunda", label: "Rotunda", position: [0, -32.6], pitch: .14 }),
   exhibit("West gallery", `${names(0, 4)}. Step close to any frame and press E for the full case study.`, "gallery-w", "gallery-w1", 0, 2.2, { panel: { kind: "project", slug: projects[0].slug } }),
   exhibit("East gallery", `${names(4, 7)}: full-stack builds with live demos you can open.`, "gallery-e", "gallery-e1", 0, 2.2, { panel: { kind: "project", slug: projects[4]?.slug ?? projects[0].slug } }),
   stop("Video theatre", "A stage and a wide screen showing recent projects.", "theatre", 4, 1.5),
   stop("Art salon", "Upstairs, Van Gogh’s Two Poplars in the Alpilles hangs beside Arvind’s portrait and certifications.", "art-salon", 3.6, 1.3),
   exhibit("Timeline corridor", `From ${profile.journey[0].title.toLowerCase()} to ${profile.journey[profile.journey.length - 1].title.toLowerCase()}: four steps that shaped how Arvind builds.`, "timeline", "timeline", 1, 2.2),
   exhibit("Experiments gallery", "Smaller builds and experiments. Select one to see how it works.", "experiments", "experiments", 1, 2.2),
-  stop("Skills Garden", "Behind the mansion, each pillar is a skill group. Open one to see which projects use it.", "skills", 4.5, 1.6, { panel: { kind: "skill", index: 0 } }),
+  stop("Skills Garden", "Behind the mansion, each pillar is a skill group. Open one to see which projects use it.", "skills", 4.5, 1.6, { panel: { kind: "skill", index: 0 } }, { id: "tour-skills", position: [0, -63.6] }),
   stop("Contact Pier", `That’s the tour! Arvind is ${profile.availability.toLowerCase()}. Let’s build something together.`, "contact", 9, 2.2, { panel: { kind: "contact" } }),
 ];
 

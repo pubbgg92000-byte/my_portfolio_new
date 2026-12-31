@@ -13,6 +13,8 @@ export function cameraBlocked(x: number, y: number, z: number, radius: number, f
   if (inQuarter(x, z) && QUARTER_OVERHEAD.some((s) => y > s.y0 - radius && y < s.y1 + radius && x > s.minX - radius && x < s.maxX + radius && z > s.minZ - radius && z < s.maxZ + radius)) return true;
   if (!near) { const [rx, rz] = resolvePosition(x, z, radius, floor, SEA_REACH); return Math.hypot(rx - x, rz - z) > .01; }
   const inside = insideHall(x, z, y);
+  // The iron spiral stair from the sky lounge to the roof.
+  if (y > floorY(2) - .2 && y < ROOF.y + radius && Math.hypot(x - ROOF.stair.x, z - ROOF.stair.z) < ROOF.stair.radius + .1 + radius) return true;
   // On the roof: the deck, the balustrade, the stair pavilion and the dome.
   if (floor > ROOF.y - 1 && y > ROOF.y - 1.5) {
     if (y < ROOF.y + radius) return true;

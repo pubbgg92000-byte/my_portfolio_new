@@ -149,7 +149,11 @@ export class Aria extends Walker {
   hush() { this.say = null; }
   private talk(v: Company, d: number, other: boolean) {
     const t = this.time, topic = topicAt(v.x, v.y, v.z);
-    if (topic?.id !== this.topic?.id) { this.topic = topic; this.since = t; }
+    if (topic?.id !== this.topic?.id) {
+      // What she said about a room is out of place in the next one.
+      if (this.say?.id.startsWith("room:") && this.say.id === this.topic?.id) this.say = null;
+      this.topic = topic; this.since = t;
+    }
     if (this.say && t > this.say.until) this.say = null;
     const ready = !this.say || t - this.say.from > 4 && this.topic?.at && this.topic.id !== this.say.id;
     // Once they have stopped for it, or strolled in it for a while. Each thing once a visit.

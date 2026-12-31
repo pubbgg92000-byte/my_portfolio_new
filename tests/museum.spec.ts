@@ -278,3 +278,17 @@ test("the roof is a walkable floor with the balustrade, stair pavilion and dome 
   // Both ends of the stair can be reached on foot.
   for (const y of [floorY(2), ROOF.y]) expect(resolvePosition(ROOF.door.x, ROOF.door.z, 0.3, y)).toEqual([ROOF.door.x, ROOF.door.z]);
 });
+
+import { labelItemsFor } from "../components/world/mansion-labels";
+import { cameraBlocked } from "../components/world/camera-walls";
+
+test("no plaque or card sinks into the floor", () => {
+  const sunk = ROOMS.flatMap((r) => labelItemsFor(r.id).map((item) => ({ room: r.id, above: +(item.y - item.h / 2 - floorY(r.floor)).toFixed(2) }))).filter(({ above }) => above < .1);
+  expect(sunk).toEqual([]);
+});
+
+test("the camera stays out of the spiral stair to the roof", () => {
+  const { x, z } = ROOF.stair, floor = floorY(2);
+  for (const y of [floor + .5, floor + 3, ROOF.y - .5]) for (const [dx, dz] of [[0, 0], [1, 0], [0, -1]]) expect(cameraBlocked(x + dx, y, z + dz, .2, floor), `${y}`).toBe(true);
+  expect(cameraBlocked(x, floor + 1.7, z + 2.4, .2, floor)).toBe(false);
+});

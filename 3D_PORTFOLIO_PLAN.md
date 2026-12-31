@@ -403,7 +403,7 @@ An old town west of Project Avenue: one street, narrow alleys, two courtyards, a
 - **Targets.** 60 fps on desktop, at least 30 on a mid-range phone, and at most
   15 MB for the first load. Measure on real devices. The Lighthouse script
   excludes `/3d`.
-- **Open work.** An interactive tour test in WebGL.
+- **Tour.** [tour-webgl.spec.ts](tests/tour-webgl.spec.ts) takes the running tour forward and back, on a machine with a graphics card; CI skips it.
 
 ## Objects on pedestals
 

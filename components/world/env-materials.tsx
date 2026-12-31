@@ -39,7 +39,7 @@ export const grassUniforms = { uTint: { value: new Color("#ffffff") }, uDry: { v
 
 /** Standard PBR material projected from world xz, with noise variation, de-tiling and rain response. */
 export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
-  const mat = new MeshStandardMaterial({ color: new Color(o.color ?? "#ffffff").multiplyScalar(o.gain ?? 1), map: maps[0], normalMap: maps[1], roughnessMap: maps[2], roughness: o.roughness ?? 1, metalness: 0 });
+  const mat = new MeshStandardMaterial({ color: new Color(o.color ?? "#ffffff").multiplyScalar(o.gain ?? 1), map: maps[0], normalMap: maps[1], roughnessMap: maps[2] ?? null, roughness: o.roughness ?? 1, metalness: 0 });
   const ns = o.normalScale ?? .6; mat.normalScale.set(ns, ns);
   const uv = (v: string) => `vec3 wn = abs(mat3(modelMatrix) * normal); vec2 ${v} = (wn.y > .6 ? vWPos.xz : (wn.x > wn.z ? vWPos.zy : vWPos.xy)) * ${o.scale.toFixed(4)};`;
   mat.onBeforeCompile = (s) => {

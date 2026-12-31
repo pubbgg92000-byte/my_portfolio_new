@@ -197,6 +197,8 @@ const defaults = (x: Exhibit): { w: number; h: number } => {
   }
 };
 
+/** Room under a frame for its plaque (mansion-labels.ts) and the skirting board (m). */
+const PLAQUE: Partial<Record<Exhibit["kind"], number>> = { project: 1.2, experiment: 1.1, painting: 1, image: 1.2, model: 1.2 };
 const FRAMES: Frame[] = [];
 ROOMS.forEach((r) => (r.exhibits ?? []).forEach((ex, i) => {
   const m = edgeInfo(r, ex.wall);
@@ -208,7 +210,8 @@ ROOMS.forEach((r) => (r.exhibits ?? []).forEach((ex, i) => {
   const base = m.axis === "x" ? [mid, m.line] : [m.line, mid];
   const x = base[0] + rx * along + m.inward[0] * t;
   const z = base[1] + rz * along + m.inward[1] * t;
-  const y = floorY(r.floor) + (ex.y ?? 2.5);
+  // High enough for the plaque under the frame to clear the skirting board.
+  const y = floorY(r.floor) + Math.max(ex.y ?? 2.5, h / 2 + (PLAQUE[ex.kind] ?? 0));
   // A guide is read close up, so it also fits on a shallow landing.
   const dist = ex.kind === "guide" ? 1.9 : Math.min(Math.max(Math.max(h * 1.15 / (2 * TAN), (w * 1.1) / (2 * TAN * 1.6)), 2.4), 7);
   const view: [number, number] = [x + m.inward[0] * (dist + t), z + m.inward[1] * (dist + t)];
