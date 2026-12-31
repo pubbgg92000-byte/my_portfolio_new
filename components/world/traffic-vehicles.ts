@@ -7,6 +7,8 @@ import {
 } from "three";
 import { mergeGeometries, mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { painted } from "./env-geom";
+import { NOISE } from "./env-glsl";
+import { envUniforms } from "./env-state";
 import { glowing } from "./glow";
 import { DOOR_THICK, doorZone, type CarSpec, type CarShape, SHAPES, SILL } from "./garage";
 
@@ -182,17 +184,35 @@ export function batchShapes(shapes: BufferGeometry[], material: Material, copies
   return { mesh, ids };
 }
 
+/** Snow settles on roofs, bonnets and boot lids, thinner towards the edges and broken where the wind took it. */
+function snowed<T extends MeshPhysicalMaterial>(material: T) {
+  material.onBeforeCompile = (s) => {
+    s.uniforms.uSnow = envUniforms.uSnow;
+    s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vLie;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLie = position.xz;");
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vLie; uniform float uSnow; float cover = 0.;\n${NOISE}`)
+      .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+      if (uSnow > .01) {
+        float up = inverseTransformDirection(normal, viewMatrix).y;
+        cover = smoothstep(.86, .97, up + (eNoise(vLie * 5.) - .5) * .16) * smoothstep(.22, .4, eNoise(vLie * 2.3 + 7.)) * uSnow;
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.88, .92, .96), cover);
+        roughnessFactor = mix(roughnessFactor, .9, cover); metalnessFactor *= 1. - cover;
+      }`)
+      .replace("#include <lights_physical_fragment>", "#include <lights_physical_fragment>\nmaterial.clearcoat *= 1. - cover;");
+  };
+  return material;
+}
+
 export function carMaterials() {
   return {
-    paint: new MeshPhysicalMaterial({ color: "#ffffff", metalness: 0.45, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.3 }),
+    paint: snowed(new MeshPhysicalMaterial({ color: "#ffffff", metalness: 0.35, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 1.35 })),
     glass: new MeshPhysicalMaterial({ color: "#0b1117", metalness: 0.55, roughness: 0.06, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.2 }),
     wheel: new MeshStandardMaterial({ color: "#ffffff", vertexColors: true, roughness: 0.78, metalness: 0.35 }),
     lamps: glowing(new MeshBasicMaterial({ color: "#ffffff", toneMapped: false }), 0.8),
   };
 }
 
-/** Restrained real-world paint colours. */
-export const PAINTS = ["#e9e7e2", "#1a1c20", "#8d9399", "#2b4560", "#6a2128", "#41594a", "#b9a68b", "#9e342c", "#5c6166", "#c9ccd1", "#33383f", "#7c6d58"];
+/** Real paint colours: white, black and silver as on any street, and clear blues, reds and greens between them. */
+export const PAINTS = ["#f1efe9", "#16181c", "#a3a9af", "#1d4e89", "#8f1d2a", "#1f5a43", "#cdb68f", "#c0392b", "#565d66", "#dde0e4", "#23395b", "#a86b2d"];
 
 // ---- Boats ----------------------------------------------------------------------------------
 

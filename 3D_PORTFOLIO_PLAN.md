@@ -130,7 +130,7 @@ negative Z. The mansion is north of the plaza; Project Avenue runs south to the 
 
 | Responsibility | Code |
 | --- | --- |
-| Route and device checks | [Page](app/3d/page.tsx) and [StudioShell](components/studio/studio-shell.tsx) keep the directory on screen until the WebGL 2 and GPU checks pass. |
+| Route and device checks | [Page](app/3d/page.tsx) and [StudioShell](components/studio/studio-shell.tsx) show an opening screen at once and start the world when the WebGL 2 and GPU checks pass. Scrolling, clicking or typing meanwhile does not call it off. The list of graphics cards comes from another site, so it gets 1.5 s and then no longer counts. Where the directory is shown instead, a note above it says why and a button opens the world. |
 | Scene, menu, panels | [World](components/world/world.tsx), [HUD](components/world/hud.tsx) (map, joystick, driving controls) and [styles](components/world/world.module.css). |
 | Hero and camera | [Player](components/world/player.tsx) with the tested physics in [people-player.ts](components/world/people-player.ts). It publishes [playerState](components/world/player-state.ts); read that, not the camera, for the visitor's position. |
 | Actions and photos | [hero-actions.ts](components/world/hero-actions.ts) holds the shared state, [photo.tsx](components/world/photo.tsx) the buttons, viewfinder and capture. |
@@ -961,8 +961,12 @@ ground to the wall. Past the kerb this goes on over a lane (`lane`), never over 
 - `lying()` in `env-buildings.tsx` puts snow on whatever of a building faces up, and a white lip along the upper edge of cornices, steps and
   landings. It slides on an awning and leaves the lower edge of the cloth bare. Window sills get theirs in `facade()` and `townHouse()`.
 - The window boxes hold evergreen sprigs in winter: a part with `bloom` in `city-forms.ts` changes colour by `uWinter`.
-- The limes of the entrance stand bare (`bareGeometry()` and `twigTexture()` in `entrance-avenue-view.tsx`): crowns and screens become one
-  mesh of twigs, with snow on the limbs, so the approach stays at three draw calls. The hedge is evergreen and only gets a cap of snow.
+- The clipped trees of the entrance are evergreen (`snowyLeaves()` in `entrance-avenue-view.tsx`): a darker green in winter, snow on top,
+  and after dark a net of small warm lights drawn by the same shader, without a draw call of its own.
+- Snow on the ground has drifts, blue hollows and a few tufts showing through (`snowHeight` in `env-materials.tsx`). It lies from the first
+  frame; only a change of weather is seen happening. It throws light back up (`hemiGround` in `env-state.ts`), and `EnvSky` mirrors road
+  and snow below the horizon, not grass, or every car looks olive.
+- Snow lies on the roofs and bonnets of the cars in traffic and in the parking places (`snowed()` in `traffic-vehicles.ts`).
 
 ### The north row and the avenue
 

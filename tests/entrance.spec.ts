@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import type { BufferGeometry } from "three";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { ENTRANCE_HEDGES, ENTRANCE_TRUNKS, entrance, entranceBlocked, entranceTrunks, FREE_INSIDE, STEM } from "@/components/world/entrance-avenue";
-import { bareGeometry, entranceGeometry } from "@/components/world/entrance-avenue-view";
+import { entranceGeometry } from "@/components/world/entrance-avenue-view";
 import { buildGrounds, GATE_ORNAMENT, PAVILION } from "@/components/world/gate";
 import { BENCH_SPOTS, FESTIVE_TREE, FIXED_CIRCLES, GATE, MARKET_HUTS, OBSTACLES, PLANTERS, PLAZA_LAMPS, resolvePosition } from "@/components/world/layout";
 
@@ -151,19 +151,5 @@ test("the drawing stays within three draw calls and the triangle budget", () => 
     }
     expect(g.stem.attributes.uv).toBeUndefined();
     console.log(phone ? "phone" : "desktop", "triangles", total, "trees", n);
-  }
-});
-
-test("in winter the bare crowns keep the outline and the budget, and the hedge stays", () => {
-  for (const [phone, budget] of [[false, 9_000], [true, 6_000]] as const) {
-    const e = entrance(), g = entranceGeometry(phone, e, true), twigs = bareGeometry(e), green = entranceGeometry(phone, { ...e, screens: [] });
-    // Stems, twigs and hedge: three draw calls, as in summer.
-    expect(triangles(g.stem) * e.trees.length + triangles(twigs) + triangles(g.fixed), phone ? "phone" : "desktop").toBeLessThan(budget);
-    expect(triangles(g.fixed)).toBe(triangles(green.fixed));
-    twigs.computeBoundingBox(); g.stem.computeBoundingBox();
-    const b = twigs.boundingBox!, reach = Math.max(...e.trees.map((t) => Math.abs(t.x))) + STEM.crown;
-    expect(b.min.y).toBeGreaterThanOrEqual(STEM.from - 1e-6); expect(b.max.y).toBeLessThanOrEqual(STEM.to + 1e-6);
-    expect(Math.max(-b.min.x, b.max.x)).toBeLessThanOrEqual(reach + 1e-6);
-    expect(g.stem.boundingBox!.max.y).toBeLessThan(STEM.to); expect(g.stem.boundingBox!.max.x).toBeLessThanOrEqual(STEM.crown);
   }
 });

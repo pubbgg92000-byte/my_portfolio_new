@@ -136,7 +136,7 @@ function Scene({ touring, shooting, bridge, onTicket, entered, onReady, time, se
         <Festive look={look} />
         {theme ? <SeasonDecor key={theme} theme={theme} text={greeting(theme, time)} /> : null}
         {festive ? <><Carolers /><Near x={MARKET_HUTS[1].x} z={MARKET_HUTS[1].z} radius={66}><ChristmasMarket /></Near></> : null}
-        <Near x={0} z={55} radius={130}><EntranceAvenue bare={season === "winter"} /></Near>
+        <Near x={0} z={55} radius={130}><EntranceAvenue /></Near>
       </Outdoors>
       <Museum onTicket={onTicket} />
       <Guide entered={entered} />
@@ -377,9 +377,11 @@ export function PortfolioWorld() {
   }, []);
   useEffect(() => {
     const media = matchMedia("(prefers-reduced-motion: reduce)");
-    const motion = () => { setReduced(media.matches); bridge.current.reducedMotion = media.matches; };
+    // Whoever has less motion switched on before the visit chose the world on the plain page; switching it on here leaves it.
+    const calm = () => { bridge.current.reducedMotion = media.matches; };
+    const motion = () => { setReduced(media.matches); calm(); };
     const visibility = () => setHidden(document.hidden);
-    motion(); visibility();
+    calm(); visibility();
     media.addEventListener("change", motion); document.addEventListener("visibilitychange", visibility);
     return () => { media.removeEventListener("change", motion); document.removeEventListener("visibilitychange", visibility); };
   }, []);

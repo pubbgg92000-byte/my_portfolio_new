@@ -23,7 +23,7 @@ export const STREET_CARS = [
   { id: "compact-suv", length: 4.38, width: 1.86, wheelbase: 2.65, wheelRadius: 0.333, seat: [-0.38, 0.5, -0.04], roof: 1.44, wheel: [0.93, 0.38] },
 ] as const;
 /** Colours of cars people keep for years: mostly dark, mostly grey. */
-export const STREET_PAINTS = ["#23262b", "#3a3f45", "#6c7075", "#a9acae", "#1f2d3d", "#4b1f22", "#2c3a30", "#c9c6bd", "#5a5145"];
+export const STREET_PAINTS = ["#1b1e23", "#4b525a", "#9aa0a6", "#dfe1e2", "#1f4a80", "#8a1f2b", "#22553f", "#f0ede4", "#b0762f"];
 
 export type StreetCar = { x: number; z: number; heading: number; /** Which of STREET_CARS. */ model: number; paint: string };
 /** Who stands where: a place is left free now and then, nobody parks exactly in the middle or quite straight. */

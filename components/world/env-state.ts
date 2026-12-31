@@ -25,7 +25,7 @@ const DAY_ZENITH = new Color("#2a6fd0"), DAY_HORIZON = new Color("#a6cdec"), GOL
 const BLUE_ZENITH = new Color("#12367f"), BLUE_HORIZON = new Color("#6d8fce");
 const NIGHT_ZENITH = new Color("#0b1634"), NIGHT_HORIZON = new Color("#34457a"), DAY_SUN = new Color("#fff3df"), GOLD_SUN = new Color("#ff9f52");
 const GREY = new Color("#8d99a5"), tmp = new Color();
-const OVERCAST = { clear: 0, cloudy: .5, rain: .85, snow: .36 } as const;
+const OVERCAST = { clear: 0, cloudy: .5, rain: .85, snow: .2 } as const;
 
 /** Fills envState for an hour and weather. Pure maths on preallocated objects. */
 export function computeSky(hour: number, weather: Weather) {
@@ -55,6 +55,8 @@ export function computeSky(hour: number, weather: Weather) {
   s.hemiSky.copy(s.zenith).lerp(s.horizon, .55).lerp(tmp.set("#fff1e0"), .4 * s.day + .15);
   s.hemiSky.lerp(tmp.set("#93a9ee"), s.night * .7);
   s.hemiGround.set("#5f6b4c").multiplyScalar(.35 + .65 * s.day); s.hemiGround.lerp(tmp.set("#3b4a6e"), s.night * .6);
+  // Snow throws the light of the sky back up, so walls and cars are lit blue-white from below and not green.
+  if (weather === "snow") s.hemiGround.lerp(tmp.set("#b9c6d6").multiplyScalar(.18 + .82 * s.day), .85);
   return s;
 }
 export const sunIntensity = () => (.9 + 2.2 * smooth(-.02, .4, envState.elevation)) * (1 - envState.overcast * .6) * (1 - .62 * smooth(.55, .85, envState.overcast)) * smooth(-.07, .02, envState.elevation);

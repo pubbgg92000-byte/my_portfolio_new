@@ -50,12 +50,16 @@ export function SkyDome() {
   return <mesh ref={mesh} material={material} renderOrder={1000} frustumCulled={false}><sphereGeometry args={[2400, 32, 16]} /></mesh>;
 }
 
+/** What shiny things see below them: mostly road and paving, tinted by the grass or the snow around it. */
+const mirroredGround = () => envState.hemiGround.clone().lerp(ROAD.clone().multiplyScalar(.3 + .7 * envState.day), envState.weather === "snow" ? .45 : .7);
+const ROAD = new Color("#6b6a68");
+
 /** Sky for the reflection environment, drawn at mount from the current hour (brighter sun for specular glints). */
 export function EnvSky() {
   const material = useMemo(() => { const m = makeSkyMaterial(60); syncSkyMaterial(m); return m; }, []);
   useDispose(() => material.dispose(), [material]);
   return <>
     <mesh scale={100} material={material}><sphereGeometry args={[1, 48, 24]} /></mesh>
-    <mesh position-y={-4} rotation-x={-Math.PI / 2} scale={400}><circleGeometry args={[1, 24]} /><meshBasicMaterial color={envState.hemiGround.clone().multiplyScalar(.9)} /></mesh>
+    <mesh position-y={-4} rotation-x={-Math.PI / 2} scale={400}><circleGeometry args={[1, 24]} /><meshBasicMaterial color={mirroredGround().multiplyScalar(.9)} /></mesh>
   </>;
 }

@@ -37,6 +37,10 @@ export type WorldMaterialOptions = {
 };
 export const grassUniforms = { uTint: { value: new Color("#ffffff") }, uDry: { value: new Color("#9c8f55") }, uDryAmount: { value: 0 }, uFrost: { value: 0 }, uGrassSat: { value: 1 }, /** Fallen leaves on the streets, 0 to 1. */ uLeaves: { value: 0 }, /** 1 in winter. */ uWinter: { value: 0 } };
 
+/** Height of the lying snow, 0 to 1: long drifts with ripples across them. */
+const SNOW_HEIGHT = /* glsl */ `
+      float snowHeight(vec2 p){ vec2 q = vec2(p.x * .8 + p.y * .6, p.y * .8 - p.x * .6); return eNoise(q * vec2(.07, .16)) * .55 + eNoise(q * vec2(.3, .75) + 4.) * .3 + eNoise(q * vec2(1.1, 2.9) + 9.) * .15; }`;
+
 /** Standard PBR material projected from world xz, with noise variation, de-tiling and rain response. */
 export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
   const mat = new MeshStandardMaterial({ color: new Color(o.color ?? "#ffffff").multiplyScalar(o.gain ?? 1), map: maps[0], normalMap: maps[1], roughnessMap: maps[2] ?? null, roughness: o.roughness ?? 1, metalness: 0 });
@@ -60,7 +64,7 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
     const wet = (o.wet ?? 0).toFixed(3), street = o.street && streetFragment(o.street);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
       varying vec3 vWPos;${o.hill ? "varying vec2 vHill;" : ""} uniform float uWet, uRain, uSnow, uNight, uTime, uOvercast; uniform vec3 uTint, uDry; uniform float uDryAmount, uFrost, uGrassSat;
-      ${NOISE}${street ? street.declare : ""}${o.wet ? `
+      ${NOISE}${o.grass ? SNOW_HEIGHT : ""}${street ? street.declare : ""}${o.wet ? `
       // Rings of falling drops: each square of a grid has one drop at a time, at its own place and moment. Returns the slope.
       vec2 drops(vec2 p, float t){ vec2 sum = vec2(0.); for (int k = 0; k < 2; k++) { vec2 c = floor(p), h = vec2(eHash(c + 3.1), eHash(c + 7.7)); float age = fract(t + h.x * 9.), d; vec2 f = fract(p) - .3 - .4 * vec2(eHash(c + floor(t + h.x * 9.)), h.y); d = length(f);
         float w = d - age * .42; sum += f / max(d, .02) * sin(w * 60.) * smoothstep(.07, .0, abs(w)) * (1. - age); p = p * 1.37 + 5.3; t *= 1.13; } return sum; }` : ""}`)
@@ -89,7 +93,15 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
         diffuseColor.rgb = mix(diffuseColor.rgb, earth, smoothstep(.35, .75, vHill.y + (rough - .5) * .25) * .9);` : ""}
         float frostN = smoothstep(.5 - uFrost * .3, .62 - uFrost * .25, eFbm(vWPos.xz * .12 + 5.) + eNoise(vWPos.xz * 2.2) * .12);
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .82, .84), frostN * max(uFrost, uSnow) * .85${o.hill ? " * (1. - max(smoothstep(.25, .8, vHill.x + (rough - .5) * .7) * .85, smoothstep(.35, .75, vHill.y + (rough - .5) * .25) * .8))" : ""});
-        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.86, .9, .93), smoothstep(.2, .8, uSnow + (macro - .5)) * uSnow * .8${o.hill ? " * (1. - max(smoothstep(.25, .8, vHill.x + (rough - .5) * .7) * .85, smoothstep(.35, .75, vHill.y + (rough - .5) * .25) * .8))" : ""});
+        float snowLies = smoothstep(.2, .8, uSnow + (macro - .5)) * uSnow${o.hill ? " * (1. - max(smoothstep(.25, .8, vHill.x + (rough - .5) * .7) * .85, smoothstep(.35, .75, vHill.y + (rough - .5) * .25) * .8))" : ""};
+        if (snowLies > .01) {
+          // Drifts lie across the wind: lit crests, blue hollows, and a few tufts of grass where the snow is thin.
+          float crest = snowHeight(vWPos.xz), near = 1. - smoothstep(25., 70., length(vViewPosition));
+          vec3 snow = mix(vec3(.5, .62, .79), vec3(.84, .87, .91), smoothstep(.3, .62, mix(.52, crest, .35 + .65 * near)));
+          float thin = smoothstep(.36, .27, crest) * smoothstep(.5, .72, eNoise(vWPos.xz * 5.)) * near;
+          float glint = step(.9965, eHash(floor(vWPos.xz * 46.))) * step(.5, fract(eHash(floor(vWPos.xz * 46.) + 9.) * 7. + dot(normalize(vViewPosition), vec3(5., 3., 4.)))) * near;
+          diffuseColor.rgb = mix(diffuseColor.rgb, snow + glint * .9, snowLies * (.94 - .7 * thin));
+        }
         ` : ""}
         // Shadows of passing clouds, fainter under a closed sky and gone at night.
         float clouds = (.7 + uOvercast * (.9 - 1.5 * uOvercast)) * (1. - uNight);
@@ -114,6 +126,13 @@ export function createWorldMaterial(maps: Texture[], o: WorldMaterialOptions) {
       .replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
         ${street ? street.rough : ""}
         roughnessFactor = mix(roughnessFactor, mix(.38, .05, puddle), clamp(wetAmt * 1.3, 0., 1.));${o.tide ? "roughnessFactor = mix(mix(roughnessFactor, .42, damp), .07, film * (1. - lace));" : ""}`);
+    if (o.grass) s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+        if (uSnow > .01) {
+          // The snow covers the grain of the grass and has its own relief.
+          float far = smoothstep(20., 70., length(vViewPosition)), h = snowHeight(vWPos.xz);
+          vec2 slope = vec2(snowHeight(vWPos.xz + vec2(.35, 0.)) - h, snowHeight(vWPos.xz + vec2(0., .35)) - h) * 2.6 * (1. - far);
+          normal = normalize(mix(normal, normalize(nonPerturbedNormal - mat3(viewMatrix) * vec3(slope.x, 0., slope.y)), uSnow * .9));
+        }`);
     if (street) s.fragmentShader = s.fragmentShader.replace("#include <metalnessmap_fragment>", "#include <metalnessmap_fragment>\nmetalnessFactor = streetMetal;");
     if (o.wet) s.fragmentShader = s.fragmentShader.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
         // Standing water lies flat over the grain of the ground, and shows every drop.
