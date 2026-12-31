@@ -8,7 +8,7 @@ import dynamic from "next/dynamic";
 import { Settings, Compass, Route } from "lucide-react";
 import { type CSSProperties, type ReactNode, Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { profile } from "@/content/profile";
-import { projects } from "@/content/projects/projects";
+import { experiments, projects } from "@/content/projects/projects";
 import { City } from "./city";
 import { Climate, calendarSeason, skyColor, type Season, type Weather } from "./climate";
 import { Directory } from "./directory";
@@ -193,6 +193,12 @@ function Loading({ onEnter, onSkip, onContact, onTour, ready }: { onEnter: () =>
     </div>
   );
 }
+
+/** What a screen reader calls each window. */
+const PANEL_NAMES: Record<string, string> = { directory: "Projects and contact", credits: "Credits", ticket: "Art ticket", models: "Models", detail: "Details" };
+const detailName = (detail: WorldPanel) =>
+  "slug" in detail ? [...projects, ...experiments].find((item) => item.slug === detail.slug)?.title ?? "Details"
+    : ({ skill: "Skills", journey: "Journey", object: "About this object", contact: "Contact", guestbook: "Guestbook" } as Record<string, string>)[detail.kind] ?? "Details";
 
 function Credits() {
   const [credits, setCredits] = useState<Credit[]>([]);
@@ -501,7 +507,7 @@ export function PortfolioWorld() {
         frameloop={hidden || panel !== null ? "never" : "always"}
         camera={{ fov: 62, near: 0.3, far: 3000, position: [0, 1.7, 60] }}
         onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => setFailed(true), { once: true })}
-        aria-label="Interactive 3D island city with Arvind's portfolio mansion"
+        role="img" aria-label="Interactive 3D island city with Arvind's portfolio mansion"
       >
         <Suspense fallback={null}><Scene touring={tourStep !== null} shooting={shooting} tier={tier} onSlow={() => setAutoTier(stepDown)} cameraMode={cameraMode} time={time} season={season} weather={weather} wind={wind} theme={theme} bridge={bridge} entered={entered} onReady={() => setReady(true)} onTicket={() => setPanel("ticket")} /></Suspense>
       </Canvas>
@@ -539,10 +545,10 @@ export function PortfolioWorld() {
 
       {panel === "places" ? (
         <ul className={styles.places}>
-          <li className={styles.byCar} role="group" aria-label="How to get around the island">
+          <li><div className={styles.byCar} role="group" aria-label="How to get around the island">
             <button type="button" aria-pressed={byCar} onClick={() => setByCar(true)}>By car</button>
             <button type="button" aria-pressed={!byCar} onClick={() => setByCar(false)}>Straight there</button>
-          </li>
+          </div></li>
           <li><h3>Featured projects</h3></li>
           {BEST_WORK.map((project) => <li key={project.slug}><button type="button" onClick={() => openDetail({ kind: "project", slug: project.slug })}>{project.title}</button></li>)}
           {PLACE_GROUPS.map(({ title, places }) => (
@@ -556,7 +562,7 @@ export function PortfolioWorld() {
 
       {panel && panel !== "places" ? (
         <div className={styles.overlay} onClick={() => setPanel(null)}>
-          <div className={styles.sheet} role="dialog" aria-modal="true" onClick={(event) => event.stopPropagation()}>
+          <div className={styles.sheet} role="dialog" aria-modal="true" aria-label={panel === "detail" && detail ? detailName(detail) : PANEL_NAMES[panel]} onClick={(event) => event.stopPropagation()}>
             <button type="button" className={styles.close} onClick={() => setPanel(null)} aria-label="Close">✕</button>
             {panel === "directory" ? <Directory /> : null}
             {panel === "credits" ? <Credits /> : null}

@@ -66,9 +66,9 @@ export function Directory({ standalone = false }: { standalone?: boolean }) {
               <h3>{project.title}</h3>
               <p>{project.summary}</p>
               <div className={styles.exhibitLinks}>
-                <Link href={`/projects/${project.slug}`} aria-label={`View ${project.title} case study`}>Case study →</Link>
-                {project.liveUrl && <a href={project.liveUrl} aria-label={`Visit ${project.title}`}>Live site ↗</a>}
-                {project.githubUrl && <a href={project.githubUrl} aria-label={`${project.title} source code`}>Source ↗</a>}
+                <Link href={`/projects/${project.slug}`} aria-label={`Case study: ${project.title}`}>Case study →</Link>
+                {project.liveUrl && <a href={project.liveUrl} aria-label={`Live site: ${project.title}`}>Live site ↗</a>}
+                {project.githubUrl && <a href={project.githubUrl} aria-label={`Source: ${project.title}`}>Source ↗</a>}
               </div>
             </li>
           ))}
@@ -81,9 +81,9 @@ export function Directory({ standalone = false }: { standalone?: boolean }) {
           {experiments.map((experiment) => (
             <li key={experiment.slug}>
               <strong>{experiment.title}</strong> — {experiment.summary}{" "}
-              {experiment.githubUrl ? <a aria-label={`${experiment.title} source code`} href={experiment.githubUrl} target="_blank" rel="noreferrer">Source</a> : null}
+              {experiment.githubUrl ? <a aria-label={`Source: ${experiment.title}`} href={experiment.githubUrl} target="_blank" rel="noreferrer">Source</a> : null}
               {experiment.githubUrl && experiment.liveUrl ? " · " : null}
-              {experiment.liveUrl ? <a aria-label={`Visit ${experiment.title}`} href={experiment.liveUrl} target="_blank" rel="noreferrer">Live</a> : null}
+              {experiment.liveUrl ? <a aria-label={`Live: ${experiment.title}`} href={experiment.liveUrl} target="_blank" rel="noreferrer">Live</a> : null}
             </li>
           ))}
         </ul>

@@ -1090,6 +1090,10 @@
   .world.world .promptHigh { bottom: 232px; }
   .world.world:not([data-driving]) .toast { bottom: calc(var(--edge-b) + var(--pad) + 120px); }
 }
+/* A tablet has room for that card in the top row, clear of the dashboard. */
+@media (pointer: coarse) and (min-width: 761px) and (max-width: 1080px) and (min-height: 481px) {
+  .world.world.world[data-driving] .mission { top: max(14px, env(safe-area-inset-top)); width: min(340px, calc(100vw - 2 * (var(--edge-r) + 162px))); }
+}
 /* The narrowest phones: the car's four buttons still fit beside the dial, each on one line. */
 @media (pointer: coarse) and (max-width: 389px) {
   .world.world .dash { gap: 7px; }

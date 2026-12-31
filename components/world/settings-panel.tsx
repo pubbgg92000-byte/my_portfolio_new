@@ -55,7 +55,7 @@ const Keys = ({ title, rows }: { title: string; rows: Control[] }) => <>
 
 /** Everything a visitor can set, and every control, in one place. The world goes on behind it, so a change shows at once. */
 export function SettingsPanel(p: Props) {
-  const root = useRef<HTMLElement>(null), controls = useRef<HTMLDetailsElement>(null);
+  const root = useRef<HTMLDivElement>(null), controls = useRef<HTMLDetailsElement>(null);
   const { home, atControls } = p;
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null, panel = root.current, menu = home.current;
@@ -73,7 +73,7 @@ export function SettingsPanel(p: Props) {
   }, [atControls]);
   const stats = useFrameStats(), text = useScreenText(), { step, hidden } = useMission(), { guide, speaker } = useVisits();
   return (
-    <aside id="world-settings" ref={root} tabIndex={-1} className={styles.panel} role="dialog" aria-label="Settings">
+    <div id="world-settings" ref={root} tabIndex={-1} className={styles.panel} role="dialog" aria-label="Settings">
       <header><h2>Settings</h2><button type="button" onClick={p.onClose} aria-label="Close settings">✕</button></header>
       <div className={styles.quick}>
         <SoundControls className={styles.sound} />
@@ -111,6 +111,6 @@ export function SettingsPanel(p: Props) {
         <summary>Portfolio and extras</summary>
         <div className={styles.links}>{p.children}</div>
       </details>
-    </aside>
+    </div>
   );
 }

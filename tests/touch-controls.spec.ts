@@ -56,7 +56,7 @@ test("phone: while the car drives, nothing lies on top of anything else", async 
   // The car takes a moment to load; asking again while it does changes nothing.
   await expect(async () => { await page.evaluate(() => window.dispatchEvent(new CustomEvent("world:car-ride", { detail: "observatory" }))); await expect(skip).toBeVisible({ timeout: 4_000 }); }).toPass({ timeout: 30_000 });
   const goal = page.getByRole("region", { name: "Car" }).filter({ hasText: "the car drives itself" });
-  for (const [width, height] of [[844, 390], [932, 430], [740, 360], [667, 375], [390, 844], [360, 640]]) {
+  for (const [width, height] of [[844, 390], [932, 430], [740, 360], [667, 375], [390, 844], [360, 640], [820, 1180]]) {
     await page.setViewportSize({ width, height });
     await expect(goal).toBeVisible();
     const boxes = await Promise.all([goal, ...["Skip the ride", "Take the wheel", "Seat view", "Sound off", "Left indicator", "Right indicator", "Tour", "Places", "Settings"].map((name) => page.getByRole("button", { name, exact: true })), page.getByText("ARVIND M").first()].map(async (c) => (await c.boundingBox())!));

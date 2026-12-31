@@ -106,7 +106,7 @@ behind it, so a change shows at once. The desktop Controls shortcut opens the ke
 | **E** | Open the nearby exhibit or enter the car | Get out when slow |
 | In the sea | **W A S D** swim, **Shift** faster; swim at the pier's ladder to climb it | – |
 | In the motorboat | **W** / **S** throttle and reverse, **A** / **D** steer, **E** out when slow | – |
-| Touch | Joystick, drag to look, + for car, actions and photos | Steering pad, Gas, Brake, Drift |
+| Touch | Joystick, drag to look (also with the other thumb while walking), pinch to come closer in third person and photo mode, + for car, actions and photos | Steering pad, Gas, Brake, Drift |
 
 ## Mansion and tour
 

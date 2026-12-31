@@ -123,9 +123,16 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
       walkTo.current = null;
     };
     const up = (event: KeyboardEvent) => pressed.current.delete(event.code);
-    const clear = () => { cruise.reset(); pressed.current.clear(); jumpQueued.current = false; bridge.current.move = { forward: 0, strafe: 0, turn: 0 }; mouseMove.current = { forward: 0, strafe: 0 }; dragging = false; };
+    const clear = () => { cruise.reset(); pressed.current.clear(); jumpQueued.current = false; bridge.current.move = { forward: 0, strafe: 0, turn: 0 }; mouseMove.current = { forward: 0, strafe: 0 }; letGo(); };
     let dragging = false;
     let panning = false;
+    // The finger that looks around. It need not be the first on the glass: a thumb may already hold the joystick.
+    let looker = -1;
+    /** Fingers on the view itself. Two of them pinch. */
+    const fingers = new Map<number, [x: number, y: number]>();
+    let spread = 0;
+    const gap = () => { const [a, b] = [...fingers.values()]; return Math.max(20, Math.hypot(a[0] - b[0], a[1] - b[1])); };
+    const letGo = () => { dragging = false; looker = -1; fingers.clear(); spread = 0; };
     let last = [0, 0];
     let travelled = 0;
     let downAt = 0;
@@ -135,16 +142,29 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
       if (event.target !== element || !event.isPrimary || event.button !== 0) cruise.reset();
     };
     const pointerDown = (event: PointerEvent) => {
-      if (!event.isPrimary) { dragging = false; return; }
-      if (mode === "aerial" || driveState.active || !bridge.current.enabled) return;
+      if (mode === "aerial" || driveState.active || !bridge.current.enabled) { letGo(); return; }
+      if (event.pointerType === "touch") {
+        fingers.set(event.pointerId, [event.clientX, event.clientY]);
+        if (fingers.size > 1) { dragging = false; spread = fingers.size === 2 ? gap() : 0; return; }
+      } else if (!event.isPrimary) return;
+      looker = event.pointerId;
       dragging = true; panning = mode === "first" && moveMode.current === "walk" && (event.button === 1 || event.button === 2 || event.shiftKey);
       last = [event.clientX, event.clientY]; travelled = 0; downAt = performance.now();
       element.setPointerCapture(event.pointerId);
       if (panning) event.preventDefault();
     };
     const pointerMove = (event: PointerEvent) => {
+      if (fingers.has(event.pointerId)) fingers.set(event.pointerId, [event.clientX, event.clientY]);
+      if (spread && fingers.size === 2 && fingers.has(event.pointerId)) {
+        const now = gap(), closer = now / spread;
+        spread = now;
+        if (!bridge.current.enabled || driveState.active) return;
+        if (photo.on) zoomPhoto(Math.log(closer) / -Math.log(.85));
+        else if (mode === "third" && moveMode.current === "walk") rig.current.zoom = MathUtils.clamp(rig.current.zoom / closer, ARM.min, ARM.max);
+        return;
+      }
       const hover = !dragging && cruise.active && event.pointerType === "mouse" && event.target === element;
-      if ((!dragging && !hover) || !event.isPrimary || !bridge.current.enabled || driveState.active) return;
+      if ((!dragging && !hover) || (!hover && event.pointerId !== looker) || !bridge.current.enabled || driveState.active) return;
       const dx = hover ? event.movementX : event.clientX - last[0];
       const dy = hover ? event.movementY : event.clientY - last[1];
       travelled += Math.abs(dx) + Math.abs(dy);
@@ -173,8 +193,12 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
     // The point the wheel is going to, kept while the cursor rests: the view turns under it, and the same pixel would soon mean another point.
     const goal = { x: 0, y: 0, at: -1e9, point: new Vector3() };
     const pointerUp = (event: PointerEvent) => {
-      if (!event.isPrimary || !dragging) return;
-      const wasClick = travelled < (event.pointerType === "touch" ? 12 : 6) && performance.now() - downAt < 350;
+      fingers.delete(event.pointerId);
+      if (fingers.size < 2) spread = 0;
+      if (event.pointerId !== looker || !dragging) return;
+      // A tap while the other thumb walks is a slip, not a place to go to.
+      const { forward, strafe, turn } = bridge.current.move, steering = !!(forward || strafe || turn);
+      const wasClick = !steering && travelled < (event.pointerType === "touch" ? 12 : 6) && performance.now() - downAt < 350;
       dragging = false;
       if (!wasClick || event.button !== 0 || panning || photo.on || !bridge.current.enabled || driveState.active || event.target !== element) {
         if (!cruise.active) cruise.reset();
@@ -235,6 +259,8 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
       const most = clicks > 0 && ahead !== null ? MathUtils.clamp(ahead * Math.hypot(direction.x, direction.z) - .6, 0, 6) : 6, length = Math.hypot(m.forward, m.strafe);
       if (length > most) { m.forward *= most / length; m.strafe *= most / length; }
     };
+    // The system took one finger away. The other thumb may still be walking.
+    const cancel = (event: PointerEvent) => { if (event.pointerId === looker || fingers.has(event.pointerId)) letGo(); else clear(); };
     const context = (event: MouseEvent) => { if (bridge.current.enabled) event.preventDefault(); };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -246,7 +272,7 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
     element.addEventListener("contextmenu", context);
     window.addEventListener("pointermove", pointerMove);
     window.addEventListener("pointerup", pointerUp);
-    window.addEventListener("pointercancel", clear);
+    window.addEventListener("pointercancel", cancel);
     return () => {
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
@@ -259,7 +285,7 @@ export function Player({ bridge, mode = "first", touring = false }: { touring?: 
       element.removeEventListener("contextmenu", context);
       window.removeEventListener("pointermove", pointerMove);
       window.removeEventListener("pointerup", pointerUp);
-      window.removeEventListener("pointercancel", clear);
+      window.removeEventListener("pointercancel", cancel);
     };
   }, [bridge, gl, mode, camera, touring]);
 
