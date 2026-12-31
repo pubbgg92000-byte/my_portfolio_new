@@ -57,7 +57,7 @@ export async function GithubActivity() {
                     {repo.name}
                     <ArrowUpRight aria-hidden="true" />
                   </strong>
-                  <p>{repo.description ?? "No description yet."}</p>
+                  {repo.description ? <p>{repo.description}</p> : null}
                   <span>
                     {repo.language ? (
                       <>

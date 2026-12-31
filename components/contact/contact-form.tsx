@@ -13,7 +13,7 @@ const send = safeAction<ContactState>(sendContactMessage, (formData) => ({
   values: { name: String(formData.get("name") ?? ""), email: String(formData.get("email") ?? ""), message: String(formData.get("message") ?? "") },
 }));
 
-export function ContactForm() {
+export function ContactForm({ heading: Heading = "h3" }: { heading?: "h2" | "h3" }) {
   // React 19: pending flips while the server action runs, and the form
   // resets to defaultValue afterwards, so errors echo values back.
   const [state, formAction, pending] = useActionState(send, initialState);
@@ -30,7 +30,7 @@ export function ContactForm() {
   return (
     <form ref={form} action={formAction} className="contact-form" noValidate aria-busy={pending} aria-describedby={`${id}-status`}>
       <div className="contact-form-head">
-        <h3>Send a message</h3>
+        <Heading className="contact-form-title">Send a message</Heading>
       </div>
 
       <div className="contact-form-grid">

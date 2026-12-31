@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import Link, { useLinkStatus } from "next/link";
 import {
   ArrowUpRight,
@@ -157,7 +157,6 @@ export function FeaturedProjects() {
             id={`project-${project.slug}`}
             className="project-row"
             key={project.slug}
-            style={{ "--project-stack-index": index + 1 } as CSSProperties}
           >
             <span className="project-number">0{index + 1}</span>
             <div className="project-main">
@@ -214,13 +213,13 @@ export function FeaturedProjects() {
             <div className="project-links">
               <Link
                 href={`/projects/${project.slug}`}
-                aria-label={`${project.title} project details`}
+                aria-label={`Case study: ${project.title}`}
                 onClick={() => rememberProjectPosition(project.slug)}
               >
-                <ArrowUpRight />
+                <span>Case study</span><ArrowUpRight aria-hidden="true" />
               </Link>
               {project.githubUrl ? (
-                <a href={project.githubUrl} target="_blank" rel="noreferrer" aria-label={`${project.title} source code`}><Github /></a>
+                <a href={project.githubUrl} target="_blank" rel="noreferrer" aria-label={`Source code: ${project.title}`}><span>Source code</span><Github aria-hidden="true" /></a>
               ) : null}
             </div>
           </article>

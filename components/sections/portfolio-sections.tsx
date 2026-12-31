@@ -149,14 +149,14 @@ const focusItems = [
 const journeyItems = ["Mechanical", "Business", "Frontend", "AI Automation"];
 
 const certificates = [
-  { achievement: "Selenium Automation Testing Basics", organization: "Course/Practice", year: "2024", view: "Resume" },
-  { achievement: "Frontend Development with Svelte and Tailwind CSS", organization: "Hands-on Training", year: "2024", view: "Resume" },
-  { achievement: "Prompt Engineering and AI Tool Usage", organization: "Self-Learning", year: "2026", view: "Resume" },
-  { achievement: "n8n Workflow Automation", organization: "Self-Learning", year: "2026", view: "Resume" },
-  { achievement: "AI Automation and Workflow Building", organization: "Self-Learning", year: "2026", view: "Resume" },
-  { achievement: "Playwright Automation Testing", organization: "Self-Learning", year: "2026", view: "Resume" },
-  { achievement: "Generative AI Mastermind", organization: "Outskill", year: "2026", view: "Resume" },
-  { achievement: "More new tech to learn...", organization: "Continuous Learning", year: "?", view: "" },
+  { achievement: "Selenium Automation Testing Basics", organization: "Course/Practice", year: "2024" },
+  { achievement: "Frontend Development with Svelte and Tailwind CSS", organization: "Hands-on Training", year: "2024" },
+  { achievement: "Prompt Engineering and AI Tool Usage", organization: "Self-Learning", year: "2026" },
+  { achievement: "n8n Workflow Automation", organization: "Self-Learning", year: "2026" },
+  { achievement: "AI Automation and Workflow Building", organization: "Self-Learning", year: "2026" },
+  { achievement: "Playwright Automation Testing", organization: "Self-Learning", year: "2026" },
+  { achievement: "Generative AI Mastermind", organization: "Outskill", year: "2026" },
+  { achievement: "More new tech to learn...", organization: "Continuous Learning", year: "?" },
 ];
 
 const contactCards = [
@@ -267,6 +267,7 @@ export function SkillsSection() {
 }
 
 export function ResumeSection({ className = "", heading: Heading = "h2" }: SectionProps) {
+  const Item = Heading === "h1" ? "h2" : "h3";
   return (
     <section id="resume" className={`story-section resume-section ${className}`.trim()} aria-labelledby="resume-title">
       <header>
@@ -293,7 +294,7 @@ export function ResumeSection({ className = "", heading: Heading = "h2" }: Secti
       <div className="resume-summary">
         {resumeSummary.map((item) => (
           <article key={item.label}>
-            <h3>{item.label}</h3>
+            <Item>{item.label}</Item>
             <p>{item.value}</p>
           </article>
         ))}
@@ -320,6 +321,7 @@ export function CurrentFocusSection({ className = "" }: { className?: string }) 
 }
 
 export function CertificationsSection({ className = "", heading: Heading = "h2" }: SectionProps) {
+  const Item = Heading === "h1" ? "h2" : "h3";
   const containerRef = useRef<HTMLElement>(null);
   const [progress, setProgress] = useState(0);
   const [activeIndexes, setActiveIndexes] = useState<number[]>([]);
@@ -389,12 +391,12 @@ export function CertificationsSection({ className = "", heading: Heading = "h2" 
         {certificates.map((item, index) => (
           <article key={item.achievement} className={activeIndexes.includes(index) ? "active" : ""}>
             <span>{item.year}</span>
-            <h3>{item.achievement}</h3>
+            <Item>{item.achievement}</Item>
             <p>{item.organization}</p>
-            {item.view ? <a href="/resume.pdf" target="_blank" rel="noreferrer" aria-label={`View ${item.achievement} in resume (opens PDF)`}><ArrowUpRight aria-hidden="true" />{item.view}</a> : null}
           </article>
         ))}
       </div>
+      <p className="certificates-link"><a href="/resume.pdf" target="_blank" rel="noreferrer">See them in my résumé (PDF)<ArrowUpRight aria-hidden="true" /></a></p>
     </section>
   );
 }
@@ -444,7 +446,7 @@ export function ContactSection({ className = "", heading: Heading = "h2" }: Sect
         <span><MapPin aria-hidden="true" />Hyderabad, India</span>
         <span>Remote · Hybrid · Freelance</span>
       </div>
-      <ContactForm />
+      <ContactForm heading={Heading === "h1" ? "h2" : "h3"} />
       <p className="contact-alt">Or reach me directly</p>
       <div className="contact-grid">
         {contactCards.map((item) => (

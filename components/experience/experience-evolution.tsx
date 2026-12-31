@@ -336,7 +336,7 @@ export function ExperienceEvolution() {
               <div className="node-card">
                 <em className="node-arc">{item.arc}</em>
                 <p>{item.place}</p>
-                <h3>{item.title}</h3>
+                <h2>{item.title}</h2>
                 <strong>{item.type}</strong>
                 <span>{item.body}</span>
                 {item.skills?.length ? (
@@ -362,7 +362,7 @@ export function ExperienceEvolution() {
       <section className="learning-panel" aria-labelledby="learning-title">
         <header>
           <p>Learning timeline</p>
-          <h3 id="learning-title">From markup to automated products</h3>
+          <h2 id="learning-title">From markup to automated products</h2>
         </header>
         <div className="learning-track">
           <div className="learning-marquee-row">
@@ -379,7 +379,7 @@ export function ExperienceEvolution() {
       <div className="evolution-grid">
         <section className="milestone-panel" aria-labelledby="milestone-title">
           <p>Career milestones</p>
-          <h3 id="milestone-title">Milestones</h3>
+          <h2 id="milestone-title">Milestones</h2>
           <div>
             {milestones.map((item, index) => (
               <span key={item}><Check aria-hidden="true" /><b>{String(index + 1).padStart(2, "0")}</b>{item}</span>
@@ -389,7 +389,7 @@ export function ExperienceEvolution() {
 
         <section className="certification-panel" aria-labelledby="certification-title">
           <p>Certifications</p>
-          <h3 id="certification-title">Credentials</h3>
+          <h2 id="certification-title">Credentials</h2>
           <div>
             {certifications.map((item) => (
               <span key={item.label}><b aria-hidden="true">{item.badge}</b>{item.label}</span>
@@ -401,7 +401,7 @@ export function ExperienceEvolution() {
       <section className="currently-building" aria-labelledby="currently-title">
         <div>
           <p>Currently building</p>
-          <h3 id="currently-title">Practical AI and product experiences</h3>
+          <h2 id="currently-title">Practical AI and product experiences</h2>
           <div>{building.map((item) => <span key={item}>{item}</span>)}</div>
         </div>
         <aside>
@@ -412,7 +412,7 @@ export function ExperienceEvolution() {
 
       <section className="auto-tech-panel" aria-labelledby="auto-tech-title">
         <p>Tech used across the portfolio</p>
-        <h3 id="auto-tech-title">Tools by project</h3>
+        <h2 id="auto-tech-title">Tools by project</h2>
         <div>{autoStack.map((item) => <span key={item}>{item}</span>)}</div>
       </section>
     </section>

@@ -1,6 +1,43 @@
 import { expect, test } from "@playwright/test";
 
 const INNER_PAGES = ["/contact", "/resume", "/journey", "/focus", "/certifications"];
+const CLASSIC_PAGES = ["/", "/projects/staffly", ...INNER_PAGES];
+
+for (const path of CLASSIC_PAGES) {
+  test(`${path} steps through its headings and has no text too small to read`, async ({ page }) => {
+    await page.goto(path);
+    const found = await page.evaluate(() => {
+      const shown = (item: Element) => item.getBoundingClientRect().width > 0 && getComputedStyle(item).visibility !== "hidden";
+      const levels = [...document.querySelectorAll("h1, h2, h3, h4, h5, h6")].filter(shown).map((item) => ({ level: Number(item.tagName[1]), text: item.textContent }));
+      const small = [...document.querySelectorAll("header *, main *, footer *")]
+        .filter((item) => shown(item) && !item.closest("svg, [aria-hidden=true]") && [...item.childNodes].some((node) => node.nodeType === 3 && node.textContent?.trim()))
+        .filter((item) => parseFloat(getComputedStyle(item).fontSize) < 11).map((item) => item.textContent);
+      return { skipped: levels.filter((item, i) => i > 0 && item.level > levels[i - 1].level + 1).map((item) => item.text), small };
+    });
+    expect(found).toEqual({ skipped: [], small: [] });
+  });
+}
+
+test("on a project card nothing covers the year, and no tag is cut off", async ({ page }) => {
+  await page.goto("/");
+  for (const width of [360, 390, 768, 781, 1000, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    const wrong = await page.locator(".project-row").evaluateAll((rows) => rows.flatMap((row) => {
+      const card = row.getBoundingClientRect();
+      const links = [...row.querySelectorAll(".project-links a")].map((link) => link.getBoundingClientRect());
+      const covered = [...row.querySelectorAll(".project-meta > *")].filter((item) => {
+        const a = item.getBoundingClientRect();
+        return a.width > 0 && links.some((b) => a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom);
+      });
+      const cut = [...row.querySelectorAll(".project-tags i")].filter((tag) => {
+        const a = tag.getBoundingClientRect();
+        return a.width > 0 && (a.right > card.right || a.bottom > card.bottom);
+      });
+      return [...covered, ...cut].map((item) => item.textContent);
+    }));
+    expect(wrong, `at ${width}`).toEqual([]);
+  }
+});
 
 test("every inner page has one main heading and a link past the header", async ({ page }) => {
   for (const path of INNER_PAGES) {
@@ -68,7 +105,7 @@ test("Back returns to the same spot on the home page, a normal visit starts at t
 
 test("nothing in the header touches its neighbour at any width", async ({ page }) => {
   await page.goto("/contact");
-  for (const width of [360, 780, 861, 900, 1024, 1100, 1180, 1181, 1440]) {
+  for (const width of [360, 780, 861, 900, 1024, 1100, 1180, 1280, 1281, 1440]) {
     await page.setViewportSize({ width, height: 800 });
     const boxes = await page.locator(".main-nav > .wordmark, .main-nav nav a, .main-nav .nav-actions > *, .main-nav > .mobile-menu-toggle").evaluateAll((items) =>
       items.map((item) => ({ name: item.textContent || item.className, box: item.getBoundingClientRect() }))
