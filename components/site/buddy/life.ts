@@ -104,7 +104,7 @@ class Life {
     if (!this.busy) this.react();
     // An everyday move gives way to the guide's work once the page stands still.
     if (this.now > this.dutyAt) { this.dutyAt = this.now + 500; const name = this.layer.dataset.act ?? ""; const other = !!this.project && (name === "present" || name === "tell" || name === "news"); if ((other || EVERYDAY.has(name) && !this.talk) && this.spot && !this.busy && !this.moving && !this.asleep && !this.news && (this.project || this.ago(name) > 2) && this.now - this.scrolled > 500) this.duty(); }
-    if (this.news && !this.busy && !this.asleep && !this.moving) { const { at, run } = this.news; this.news = null; if (this.now - at < 13000) this.begin("news", run()); }
+    if (this.news && !this.busy && !this.asleep && !this.moving) { const { news } = this; this.news = null; if (this.now - news.at < 13000) this.begin("news", this.report(news)); }
     if (!this.act || this.act.next(dt).done) { this.act = null; this.busy = this.moving = false; this.choose(); }
     if (this.away) return;
     this.express();
@@ -779,6 +779,8 @@ class Life {
 
   // What the visitor does ----------------------------------------------------------------------------------
 
+  /** Cut short, by a jump of the page for example, the news waits for the next chance. */
+  private *report(news: NonNullable<Life["news"]>): Act { let done = false; try { yield* news.run(); done = true; } finally { if (!done) this.news ??= news; } }
   private hear(run: () => Act) { this.news = { at: performance.now(), run }; }
   private listen(on: (target: EventTarget, name: string, run: (event: never) => void) => void) {
     const counter = () => document.querySelector(".index-count")?.textContent ?? ""; this.counted = counter();

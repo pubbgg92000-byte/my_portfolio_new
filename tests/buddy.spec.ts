@@ -92,6 +92,17 @@ test("he says what the search found, beside the words of the page", async ({ pag
   for (let i = 0; i < 12; i++) { expect((await say.allTextContents()).join()).not.toContain("Thanks for the ride."); await page.waitForTimeout(500); }
 });
 
+test("a remark that is cut short by a jump of the page is still said", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto("/"); await toProjects(page); await expect(figure(page)).toBeVisible({ timeout: 15_000 }); await expect(page.locator(".buddy-door")).toHaveCount(0, { timeout: 15_000 });
+  // The moment they turn to the remark, the page moves on by more than a screen.
+  await page.evaluate(() => { const layer = document.querySelector<HTMLElement>(".buddy")!, seen = new MutationObserver(() => { if (layer.dataset.act !== "news") return; seen.disconnect(); layer.dataset.cut = ""; scrollBy({ top: -1500, behavior: "instant" }); }); seen.observe(layer, { attributeFilter: ["data-act"] }); });
+  await page.locator(".index-search input").fill("zzzz");
+  // They leave with the list, and come back with it.
+  await expect(layer(page)).toHaveAttribute("data-cut", "", { timeout: 20_000 }); await expect(layer(page)).toHaveAttribute("data-act", "away"); await toProjects(page);
+  await expect(page.locator(".buddy-say")).toContainText("Nothing by that name.", { timeout: 15_000 });
+});
+
 test("every tool and project scene runs, and the tools are put away again", async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
@@ -126,12 +137,14 @@ test("a click and a push throw him off his edge", async ({ page, isMobile }) => 
   test.setTimeout(60_000);
   await page.setViewportSize({ width: 1440, height: 900 }); await page.goto("/journey", { waitUntil: "networkidle" });
   await expect(figure(page)).toBeVisible({ timeout: 15_000 });
+  await layer(page).evaluate((el: HTMLElement) => new MutationObserver(() => { if (/knock|shove/.test(el.dataset.act ?? "")) el.dataset.knocked = ""; }).observe(el, { attributeFilter: ["data-act"] }));
   for (const way of ["click", "push"]) {
     await ask(page, "read"); const at = await place(page);
     if (way === "click") await page.mouse.click(at.x, at.y - 50 * at.k);
     else { await page.mouse.move(at.x - 130, at.y - 45); for (let i = 1; i < 36; i++) { await page.mouse.move(at.x - 130 + i * 11, at.y - 45); await page.waitForTimeout(16); } }
     // Down to the next edge, or off the screen when there is none.
-    await expect.poll(async () => await figure(page).count() ? (await place(page)).y - at.y : 999, { timeout: 5000 }).toBeGreaterThan(40);
+    await expect.poll(async () => await figure(page).count() ? (await place(page)).y - at.y : 999, { timeout: 5000 }).toBeGreaterThan(20);
+    expect(await layer(page).getAttribute("data-knocked"), way).toBe(""); await layer(page).evaluate((el) => el.removeAttribute("data-knocked"));
     await expect(figure(page)).toBeVisible({ timeout: 15_000 });
   }
 });
