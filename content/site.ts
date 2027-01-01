@@ -49,23 +49,24 @@ export const skills: readonly Skill[] = [
 /**
  * The hoardings on the drive, in the order of the road (`STOPS` in components/site/drive/route.ts): the problem, then Arvind's part.
  * `pictures` counts in the project's own `assets`; the cover always comes first. `captions` names every picture.
+ * `tone` is the strongest colour of the project's own screens, dark enough for white words on it (4.5 : 1).
  */
 export const hoardings = [
-  { slug: "meals-sdk-monorepo", problem: "Every meal brand needed its own look, with the same subscription steps underneath.", part: "I built client-facing screens and connected plans, subscriptions and client settings to the API.", pictures: [0, 1, 2], captions: ["Phone screens and plan pages", "One brand: home, plans and blog", "The same flows, a second brand", "And a third, from client settings"] },
-  { slug: "apex-admin-panels", problem: "Operations staff compare many rows at once, each with dates, amounts and actions.", part: "I built the dashboard screens and matched tables, filters and forms to the API.", pictures: [], captions: ["Departures, figures blurred"] },
-  { slug: "apex-design-system", problem: "Screens built one at a time drift apart.", part: "I built and refined shared Svelte components, with documented props and every state covered.", pictures: [0, 2], captions: ["The Button page in Storybook", "Navigation, cards and form controls", "ActivitySlot in Storybook"] },
-  { slug: "mivi-official-website", problem: "Campaign pages carry a lot of artwork and have short deadlines.", part: "I built product and landing pages to the supplied designs, for desktop, phone and banner sizes.", pictures: [0, 1], captions: ["Black Friday campaign", "Gaming earbuds product page", "Design contest and its form"] },
-  { slug: "staffly", problem: "Small companies often run HR from spreadsheets and chat.", part: "I put people, leave, documents and history in one place, with one portal for admins and one for employees.", pictures: [0, 1, 2], captions: ["Admin dashboard", "Find anyone, by status or department", "Know who changed what", "The employee side: leave and requests"] },
-  { slug: "studioflow", problem: "In studio chats, half-finished work can reach the customer.", part: "I put one approval step in between: editors report from a private link, and an admin decides what the customer sees.", pictures: [], captions: ["Dashboard with demo data"] },
-  { slug: "interview-coach", problem: "Generic question lists do not test what your own résumé claims.", part: "I made a coach that asks from your résumé, scores each answer and explains why.", pictures: [], captions: ["Setting up a practice session"] },
+  { slug: "meals-sdk-monorepo", tone: "#2f6a22", problem: "Every meal brand needed its own look, with the same subscription steps underneath.", part: "I built client-facing screens and connected plans, subscriptions and client settings to the API.", pictures: [0, 1, 2], captions: ["Phone screens and plan pages", "One brand: home, plans and blog", "The same flows, a second brand", "And a third, from client settings"] },
+  { slug: "apex-admin-panels", tone: "#4f4fa8", problem: "Operations staff compare many rows at once, each with dates, amounts and actions.", part: "I built the dashboard screens and matched tables, filters and forms to the API.", pictures: [], captions: ["Departures, figures blurred"] },
+  { slug: "apex-design-system", tone: "#1565ad", problem: "Screens built one at a time drift apart.", part: "I built and refined shared Svelte components, with documented props and every state covered.", pictures: [0, 2], captions: ["The Button page in Storybook", "Navigation, cards and form controls", "ActivitySlot in Storybook"] },
+  { slug: "mivi-official-website", tone: "#1c5470", problem: "Campaign pages carry a lot of artwork and have short deadlines.", part: "I built product and landing pages to the supplied designs, for desktop, phone and banner sizes.", pictures: [0, 1], captions: ["Black Friday campaign", "Gaming earbuds product page", "Design contest and its form"] },
+  { slug: "staffly", tone: "#a32626", problem: "Small companies often run HR from spreadsheets and chat.", part: "I put people, leave, documents and history in one place, with one portal for admins and one for employees.", pictures: [0, 1, 2], captions: ["Admin dashboard", "Find anyone, by status or department", "Know who changed what", "The employee side: leave and requests"] },
+  { slug: "studioflow", tone: "#5b3fdb", problem: "In studio chats, half-finished work can reach the customer.", part: "I put one approval step in between: editors report from a private link, and an admin decides what the customer sees.", pictures: [], captions: ["Dashboard with demo data"] },
+  { slug: "interview-coach", tone: "#0f6e66", problem: "Generic question lists do not test what your own résumé claims.", part: "I made a coach that asks from your résumé, scores each answer and explains why.", pictures: [], captions: ["Setting up a practice session"] },
 ] as const;
 
 /** The first chapters of the drive. The facts are those of `journey`. */
 export const beginnings = {
-  pylon: { title: "I started with machines", period: "2017–2021", text: "A diploma, then a B.Tech in mechanical engineering. Fundamentals first, and thinking in systems." },
-  shop: { title: "Then came a shop counter", period: "2020–2023", text: "Pricing, stock, suppliers and daily conversations with customers. It taught me to ask what a screen is for before asking how it looks." },
-  skills: { title: "Then I learned to build for the web", period: "From early 2024", text: "HTML and CSS first, then JavaScript, Svelte and Git, by building small websites. These are the tools I use now." },
-  today: { title: "Today I build whole products", text: "From the interface to the database, and native tools for the Mac." },
+  pylon: { tone: "#8a4a14", title: "I started with machines", period: "2017–2021", text: "A diploma, then a B.Tech in mechanical engineering. Fundamentals first, and thinking in systems." },
+  shop: { tone: "#07553d", title: "Then came a shop counter", period: "2020–2023", text: "Pricing, stock, suppliers and daily conversations with customers. It taught me to ask what a screen is for before asking how it looks." },
+  skills: { tone: "#1f5a94", title: "Then I learned to build for the web", period: "From early 2024", text: "HTML and CSS first, then JavaScript, Svelte and Git, by building small websites. These are the tools I use now." },
+  today: { tone: "#b93a19", title: "Today I build whole products", text: "From the interface to the database, and native tools for the Mac." },
 } as const;
 
 /** Name of the chapter and of the stop, for the bar under the drive. The hoardings add their own names. */

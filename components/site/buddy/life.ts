@@ -15,7 +15,10 @@ let visits = 0;
 export function start(layer: HTMLElement) { const life = new Life(layer); return () => life.stop(); }
 
 /** What they do for themselves, and can leave at any moment. */
-const EVERYDAY = new Set(["stroll", "hop", "sit", "around", "stretch", "yawn", "scratch", "read", "bag", "watch", "peek", "lean", "follow", "chai", "laptop", "inspect", "measure", "paint", "hammer", "sweep", "photo", "lantern"]);
+const EVERYDAY = new Set(["stroll", "hop", "sit", "around", "stretch", "yawn", "scratch", "read", "bag", "watch", "peek", "lean", "follow", "chai", "laptop", "inspect", "measure", "paint", "hammer", "sweep", "photo", "lantern", "bow", "cowboy", "trip"]);
+
+/** What is done to them: no greeting in between. */
+const ROUGH = new Set(["knock", "shove", "surf", "rocket", "fall"]);
 
 /** The project a row of the list stands for, or the one this page is about. */
 const slugOf = (row: Element | null) => row ? row.querySelector("h4")?.id.replace("project-", "") ?? "" : location.pathname.match(/^\/projects\/([\w-]+)/)?.[1] ?? "";
@@ -30,7 +33,7 @@ class Life {
   private readonly mood = Object.fromEntries(Object.keys(FADE).map((key) => [key, 0])) as Record<Feeling, number>;
   private readonly off = new AbortController();
   private readonly watch: MutationObserver;
-  private readonly cursor = { x: 0, y: 0, speed: 0, at: -1e9, near: false };
+  private readonly cursor = { x: 0, y: 0, speed: 0, /** Sideways, with direction. */ vx: 0, at: -1e9, near: false };
   private readonly last = new Map<string, number>();
   private all: Surface[] = [];
   private words: Box[] = [];
@@ -47,13 +50,15 @@ class Life {
   private gaze: P | null = null; private sign = ""; private signAt = 0;
   private dust: (P & { vx: number; vy: number; age: number; /** Something that drifts instead of dust: a flake or a sign. */ text?: string; lives?: number })[] = [];
   private now = performance.now(); private seen = performance.now(); private scrolled = 0; private surveyed = -1e9; private looked = -1e9; private lost = 0; private clicks = 0; private project = 0; private subject = ""; private staged = false; /** Where the header ends. */ private top = 66;
+  /** Speed of scrolling in pixels a second, downwards positive, and the last position it was measured at. */
+  private roll = 0; private rolledTo = scrollY; private flying = false;
   private raf = 0; private timer = 0;
 
   constructor(private readonly layer: HTMLElement) {
     this.fit(); this.canvas.hidden = true; layer.append(this.canvas);
     const on = (target: EventTarget, name: string, run: (event: never) => void) => target.addEventListener(name, run as EventListener, { passive: true, signal: this.off.signal });
     on(window, "pointermove", (e: PointerEvent) => this.point(e)); on(window, "pointerdown", (e: PointerEvent) => this.press(e));
-    on(window, "keydown", () => this.wake()); on(window, "scroll", () => { this.scrolled = performance.now(); this.wake(); }); on(window, "resize", () => { this.surveyed = -1e9; this.fit(); });
+    on(window, "keydown", () => this.wake()); on(window, "scroll", () => this.rolled()); on(window, "resize", () => { this.surveyed = -1e9; this.fit(); });
     // Lets the tests ask for one behaviour by name.
     on(layer, "act", (e: CustomEvent<string>) => { if (!this.away && !this.busy) this.begin(e.detail); });
     // Chosen before they came: everything but the first row, which is open from the start.
@@ -90,9 +95,11 @@ class Life {
     const idle = (this.now - this.seen) / 1000; if (idle > 12) { this.feel("bored", dt * .05); this.feel("tired", dt * .04); }
     if (!this.air) this.hold();
     if (this.away) return;
+    if (this.now - this.scrolled > 90) this.roll *= Math.exp(-dt * 9);
+    if (!this.busy && !this.air && !this.asleep && this.roll) this.ride();
     const above = this.pos.y - scrollY;
     // With the head under the header there is nothing left to see but legs.
-    this.lost = above < (!this.air && this.now - this.scrolled > 400 ? this.top + TALL * this.size * .6 : 40) || above > innerHeight + 110 ? this.lost + dt : 0;
+    this.lost = this.flying ? 0 : above < (!this.air && this.now - this.scrolled > 400 ? this.top + TALL * this.size * .6 : 40) || above > innerHeight + 110 ? this.lost + dt : 0;
     if (this.lost > .3) { this.vanish(); return; }
     if (!this.busy) this.react();
     // An everyday move gives way to the guide's work once the page stands still.
@@ -105,9 +112,10 @@ class Life {
     if (this.body.planted) this.feet.forEach((foot, i) => { want.feet[i].x = (foot.x - this.pos.x) / this.size; want.feet[i].y = foot.y / this.size; });
     // Nobody stands still: the weight moves from one leg to the other.
     const sway = this.body.planted && !this.moving && !this.busy && !this.asleep && !this.still ? Math.tanh(Math.sin(this.now / 1500) * 2.5) * 3 : 0, { tilt, nod } = want, says = this.talk && this.now < this.talk.from + this.talk.words.length * 80 ? Math.sin(this.now / 150) : 0;
+    const { lean } = want; if (!this.busy && !this.moving) want.lean += clamp(this.roll / 11000, -.2, .2);
     want.hip.x += sway; want.hip.y += breath + Math.abs(sway) * .5; want.tilt -= sway * .018; want.nod += says * .09;
     this.body.step(dt, { x: this.pos.x / this.size, y: this.pos.y / this.size + this.sink });
-    want.hip.x -= sway; want.hip.y -= breath + Math.abs(sway) * .5; want.tilt = tilt; want.nod = nod;
+    want.hip.x -= sway; want.hip.y -= breath + Math.abs(sway) * .5; want.tilt = tilt; want.nod = nod; want.lean = lean;
     this.draw(dt);
   }
 
@@ -152,22 +160,23 @@ class Life {
     // A new thing to do ends the old sentence, after a moment to read its last words.
     if (this.talk) this.talk.until = Math.min(this.talk.until, this.now + 500);
     const acts: Record<string, () => Act> = {
-      fall: () => this.fall(), wake: () => this.waking(), wave: () => this.wave(), startle: () => this.startle(), grab: () => this.grab(), poke: () => this.poke(), sulk: () => this.peek(2.5), sleep: () => this.sleep(),
+      fall: () => this.fall(), wake: () => this.waking(), wave: () => this.wave(), startle: () => this.startle(), grab: () => this.grab(), knock: () => this.knock(Math.random() < .5 ? 1 : -1), shove: () => this.shove(), surf: () => this.surf(), trip: () => this.trip(), rocket: () => this.rocket(), bow: () => this.bow(), cowboy: () => this.cowboy(), sulk: () => this.peek(2.5), sleep: () => this.sleep(),
       stroll: () => this.stroll(), sit: () => this.sit(), around: () => this.around(), stretch: () => this.stretch(), yawn: () => this.yawn(), scratch: () => this.scratch(), read: () => this.read(), bag: () => this.bag(), watch: () => this.watchVisitor(), hop: () => this.explore(), peek: () => this.peek(any(1.5, 3)), hang: () => this.hang(), lean: () => this.leanOn(), follow: () => this.follow(), haul: () => this.haul(), repair: () => this.repair(),
       chai: () => this.chai(), laptop: () => this.laptop(), inspect: () => this.inspect(), measure: () => this.measure(), paint: () => this.paint(), hammer: () => this.hammer(), sweep: () => this.sweep(), photo: () => this.photo(), lantern: () => this.lantern(),
       present: () => this.present(), guide: () => this.guide(), letter: () => this.letter(),
     };
     const next = run ?? (Object.hasOwn(acts, name) ? acts[name]() : this.scene(name)); if (!next) return;
-    this.act?.return(); this.busy = this.moving = this.asleep = this.staged = false; this.body.prop = ""; this.gaze = null;
+    this.act?.return(); this.busy = this.moving = this.asleep = this.staged = false; this.body.prop = ""; this.body.hat = this.body.nocked = false; this.body.jets = this.body.pull = 0; this.gaze = null;
     this.act = next; this.layer.dataset.act = name; this.last.set(name, this.now);
   }
   private ago(name: string) { return (this.now - (this.last.get(name) ?? -1e9)) / 1000; }
 
   /** Quick answers to the visitor. They come before everything else. */
   private react() {
-    const { cursor, spot } = this; if (!spot || this.asleep) return;
-    const dx = cursor.x - this.pos.x, dy = cursor.y + scrollY - (this.pos.y - 48 * this.size), far = Math.hypot(dx, dy * .8), fresh = this.now - cursor.at < 250;
-    if (fresh && far < 90 * this.size && cursor.speed > 1500 && this.ago("startle") > 4) this.begin("startle");
+    const { cursor, spot } = this; if (!spot || this.asleep || ROUGH.has(this.layer.dataset.act ?? "")) return;
+    const dx = cursor.x - this.pos.x, dy = cursor.y + scrollY - (this.pos.y - 48 * this.size), far = Math.hypot(dx, dy * .8), fresh = this.now - cursor.at < 250, busy = ["present", "tell", "letter"].includes(this.layer.dataset.act ?? "");
+    if (fresh && !busy && this.touched() && Math.abs(cursor.vx) > 240 && this.ago("shove") > 1.5 && this.ago("knock") > 1.5) this.begin("shove");
+    else if (fresh && far < 90 * this.size && cursor.speed > 1500 && this.ago("startle") > 4) this.begin("startle");
     else if (far < 46 * this.size && this.now - cursor.at < 2500 && this.layer.dataset.act !== "present") { if (!cursor.near) { cursor.near = true; this.begin(this.ago("wave") > 12 ? "wave" : this.ago("grab") > 6 ? "grab" : "around"); } }
     else if (far > 90 * this.size) cursor.near = false;
     cursor.speed *= .9;
@@ -202,6 +211,7 @@ class Life {
       ["stroll", wide > 60 ? 3 + mood.bored * 3 : 0], ["hop", 3 + mood.bored * 4 + mood.joy * 2], ["sit", kind === "button" || kind === "sign" ? 0 : 2.4 + mood.tired * 4], ["around", 1.6 + mood.curious * 2], ["stretch", .9 + mood.tired], ["yawn", .3 + mood.tired * 3 + mood.bored], ["scratch", .8 + mood.confused * 3],
       ["read", 1.4], ["bag", kind === "button" ? 0 : 1.3 + mood.curious], ["watch", 1.5], ["peek", kind === "picture" || kind === "heading" ? 1.6 + mood.nervous * 5 : 0], ["hang", kind === "picture" && tall > 130 * this.size ? 1.3 + mood.joy * 2 : 0], ["lean", beside && kind === "floor" ? 1.8 : 0], ["follow", near && wide > 60 ? 4 : 0], ["haul", kind === "picture" && this.now - this.seen > 4000 ? 1.3 + mood.joy : 0], ["repair", kind === "picture" && wide > 80 ? 1.2 : 0],
       ["chai", 1.5 + mood.tired * 2], ["laptop", kind === "floor" || kind === "picture" ? 1.3 : 0], ["inspect", wide > 60 && kind !== "button" ? 1.6 + mood.curious : 0], ["measure", wide > 120 && kind === "picture" ? 1.5 : 0], ["paint", wide > 90 && kind !== "button" ? 1.2 : 0], ["hammer", kind !== "button" ? 1.1 : 0], ["sweep", wide > 90 ? 1.2 : 0], ["photo", 1], ["lantern", wide > 60 && this.dark() ? 3 : 0],
+      ["bow", wide > 190 * this.size && kind !== "button" ? 2 : 0], ["cowboy", wide > 130 * this.size && kind !== "button" ? 1.9 : 0], ["rocket", 1.5 + mood.joy * 2], ["trip", wide > 120 * this.size && kind !== "button" ? 1 : 0],
     ];
     const weights = options.map(([name, w]) => w * clamp(this.ago(name) / 30, .03, 1)); let roll = Math.random() * weights.reduce((a, b) => a + b, 0);
     this.begin(options[Math.max(0, weights.findIndex((w) => (roll -= w) <= 0))][0]);
@@ -337,14 +347,149 @@ class Life {
     } finally { rope.remove(); this.busy = this.air = false; }
   }
 
-  /** Nothing under him any more. */
-  private *fall(): Act {
+  /** Nothing under him any more, or the visitor pushed him to `push`. With `save` the boots light on the way down and carry him back there. */
+  private *fall(push = 0, line: Line = "floor", save?: Spot): Act {
     this.busy = this.air = true; this.body.planted = false; this.clip = ""; this.sink = 0; this.feel("surprise", 1); this.say("!"); this.surveyed = -1e9; this.look();
-    const { pos } = this, below = this.all.filter((s) => s.y > pos.y + 4 && s.y < scrollY + innerHeight + 200 && s.free.some((span) => this.gap(span) < 24)).sort((a, b) => a.y - b.y)[0], g = GRAVITY * this.size;
-    const side = below?.free.reduce((a, b) => this.gap(b) < this.gap(a) ? b : a), to = side ? clamp(pos.x, side[0], side[1]) : pos.x; let v = 0; const flail = () => { const w = this.now / 45; this.pose({ hip: { x: 0, y: -STAND }, lean: Math.sin(w / 3) * .2, hands: [{ x: -18, y: -14 + Math.sin(w) * 8 }, { x: 18, y: -14 - Math.sin(w) * 8 }], feet: [{ x: -9, y: -6 + Math.sin(w) * 6 }, { x: 9, y: -6 - Math.sin(w) * 6 }] }); };
-    while (pos.y < (below?.y ?? scrollY + innerHeight + 160)) { const dt = yield; v += g * dt; pos.y += v * dt; pos.x += (to - pos.x) * Math.min(1, dt * 9); flail(); }
+    const { pos } = this, from = pos.y, aim = pos.x + push * 46 * this.size, off = ([a, b]: [number, number]) => Math.max(a - aim, aim - b, 0), below = this.all.filter((s) => s.y > pos.y + 4 && s.y < scrollY + innerHeight + 200 && s.free.some((span) => off(span) < 24)).sort((a, b) => a.y - b.y)[0], g = GRAVITY * this.size;
+    const side = below?.free.reduce((a, b) => off(b) < off(a) ? b : a), to = side ? clamp(aim, side[0], side[1]) : aim; let v = 0; const flail = () => { const w = this.now / 45; this.pose({ hip: { x: 0, y: -STAND }, lean: Math.sin(w / 3) * .2 + push * .5, hands: [{ x: -18, y: -14 + Math.sin(w) * 8 }, { x: 18, y: -14 - Math.sin(w) * 8 }], feet: [{ x: -9, y: -6 + Math.sin(w) * 6 }, { x: 9, y: -6 - Math.sin(w) * 6 }] }); };
+    while (pos.y < (below?.y ?? scrollY + innerHeight + 160)) {
+      const dt = yield; v += g * dt; pos.y += v * dt; pos.x += (to - pos.x) * Math.min(1, dt * 9); flail();
+      if (save && pos.y - from > 70 * this.size) { yield* this.rocket(save); yield* this.speak("boots", { again: 12 }); return; }
+    }
     if (!below) { this.lost = 9; this.air = false; yield* this.wait(1); return; }
-    const span = below.free.reduce((a, b) => this.gap(b) < this.gap(a) ? b : a); this.land({ surface: below, x: clamp(pos.x, span[0], span[1]), span }, v); this.feel("confused", .8); yield* this.wait(.5); this.busy = false; yield* this.speak("floor", { again: 20 }); yield* this.scratch();
+    const span = below.free.reduce((a, b) => off(b) < off(a) ? b : a); this.land({ surface: below, x: clamp(pos.x, span[0], span[1]), span }, v); this.feel("confused", .8);
+    if (push) yield* this.dizzy(1.1); else yield* this.wait(.5);
+    this.busy = false; yield* this.speak(line, { again: push ? 8 : 20 }); yield* this.scratch();
+  }
+  /** Sits where he landed, with stars going round. */
+  private *dizzy(s: number): Act {
+    this.body.planted = false; for (let t = 0, next = 0; t < s; t += yield) { if (t >= next) { next += .22; this.dust.push({ x: Math.sin(t * 9) * 22, y: -66, vx: Math.cos(t * 9) * 30, vy: -14, age: 0, text: "★", lives: .7 }); } this.pose({ hip: { x: 0, y: -6 }, lean: Math.sin(t * 7) * .14, tilt: Math.sin(t * 7 + 1) * .3, hands: [{ x: -13, y: 20 }, { x: 13, y: 20 }], feet: [{ x: -17, y: 0 }, { x: 17, y: 0 }] }); }
+    yield* this.tween(.35, (t) => this.pose({ hip: { x: 0, y: mix(-6, -STAND, smooth(t)) }, lean: .15, feet: [{ x: mix(-17, -6, t), y: 0 }, { x: mix(17, 6, t), y: 0 }] })); this.ground();
+  }
+
+  // What the visitor does to him --------------------------------------------------------------------------
+
+  /** The pointer is on his body. */
+  private touched() { const { cursor, pos, size: k } = this, y = cursor.y + scrollY - pos.y; return Math.abs(cursor.x - pos.x) < 24 * k && y > -100 * k && y < 6; }
+  /** Loses his balance towards `dir` and goes over the edge. Every third time the boots bring him back. */
+  private *knock(dir: number): Act {
+    const spot = { ...this.spot!, x: this.pos.x }, n = ++this.clicks; this.ground(); this.busy = true; this.feel("surprise", 1); this.say("!");
+    yield* this.tween(.36, (t) => { const w = this.now / 40; this.pose({ hip: { x: dir * 10 * t, y: -STAND + 3 }, lean: dir * mix(-.15, .8, smooth(t)), hands: [{ x: -19, y: -8 + Math.sin(w) * 13 }, { x: 19, y: -8 - Math.sin(w) * 13 }] }); });
+    yield* this.fall(dir, n % 2 ? "push1" : "push2", n % 3 ? undefined : spot);
+  }
+  /** The pointer pushes him along the edge. After some steps, or where the free part ends, he goes over. */
+  private *shove(): Act {
+    const { cursor, pos, feet, size: k } = this, dir = Math.sign(cursor.vx) || 1, from = pos.x; let free = 0; this.ground(); this.feel("surprise", .7); this.moving = true;
+    try {
+      while (free < .25) {
+        const dt = yield, span = this.spot?.span; if (!span) return; const gap = dir * (pos.x - cursor.x), y = cursor.y + scrollY - pos.y, on = gap < 24 * k && gap > -40 * k && y > -110 * k && y < 10 && this.now - cursor.at < 160;
+        free = on ? 0 : free + dt; if (on) { const step = clamp(20 * k - gap, 0, 900 * k * dt); pos.x += dir * step; feet.forEach((foot) => { foot.x += dir * step; }); }
+        this.pose({ hip: { x: dir * 7, y: -STAND + 7 }, lean: -dir * .22, turn: -dir * .7, tilt: dir * .1, hands: [{ x: -dir * 19, y: 2 }, { x: -dir * 15, y: 9 }] });
+        if (Math.abs(pos.x - from) > 120 * k || (dir > 0 ? pos.x > span[1] + 6 : pos.x < span[0] - 6)) { this.moving = false; this.last.set("knock", this.now); yield* this.knock(dir); return; }
+      }
+    } finally { this.moving = false; }
+    yield* this.settle(); this.feel("confused", .6); this.say("?"); yield* this.wait(.5);
+  }
+
+  private rolled() {
+    const now = performance.now(), gap = now - this.scrolled; this.roll = gap < 150 ? mix(this.roll, clamp((scrollY - this.rolledTo) / Math.max(8, gap) * 1000, -9000, 9000), .35) : 0; this.rolledTo = scrollY; this.scrolled = now; this.wake();
+  }
+  /** What scrolling does to him: when his edge leaves the screen he flies to the next one, on a fast ride he keeps his balance. */
+  private ride() {
+    const y = this.pos.y - scrollY, k = this.size, act = this.layer.dataset.act;
+    if (this.now - this.scrolled < 300 && (y - TALL * k * .85 < this.top && this.roll > 0 || y > innerHeight - 14 && this.roll < 0) && Math.abs(y - innerHeight / 2) < innerHeight && this.ago("rocket") > 1.2) { this.surveyed = -1e9; this.look(); const to = this.landing(); if (to) { this.begin("rocket", this.rocket(to, true)); return; } }
+    if (Math.abs(this.roll) > 750 && !this.talk && !this.moving && this.ago("surf") > 3 && act !== "present" && act !== "letter") this.begin("surf");
+  }
+  private *surf(): Act {
+    this.ground(); this.feel("surprise", .4); let most = 0, t = 0;
+    for (; t < 5 && (Math.abs(this.roll) > 180 || t < .45); t += yield) { const s = clamp(this.roll / 3000, -1, 1), w = Math.sin(this.now / 90); most = Math.max(most, Math.abs(this.roll)); this.pose({ hip: { x: w * 3, y: -STAND + 13 - s * 5 }, lean: s * .3 + w * .1, turn: .55, tilt: -w * .12, hands: [{ x: -25, y: -3 + w * 9 }, { x: 25, y: -3 - w * 9 }] }); }
+    if (most > 4200) { this.feel("confused", .8); yield* this.dizzy(1); this.tell("wild", { again: 40 }); yield* this.wait(1.2); } else { this.feel("joy", .6); yield* this.settle(); yield* this.wait(.2); }
+  }
+
+  // Rocket boots, trips, bow and cork gun ------------------------------------------------------------------
+
+  /** A free place on another edge that is on screen, preferably near the middle. */
+  private landing(): Spot | null {
+    const wide = ([a, b]: [number, number]) => b - a, list = this.all.filter((s) => s.kind !== "stage" && s.el !== this.spot?.surface.el && this.shown(s) && s.free.length).sort((a, b) => Math.abs(a.y - scrollY - innerHeight * .55) - Math.abs(b.y - scrollY - innerHeight * .55)).slice(0, 3);
+    if (!list.length) return null; const surface = pick(list), span = surface.free.reduce((a, b) => wide(b) > wide(a) ? b : a); return { surface, span, x: any(mix(span[0], span[1], .25), mix(span[0], span[1], .75)) };
+  }
+  /** Flies over the screen, not over the page: scrolling does not carry him away, and a goal that has left the screen is exchanged for another. */
+  private *rocket(to: Spot | null = this.landing(), quick = false): Act {
+    const k = this.size, { pos, body } = this; let goal = to ?? { ...this.spot!, x: pos.x }; this.busy = this.flying = true; this.feel("joy", .6);
+    try {
+      if (!this.air) { this.ground(); this.gaze = { x: goal.x, y: goal.surface.y }; yield* this.tween(quick ? .12 : .5, (t) => { body.jets = t * .35; this.pose({ hip: { x: Math.sin(this.now / 22) * 1.2, y: -STAND + 12 }, hands: [{ x: -15, y: 16 }, { x: 15, y: 16 }] }); }); this.puff(8); }
+      this.air = true; body.planted = false; const head = this.top + TALL * k, end = () => (edgeOf(goal.surface.el, goal.surface.kind)?.y ?? goal.surface.y) - scrollY, length = () => clamp(Math.hypot(goal.x - a.x, end() - a.y) / (430 * k), quick ? .7 : 1, 2.3);
+      let a = { x: pos.x, y: clamp(pos.y - scrollY, head, innerHeight) }, time = length(), smoke = 0, look = 0, alone = 0;
+      for (let t = 0; t < time; ) {
+        const dt = yield; let y = end();
+        if (y < head || y > innerHeight - 6) {
+          // Nowhere to land yet: he hovers until the page stands still, and gives up after a while.
+          if ((look -= dt) < 0) { look = .25; this.surveyed = -1e9; this.look(); const next = this.landing(); if (next) { goal = next; a = { x: pos.x, y: pos.y - scrollY }; t = 0; time = length(); y = end(); alone = 0; } }
+          if (y < head || y > innerHeight - 6) { if ((alone += dt) > 2.5) { this.flying = false; this.lost = 9; return; } t = 0; a = { x: a.x, y: mix(a.y, clamp(a.y, head + 40, innerHeight - 120), dt * 4) }; time = length(); }
+        }
+        if (!alone) t += dt; const f = alone ? 0 : smooth(t / time), dir = Math.sign(goal.x - a.x) || 1, high = Math.max(Math.min(a.y, y) - 74 * k, head), over = 2 * Math.min(high, a.y, y) - (a.y + y) / 2, w = this.now / 110;
+        pos.x = (1 - f) * (1 - f) * a.x + 2 * f * (1 - f) * (a.x + goal.x) / 2 + f * f * goal.x + Math.sin(w) * 3 * k * (1 - f); pos.y = scrollY + (1 - f) * (1 - f) * a.y + 2 * f * (1 - f) * over + f * f * y + (alone ? Math.sin(w * .6) * 4 : 0);
+        body.jets = mix(1, .45, f); const tip = dir * clamp(Math.abs(goal.x - a.x) / 500, .06, .42) * Math.sin(f * Math.PI);
+        this.pose({ hip: { x: 0, y: -STAND }, lean: tip, turn: dir * .5, hands: [{ x: -20, y: 8 + Math.sin(w) * 5 }, { x: 20, y: 8 - Math.sin(w) * 5 }], feet: [{ x: -5 - tip * 16, y: 1 }, { x: 5 - tip * 16, y: 1 }] });
+        if ((smoke -= dt) < 0) { smoke = .05; this.dust.push({ x: any(-7, 7) - tip * 16, y: 24, vx: any(-20, 20), vy: any(50, 110), age: any(0, .15) }); }
+      }
+      body.jets = 0; this.land(goal, 210); this.gaze = null; yield* this.wait(.35); this.pose();
+    } finally { body.jets = 0; this.busy = this.air = this.flying = false; this.gaze = null; }
+  }
+
+  /** Falls over nothing. */
+  private *trip(): Act {
+    const k = this.size, { pos } = this, { span } = this.spot!, side = span[1] - pos.x > pos.x - span[0] ? 1 : -1, room = side > 0 ? span[1] - pos.x : pos.x - span[0]; if (room > 80 * k) yield* this.walk(pos.x + side * Math.min(room - 40 * k, 90 * k));
+    this.busy = true; this.body.planted = false; this.feel("surprise", 1); this.say("!");
+    try {
+      const from = pos.x; yield* this.tween(.34, (t) => { pos.x = from + side * 16 * k * t; this.pose({ hip: { x: 0, y: mix(-STAND, -12, t * t) }, lean: side * mix(.2, 1.35, smooth(t)), turn: side * .8, hands: [{ x: side * 20, y: -4 }, { x: side * 16, y: 4 }], feet: [{ x: -side * mix(4, 27, t), y: -6 * Math.sin(t * 3) }, { x: -side * mix(0, 33, t), y: -12 * Math.sin(t * 3) }] }); });
+      this.pose({ hip: { x: 0, y: -6 }, lean: side * 1.48, turn: side * .8, hands: [{ x: side * 24, y: 4 }, { x: side * 19, y: 6 }], feet: [{ x: -side * 29, y: 0 }, { x: -side * 35, y: 0 }] }); this.puff(7); this.nudge(this.spot!.surface, 1); yield* this.wait(.9);
+      yield* this.tween(.7, (t) => { const u = smooth(t); this.pose({ hip: { x: 0, y: mix(-6, -STAND + 6, u) }, lean: side * mix(1.48, .1, u), turn: side * .5, hands: [{ x: side * mix(22, -9, u), y: mix(14, 24, u) }, { x: side * mix(17, 9, u), y: mix(15, 24, u) }], feet: [{ x: mix(-side * 29, -6, u), y: 0 }, { x: mix(-side * 35, 6, u), y: 0 }] }); });
+    } finally { this.busy = false; this.ground(); }
+    this.pose({ turn: -side * .7, lean: -side * .08 }); this.gaze = { x: pos.x - side * 50, y: pos.y }; this.feel("confused", .8); yield* this.wait(.5); yield* this.speak("trip", { again: 60 }); this.gaze = null; this.pose();
+  }
+
+  /** Steps back until there is `need` in front of him, or as much as the edge has. */
+  private *backUp(need: number): Act { const { span } = this.spot!, { x } = this.pos, right = span[1] - x > x - span[0], room = right ? span[1] - x : x - span[0]; if (room < need) yield* this.walk(right ? Math.max(span[0] + 4, x - need + room) : Math.min(span[1] - 4, x + need - room)); }
+  /** The side with more room, and a holder there for things that stand on his edge. */
+  private range(far: number): [el: HTMLElement, side: number, far: number] { const { span } = this.spot!, side = span[1] - this.pos.x > this.pos.x - span[0] ? 1 : -1; return [this.thing("buddy-range", this.pos.x, this.pos.y), side, Math.min(far, side > 0 ? span[1] - this.pos.x : this.pos.x - span[0])]; }
+  private part(into: HTMLElement, name: string, x: number, y: number, w: number, h: number) { const el = document.createElement("div"); el.className = name; Object.assign(el.style, { left: `${x - w / 2}px`, top: `${y - h / 2}px`, width: `${w}px`, height: `${h}px` }); into.append(el); return el; }
+
+  /** Three arrows at a target on his own edge: over it, on the rim, in the middle. */
+  private *bow(): Act {
+    const k = this.size, { body } = this, { span } = this.spot!; yield* this.backUp(260 * k); if (span[1] - span[0] < 150 * k) return;
+    const [range, side, far] = this.range(300 * k), x = side * (far - 16 * k), y = -44 * k; this.part(range, "buddy-target", x, y, 34 * k, 34 * k).animate({ scale: ["0", "1.15", "1"] }, { duration: 320 });
+    try {
+      yield* this.take("bow");
+      for (const [n, off] of [-34, 11, 0].entries()) {
+        const hand = { x: side * 27, y: -66 }, up = n ? -6 - (n === 1 ? 2 : 0) : -22; body.aim = { x: side * 130, y: hand.y + up }; body.nocked = true; this.gaze = { x: this.pos.x + x, y: this.pos.y + y }; this.feel("focus", .9);
+        yield* this.tween(.75, (t) => { body.pull = smooth(t); this.pose({ hip: { x: -side * 3, y: -STAND + 2 }, lean: -side * .06, turn: side * .85, hands: side > 0 ? [{ x: mix(20, -1, smooth(t)), y: -2 }, { x: 27, y: -3 }] : [{ x: -27, y: -3 }, { x: mix(-20, 1, smooth(t)), y: -2 }] }); }); yield* this.wait(n === 2 ? .6 : .25);
+        body.nocked = false; body.pull = 0; body.drop(-20); const arrow = this.part(range, "buddy-arrow", 0, 0, 34 * k, 2.5), a = { x: side * 40 * k, y: hand.y * k }, b = n ? { x: x - side * 15 * k, y: y + off * k } : { x: x + side * 46 * k, y: -6 }, rise = (n ? 9 : 40) * k;
+        yield* this.tween(n ? .3 : .5, (t) => { const px = mix(a.x, b.x, t), py = mix(a.y, b.y, t) - Math.sin(t * Math.PI) * rise, slope = (b.y - a.y - Math.cos(t * Math.PI) * Math.PI * rise) / Math.abs(b.x - a.x); arrow.style.transform = `translate(${px}px, ${py}px) rotate(${side > 0 ? Math.atan(slope) : Math.PI - Math.atan(slope)}rad)`; });
+        if (!n) { arrow.animate({ opacity: [1, 0] }, { duration: 500, fill: "forwards" }); this.feel("confused", .5); } else { range.firstElementChild!.animate({ rotate: ["0deg", `${side * 7}deg`, `${-side * 4}deg`, "0deg"] }, { duration: 260 }); this.feel("joy", n === 2 ? 1 : .3); }
+        yield* this.wait(.45);
+      }
+      this.mood.focus = 0; this.gaze = null; this.tell("bull", { again: 60 }); body.aim = { x: side * 20, y: -140 }; for (let i = 0; i < 2; i++) { this.pose({ hip: { x: 0, y: -STAND - 2 }, hands: [{ x: -15, y: -23 }, { x: 15, y: -23 }] }); body.drop(-120); yield* this.wait(.4); } yield* this.wait(1);
+    } finally { body.prop = ""; body.pull = 0; body.nocked = false; this.gaze = null; range.animate({ opacity: [1, 0] }, { duration: 400 }).finished.then(() => range.remove(), () => range.remove()); }
+    this.pose();
+  }
+
+  /** Hat on, three tin cans, a toy gun that shoots corks. */
+  private *cowboy(): Act {
+    const k = this.size, { body } = this, { span } = this.spot!; yield* this.backUp(190 * k); if (span[1] - span[0] < 110 * k) return;
+    yield* this.take("bag"); body.prop = ""; body.hat = true; this.feel("joy", .5); this.pose({ hands: [{ x: -9, y: 24 }, { x: 13, y: -19 }] }); yield* this.wait(.5);
+    const [range, side, far] = this.range(220 * k), cans = [-38, -19, 0].map((x, i) => { const can = this.part(range, "buddy-can", side * (far - 10 * k) + side * x * k, -9.5 * k, 13 * k, 18 * k); can.style.setProperty("--can", ["#d34722", "#2f6f93", "#07553d"][i]); return can; }), low: P = { x: side * 13, y: 21 }, both = (near: P): [P, P] => side > 0 ? [{ x: -14, y: 17 }, near] : [near, { x: 14, y: 17 }];
+    try {
+      this.gaze = { x: this.pos.x + side * far, y: this.pos.y - 10 }; this.pose({ hip: { x: 0, y: -STAND + 5 }, turn: side * .7, hands: both(low) }); this.feel("focus", 1); yield* this.wait(.9); body.prop = "gun";
+      for (const can of cans) {
+        body.aim = { x: side * 150, y: -34 }; this.pose({ hip: { x: -side * 2, y: -STAND + 5 }, lean: -side * .04, turn: side * .8, hands: both({ x: side * 26, y: 4 }) }); yield* this.wait(.34);
+        body.flash = 1; this.dust.push({ x: side * 52, y: -72, vx: side * 6, vy: -26, age: 0, text: "pop!", lives: .8 }); this.pose({ hip: { x: -side * 5, y: -STAND + 6 }, lean: -side * .16, turn: side * .8, hands: both({ x: side * 21, y: -6 }) }); yield* this.wait(.07);
+        can.animate([{ transform: "none", easing: "cubic-bezier(.2,.6,.5,1)" }, { transform: `translate(${side * 30 * k}px, ${-52 * k}px) rotate(${side * 300}deg)`, easing: "cubic-bezier(.5,0,.9,.6)" }, { transform: `translate(${side * 62 * k}px, ${130 * k}px) rotate(${side * 720}deg)`, opacity: 0 }], { duration: 900, fill: "forwards" }); yield* this.wait(.34);
+      }
+      this.mood.focus = 0; this.feel("joy", 1); this.gaze = null; yield* this.tween(.8, (t) => { const a = t * Math.PI * 6; body.aim = { x: side * 20 + Math.cos(a) * 60, y: -46 + Math.sin(a) * 60 }; this.pose({ turn: side * .3, hands: both({ x: side * 18, y: 6 }) }); });
+      body.prop = ""; this.pose({ tilt: side * .14, nod: .4, hands: side > 0 ? [{ x: -12, y: 18 }, { x: 13, y: -17 }] : [{ x: -13, y: -17 }, { x: 12, y: 18 }] }); this.tell("howdy", { again: 60 }); yield* this.wait(1.5);
+    } finally { body.prop = ""; body.hat = false; this.gaze = null; range.remove(); }
+    this.pose();
   }
 
   /** Goes to an edge over the others, or ducks away and comes out there. */
@@ -445,13 +590,6 @@ class Life {
   }
   /** Pretends to hold and push the pointer. The real one is never touched. */
   private *grab(): Act { yield* this.settle(); this.feel("focus", .7); this.feel("joy", .3); for (let t = 0; t < 2.4; t += yield) { const dx = (this.cursor.x - this.pos.x) / this.size; if (Math.abs(dx) > 80) break; this.reachOut(); const { want } = this.body, push = Math.sin(t * 9) * 2, hand = want.hands[dx > 0 ? 1 : 0]; want.hands[dx > 0 ? 0 : 1] = { x: hand.x - Math.sign(dx) * 3, y: hand.y + 6 }; want.lean = Math.sign(dx) * .24; want.hip = { x: -Math.sign(dx) * 4 + push, y: -STAND + 6 }; } this.feel("joy", .5); this.pose(); yield* this.wait(.3); }
-  private *poke(): Act {
-    this.ground(); this.clicks++;
-    if (this.clicks % 4 === 0) { this.feel("nervous", 1); yield* this.peek(2); return; }
-    this.feel("surprise", .5); this.feel("joy", 1); if (!this.tell((["poke1", "poke2", "poke3"] as const)[(this.clicks - 1) % 3], { again: 12 })) this.say("♥"); this.pose({ hip: { x: 0, y: -STAND + 12 } }); yield* this.wait(.16); this.busy = this.air = true; this.body.planted = false; const y = this.pos.y, turns = Math.random() < .5;
-    try { yield* this.tween(.5, (t) => { this.pos.y = y - Math.sin(t * Math.PI) * 30 * this.size; this.pose({ turn: turns ? Math.sin(t * Math.PI * 2) : 0, hands: [{ x: -17, y: -20 }, { x: 17, y: -20 }], feet: [{ x: -10, y: -8 }, { x: 10, y: -8 }] }); }); } finally { this.busy = this.air = false; this.pos.y = y; this.ground(); }
-    this.body.drop(150); this.pose({ hip: { x: 0, y: -STAND + 8 } }); yield* this.wait(.2); this.pose(); yield* this.wait(.4);
-  }
   private *sleep(): Act {
     yield* this.yawn(); yield* this.tween(.7, (t) => this.pose({ hip: { x: 0, y: mix(-STAND, -5, smooth(t)) }, hands: [{ x: -14, y: 20 }, { x: 14, y: 20 }] })); this.asleep = true; this.body.planted = false; this.layer.dataset.act = "asleep";
     try { for (let t = 0; ; t += yield) { if (t % 2.4 < .03) this.say("z"); this.pose({ hip: { x: 0, y: -4 }, lean: .1, tilt: .3, nod: .8, hands: [{ x: -6, y: 20 }, { x: 8, y: 20 }], turn: .6, feet: [{ x: 25, y: 0 }, { x: 15, y: 0 }] }); } } finally { this.asleep = false; this.ground(); }
@@ -761,9 +899,9 @@ class Life {
 
   private point(e: PointerEvent) {
     if (e.pointerType !== "mouse") return; const { cursor } = this, now = performance.now(), dt = Math.max(8, now - cursor.at);
-    if (dt < 200) cursor.speed = mix(cursor.speed, Math.hypot(e.clientX - cursor.x, e.clientY - cursor.y) / dt * 1000, .5); else cursor.speed = 0; cursor.x = e.clientX; cursor.y = e.clientY; cursor.at = now; this.wake();
+    if (dt < 200) cursor.speed = mix(cursor.speed, Math.hypot(e.clientX - cursor.x, e.clientY - cursor.y) / dt * 1000, .5); else cursor.speed = 0; cursor.vx = dt < 200 ? mix(cursor.vx, (e.clientX - cursor.x) / dt * 1000, .5) : 0; cursor.x = e.clientX; cursor.y = e.clientY; cursor.at = now; this.wake();
   }
-  private press(e: PointerEvent) { this.wake(); if (this.away || this.busy || (e.target as Element).closest?.("a, button, input, textarea")) return; if (Math.abs(e.clientX - this.pos.x) < 30 * this.size && Math.abs(e.clientY + scrollY - (this.pos.y - 46 * this.size)) < 60 * this.size) this.begin("poke"); }
+  private press(e: PointerEvent) { this.wake(); if (this.away || this.busy || (e.target as Element).closest?.("a, button, input, textarea")) return; if (Math.abs(e.clientX - this.pos.x) < 30 * this.size && Math.abs(e.clientY + scrollY - (this.pos.y - 46 * this.size)) < 60 * this.size) this.begin("knock", this.knock(e.clientX > this.pos.x ? -1 : 1)); }
 
   // Face, things and drawing ----------------------------------------------------------------------------
 

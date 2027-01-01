@@ -13,7 +13,7 @@ export const LINES = {
   head: "Status: {status}.", choices: "Worth a look: {title}.", limits: "The limits are written down too.", bigger: "Pictures get bigger when you press them.", next: "Next one: {title}.", again: "You read about {title}. Want another?",
   resume: "The PDF has the full version.", journey: "From 2017 to now, step by step.", shop: "A shop counter came before the code.", courses: "{n} subjects. I counted.", now: "In work right now: {title}.", skills: "Every skill here has work to look at.",
   floor: "My floor is gone!", walls: "Who moved the walls?", back: "Welcome back.", awake: "I was only resting my eyes.",
-  poke1: "Hey, that tickles.", poke2: "Again?", poke3: "I am working here.", chai: "Chai break.", width: "{n} pixels. I measured.", fixed: "There. Straight again.", fine: "Looks fine.", heavy: "Too heavy.", smile: "Smile, please.", check: "Checking the details.", tidy: "Tidy as I go.", dark: "Dark here. I brought a light.",
+  push1: "Hey! I was standing there.", push2: "Again? I can climb, you know.", boots: "Boots. Always wear boots.", bull: "Bullseye. Third try.", howdy: "Howdy.", trip: "Who put a pixel there?", wild: "That was fast.", chai: "Chai break.", width: "{n} pixels. I measured.", fixed: "There. Straight again.", fine: "Looks fine.", heavy: "Too heavy.", smile: "Smile, please.", check: "Checking the details.", tidy: "Tidy as I go.", dark: "Dark here. I brought a light.",
 } as const;
 
 /** One remark per project, next to its picture. */

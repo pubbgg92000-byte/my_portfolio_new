@@ -116,3 +116,47 @@ test("a chosen project gets its remark and its scene", async ({ page, isMobile }
   await expect(page.locator(".buddy-say")).toContainText("It snows on the Mac desktop.", { timeout: 15_000 });
   await expect(layer(page)).toHaveAttribute("data-scene", "snowdesk", { timeout: 15_000 });
 });
+
+/** Where he stands on the screen. */
+const place = (page: Page) => page.evaluate(() => { const box = document.querySelector(".buddy canvas")!.getBoundingClientRect(), k = box.width / 240; return { x: box.left + 120 * k, y: box.top + 195 * k, k }; });
+const ask = (page: Page, name: string) => expect(async () => { await layer(page).evaluate((el, detail) => el.dispatchEvent(new CustomEvent("act", { detail })), name); await expect(layer(page)).toHaveAttribute("data-act", name, { timeout: 100 }); }).toPass({ timeout: 20_000 });
+
+test("a click and a push throw him off his edge", async ({ page, isMobile }) => {
+  test.skip(isMobile, "needs a mouse");
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 }); await page.goto("/journey", { waitUntil: "networkidle" });
+  await expect(figure(page)).toBeVisible({ timeout: 15_000 });
+  for (const way of ["click", "push"]) {
+    await ask(page, "read"); const at = await place(page);
+    if (way === "click") await page.mouse.click(at.x, at.y - 50 * at.k);
+    else { await page.mouse.move(at.x - 130, at.y - 45); for (let i = 1; i < 36; i++) { await page.mouse.move(at.x - 130 + i * 11, at.y - 45); await page.waitForTimeout(16); } }
+    // Down to the next edge, or off the screen when there is none.
+    await expect.poll(async () => await figure(page).count() ? (await place(page)).y - at.y : 999, { timeout: 5000 }).toBeGreaterThan(40);
+    await expect(figure(page)).toBeVisible({ timeout: 15_000 });
+  }
+});
+
+test("when his edge is scrolled away he flies along and lands on the screen", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.goto("/journey", { waitUntil: "networkidle" });
+  await expect(figure(page)).toBeVisible({ timeout: 15_000 });
+  await ask(page, "read");
+  const seen = new Set<string>();
+  for (let i = 0; i < 40; i++) { await page.evaluate(() => scrollBy({ top: 28, behavior: "instant" })); await page.waitForTimeout(25); seen.add(await layer(page).getAttribute("data-act") ?? ""); }
+  expect([...seen].join(" ")).toMatch(/surf|rocket/);
+  await expect(figure(page)).toBeVisible({ timeout: 15_000 });
+  await expect.poll(() => layer(page).getAttribute("data-act"), { timeout: 8000 }).not.toBe("rocket");
+  const { y } = await place(page); expect(y).toBeGreaterThan(60); expect(y).toBeLessThan(await page.evaluate(() => innerHeight) + 5);
+});
+
+test("games put everything away again", async ({ page }) => {
+  test.setTimeout(120_000);
+  const errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/journey", { waitUntil: "networkidle" });
+  await expect(figure(page)).toBeVisible({ timeout: 15_000 });
+  for (const game of ["bow", "cowboy", "trip", "rocket"]) { await ask(page, game); await expect.poll(() => layer(page).getAttribute("data-act"), { timeout: 20_000 }).not.toBe(game); }
+  // Cut short at any moment, a game leaves nothing either. A calm act at the end, so that no new game starts by itself.
+  for (const game of ["bow", "cowboy"]) for (const after of [150, 700, 1800, 3200]) { await ask(page, game); await page.waitForTimeout(after); await ask(page, "read"); }
+  await ask(page, "read"); await expect(page.locator(".buddy-range")).toHaveCount(0, { timeout: 2000 });
+  expect(errors).toEqual([]);
+});
