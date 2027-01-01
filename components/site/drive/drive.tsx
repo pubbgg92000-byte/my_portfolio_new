@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type ReactNode } from "react";
-import { Pause, Play } from "lucide-react";
+import { ArrowDown, Pause, Play } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { clamp, FIRST_BOARD, journey, smooth, STOPS } from "./route";
 import type { DriveScene, Picture } from "./scene";
@@ -28,7 +28,7 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
   useEffect(() => {
     const drive = root.current!, surface = canvas.current!, wanted = matchMedia(LIVE), header = document.querySelector<HTMLElement>(".site-header");
     const sections = [...drive.querySelectorAll<HTMLElement>("[data-stop]")], texts = sections.map((item) => item.querySelector<HTMLElement>(".stop-text")!);
-    const line = drive.querySelector<HTMLElement>(".route-line")!, marks = [...drive.querySelectorAll<HTMLAnchorElement>(".route a")], playing = drive.querySelector<HTMLButtonElement>(".route-play")!;
+    const line = drive.querySelector<HTMLElement>(".route-line")!, marks = [...drive.querySelectorAll<HTMLAnchorElement>(".route li a")], playing = drive.querySelector<HTMLButtonElement>(".route-play")!;
     const chapter = drive.querySelector<HTMLElement>(".chapter")!, wipe = drive.querySelector<HTMLElement>(".wipe")!, now = drive.querySelector<HTMLElement>(".route-now")!;
     const plain = () => { texts.forEach((text) => { text.style.cssText = ""; text.removeAttribute("data-away"); }); };
     /** Lower edge of the drive on screen, as long as it was live. */
@@ -120,7 +120,9 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
       if (auto) {
         const { hold } = journey(goal), i = Math.round(goal);
         // Slow enough to read a card: about eight seconds at a hoarding, a little less at the shorter stops.
-        const rest = STOPS[i].kind !== "board" ? .15 : sections[i].dataset.many === undefined ? .085 : .135, pace = view.h * (.62 - (.62 - rest) * hold);
+        const many = sections[i].dataset.many !== undefined;
+        // On a phone the stops are shorter, and the car is slower there by the same share.
+        const rest = (STOPS[i].kind !== "board" ? .15 : many ? .135 : .085) * Math.min(1, (pins[i].room / view.h + 1) / (many ? 2.15 : 1.65)), pace = view.h * (.62 - (.62 - rest) * hold);
         autoAt += pace * seconds; scrollTo({ top: autoAt, behavior: "instant" });
         if (goal >= STOPS.length - 1) stopAuto();
       }
@@ -173,8 +175,9 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
     const onPointer = (event: PointerEvent) => { if (event.pointerType === "mouse") { pointer.x = clamp(event.clientX / innerWidth * 2 - 1, -1, 1); pointer.y = clamp(event.clientY / innerHeight * 2 - 1, -1, 1); } };
     const go = (i: number, behavior: ScrollBehavior = "instant") => scrollTo({ top: restAt(i) + (i && i < pins.length - 1 ? -pins[i].room * .3 : 0), behavior });
     const onClick = (event: MouseEvent) => {
-      const item = event.target as HTMLElement, button = item.closest<HTMLButtonElement>("[data-picture]"), mark = item.closest<HTMLAnchorElement>(".route a");
+      const item = event.target as HTMLElement, button = item.closest<HTMLButtonElement>("[data-picture]"), mark = item.closest<HTMLAnchorElement>(".route li a");
       if (button) { const i = sections.indexOf(button.closest<HTMLElement>("[data-stop]")!) - FIRST_BOARD; chosen[i] = Number(button.dataset.picture); stopAuto(); }
+      if (item.closest('a[href="#index"]')) stopAuto();
       if (mark && drive.dataset.drive === "live") { event.preventDefault(); stopAuto(); go(marks.indexOf(mark)); }
       const study = item.closest<HTMLAnchorElement>('.stop-board a[href^="/projects/"]');
       if (study && drive.dataset.drive === "live" && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey && event.button === 0) {
@@ -254,6 +257,7 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
           <button type="button" className="route-play" aria-pressed="false"><Play aria-hidden="true" /><Pause aria-hidden="true" /><span className="sr-only">Drive by itself</span></button>
           <p className="route-now" aria-hidden="true"><span>{stops[0].chapter}</span><strong>{stops[0].label}</strong></p>
           <div><span className="route-line" aria-hidden="true" /><ol>{stops.map(({ label }, i) => <li key={label} style={{ left: `${i / (stops.length - 1) * 100}%` }}><a href={i < FIRST_BOARD ? "#home" : i === stops.length - 1 ? "#index" : "#projects"}><span>{label}</span></a></li>)}</ol></div>
+          <a className="route-skip" href="#index">All projects<ArrowDown aria-hidden="true" /></a>
         </nav>
       </div></div>
     </div>

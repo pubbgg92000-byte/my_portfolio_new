@@ -618,3 +618,30 @@ test("a wrong project address offers the closest project, and /projects leads to
   await page.goto("/projects");
   await expect(page).toHaveURL(/\/#index$/);
 });
+
+for (const [width, height] of [[1440, 900], [360, 640]]) {
+  test(`the drive can be left for the list at any point at ${width} px, also while it drives by itself`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await live(page);
+    await page.getByRole("link", { name: "Drive me through" }).click();
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(200);
+    const skip = page.locator(".route-skip"), box = (await skip.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(44);
+    expect(box.x + box.width).toBeLessThanOrEqual(width - 12);
+    await skip.click();
+    await expect(page.locator("#index-title")).toBeInViewport();
+    await page.waitForTimeout(500);
+    await expect(page.locator("#index-title")).toBeInViewport();
+  });
+}
+
+test("a phone on its side shows the main button on the first screen", async ({ page }) => {
+  for (const [width, height] of [[844, 390], [667, 375]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto("/", { waitUntil: "networkidle" });
+    await expect(page.getByRole("link", { name: "See the work" })).toBeInViewport({ ratio: 1 });
+    // White words need the picture behind them.
+    expect(await page.evaluate(() => document.querySelector(".hero-links")!.getBoundingClientRect().bottom - document.querySelector(".drive-view")!.getBoundingClientRect().bottom)).toBeLessThanOrEqual(0);
+  }
+});

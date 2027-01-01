@@ -105,7 +105,8 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 @media (max-width: 860px), (max-aspect-ratio: 95/100) { .drive-scrim { background: linear-gradient(0deg, rgb(8 22 40 / .84), rgb(8 22 40 / .7) 74%, transparent); } }
 
 /* A phone on its side: too low for the drive, and the words need more than one screen. */
-@media (max-height: 599px) and (min-aspect-ratio: 95/100) { .drive { --hero: 610px; } .stop-start { padding-block: calc(var(--bar) + var(--s5)) var(--s4); } .stop h1 { font-size: clamp(44px, 8vw, 72px); } }
+@media (max-height: 599px) and (min-aspect-ratio: 95/100) { .drive { --hero: 470px; } .stop-start { padding-block: calc(var(--bar) + var(--s5)) var(--s4); align-items: start; } .stop-start .stop-text { gap: 10px; }
+  .stop h1 { margin-block: 0; font-size: clamp(38px, 6.6vw, 72px); } .stop h1 br { display: none; } .stop-start .hero-who { display: flex; flex-wrap: wrap; gap: 0 1em; } .stop-start .hero-actions { margin-top: 4px; } }
 
 /* Live: the city stays on screen while the stops pass over it. Same condition as in drive.tsx. */
 @media ((min-height: 600px) or ((min-height: 480px) and (max-aspect-ratio: 95/100))) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
@@ -151,16 +152,21 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
     .route > div::before, .route-line { content: ""; position: absolute; left: 0; right: 0; top: 21px; height: 2px; background: #cfcec6; }
     .route-line { background: var(--oxide); transform: scaleX(0); transform-origin: left; }
     .route li { position: absolute; top: 0; }
-    .route a { position: absolute; left: -22px; width: 44px; height: 44px; display: grid; place-items: center; }
-    .route a::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--white); box-shadow: 0 0 0 2px #8f9189; transition: transform .2s var(--ease), background .2s, box-shadow .2s; }
-    .route a:hover::before { box-shadow: 0 0 0 2px var(--oxide); }
-    .route a[aria-current]::before { background: var(--oxide); box-shadow: 0 0 0 2px var(--oxide); transform: scale(1.3); }
-    .route a span { position: absolute; bottom: 48px; left: 50%; translate: -50% 0; padding: 5px 11px; border-radius: 8px; background: var(--ink); color: #fff; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }
+    .route li a { position: absolute; left: -22px; width: 44px; height: 44px; display: grid; place-items: center; }
+    .route li a::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--white); box-shadow: 0 0 0 2px #8f9189; transition: transform .2s var(--ease), background .2s, box-shadow .2s; }
+    .route li a:hover::before { box-shadow: 0 0 0 2px var(--oxide); }
+    .route li a[aria-current]::before { background: var(--oxide); box-shadow: 0 0 0 2px var(--oxide); transform: scale(1.3); }
+    .route li a span { position: absolute; bottom: 48px; left: 50%; translate: -50% 0; padding: 5px 11px; border-radius: 8px; background: var(--ink); color: #fff; white-space: nowrap; opacity: 0; transition: opacity .15s; pointer-events: none; }
     .route li:last-child a span { left: auto; right: 0; translate: 0 0; }
-    .route a:is(:hover, :focus-visible) span { opacity: 1; }
+    .route li a:is(:hover, :focus-visible) span { opacity: 1; }
+
+    /* The way out of the drive, at every point of it */
+    .route-skip { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding-inline: 4px; font-weight: 560; }
+    .route-skip svg { width: 16px; height: 16px; }
+    .route-skip:hover { color: var(--oxide-deep); }
 
     /* A new chapter, between two stops */
-    .chapter { position: absolute; left: 0; right: 0; bottom: 20svh; display: block; margin: 0 !important; padding-inline: max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))); color: #fff; font-size: clamp(52px, 10vw, 176px); font-weight: 620; font-stretch: 114%; letter-spacing: -.055em; line-height: .86; text-shadow: 0 6px 44px rgb(8 22 40 / .5); opacity: 0; }
+    .chapter { position: absolute; left: 0; right: 0; bottom: 20svh; display: block; margin: 0 !important; padding-inline: max(var(--gutter), calc((100% - 1440px) / 2 + var(--gutter))); color: #fff; font-size: clamp(52px, 10vw, 176px); font-weight: 620; font-stretch: 114%; letter-spacing: -.055em; line-height: .86; text-shadow: 0 1px 4px rgb(8 22 40 / .4), 0 4px 30px rgb(8 22 40 / .6); opacity: 0; }
     /* Something passes close to the camera, and we are somewhere else */
     .wipe { position: absolute; inset: 0 -30%; display: block; background: linear-gradient(90deg, transparent, #c23f1b 16%, #c23f1b 42%, #fbfaf7 42.2%, #fbfaf7 47%, #0c1f36 47.2%, #0c1f36 84%, transparent); transform: translateX(-110%) skewX(-12deg); }
     .wipe.on { animation: wipe .72s cubic-bezier(.5, .1, .4, 1); }
@@ -180,7 +186,10 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
       .why { gap: 8px; }
       .tools > div { grid-template-columns: 6.6em 1fr; padding-block: 5px; } .tools :is(dt, dd) { font-size: 15px; line-height: 1.35; }
       .stop-light .stop-text { align-content: end; }
-      .route { height: 56px; padding-right: 20px; gap: var(--s3); } .route-now { width: 13em; } .route a { display: none; } .chapter { bottom: 34svh; }
+      /* A shorter road: a thumb covers less of it than a wheel. */
+      .stop { height: 140svh; scroll-margin-top: -16svh; } .stop[data-many] { height: 180svh; scroll-margin-top: -26svh; } .stop-start { height: 120svh; scroll-margin-top: 0; } .stop-light { height: 150svh; }
+      .route { height: 56px; padding-right: 14px; gap: var(--s3); overflow: clip; } .route-now { flex: 1; width: auto; min-width: 0; } .route ol { display: none; }
+      .route > div { position: absolute; inset: auto 0 0; height: 3px; } .route > div::before, .route-line { top: 0; height: 3px; } .chapter { bottom: 34svh; }
     }
     @media (max-height: 700px) and (max-width: 860px) {
       .stop-start .stop-text { gap: 4px; } .stop .stop-text h1 { font-size: clamp(38px, 12vw, 64px); } .stop-start .hero-who, .stop-text .hero-intro { font-size: 16px; line-height: 1.36; }
@@ -213,7 +222,7 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 @keyframes wipe { from { transform: translateX(-110%) skewX(-12deg); } to { transform: translateX(110%) skewX(-12deg); } }
 
 /* On the drive the header is a paper bar that floats over the city. */
-.site:has(.drive) .site-header { border-bottom-color: transparent; transition: background .25s, border-color .25s; }
+.site:has(.drive) .site-header { border-bottom-color: transparent; transition: border-color .25s; }
 .site:has(.drive) .site-header .bar { width: calc(100% - 24px); max-width: 1384px; border-radius: 14px; transition: box-shadow .25s; }
 .site:has(.drive) .site-header:not([data-day]) { background: none; }
 .site:has(.drive) .site-header:not([data-day]) .bar { background: var(--white); box-shadow: 0 14px 34px -16px rgb(8 22 40 / .5); translate: 0 10px; }
