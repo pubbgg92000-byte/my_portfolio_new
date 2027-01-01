@@ -62,6 +62,7 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 .menu { position: absolute; inset: 100% 0 auto; background: var(--paper); border-bottom: 1px solid var(--line); max-height: calc(100dvh - var(--bar)); overflow: auto; }
 .menu nav { display: grid; padding-block: var(--s4) var(--s5); }
 .menu-main { padding: 12px 0; font-size: 30px; font-weight: 560; font-stretch: 108%; letter-spacing: -.03em; line-height: 1.15; border-bottom: 1px solid var(--line); }
+.menu a[aria-current], .bar-contact[aria-current] { color: var(--oxide-deep); }
 .menu-more { display: flex; flex-wrap: wrap; gap: 0 var(--s5); padding-top: var(--s3); }
 .menu-more :is(a, button) { min-height: 44px; display: inline-flex; align-items: center; padding: 0; border: 0; background: none; color: var(--muted); }
 
@@ -379,6 +380,11 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 .inner-view img { width: 100%; aspect-ratio: 1384 / 320; object-fit: cover; }
 @media (min-width: 701px) and (max-height: 820px) { .inner-view img { aspect-ratio: 1384 / 240; } }
 
+.inner-view-end { margin: var(--s7) 0 0; }
+.near:empty { display: none; }
+.near { margin-bottom: var(--s5); font-size: 21px; }
+.near a { display: inline-block; padding-block: 8px; font-weight: 560; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .22em; }
+
 .site-footer { border-top: 1px solid var(--line); font-size: 16px; color: var(--muted); }
 .site-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s2) var(--s5); padding-block: var(--s5) var(--s6); }
 .site-footer p { min-height: 44px; display: flex; align-items: center; }
@@ -425,8 +431,11 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 .contact-form textarea { resize: vertical; }
 .contact-form ::placeholder { color: #6d7069; }
 .field-honeypot { position: absolute; left: -9999px; }
-.contact-form-footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); }
-.form-status { display: flex; align-items: center; gap: 8px; }
+/* The line for the answer has its room from the start, so nothing that walks the page stands in it. */
+.contact-form-footer { display: grid; justify-items: start; gap: var(--s3); }
+.form-status { display: flex; align-items: flex-start; gap: 8px; min-height: 52px; max-width: 36em; scroll-margin-block: 90px 24px; }
+.form-status svg { flex: none; margin-top: .22em; }
+.form-status a { text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
 .form-status.success { color: #27603c; }
 
 /* Case study */
@@ -506,7 +515,8 @@ body:has(.gallery-lightbox[open]) { overflow: hidden; }
   .bar-end { margin-left: auto; gap: var(--s3); }
   .bar-menu { display: inline-flex; align-items: center; }
   /* The smallest phones have no room for it; there it is in the menu. */
-  @media (min-width: 360px) { .bar-contact { display: inline-flex; } }
+  @media (min-width: 360px) { .bar-contact { display: inline-flex; } .menu-contact { display: none; } }
+  html:has(.bar-menu[aria-expanded="true"]) { overflow: hidden; }
   .hero-actions { margin-top: var(--s5); }
   .contact { min-height: 88svh; }
   .block { padding-top: var(--s8); }

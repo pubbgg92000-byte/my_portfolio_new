@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { ArrowUpRight, Search } from "lucide-react";
 import { OPEN_PALETTE_EVENT } from "@/components/command/command-palette";
 
@@ -46,7 +47,8 @@ function useActiveSection(on: boolean) {
 }
 
 export function SiteHeader({ home }: { home: boolean }) {
-  const active = useActiveSection(home);
+  const active = useActiveSection(home), path = usePathname();
+  const here = (href: string) => path === href ? "page" as const : undefined;
   const [open, setOpen] = useState(false);
   const header = useRef<HTMLElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -83,14 +85,16 @@ export function SiteHeader({ home }: { home: boolean }) {
         <Link href="/#home" className="wordmark" aria-label="Arvind M, home">Arvind<span> M</span></Link>
         <nav aria-label="Main" className="bar-nav">
           {SECTIONS.map(({ label, id }) => (
-            <a key={id} href={`/#${id}`} aria-current={active === id ? "location" : undefined}>{label}</a>
+            !home && id === "contact" ? <Link key={id} href="/contact" aria-current={here("/contact")}>{label}</Link>
+              : <a key={id} href={`/#${id}`} aria-current={active === id ? "location" : undefined}>{label}</a>
           ))}
         </nav>
         <div className="bar-end">
           <button type="button" className="icon-button" onClick={search} aria-label="Search the site">
             <Search aria-hidden="true" />
           </button>
-          <Link className="bar-contact" href="/#contact">Contact</Link>
+          {/* The home page ends with its own contact section. Everywhere else the way is straight to the form. */}
+          <Link className="bar-contact" href={home ? "/#contact" : "/contact"} aria-current={here("/contact")}>Contact</Link>
           <a className="bar-resume" href="/resume.pdf" target="_blank" rel="noreferrer">
             Résumé<ArrowUpRight aria-hidden="true" /><span className="sr-only"> (PDF, opens in new tab)</span>
           </a>
@@ -101,9 +105,11 @@ export function SiteHeader({ home }: { home: boolean }) {
       </div>
       <div id={panel} className="menu" hidden={!open}>
         <nav aria-label="Menu" className="wrap">
-          {SECTIONS.map(({ label, id }) => <a key={id} className="menu-main" href={`/#${id}`} onClick={choose}>{label}</a>)}
+          {SECTIONS.map(({ label, id }) => id === "contact"
+            ? <Link key={id} className="menu-main menu-contact" href={home ? "/#contact" : "/contact"} aria-current={here("/contact")} onClick={choose}>{label}</Link>
+            : <a key={id} className="menu-main" href={`/#${id}`} onClick={choose}>{label}</a>)}
           <div className="menu-more">
-            {MORE.map(({ label, href }) => <Link key={href} href={href} onClick={choose}>{label}</Link>)}
+            {MORE.map(({ label, href }) => <Link key={href} href={href} aria-current={here(href)} onClick={choose}>{label}</Link>)}
             <button type="button" onClick={search}>Search</button>
           </div>
         </nav>

@@ -563,3 +563,58 @@ test("in the search box Tab never lands on a result, so typing keeps working", a
   await page.keyboard.press("Tab");
   expect(await page.evaluate(() => document.activeElement?.getAttribute("role"))).not.toBe("option");
 });
+
+test("the contact form is on the first screen, answers without a connection and never loses the focus", async ({ page, context }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/contact", { waitUntil: "networkidle" });
+  const button = page.getByRole("button", { name: "Send message" }), status = page.locator(".form-status");
+  await expect(button).toBeInViewport();
+  await context.setOffline(true);
+  await button.click();
+  await expect(page.locator(".field-error")).toHaveCount(3);
+  await expect(page.getByLabel("Name", { exact: true })).toBeFocused();
+  await page.getByLabel("Name", { exact: true }).fill("Test Visitor");
+  await page.getByLabel("Email", { exact: true }).fill("visitor@example.com");
+  await page.getByLabel("Message", { exact: true }).fill("A message that must not be lost.");
+  await button.click();
+  await expect(status).toContainText(/did not get through/);
+  await expect(button).toBeFocused();
+  await expect(status.getByRole("link")).toHaveAttribute("href", /^mailto:/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => scrollTo(0, 0));
+  await button.click();
+  await expect(status).toContainText(/did not get through/);
+  await expect(status.getByRole("link")).toBeInViewport({ ratio: 1 });
+});
+
+test("Contact in the header leads straight to the form from every page but the home page", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/journey", { waitUntil: "networkidle" });
+  const link = page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Contact" });
+  await link.click();
+  await expect(page).toHaveURL(/\/contact$/);
+  await expect(link).toHaveAttribute("aria-current", "page");
+});
+
+test("the open menu names Contact once and holds the page still", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/journey", { waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Menu" }).click();
+  await expect(page.locator(".site-header").getByRole("link", { name: "Contact" })).toHaveCount(1);
+  await page.mouse.move(200, 780);
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(page.locator(".menu-contact")).toBeVisible();
+});
+
+test("a wrong project address offers the closest project, and /projects leads to the list", async ({ page }) => {
+  expect((await page.goto("/projects/snow-desk"))?.status()).toBe(404);
+  await expect(page.getByRole("link", { name: "SnowDesk" })).toHaveAttribute("href", "/projects/snowdesk");
+  await page.goto("/projects/nope");
+  await expect(page.getByText("Did you mean")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "All projects" })).toBeVisible();
+  await page.goto("/projects");
+  await expect(page).toHaveURL(/\/#index$/);
+});
