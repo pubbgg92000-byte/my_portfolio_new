@@ -2,6 +2,7 @@ import type { Viewport } from "next";
 import { archivo } from "./fonts";
 import { SiteHeader } from "./site-header";
 import { SiteFooter } from "./site-footer";
+import { Buddy } from "./buddy/buddy";
 import { Morph } from "./morph";
 import { Reveal } from "./reveal";
 import "./site.css";
@@ -17,6 +18,7 @@ export function SiteShell({ children, home = false }: { children: React.ReactNod
       <SiteHeader home={home} />
       <main id="content" tabIndex={-1}>{children}</main>
       <SiteFooter drive={home} />
+      <Buddy />
       <Reveal />
       <Morph />
     </div>

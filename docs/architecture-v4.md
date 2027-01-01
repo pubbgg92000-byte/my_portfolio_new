@@ -16,6 +16,11 @@ it in array order. A slug that exists in only one of them fails the build or a t
 `components/site/site.css` is scoped to `.site`. `app/globals.css` went from 127 KB to 5 KB: what is left is the page
 base, the command palette and print rules, which `/3d` also uses. Those rules are copied unchanged.
 
+## The stickman
+
+A small character stands on the real parts of the 2D pages. It loads after the page and is not needed for anything. See
+[stickman.md](stickman.md).
+
 ## The drive
 
 The first half of the home page is a road. Scrolling drives a car along it; every stop is a normal section of the page. The idea

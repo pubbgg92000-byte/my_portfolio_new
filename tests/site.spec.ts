@@ -323,8 +323,10 @@ test("the play button starts again from the beginning at the end of the road", a
   await live(page);
   await page.locator("[data-stop]").last().evaluate((item) => scrollTo({ top: item.getBoundingClientRect().top + scrollY + (item.clientHeight - innerHeight) * .55, behavior: "instant" }));
   await expect(page.locator(".route-now")).toContainText("Today");
-  await page.waitForTimeout(600);
   const play = page.locator(".route-play");
+  // On a slow machine the bar is still moving here. A click that misses makes Playwright scroll the page to the next section.
+  let top = 0;
+  await expect.poll(() => play.evaluate((button, last) => { const box = button.getBoundingClientRect(), hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2); return { top: box.top, ready: button.contains(hit) && box.top === last }; }, top).then((now) => { top = now.top; return now.ready; }), { intervals: [200] }).toBe(true);
   await play.click();
   await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(2000);
   await page.waitForTimeout(400);

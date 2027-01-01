@@ -221,7 +221,7 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 /* Sections */
 .block { padding-block: var(--s9) 0; }
 #projects { padding-top: clamp(56px, 13vh, 150px); }
-.block-head { display: grid; grid-template-columns: 7fr 5fr; gap: var(--s4) var(--s6); align-items: end; margin-bottom: var(--s7); }
+.block-head { display: grid; grid-template-columns: 7fr 5fr; gap: var(--s4) var(--s6); align-items: end; margin-bottom: calc(var(--s7) - 16px); padding-bottom: 16px; border-bottom: 1px solid var(--line); }
 .block-head h2, .about h2, .contact h2 { font-size: clamp(36px, 4.6vw, 64px); letter-spacing: -.042em; line-height: .98; }
 .block-head p { max-width: 32em; color: var(--muted); }
 
@@ -322,6 +322,21 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 .repos li span:last-child { color: var(--muted); font-size: 15px; }
 .repos p a { min-height: 0; }
 
+/* The stickman: one layer over the page that never takes a click. His door, rope and ladder are plain elements. */
+.site { position: relative; }
+.buddy { position: absolute; z-index: 30; inset: 0; overflow: clip; pointer-events: none; }
+.buddy canvas { position: absolute; z-index: 2; left: 0; top: 0; max-width: none; will-change: transform; }
+.buddy-door { position: absolute; z-index: 1; transform: translate(-50%, -100%); transform-origin: 50% 100%; border: 4px solid var(--ink); border-bottom-width: 2px; border-radius: 5px 5px 0 0; box-shadow: 0 0 0 3px var(--white); }
+.buddy-door > b { position: absolute; inset: 0; background: linear-gradient(#a9cfe4, #f3dfba 72%, #c9b48c 72.5%); }
+.buddy-door > i { position: absolute; inset: 0; background: var(--oxide); border: 2px solid var(--ink); }
+.buddy-door > i::before { content: ""; position: absolute; inset: 9% 16% 52%; border: 2px solid rgb(23 24 21 / .55); box-shadow: 0 46px 0 -2px transparent; }
+.buddy-door > i::after { content: ""; position: absolute; right: 12%; top: 54%; width: 7px; height: 7px; border-radius: 50%; background: var(--ink); }
+.buddy-door > i[style*="right"]::after { right: auto; left: 12%; }
+.buddy-leaf { z-index: 3; border-color: transparent; box-shadow: none; } .buddy-leaf.open { z-index: 1; }
+.buddy-rope { position: absolute; z-index: 1; width: 4px; margin-left: -2px; border-radius: 2px; background: repeating-linear-gradient(-35deg, #8a6a3d 0 4px, #c49a5c 4px 8px); box-shadow: 0 0 0 1.5px var(--white); }
+.buddy-ladder { position: absolute; z-index: 1; width: 24px; margin-left: -12px; border: solid #8a6a3d; border-width: 0 3px; background: repeating-linear-gradient(transparent 0 11px, #8a6a3d 11px 14px); }
+@media (prefers-reduced-motion: reduce), print { .buddy { display: none; } }
+
 /* Contact and footer */
 .contact { --accent: #ffb27a; position: relative; margin-top: var(--s9); min-height: min(100svh, 1000px); display: grid; align-content: space-between; overflow: clip; background: #0f2c46; color: #fff; }
 .contact :focus-visible { outline-color: #ffb27a; }
@@ -354,7 +369,8 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 .site-footer nav { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
 .site-footer nav a { min-height: 44px; display: inline-flex; align-items: center; }
 .site-footer .footer-credit { flex-basis: 100%; min-height: 0; font-size: 14px; } .footer-credit a { text-decoration: underline; text-underline-offset: 3px; }
-.site-footer a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+.site-footer button { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.site-footer :is(a, button):hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 
 /* Inner pages */
 .inner { min-height: calc(100svh - 220px); padding-bottom: var(--s9); }
@@ -474,7 +490,7 @@ body:has(.gallery-lightbox[open]) { overflow: hidden; }
   .contact { min-height: 88svh; }
   .block { padding-top: var(--s8); }
   #projects { padding-top: var(--s6); }
-  .block-head { grid-template-columns: 1fr; gap: var(--s3); margin-bottom: var(--s6); }
+  .block-head { grid-template-columns: 1fr; gap: var(--s3); margin-bottom: calc(var(--s6) - 16px); }
   .block-head h2, .about h2, .contact h2 { font-size: clamp(34px, 9.4vw, 52px); }
   .index-tools { grid-template-columns: 1fr; gap: var(--s3); }
   .index-filters { justify-content: flex-start; margin-inline: -12px; gap: 0; }

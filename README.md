@@ -58,6 +58,7 @@ React Three Fiber and Drei.
 | Bio, skills, career or contact | [Profile](content/profile.ts) supplies the world and palette. [Site content](content/site.ts) holds the 2D copy, skill layers, journey and certificates. |
 | Résumé or media | Replace [the résumé PDF](public/resume.pdf) or add media under `public/images/` and `public/videos/`. Use a new filename for changed images because `/images/*` is cached as immutable for a year. |
 | Home page drive | Stops and road are in [route.ts](components/site/drive/route.ts), the words in `hoardings` of [site.ts](content/site.ts); see [V4 architecture](docs/architecture-v4.md). |
+| Stickman on the 2D pages | Body, page reading and behaviours are in [buddy](components/site/buddy); see [the stickman guide](docs/stickman.md). |
 | 3D world on the homepage | Not linked in V4 until approved. `linkWorld` in [site content](content/site.ts) shows one quiet link in the creative lab. |
 | Homepage and navigation | [Homepage](app/page.tsx), [header](components/site/site-header.tsx), [styles](components/site/site.css) and [palette items](components/command/palette-items.ts). |
 | Mansion, controls or models | See the [3D implementation and roadmap](3D_PORTFOLIO_PLAN.md) for exhibit placement, asset credits and testing. |
