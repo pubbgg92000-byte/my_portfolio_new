@@ -124,7 +124,7 @@ class Life {
   private begin(name: string, run?: Act) {
     const acts: Record<string, () => Act> = {
       fall: () => this.fall(), wake: () => this.waking(), wave: () => this.wave(), startle: () => this.startle(), grab: () => this.grab(), poke: () => this.poke(), sulk: () => this.peek(2.5), sleep: () => this.sleep(),
-      stroll: () => this.stroll(), sit: () => this.sit(), around: () => this.around(), stretch: () => this.stretch(), yawn: () => this.yawn(), scratch: () => this.scratch(), read: () => this.read(), bag: () => this.bag(), watch: () => this.watchVisitor(), hop: () => this.explore(), peek: () => this.peek(any(1.5, 3)), hang: () => this.hang(), lean: () => this.leanOn(), follow: () => this.follow(),
+      stroll: () => this.stroll(), sit: () => this.sit(), around: () => this.around(), stretch: () => this.stretch(), yawn: () => this.yawn(), scratch: () => this.scratch(), read: () => this.read(), bag: () => this.bag(), watch: () => this.watchVisitor(), hop: () => this.explore(), peek: () => this.peek(any(1.5, 3)), hang: () => this.hang(), lean: () => this.leanOn(), follow: () => this.follow(), haul: () => this.haul(), repair: () => this.repair(),
       present: () => this.present(), guide: () => this.guide(), letter: () => this.letter(),
     };
     const next = run ?? acts[name]?.(); if (!next) return;
@@ -156,7 +156,7 @@ class Life {
     const near = this.now - this.cursor.at < 3000 && Math.abs(this.cursor.x - this.pos.x) < 320 && Math.abs(this.cursor.y + scrollY - this.pos.y) < 200;
     const options: [string, number][] = [
       ["stroll", wide > 60 ? 3 + mood.bored * 3 : 0], ["hop", 3 + mood.bored * 4 + mood.joy * 2], ["sit", kind === "button" || kind === "sign" ? 0 : 2.4 + mood.tired * 4], ["around", 1.6 + mood.curious * 2], ["stretch", .9 + mood.tired], ["yawn", .3 + mood.tired * 3 + mood.bored], ["scratch", .8 + mood.confused * 3],
-      ["read", 1.4], ["bag", kind === "button" ? 0 : 1.3 + mood.curious], ["watch", 1.5], ["peek", kind === "picture" || kind === "heading" ? 1.6 + mood.nervous * 5 : 0], ["hang", kind === "picture" && tall > 130 * this.size ? 1.3 + mood.joy * 2 : 0], ["lean", beside && kind === "floor" ? 1.8 : 0], ["follow", near && wide > 60 ? 4 : 0],
+      ["read", 1.4], ["bag", kind === "button" ? 0 : 1.3 + mood.curious], ["watch", 1.5], ["peek", kind === "picture" || kind === "heading" ? 1.6 + mood.nervous * 5 : 0], ["hang", kind === "picture" && tall > 130 * this.size ? 1.3 + mood.joy * 2 : 0], ["lean", beside && kind === "floor" ? 1.8 : 0], ["follow", near && wide > 60 ? 4 : 0], ["haul", kind === "picture" && this.now - this.seen > 4000 ? 1.3 + mood.joy : 0], ["repair", kind === "picture" && wide > 80 ? 1.6 : 0],
     ];
     const weights = options.map(([name, w]) => w * clamp(this.ago(name) / 30, .03, 1)); let roll = Math.random() * weights.reduce((a, b) => a + b, 0);
     this.begin(options[Math.max(0, weights.findIndex((w) => (roll -= w) <= 0))][0]);
@@ -245,6 +245,8 @@ class Life {
         const beat = phase * Math.PI * 2, arm = Math.sin(beat) * (run ? 15 : 9) * dir, sway = Math.sin(beat) * .1;
         this.pose(narrow ? { hip: { x: 0, y: -STAND + 2 }, lean: sway, turn: dir * .5, hands: [{ x: -25, y: -2 + sway * 60 }, { x: 25, y: -2 - sway * 60 }] }
           : { hip: { x: 0, y: -STAND + (run ? 4 : 2) - Math.abs(Math.cos(beat)) * (run ? 5 : 1.6) }, lean: dir * (run ? .24 : .07) + this.mood.tired * dir * .1, turn: dir * .9, hands: [{ x: arm + dir * (run ? 4 : 0), y: run ? 14 : 23 }, { x: -arm + dir * (run ? 4 : 0), y: run ? 14 : 23 }] });
+        // A tool in the hand stays in front while the other arm swings.
+        if (this.body.prop && !narrow) this.body.want.hands[dir > 0 ? 1 : 0] = { x: dir * 14, y: 18 };
       }
     } finally { this.moving = false; }
     yield* this.settle();
@@ -362,6 +364,26 @@ class Life {
     } finally { this.busy = false; this.ground(); }
     this.pose(); this.feel("focus", .4); yield* this.wait(.3);
   }
+  /** Pulls the picture up by its edge. It is too heavy: it slips and drops back. */
+  private *haul(): Act {
+    yield* this.settle(); const { el } = this.spot!.surface, side = Math.random() < .5 ? -1 : 1, grip = (deep: number, lift: number) => this.pose({ hip: { x: -side * 7, y: -STAND + deep }, lean: side * .55 - side * lift * .6, turn: side * .7, hands: [{ x: side * 11, y: 27 - lift * 6 }, { x: side * 15, y: 27 - lift * 6 }] });
+    grip(15, 0); this.feel("focus", .9); yield* this.wait(.5);
+    const pull = el.animate({ translate: ["0 0", "0 -3px", "0 -2px", "0 -8px", "0 -7px", "0 -9px"] }, { duration: 1500, easing: "ease-in-out", fill: "forwards" });
+    try { yield* this.tween(1.5, (t) => { grip(15 - t * 5 + Math.sin(t * 60) * .7, t * .7); this.body.want.hip.x = -side * (7 + t * 5); }); } finally { pull.cancel(); }
+    const drop = el.animate({ translate: ["0 -9px", "0 2px", "0 -1px", "0 0"] }, { duration: 300, easing: "ease-in" }); this.feel("surprise", 1); this.say("!"); this.puff(6); this.body.drop(-150);
+    this.pose({ lean: -side * .35, turn: side * .6, hands: [{ x: -18, y: -10 }, { x: 18, y: -12 }] }); yield* this.wait(.45); drop.cancel();
+    this.feel("confused", .5); this.pose({ hip: { x: 0, y: -STAND + 9 }, lean: side * .35, hands: [{ x: -9, y: 18 }, { x: 9, y: 18 }] }); yield* this.wait(.9); this.pose(); yield* this.wait(.2);
+  }
+  /** Carries the wrench to one end of the picture and tightens something there. */
+  private *repair(): Act {
+    yield* this.settle(); this.feel("focus", .9); this.body.prop = "wrench";
+    try {
+      const { span } = this.spot!, right = span[1] - this.pos.x > this.pos.x - span[0], side = right ? 1 : -1; yield* this.walk(right ? span[1] - 12 : span[0] + 12);
+      this.feel("focus", .9); for (let n = 0; n < 3; n++) { yield* this.tween(.55, (t) => this.pose({ hip: { x: -side * 4, y: -STAND + 17 }, lean: side * .5, turn: side * .75, nod: .5, hands: side > 0 ? [{ x: 6, y: 20 }, { x: 15 + t * 5, y: 17 + t * 5 }] : [{ x: -15 - t * 5, y: 17 + t * 5 }, { x: -6, y: 20 }] })); this.feel("focus", .3); if (n === 2) this.nudge(this.spot!.surface, 1); yield* this.wait(.22); }
+      this.mood.focus = 0; this.feel("joy", .9); this.pose({ turn: side * .3, hands: side > 0 ? [{ x: -13, y: 14 }, { x: 15, y: -8 }] : [{ x: -15, y: -8 }, { x: 13, y: 14 }] }); yield* this.wait(1.1);
+    } finally { this.body.prop = ""; }
+    this.pose();
+  }
   /** Rests a shoulder against the heading or the text that ends his part of the floor. */
   private *leanOn(): Act { const { span, surface } = this.spot!, left = span[0] > surface.x0 + 20 && (Math.random() < .5 || span[1] > surface.x1 - 20), side = left ? -1 : 1; yield* this.walk(left ? span[0] : span[1]); this.feet[left ? 0 : 1].x += side * -3; this.pose({ hip: { x: side * 3, y: -STAND + 1 }, lean: side * .2, tilt: -side * .1, hands: [{ x: left ? -15 : -7, y: left ? 3 : 16 }, { x: left ? 7 : 15, y: left ? 16 : 3 }] }); yield* this.glance(any(2.5, 5)); yield* this.settle(); }
   private *follow(): Act { this.feel("curious", .7); for (let t = 0; t < 3; t += .2) { const to = this.cursor.x - Math.sign(this.cursor.x - this.pos.x) * 40; if (Math.abs(to - this.pos.x) > 24) yield* this.walk(to, Math.abs(to - this.pos.x) > 130); else { this.reachOut(); yield* this.wait(.5); } yield* this.wait(.2); } this.pose(); }
@@ -419,7 +441,7 @@ class Life {
     const sees = this.now - cursor.at < 5000 && Math.hypot(cursor.x - head.x, cursor.y + scrollY - head.y) < 620, to = this.gaze ?? (sees && !this.moving ? { x: cursor.x, y: cursor.y + scrollY } : null), dx = to ? to.x - head.x : Math.sin(this.now / 2300) * 50, dy = to ? to.y - head.y : Math.sin(this.now / 3100) * 20, d = Math.max(60, Math.hypot(dx, dy));
     const calmFace = calm(); Object.assign(face, calmFace); face.gaze = { x: clamp(dx / d * 1.1, -1, 1), y: clamp(dy / d * 1.1, -1, 1) };
     if (!this.moving && !this.busy && !want.turn) want.turn = 0; if (!this.moving && to && Math.abs(want.turn) < .05) want.turn = clamp(dx / 260, -.75, .75); else if (!this.moving && this.gaze) want.turn = mix(want.turn, clamp(dx / 200, -.9, .9), .5);
-    face.curve = .2 + m.joy * .8 - m.nervous * .8 - m.bored * .25 - m.confused * .4; face.happy = m.joy > .72 ? 1 : 0; face.open = clamp(1 + m.surprise * .35 - m.bored * .3 - m.tired * .4 - m.focus * .12, .3, 1.35); face.brow = m.surprise + m.curious * .4 + m.nervous * .5 - m.focus * .25 - m.bored * .2; face.skew = m.curious * .7 + m.confused; face.mouth = m.surprise > .35 ? m.surprise : 0;
+    face.curve = .2 + m.joy * .8 - m.nervous * .8 - m.bored * .25 - m.confused * .4; face.happy = m.joy > .72 && m.focus < .45 ? 1 : 0; face.open = clamp(1 + m.surprise * .35 - m.bored * .3 - m.tired * .4 - m.focus * .12, .3, 1.35); face.brow = m.surprise + m.curious * .4 + m.nervous * .5 - m.focus * .25 - m.bored * .2; face.skew = m.curious * .7 + m.confused; face.mouth = m.surprise > .35 ? m.surprise : 0;
     if (this.yawning) { face.mouth = 1; face.open = .1; face.brow = .6; } if (this.asleep) { face.open = .06; face.happy = 0; face.mouth = .14; face.curve = .1; face.brow = 0; }
   }
 

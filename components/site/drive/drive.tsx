@@ -159,7 +159,7 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
         if (first && scrollY < 40) { entry = 0; drive.dataset.entry = ""; }
         words();
         made.draw({ at, seconds: 0, time: performance.now() / 1000, speed: 0, pointer: lean, pictures, entry, into });
-        drive.dataset.drive = "live";
+        const plainBefore = drive.dataset.drive === "none"; drive.dataset.drive = "live"; if (plainBefore) keep();
         wake();
       } catch (error) { if (process.env.NODE_ENV !== "production") console.error(error); if (!gone) off(); }
     };
@@ -186,16 +186,34 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
     const onKey = (event: KeyboardEvent) => { const pressing = [" ", "Enter"].includes(event.key) && (event.target as HTMLElement).closest?.(".route-play, [data-drive] .button-key"); if (!pressing) stopAuto(); };
     const inView = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; if (seen) wake(); else stopAuto(); });
     const resized = new ResizeObserver(() => { measure(); wake(); });
-    const changed = () => { if (wanted.matches) { if (scene) { drive.dataset.drive = "live"; measure(); wake(); } else ready(); } else off(); };
+    // The plain page and the drive differ by several thousand pixels. Turning a phone changes between them, and the browser cuts
+    // the scroll position to the shorter one. So the section in view is remembered, and shown again after the change.
+    const later = [...drive.parentElement!.children].filter((item): item is HTMLElement => item !== drive && item instanceof HTMLElement);
+    let fits = wanted.matches, place: { item: HTMLElement; share: number } | null = null;
+    const note = () => {
+      if (wanted.matches !== fits) return;
+      const item = (drive.dataset.drive === "none" ? [...sections, ...later] : later).filter((one) => one.getBoundingClientRect().top <= innerHeight * .4).at(-1);
+      if (!item) { place = null; return; }
+      const box = item.getBoundingClientRect(); place = { item, share: -box.top / box.height };
+    };
+    const keep = () => {
+      if (!place) return;
+      const { item, share } = place, i = sections.indexOf(item), until = performance.now() + 500, again = () => {
+        if (i >= 0 && drive.dataset.drive === "live") { measure(); go(i); } else { const box = item.getBoundingClientRect(); scrollTo({ top: box.top + scrollY + box.height * share, behavior: "instant" }); }
+        if (!gone && performance.now() < until) requestAnimationFrame(again);
+      };
+      again();
+    };
+    const changed = () => { fits = wanted.matches; if (fits) { if (scene) { drive.dataset.drive = "live"; measure(); wake(); } else ready(); } else off(); keep(); };
     inView.observe(drive); resized.observe(drive); resized.observe(surface);
     wanted.addEventListener("change", changed); surface.addEventListener("webglcontextlost", lost); drive.addEventListener("click", onClick); drive.addEventListener("focusin", onFocus);
-    addEventListener("scroll", day, { passive: true }); addEventListener("pointermove", onPointer, { passive: true }); addEventListener("keydown", onKey);
+    addEventListener("scroll", day, { passive: true }); addEventListener("scroll", note, { passive: true }); addEventListener("pointermove", onPointer, { passive: true }); addEventListener("keydown", onKey);
     addEventListener("wheel", stopAuto, { passive: true }); addEventListener("touchstart", stopAuto, { passive: true }); addEventListener(PLAY, startAuto);
     document.addEventListener("visibilitychange", wake); day();
     return () => {
       gone = true; clearTimeout(timer); cancelAnimationFrame(frame); removeEventListener("load", ready); inView.disconnect(); resized.disconnect();
       wanted.removeEventListener("change", changed); surface.removeEventListener("webglcontextlost", lost); drive.removeEventListener("click", onClick); drive.removeEventListener("focusin", onFocus);
-      removeEventListener("scroll", day); removeEventListener("pointermove", onPointer); removeEventListener("keydown", onKey);
+      removeEventListener("scroll", day); removeEventListener("scroll", note); removeEventListener("pointermove", onPointer); removeEventListener("keydown", onKey);
       removeEventListener("wheel", stopAuto); removeEventListener("touchstart", stopAuto); removeEventListener(PLAY, startAuto);
       document.removeEventListener("visibilitychange", wake); scene?.dispose(); plain(); delete drive.dataset.drive; header?.removeAttribute("data-day"); drive.removeAttribute("data-into"); drive.removeAttribute("data-entry"); drive.removeAttribute("data-leaving");
     };

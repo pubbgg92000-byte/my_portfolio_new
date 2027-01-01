@@ -41,6 +41,7 @@ the posture and the weights above.
 - An edge is free only where no words or controls are behind the standing figure. Jumps, climbs and falls may pass in front of words; they do not stop there.
 - On the home page they wait until the drive is over. The first entry is always the door when there is room for one.
 - When their part of the page leaves the screen they are gone, and come back in the new part.
+- Landing, hauling and repairing move a picture by at most 9 pixels for a moment. Hauling waits until the visitor is still.
 - They never come under `prefers-reduced-motion`. "Hide the stickman" in the footer is remembered in the browser.
 
 ## Adding a behaviour

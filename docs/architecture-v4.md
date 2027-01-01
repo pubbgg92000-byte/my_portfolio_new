@@ -27,7 +27,9 @@ The first half of the home page is a road. Scrolling drives a car along it; ever
 and its sources are in [home-drive-plan.md](home-drive-plan.md).
 
 | File in `components/site/drive` | What it does |
-| --- | --- |
+| --- Turning a phone swaps the drive for the plain page and back. `note()` and `keep()` in [drive.tsx](../components/site/drive/drive.tsx)
+  remember the section in view and show it again.
+- | --- |
 | [route.ts](../components/site/drive/route.ts) | The road, the stops, the car's pace and the time of day. Plain numbers, tested in `tests/home-drive.spec.ts` |
 | [light.ts](../components/site/drive/light.ts) | One set of light values and all materials: sky, street lamps, windows, wet road, lake, cables, turning hoardings |
 | [city.ts](../components/site/drive/city.ts) | Builds bridge, houses, towers, signs, trees and granite. The same city on every visit, no model files |

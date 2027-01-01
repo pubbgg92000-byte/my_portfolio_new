@@ -347,6 +347,19 @@ test("turning motion off in the middle keeps the same stop in view", async ({ pa
   await expect(page.getByRole("heading", { name: "Staffly", exact: true }).first()).toBeInViewport();
 });
 
+test("turning a phone and back keeps the reader at the same place", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+  await live(page);
+  const turn = async (wide: boolean) => { await page.setViewportSize(wide ? { width: 844, height: 390 } : { width: 390, height: 844 }); await expect(page.locator(".drive")).toHaveAttribute("data-drive", wide ? "none" : "live"); await page.waitForTimeout(900); };
+  await page.locator("#about").evaluate((item) => scrollTo({ top: item.getBoundingClientRect().top + scrollY - 80, behavior: "instant" }));
+  await page.waitForTimeout(300);
+  for (const wide of [true, false, true, false]) { await turn(wide); await expect(page.locator("#about > img")).toBeInViewport(); }
+  await stopAt(page, FIRST_BOARD + 4);
+  await expect(page.locator(".route-now")).toContainText("Staffly");
+  for (const wide of [true, false]) { await turn(wide); await expect(page.getByRole("heading", { name: "Staffly", exact: true }).first()).toBeInViewport(); }
+});
+
 test("Forward opens a case study at its top", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#projects");
