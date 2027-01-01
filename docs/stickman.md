@@ -62,6 +62,26 @@ Pointer, book, envelope, rope, chai, laptop, magnifier, hammer, tape measure, br
 many pixels of the edge they really measured. Paint dries and disappears. The camera is a drawing and records nothing. The lantern is for the
 dark parts of the page. All of them come out of the bag and go back in.
 
+## Games
+
+| Act | What happens |
+| --- | --- |
+| `bow` | A target on their own edge, three arrows: over it, on the rim, in the middle |
+| `cowboy` | A hat, three tin cans and an orange toy gun that shoots corks |
+| `rocket` | Boots with flames carry them to another edge |
+| `trip` | They fall flat over nothing and get up again |
+
+## Pushed and scrolled
+
+| Visitor | Answer |
+| --- | --- |
+| Clicks or taps them | `knock`: they topple away from the pointer and fall to the next edge below. Every third time the boots light on the way down and bring them back. |
+| Pushes them with the pointer | `shove`: they slide along; after about 120 pixels, or at the end of the free part, they go over |
+| Scrolls fast | `surf`: knees bent, arms out. After a very fast ride they sit down and see stars. |
+| Scrolls their edge off the screen | They fly along to an edge that is on screen. If there is none for 2.5 seconds, they leave. |
+
+A greeting never interrupts these (`ROUGH` in `life.ts`).
+
 ## Scenes
 
 They answer a project as soon as it is chosen: a remark, then a short scene (not the same one twice within 90 seconds), on the picture if its edge can be

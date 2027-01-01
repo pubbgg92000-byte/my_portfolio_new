@@ -373,6 +373,12 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 .buddy-say[data-at="below"]::after { top: -7px; bottom: auto; border-width: 2px 0 0 2px; }
 .buddy-say[data-at="left"]::after { left: auto; right: -7px; bottom: 30%; border-width: 2px 2px 0 0; transform: rotate(45deg); }
 .buddy-tape { position: absolute; z-index: 1; height: 5px; margin-top: -5px; background: repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 10px), #f2c230; border-block: 1px solid var(--ink); }
+.buddy-range { position: absolute; z-index: 1; width: 0; height: 0; } .buddy-range > * { position: absolute; transform-origin: 50% 50%; }
+.buddy-target { border: 2px solid var(--ink); border-radius: 50%; background: radial-gradient(circle, #f2c230 0 16%, var(--oxide) 17% 38%, var(--white) 39% 62%, #2f6f93 63%); box-shadow: 0 0 0 2px var(--white); }
+.buddy-target::after { content: ""; position: absolute; z-index: -1; left: 50%; top: 88%; width: 46%; height: 52%; translate: -50% 0; border: solid var(--ink); border-width: 0 2.5px; }
+.buddy-arrow { height: 2.5px; border-radius: 2px; background: linear-gradient(90deg, var(--oxide) 0 24%, var(--ink) 24%); box-shadow: 0 0 0 1px var(--white); }
+.buddy-arrow::after { content: ""; position: absolute; right: -3px; top: 50%; border: solid transparent; border-width: 4px 0 4px 7px; border-left-color: var(--ink); translate: 0 -50%; }
+.buddy-can { border: 2px solid var(--ink); border-radius: 3px; background: linear-gradient(#c9ccc8 0 20%, var(--can) 20% 80%, #c9ccc8 80%); box-shadow: 0 0 0 1.5px var(--white); }
 .buddy-paint { position: absolute; z-index: 1; height: 5px; margin-top: -3px; border-radius: 3px; background: var(--oxide); }
 .buddy-letter { position: absolute; z-index: 1; width: 25px; height: 17px; margin-top: -17px; border: 2px solid var(--ink); background: linear-gradient(33deg, transparent 49%, var(--ink) 49% 54%, transparent 54%) right / 50% 100% no-repeat, linear-gradient(-33deg, transparent 49%, var(--ink) 49% 54%, transparent 54%) left / 50% 100% no-repeat, #fff; }
 .buddy-ladder { position: absolute; z-index: 1; width: 24px; margin-left: -12px; border: solid #8a6a3d; border-width: 0 3px; background: repeating-linear-gradient(transparent 0 11px, #8a6a3d 11px 14px); }
