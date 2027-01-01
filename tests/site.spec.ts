@@ -44,12 +44,12 @@ test("every case study opens with its title, role, status and links", async ({ r
   }
 });
 
-test("private accounts are never on a page of the site", async ({ request }) => {
-  const admin = projects.flatMap(({ demoCredentials = [] }) => demoCredentials).filter(({ role }) => role !== "Employee");
-  for (const path of ["/", "/projects/staffly"]) {
-    const html = await (await request.get(path)).text();
-    for (const { email, password } of admin) { expect(html, path).not.toContain(password); expect(html, path).not.toContain(email); }
-  }
+test("no demo login is on a page or in a script of the site", async ({ page }) => {
+  const sent: string[] = [];
+  page.on("response", async (response) => { if (/javascript|html|json|x-component/.test(response.headers()["content-type"] ?? "")) sent.push(await response.text().catch(() => "")); });
+  for (const path of ["/", "/projects/staffly", "/3d?fallback=1"]) await page.goto(path, { waitUntil: "networkidle" });
+  expect(sent.length).toBeGreaterThan(10);
+  for (const text of sent) expect(text).not.toMatch(/@acme\.demo|demoCredentials/);
 });
 
 test("filters and search narrow the list, the address remembers, and there is a way out of nothing", async ({ page }) => {

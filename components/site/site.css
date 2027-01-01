@@ -471,10 +471,6 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 .study-body ul li::before { content: ""; position: absolute; left: 0; top: .72em; width: 10px; height: 2px; background: var(--oxide); }
 .choices { display: grid; gap: var(--s5); }
 .choices h3 { font-size: 20px; letter-spacing: -.015em; line-height: 1.25; margin-bottom: 6px; }
-.demo { display: grid; gap: var(--s2); margin-block: var(--s4) var(--s2); }
-.demo > div { display: grid; grid-template-columns: 100px 1fr; }
-.demo dt { color: var(--muted); }
-.demo code { font: 500 16px/1.5 ui-monospace, Menlo, monospace; user-select: all; }
 .study-pictures { padding-top: var(--s7); }
 .project-gallery-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s6); margin-top: var(--s5); }
 .project-gallery-grid button { position: relative; display: block; width: 100%; padding: 0; border: 0; border-radius: 6px; overflow: hidden; background: var(--white); box-shadow: inset 0 0 0 1px var(--line); cursor: zoom-in; }

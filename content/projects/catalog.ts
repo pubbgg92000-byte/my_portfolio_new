@@ -130,7 +130,7 @@ const EXTRAS: readonly Extra[] = [
       { title: "Nothing disappears silently", text: "Records are archived and can be restored, and changes are written to an audit log that can be filtered by person, type and date." },
       { title: "Sessions built for shared computers", text: "Short access tokens with a refresh chain, and argon2id password hashing." },
     ],
-    limits: ["In development. It is not running HR for a real company.", "All people and records in the demo are fictional."],
+    limits: ["In development. It is not running HR for a real company.", "All people and records in the demo are fictional. Both portals open a sign-in page."],
     cover: shot(`${P}staffly_page-3.webp`, 1600, 753, "Staffly admin dashboard with headcount, pending approvals, holidays and announcements", "Admin dashboard."),
     assets: [
       shot(`${P}staffly_page-2.webp`, 1600, 775, "Staffly employee list with search, filters, status and departments", "Employee list with search and filters."),

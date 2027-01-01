@@ -25,12 +25,6 @@ export type Project = {
     responsibilities: string[];
     outcome: string;
   };
-  demoCredentials?: {
-    role: string;
-    email: string;
-    password: string;
-    loginUrl: string;
-  }[];
   studio?: {
     featured: boolean;
     order: number;
@@ -265,25 +259,11 @@ export const projects: Project[] = [
       responsibilities: [
         "Built product-facing admin screens for HR and internal operations workflows.",
         "Worked on dashboard layouts, data tables, filtering states, and role-specific navigation.",
-        "Connected the frontend experience around realistic HRMS entities and demo credentials.",
+        "Connected the frontend experience around realistic HRMS entities.",
         "Focused on scalable UI patterns for a SaaS-style internal product.",
       ],
       outcome: "This project demonstrates my ability to structure a practical business application with multi-role flows, operational dashboards, and polished internal-tool UI.",
     },
-    demoCredentials: [
-      {
-        role: "Admin",
-        email: "superadmin@acme.demo",
-        password: "tAT53daNic5pUsauvHrRfOgs",
-        loginUrl: "https://staffly-admin.vercel.app/auth/sign-in?from=%2F",
-      },
-      {
-        role: "Employee",
-        email: "employee@acme.demo",
-        password: "Employee@123",
-        loginUrl: "https://staffly-employee.vercel.app/auth/sign-in",
-      },
-    ],
   },
   {
     slug: "sculpt-verse",

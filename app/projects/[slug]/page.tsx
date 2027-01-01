@@ -7,7 +7,6 @@ import { Shot } from "@/components/site/shot";
 import { SiteShell, siteViewport } from "@/components/site/site-shell";
 import { catalog, findProject } from "@/content/projects/catalog";
 import { casePath, CATEGORY_LABEL } from "@/content/projects/catalog-types";
-import { projects } from "@/content/projects/projects";
 import { pageMetadata } from "@/lib/page-metadata";
 
 type ProjectPageProps = { params: Promise<{ slug: string }> };
@@ -23,9 +22,6 @@ export async function generateMetadata({ params }: ProjectPageProps) {
   return pageMetadata({ title: project.title, description: project.summary, path: casePath(project.slug), image: null });
 }
 
-/** Only the employee account is a published demo. The project's README keeps the administrator accounts private. */
-const demoFor = (slug: string) => projects.find((item) => item.slug === slug)?.demoCredentials?.find(({ role }) => role === "Employee");
-
 export default async function ProjectPage({ params }: ProjectPageProps) {
   const { slug } = await params;
   const at = catalog.findIndex((item) => item.slug === slug);
@@ -34,7 +30,6 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
 
   const { title, category, kind, summary, role, teamContext, status, year, stack, cover, assets, overview, problem, contributions, decisions, limits, links } = project;
   const before = catalog[at - 1], after = catalog[at + 1];
-  const demo = demoFor(slug);
 
   return (
     <SiteShell>
@@ -68,16 +63,6 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
             <section aria-labelledby="choices"><h2 id="choices">{category === "professional" ? "How it is built" : "Choices"}</h2><div className="choices">{decisions.map((item) => <div key={item.title}><h3>{item.title}</h3><p>{item.text}</p></div>)}</div></section>
           ) : null}
           <section aria-labelledby="limits"><h2 id="limits">Good to know</h2><ul>{limits.map((item) => <li key={item}>{item}</li>)}</ul></section>
-          {demo ? (
-            <section aria-labelledby="demo">
-              <h2 id="demo">Try it</h2>
-              <div>
-                <p>Sign in to the employee portal with the published demo account. All people in it are fictional.</p>
-                <dl className="demo"><div><dt>Email</dt><dd><code>{demo.email}</code></dd></div><div><dt>Password</dt><dd><code>{demo.password}</code></dd></div></dl>
-                <p className="links"><a href={demo.loginUrl} target="_blank" rel="noreferrer">Open the employee portal<span className="sr-only"> (opens in new tab)</span></a></p>
-              </div>
-            </section>
-          ) : null}
         </div>
 
         {assets.length ? (
