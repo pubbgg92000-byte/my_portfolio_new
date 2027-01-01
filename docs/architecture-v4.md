@@ -27,14 +27,15 @@ The first half of the home page is a road. Scrolling drives a car along it; ever
 and its sources are in [home-drive-plan.md](home-drive-plan.md).
 
 | File in `components/site/drive` | What it does |
-| --- Turning a phone swaps the drive for the plain page and back. `note()` and `keep()` in [drive.tsx](../components/site/drive/drive.tsx)
-  remember the section in view and show it again.
-- | --- |
+| --- | --- |
 | [route.ts](../components/site/drive/route.ts) | The road, the stops, the car's pace and the time of day. Plain numbers, tested in `tests/home-drive.spec.ts` |
 | [light.ts](../components/site/drive/light.ts) | One set of light values and all materials: sky, street lamps, windows, wet road, lake, cables, turning hoardings |
 | [city.ts](../components/site/drive/city.ts) | Builds bridge, houses, towers, signs, trees and granite. The same city on every visit, no model files |
 | [scene.ts](../components/site/drive/scene.ts) | Cars, camera, reflections, glow and one frame |
 | [drive.tsx](../components/site/drive/drive.tsx) | Connects it to the page: scroll, route bar, "Drive me through", keyboard, fallbacks |
+
+Turning a phone swaps the drive for the plain page and back. `note()` and `keep()` in
+[drive.tsx](../components/site/drive/drive.tsx) remember the section in view and show it again.
 
 - The words of a hoarding are `hoardings` in `content/site.ts`, in the order of `STOPS` in `route.ts`. A test compares them. The earlier stops are `beginnings`, and the chapter names are `chapters`.
 - Camera: `poseFor` in `scene.ts` is the view at a stop, `LEGS` in `route.ts` the shot between two. `entry` is the opening glide, `into` the flight into a hoarding before its case study opens. A jump of more than 1.6 stops swaps the place behind `.wipe`.
