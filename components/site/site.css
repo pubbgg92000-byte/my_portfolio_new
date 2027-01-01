@@ -344,6 +344,7 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 .buddy-say span { opacity: 0; transition: opacity .12s; }
 .buddy-say::after { content: ""; position: absolute; left: var(--tail); bottom: -7px; width: 10px; height: 10px; border: solid var(--ink); border-width: 0 2px 2px 0; background: var(--white); transform: translateX(-50%) rotate(45deg); }
 .buddy-say[data-at="right"]::after { left: -7px; bottom: 30%; border-width: 0 0 2px 2px; transform: rotate(45deg); }
+.buddy-say[data-at="below"]::after { top: -7px; bottom: auto; border-width: 2px 0 0 2px; }
 .buddy-say[data-at="left"]::after { left: auto; right: -7px; bottom: 30%; border-width: 2px 2px 0 0; transform: rotate(45deg); }
 .buddy-tape { position: absolute; z-index: 1; height: 5px; margin-top: -5px; background: repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 10px), #f2c230; border-block: 1px solid var(--ink); }
 .buddy-paint { position: absolute; z-index: 1; height: 5px; margin-top: -3px; border-radius: 3px; background: var(--oxide); }
@@ -535,6 +536,15 @@ body:has(.gallery-lightbox[open]) { overflow: hidden; }
   .hero-actions .button { flex: 1 1 auto; }
 }
 @media (max-width: 385px) { .bar { gap: 6px; } .bar-end { gap: 8px; } .hero-links { gap: 0 14px; } .stop-start .hero-actions .button { padding-inline: 10px; } }
+/* Large monitors: the same layout, a quarter larger. Without it a 2560 px window shows a small page in a lot of air. */
+@media (min-width: 2200px) and (min-height: 1100px) {
+  .site { --bar: 80px; }
+  .wrap, .card, .route, .stop-start .stop-text > * { zoom: 1.25; --bar: 64px; }
+  .gallery-lightbox { zoom: .8; }
+  .stop { max-width: 1800px; } .stop .stop-text { width: 565px; } .stop-start .stop-text { width: 1175px; } .stop-skills .stop-text { width: 625px; } .stop-light .stop-text { width: 675px; }
+  .drive .chapter { padding-inline: calc((100% - 1800px) / 2 + 70px); }
+  .buddy-say { max-width: 276px; font-size: 18px; }
+}
 @media print {
   .site-header, .site-footer, .skip, .hero-actions, .back, .inner-view { display: none; }
   .site { background: #fff; }

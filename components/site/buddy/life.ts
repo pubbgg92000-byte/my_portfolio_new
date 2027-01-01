@@ -46,7 +46,7 @@ class Life {
   private sink = 0; private clip: "" | "edge" | "door" = "";
   private gaze: P | null = null; private sign = ""; private signAt = 0;
   private dust: (P & { vx: number; vy: number; age: number; /** Something that drifts instead of dust: a flake or a sign. */ text?: string; lives?: number })[] = [];
-  private now = performance.now(); private seen = performance.now(); private scrolled = 0; private surveyed = -1e9; private looked = -1e9; private lost = 0; private clicks = 0; private project = 0; private subject = ""; private staged = false;
+  private now = performance.now(); private seen = performance.now(); private scrolled = 0; private surveyed = -1e9; private looked = -1e9; private lost = 0; private clicks = 0; private project = 0; private subject = ""; private staged = false; /** Where the header ends. */ private top = 66;
   private raf = 0; private timer = 0;
 
   constructor(private readonly layer: HTMLElement) {
@@ -70,8 +70,8 @@ class Life {
 
   /** Smaller on phones. Whole pixels in the canvas, so drawing and page agree exactly. */
   private fit() {
-    const size = innerWidth < 700 ? .72 : .95, dpr = Math.min(2, devicePixelRatio || 1), width = Math.round(240 * size * dpr), height = Math.round(300 * size * dpr);
-    this.size = size; if (this.canvas.width === width && this.canvas.height === height) return;
+    const size = innerWidth < 700 ? .72 : innerWidth >= 2200 && innerHeight >= 1100 ? 1.16 : .95, dpr = Math.min(2, devicePixelRatio || 1), width = Math.round(240 * size * dpr), height = Math.round(300 * size * dpr);
+    this.size = size; this.top = (document.querySelector(".site-header")?.getBoundingClientRect().height || 64) + 2; if (this.canvas.width === width && this.canvas.height === height) return;
     Object.assign(this.canvas, { width, height }); Object.assign(this.canvas.style, { width: `${240 * size}px`, height: `${300 * size}px` });
   }
 
@@ -92,7 +92,7 @@ class Life {
     if (this.away) return;
     const above = this.pos.y - scrollY;
     // With the head under the header there is nothing left to see but legs.
-    this.lost = above < (!this.air && this.now - this.scrolled > 400 ? 66 + TALL * this.size * .6 : 40) || above > innerHeight + 110 ? this.lost + dt : 0;
+    this.lost = above < (!this.air && this.now - this.scrolled > 400 ? this.top + TALL * this.size * .6 : 40) || above > innerHeight + 110 ? this.lost + dt : 0;
     if (this.lost > .3) { this.vanish(); return; }
     if (!this.busy) this.react();
     // An everyday move gives way to the guide's work once the page stands still.
@@ -113,8 +113,8 @@ class Life {
 
   // The page under him -----------------------------------------------------------------------------------
 
-  private look() { if (this.now - this.surveyed > 900) { ({ surfaces: this.all, words: this.words } = survey(this.size, this.staged)); this.surveyed = this.looked = this.now; this.refind(); } }
-  private shown(s: Surface) { const y = s.y - scrollY; return y - TALL * this.size > 66 && y < innerHeight - 6; }
+  private look() { if (this.now - this.surveyed > 900) { ({ surfaces: this.all, words: this.words } = survey(this.size, this.top, this.staged)); this.surveyed = this.looked = this.now; this.refind(); } }
+  private shown(s: Surface) { const y = s.y - scrollY; return y - TALL * this.size > this.top && y < innerHeight - 6; }
   /** After a new reading of the page, points to the same edge in it. */
   private refind() {
     const { spot } = this; if (!spot || this.air) return;
@@ -217,8 +217,8 @@ class Life {
     // Nothing fitted here a moment ago: look again only after the page changed, or now and then.
     if (this.surveyed > this.scrolled && this.now - this.surveyed < 5000) return;
     this.look(); const seen = this.all.filter((s) => this.shown(s)), room = (s: Surface) => s.free.filter(([a, b]) => b - a > 100 * this.size);
-    const solid = seen.filter((s) => s.kind !== "button" && s.kind !== "sign" && room(s).length), floors = solid.filter(({ kind }) => kind === "floor"), doors = floors.length ? floors : visits ? [] : solid, behind = seen.filter(({ kind }) => kind === "picture" || kind === "heading" || kind === "stage");
-    const useDoor = doors.length && (!visits || !behind.length || Math.random() < .15), surface = useDoor ? doors[0] : pick(behind.length ? behind : seen);
+    const solid = seen.filter((s) => s.kind !== "button" && s.kind !== "sign" && room(s).length), floors = solid.filter(({ kind }) => kind === "floor"), doors = floors.length ? floors : visits ? [] : solid, others = solid.length ? solid : seen, behind = seen.filter(({ kind }) => kind === "picture" || kind === "heading" || kind === "stage");
+    const useDoor = doors.length && (!visits || Math.random() < .08), surface = useDoor ? doors[0] : pick(behind.length ? behind : others);
     if (!surface) return;
     const span = useDoor ? room(surface).reduce((a, b) => b[1] - b[0] > a[1] - a[0] ? b : a) : pick(surface.free), x = useDoor ? mix(span[0], span[1], .5) : any(span[0], span[1]);
     this.place({ surface, x, span }); this.away = false; visits++; this.mood.joy = .5;
@@ -257,7 +257,7 @@ class Life {
   private *rise(): Act { this.busy = true; this.sink = 100; this.clip = "edge"; this.canvas.hidden = false; try { yield* this.behind(68, .5); this.feel("curious", .7); yield* this.glance(this.project ? .3 : any(.8, 1.6)); yield* this.behind(0, .55); } finally { this.sink = 0; this.clip = ""; } this.body.drop(60); this.busy = false; if (!this.project) yield* this.wave(); yield* this.greet(); }
   /** Slides down a rope from the navigation bar. */
   private *slide(): Act {
-    this.busy = this.air = true; const top = scrollY + 64, end = this.pos.y, rope = this.rope(top, end); this.canvas.hidden = false; this.body.planted = false;
+    this.busy = this.air = true; const top = scrollY + this.top - 2, end = this.pos.y, rope = this.rope(top, end); this.canvas.hidden = false; this.body.planted = false;
     try {
       yield* this.tween(Math.max(.7, (end - top) / 260), (t) => { const swing = Math.sin(t * 9) * (1 - t); this.pos.y = mix(top + 20, end, t * t * .4 + t * .6); this.pose({ turn: .3, lean: swing * .12, hands: [{ x: 1, y: -22 }, { x: -1, y: -13 }], feet: [{ x: 2, y: -7 }, { x: -2, y: -2 }] }); });
     } finally { rope.remove(); this.air = false; this.pos.y = this.spot?.surface.y ?? end; this.ground(); }
@@ -559,7 +559,7 @@ class Life {
     const text = key === line || Object.keys(words).length || again ? fill(line as Line, words) : line, box = document.createElement("div"); box.className = "buddy-say"; const before = this.talk;
     const spans = text.split(" ").map((word) => { const span = document.createElement("span"); span.textContent = `${word} `; box.append(span); return span; }); this.layer.append(box);
     // As wide as its longest line, no wider.
-    box.style.width = `${Math.ceil(Math.max(...spans.map((span) => span.offsetLeft + span.offsetWidth)) + 15)}px`;
+    box.style.width = `${Math.ceil(Math.max(...spans.map((span) => span.offsetLeft + span.offsetWidth)) + 18)}px`;
     this.talk = { box, words: spans, from: this.now, until: this.now + 1300 + spans.length * 80 + text.length * 48, w: box.offsetWidth, h: box.offsetHeight, checked: this.now, x: 0, y: 0 };
     if (!this.seat()) { box.remove(); this.talk = before; return false; }
     before?.box.remove();    this.spoke = this.now; this.last.set(`say:${key}`, this.now); if (!again) { memory.told.push(key); remember(); } return true;
@@ -568,23 +568,25 @@ class Life {
   private hush() { this.talk?.box.remove(); this.talk = null; }
   /** Looks for a place where the words hide nothing: above the head first, then beside it. */
   private seat() {
-    const { talk, size: k } = this; if (!talk) return false; const { w, h } = talk, head = { x: this.pos.x + this.body.at.head.x * k, y: this.pos.y + Math.min(-60, this.body.at.head.y) * k }, place = this.clear(w, h, head); if (!place) return false;
+    const { talk, size: k } = this; if (!talk) return false; const { w, h } = talk, head = { x: this.pos.x + this.body.at.head.x * k, y: this.pos.y + Math.min(-60, this.body.at.head.y) * k }, place = this.clear(w, h, head, this.spot?.surface); if (!place) return false;
     talk.x = place.l - this.pos.x; talk.y = place.t - this.pos.y; talk.box.style.setProperty("--tail", `${clamp((head.x - place.l) / w, .12, .88) * 100}%`); talk.box.dataset.at = place.at; return true;
   }
-  private clear(w: number, h: number, head: P) {
+  private clear(w: number, h: number, head: P, on?: Surface) {
     const k = this.size, wide = document.documentElement.clientWidth;
     for (const [x, y] of [[-w / 2, -h - 27 * k], [-w * .15, -h - 27 * k], [-w * .85, -h - 27 * k], [24 * k, -h * .6], [-w - 24 * k, -h * .6]]) {
       const l = clamp(head.x + x, 8, Math.max(8, wide - w - 8)), t = head.y + y; if (y > -h && Math.abs(l - head.x - x) > 4) continue;
-      if (t - scrollY < 76 || t + h - scrollY > innerHeight || this.words.some((a) => a.r > l - 4 && a.l < l + w + 4 && a.b > t - 2 && a.t < t + h + 2)) continue;
+      if (t - scrollY < this.top + 10 || t + h - scrollY > innerHeight || this.words.some((a) => a.r > l - 4 && a.l < l + w + 4 && a.b > t - 2 && a.t < t + h + 2)) continue;
       return { l, t, at: y > -h ? (x > 0 ? "right" : "left") : "top" };
     }
+    // Standing on a picture there is always room on the picture itself, under the feet.
+    if (on?.kind === "picture") { const l = clamp(head.x - w / 2, Math.max(8, on.x0 + 6), Math.max(8, Math.min(wide - 8, on.x1 - 6) - w)), t = on.y + 15; if (on.el.getBoundingClientRect().height > h + 40 && t + h - scrollY < innerHeight - 4 && !this.words.some((a) => a.r > l - 4 && a.l < l + w + 4 && a.b > t - 2 && a.t < t + h + 2)) return { l, t, at: "below" }; }
     return null;
   }
   /** Goes to the nearest place on screen where there is room to say this, if there is none here. */
   private *room(text: string): Act {
-    const k = this.size, most = Math.min(230, innerWidth * .56), w = Math.min(most, text.length * 7.6 + 28), h = Math.ceil((text.length * 7.6) / (most - 30)) * 20 + 20, free = (x: number, y: number) => !!this.clear(w, h, { x, y: y - 84 * k }); if (free(this.pos.x, this.pos.y)) return;
+    const k = this.size, big = k > 1 ? 1.2 : 1, letter = 7.6 * big, most = Math.min(230 * big, innerWidth * .56), w = Math.min(most, text.length * letter + 28), h = Math.ceil((text.length * letter) / (most - 30)) * 20 * big + 20, free = (x: number, y: number, on?: Surface) => !!this.clear(w, h, { x, y: y - 84 * k }, on); if (free(this.pos.x, this.pos.y, this.spot?.surface)) return;
     const far = (a: Surface) => Math.hypot(clamp(this.pos.x, a.x0, a.x1) - this.pos.x, a.y - this.pos.y);
-    for (const a of this.all.filter((a) => this.shown(a)).sort((a, b) => far(a) - far(b)).slice(0, 14)) for (const [l, r] of a.free) for (const x of [clamp(this.pos.x, l, r), (l + r) / 2, l, r]) if (free(x, a.y)) { yield* this.go(a, x); return; }
+    for (const a of this.all.filter((a) => this.shown(a)).sort((a, b) => far(a) - far(b)).slice(0, 14)) for (const [l, r] of a.free) for (const x of [clamp(this.pos.x, l, r), (l + r) / 2, l, r]) if (free(x, a.y, a)) { yield* this.go(a, x); return; }
   }
   private voice() {
     const { talk } = this; if (!talk) return;
@@ -602,16 +604,17 @@ class Life {
     const home = !!document.querySelector("#index"), hour = new Date().getHours();
     if (home && !memory.last && !memory.told.includes("arrive")) {
       yield* this.line("arrive"); yield* this.take("envelope"); try { this.pose({ turn: .3, hands: [{ x: -9, y: 22 }, { x: 18, y: -4 }] }); this.gaze = { x: this.pos.x + 40, y: this.pos.y - 70 }; yield* this.wait(.4); this.gaze = null; yield* this.line("quest"); yield* this.wait(.3); } finally { this.body.prop = ""; this.gaze = null; } this.pose();
-    } else if (!home && !memory.told.length) yield* this.line("hello");
+    } else if (!home && !memory.told.length && scrollY < 300) yield* this.line("hello");
     if (hour >= 23 || hour < 5) yield* this.line("late");
   }
 
   /** What there is to say about the part of the page on screen. Each of these is said once. */
   private topic(visible: (selector: string) => boolean): Act | null {
     const told = (key: string) => memory.told.includes(key) || this.ago(`try:${key}`) < 30, text = (selector: string) => document.querySelector(selector)?.firstChild?.textContent?.trim() ?? "", next = [...document.querySelectorAll(".study-next a")].find((a) => a.textContent?.startsWith("Next"))?.querySelector("strong")?.textContent;
+    const status = [...document.querySelectorAll(".study-head dt")].find((term) => term.textContent === "Status")?.nextElementSibling?.textContent;
     const list: [selector: string, line: Line, at: string, words?: Record<string, string>][] = [
       ["#lab", "lab", "#lab h2"], [".clip", "play", ".clip button"], ["#about", "about", "#about > img"], ["#github", "repo", "#github li a", { name: text("#github li a") }],
-      [".study-head", "head", ".study-head dl"], [".study-pictures", "bigger", ".study-pictures button"], [".study-next", "next", ".study-next a:last-child", { title: next ?? "" }], [".timeline", "journey", ".timeline"], [".resume-skills", "skills", ".resume-skills"],
+      [".study-head", "head", ".study-head dl > div:nth-child(4)", { status: status?.trim() ?? "" }], ["#choices", "choices", "#choices + * h3", { title: text("#choices + * h3") }], ["#limits", "limits", "#limits"], [".study-pictures", "bigger", ".study-pictures button"], [".study-next", "next", ".study-next a:last-child", { title: next ?? "" }], [".timeline", "journey", ".timeline"], [".resume-skills", "skills", ".resume-skills"],
     ];
     if (location.pathname === "/resume" && visible("h1") && !told("resume")) return this.show("resume", ".button");
     const found = list.find(([selector, line, , words]) => !told(line) && visible(selector) && !(words && !Object.values(words)[0]));
@@ -674,7 +677,8 @@ class Life {
 
   // Tools --------------------------------------------------------------------------------------------------
 
-  private dark() { return !!this.spot?.surface.el.closest(".lab, .contact, .site-footer"); }
+  /** The top edge of a dark part still has the light page behind it. */
+  private dark() { return !!this.spot?.surface.el.parentElement?.closest(".lab, .contact, .site-footer"); }
   /** Runs a behaviour and something else with it in every frame. */
   private *during<T>(act: Act<T>, each: (dt: number) => void): Act<T> { let dt = 0; try { for (;;) { const step = act.next(dt); if (step.done) return step.value; each(dt); dt = yield; } } finally { act.return(undefined as T); } }
   /** Reaches over the shoulder into the bag and comes back with a tool. */

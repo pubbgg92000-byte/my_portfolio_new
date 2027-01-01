@@ -534,3 +534,13 @@ test("older addresses still land on something", async ({ page }) => {
   await page.goto("/");
   for (const id of ["home", "projects", "about", "skills", "contact", "world", "resume", "certifications", "github", "project-staffly", "experiment-studioflow", "project-mivi-official-website"]) await expect(page.locator(`[id="${id}"]`), id).toHaveCount(1);
 });
+
+test("a large monitor gets a larger page, and the large picture still fills the window", async ({ page }) => {
+  await page.setViewportSize({ width: 2560, height: 1440 });
+  await page.goto("/projects/apex-design-system");
+  const size = () => page.evaluate(() => ({ column: Math.round(document.querySelector(".study")!.getBoundingClientRect().width), over: document.documentElement.scrollWidth - innerWidth }));
+  expect(await size()).toEqual({ column: 1800, over: 0 });
+  await page.locator(".study-pictures button").first().click();
+  const box = await page.locator(".gallery-lightbox").boundingBox();
+  expect([Math.round(box!.width), Math.round(box!.height)]).toEqual([2560, 1440]);
+});

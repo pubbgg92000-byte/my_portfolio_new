@@ -28,12 +28,12 @@ export function edgeOf(el: Element, kind: Kind): { y: number; x0: number; x1: nu
   if (!el.isConnected) return null;
   const box = kind === "heading" ? lines(el)[0] : el.getBoundingClientRect();
   if (!box || box.width < 8) return null;
-  const y = kind === "heading" ? box.top + parseFloat(getComputedStyle(el).fontSize) * .19 : kind === "stage" || el.matches(".block-head") ? box.bottom : box.top;
+  const y = kind === "heading" ? box.top + parseFloat(getComputedStyle(el).fontSize) * ((el as Element & { currentCSSZoom?: number }).currentCSSZoom ?? 1) * .19 : kind === "stage" || el.matches(".block-head") ? box.bottom : box.top;
   return { y: y + scrollY, x0: box.left + scrollX, x1: box.right + scrollX };
 }
 
 /** Reads the page again. Called after it changed, not while he moves. `staged` adds the place in front of the chosen project's picture. */
-export function survey(size: number, staged = false): { surfaces: Surface[]; words: Box[] } {
+export function survey(size: number, top: number, staged = false): { surfaces: Surface[]; words: Box[] } {
   const root = document.querySelector(".site")!, words: Box[] = [], off = { x: scrollX, y: scrollY }, half = 15 * size, tall = (TALL + 6) * size;
   const mine = (el: Element) => !el.closest(".drive, .site-header") && visible(el);
   // Every piece of text, whatever element holds it.
@@ -61,7 +61,7 @@ export function survey(size: number, staged = false): { surfaces: Surface[]; wor
   };
   for (const [selector, kind] of EDGES) for (const el of root.querySelectorAll(selector)) read(el, kind);
   // Nothing on screen carries them: in front of the project's picture then, like a speaker in front of a slide.
-  if (!found.some(({ y }) => y - off.y - TALL * size > 66 && y - off.y < innerHeight - 6)) staged = true;
+  if (!found.some(({ y }) => y - off.y - TALL * size > top && y - off.y < innerHeight - 6)) staged = true;
   if (staged) for (const el of root.querySelectorAll(".project-row[data-on] .row-picture")) read(el, "stage");
   return { surfaces: found, words };
 }

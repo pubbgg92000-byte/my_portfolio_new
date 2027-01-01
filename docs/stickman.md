@@ -84,7 +84,7 @@ Borrowed as ideas from the twelve principles of animation and from desktop pets.
 
 ## Rules that keep the page usable
 
-- Speech goes only where it hides no words, inside the window and below the header. If there is no room where they stand, they walk to
+- Speech goes only where it hides no words, inside the window and below the header: above the head, beside it, or on the picture they stand on. If there is no room where they stand, they walk to
   a place that has it. If there is none on screen, they say nothing.
 
 - An edge is free only where no words or controls are behind the standing figure. Jumps, climbs and falls may pass in front of words; they do not stop there.

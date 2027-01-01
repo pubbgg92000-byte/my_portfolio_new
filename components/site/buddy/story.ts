@@ -10,7 +10,7 @@ export const LINES = {
   letter: "Here is my letter. It is empty, because you write it.", ways: "Write a message, or copy the address.", delivered: "Letter delivered. Now I have time.",
   copied: "Copied. Paste it into your mail.", form: "You write, I hold the envelope.", missing: "{name} needs another look.", sent: "It is on its way.",
   found: "{n} projects match.", one: "Found it: {title}.", none: "Nothing by that name.", all: "All {n} are back.",
-  head: "Role and status are at the top.", bigger: "Pictures get bigger when you press them.", next: "Next one: {title}.", again: "You read about {title}. Want another?",
+  head: "Status: {status}.", choices: "Worth a look: {title}.", limits: "The limits are written down too.", bigger: "Pictures get bigger when you press them.", next: "Next one: {title}.", again: "You read about {title}. Want another?",
   resume: "The PDF has the full version.", journey: "From 2017 to now, step by step.", skills: "Every skill here has work to look at.",
   floor: "My floor is gone!", walls: "Who moved the walls?", back: "Welcome back.", awake: "I was only resting my eyes.",
   poke1: "Hey, that tickles.", poke2: "Again?", poke3: "I am working here.", chai: "Chai break.", width: "{n} pixels. I measured.", fixed: "There. Straight again.", fine: "Looks fine.", heavy: "Too heavy.", smile: "Smile, please.", check: "Checking the details.", tidy: "Tidy as I go.", dark: "Dark here. I brought a light.",
