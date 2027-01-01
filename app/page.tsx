@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { CSSProperties } from "react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Clip } from "@/components/site/clip";
@@ -34,10 +35,12 @@ const indexItems: IndexItem[] = catalog.map(({ slug, title: name, category, kind
 
 const lab = ["forest-life", "sculpt-verse", "3d-animal-world"].map(mustFind);
 /** Project, words and pictures of each hoarding on the drive. */
-const boards = hoardings.map(({ slug, problem, part, pictures, captions }) => {
+const boards = hoardings.map(({ slug, tone, problem, part, pictures, captions }) => {
   const project = mustFind(slug);
-  return { project, problem, part, captions, shots: [project.cover!, ...pictures.map((n) => project.assets[n])] };
+  return { project, tone, problem, part, captions, shots: [project.cover!, ...pictures.map((n) => project.assets[n])] };
 });
+
+const toned = (tone: string) => ({ "--tone": tone }) as CSSProperties;
 
 export default function Home() {
   return (
@@ -71,29 +74,36 @@ export default function Home() {
         </section>
         {(["pylon", "shop"] as const).map((name) => (
           <section key={name} className="stop" aria-labelledby={`${name}-title`} data-stop data-side={name === "shop" ? "right" : "left"}>
-            <div className="stop-text"><div className="card">
-              <h2 id={`${name}-title`}>{beginnings[name].title}</h2>
-              <p className="card-when">{beginnings[name].period}</p>
+            <div className="stop-text"><div className="card" style={toned(beginnings[name].tone)}>
+              <header className="card-top">
+                <h2 id={`${name}-title`}>{beginnings[name].title}</h2>
+                <p className="card-when">{beginnings[name].period}</p>
+              </header>
               <p>{beginnings[name].text}</p>
             </div></div>
           </section>
         ))}
         <section id="skills" className="stop stop-skills" aria-labelledby="skills-title" data-stop>
-          <div className="stop-text"><div className="card">
-            <h2 id="skills-title">{beginnings.skills.title}</h2>
-            <p className="card-when">{beginnings.skills.period}</p>
+          <div className="stop-text"><div className="card" style={toned(beginnings.skills.tone)}>
+            <header className="card-top">
+              <h2 id="skills-title">{beginnings.skills.title}</h2>
+              <p className="card-when">{beginnings.skills.period}</p>
+            </header>
             <p>{beginnings.skills.text}</p>
             <dl className="tools">{skills.map(({ sign, tools }) => <div key={sign}><dt>{sign}</dt><dd>{tools}</dd></div>)}</dl>
             <p className="links"><Link href="/resume#skills">How I use them<ArrowRight aria-hidden="true" /></Link></p>
           </div></div>
         </section>
-        {boards.map(({ project, shots, problem, part, captions }, i) => (
+        {boards.map(({ project, tone, shots, problem, part, captions }, i) => (
           <section key={project.slug} id={i === 0 ? "projects" : i === 4 ? "independent" : `stop-${project.slug}`} className="stop stop-board" aria-labelledby={`stop-title-${project.slug}`} data-stop data-side={i % 2 ? "right" : "left"} data-many={shots.length > 1 ? "" : undefined} data-section={i === 0 ? "projects" : undefined}>
             {i === 0 ? <h2 className="stop-group">With teams</h2> : i === 4 ? <h2 className="stop-group">My own products</h2> : null}
-            <article className="stop-text"><div className="card">
-              <h3 id={`stop-title-${project.slug}`}><Link href={casePath(project.slug)}>{project.title}</Link></h3>
-              <p className="card-when">{project.kind}. {project.role}, {project.teamContext.toLowerCase()}.</p>
+            <article className="stop-text"><div className="card card-project" style={toned(tone)}>
+              <header className="card-top">
+                <h3 id={`stop-title-${project.slug}`}><Link href={casePath(project.slug)}>{project.title}</Link></h3>
+                <p className="card-when">{project.kind}. {project.role}, {project.teamContext.toLowerCase()}.</p>
+              </header>
               <dl className="why"><div><dt>The problem</dt><dd>{problem}</dd></div><div><dt>What I did</dt><dd>{part}</dd></div></dl>
+              <ul className="card-stack" aria-label="Built with">{project.stack.slice(0, 3).map((tool) => <li key={tool}>{tool}</li>)}</ul>
               <ProjectLinks project={project} />
               {shots.length > 1 ? (
                 <ul className="stop-turns" aria-label={`Pictures of ${project.title} on the hoarding`}>
@@ -106,8 +116,8 @@ export default function Home() {
           </section>
         ))}
         <section className="stop stop-light" aria-labelledby="today-title" data-stop>
-          <div className="stop-text"><div className="card">
-            <h2 id="today-title">{beginnings.today.title}</h2>
+          <div className="stop-text"><div className="card" style={toned(beginnings.today.tone)}>
+            <header className="card-top"><h2 id="today-title">{beginnings.today.title}</h2></header>
             <p>{beginnings.today.text}</p>
             <p className="hero-actions"><a className="button button-key" href="#index">See all {catalog.length} projects<ArrowRight aria-hidden="true" /></a><a className="button" href="#contact">Write to me</a></p>
           </div></div>
