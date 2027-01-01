@@ -62,6 +62,15 @@ Pointer, book, envelope, rope, chai, laptop, magnifier, hammer, tape measure, br
 many pixels of the edge they really measured. Paint dries and disappears. The camera is a drawing and records nothing. The lantern is for the
 dark parts of the page. All of them come out of the bag and go back in.
 
+## Scenes
+
+They answer a project as soon as it is chosen: a remark, then for most projects a short scene, on the picture if its edge can be
+reached and otherwise from where they stand. On touch screens they introduce the projects whose pictures are on screen. The scenes: snow for SnowDesk, a microphone and floating words for OpenFlow,
+headphones and a dance for Mivi, a statue for Sculpt Verse, a look over the edge for Forest Life, food for the animals, a slow drift
+for Mood Clock, an interview pose for Interview Coach. Pro Shoot, the Apex design system and the Apex admin panels use the camera, the
+tape and the magnifier. After a remark, the same scene waits 90 seconds before it plays again. `scene()` in `life.ts` maps a project slug to its scene, and the
+slug also works as the name of an act in the console.
+
 ## Movement
 
 Borrowed as ideas from the twelve principles of animation and from desktop pets. Nothing was copied.

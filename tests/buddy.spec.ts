@@ -92,15 +92,27 @@ test("he says what the search found, beside the words of the page", async ({ pag
   for (let i = 0; i < 12; i++) { expect((await say.allTextContents()).join()).not.toContain("Thanks for the ride."); await page.waitForTimeout(500); }
 });
 
-test("every tool can be used and is put away again", async ({ page }) => {
-  test.setTimeout(90_000);
+test("every tool and project scene runs, and the tools are put away again", async ({ page }) => {
+  test.setTimeout(120_000);
   const errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/"); await toProjects(page); await expect(figure(page)).toBeVisible();
-  for (const act of ["chai", "laptop", "inspect", "hammer", "measure", "paint", "sweep", "photo", "lantern"]) {
+  for (const act of ["chai", "laptop", "inspect", "hammer", "measure", "paint", "sweep", "photo", "lantern", "snowdesk", "openflow", "mivi-official-website", "sculpt-verse", "forest-life", "3d-animal-world", "mood-clock", "interview-coach"]) {
     await expect(async () => { await layer(page).evaluate((el, detail) => el.dispatchEvent(new CustomEvent("act", { detail })), act); await expect(layer(page)).toHaveAttribute("data-act", act, { timeout: 100 }); }).toPass({ timeout: 20_000 });
-    await page.waitForTimeout(1600);
+    await page.waitForTimeout(1300);
   }
   await layer(page).evaluate((el) => el.dispatchEvent(new CustomEvent("act", { detail: "around" })));
   await expect(page.locator(".buddy-tape, .buddy-paint")).toHaveCount(0);
+  // A name that is no act changes nothing.
+  await layer(page).evaluate((el) => el.dispatchEvent(new CustomEvent("act", { detail: "constructor" })));
+  await page.waitForTimeout(300); await expect(layer(page)).not.toHaveAttribute("data-act", "constructor");
   expect(errors).toEqual([]);
+});
+
+test("a chosen project gets its remark and its scene", async ({ page, isMobile }) => {
+  test.skip(isMobile, "On a phone every project shows its own picture, so there is no choice to answer.");
+  test.setTimeout(60_000);
+  await page.goto("/"); await toProjects(page); await expect(figure(page)).toBeVisible(); await expect(page.locator(".buddy-door")).toHaveCount(0, { timeout: 15_000 });
+  await page.locator("#project-snowdesk").scrollIntoViewIfNeeded(); await page.locator("#project-snowdesk").hover();
+  await expect(page.locator(".buddy-say")).toContainText("It snows on the Mac desktop.", { timeout: 15_000 });
+  await expect(layer(page)).toHaveAttribute("data-scene", "snowdesk", { timeout: 15_000 });
 });

@@ -17,6 +17,11 @@ export function start(layer: HTMLElement) { const life = new Life(layer); return
 /** What they do for themselves, and can leave at any moment. */
 const EVERYDAY = new Set(["stroll", "hop", "sit", "around", "stretch", "yawn", "scratch", "read", "bag", "watch", "peek", "lean", "follow", "chai", "laptop", "inspect", "measure", "paint", "hammer", "sweep", "photo", "lantern"]);
 
+/** The project a row of the list stands for, or the one this page is about. */
+const slugOf = (row: Element | null) => row ? row.querySelector("h4")?.id.replace("project-", "") ?? "" : location.pathname.match(/^\/projects\/([\w-]+)/)?.[1] ?? "";
+
+const TOUCH = () => matchMedia("(hover: none)").matches;
+
 class Life {
   private readonly canvas = document.createElement("canvas");
   private readonly c = this.canvas.getContext("2d")!;
@@ -32,7 +37,7 @@ class Life {
   /** Something the visitor just did, waiting for an answer. */
   private news: { at: number; run: () => Act } | null = null;
   private talk: { box: HTMLElement; words: HTMLElement[]; from: number; until: number; w: number; h: number; checked: number; x: number; y: number } | null = null;
-  private spoke = -1e9; private dutyAt = 0; private glanceAt = 0; private stray: P = { x: 0, y: 0 }; private hiddenAt = 0; private asked = new Map<string, number>(); private counted = ""; private wide = innerWidth;
+  private spoke = -1e9; private dutyAt = 0; private glanceAt = 0; private stray: P = { x: 0, y: 0 }; private hiddenAt = 0; private asked = new Map<string, number>(); private counted = ""; private chatter = 0; private still = false; private wide = innerWidth;
   private spot: Spot | null = null;
   private pos: P = { x: 0, y: 0 };
   private feet: [P, P] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
@@ -40,8 +45,8 @@ class Life {
   private away = true; private busy = false; private moving = false; private air = false; private asleep = false;
   private sink = 0; private clip: "" | "edge" | "door" = "";
   private gaze: P | null = null; private sign = ""; private signAt = 0;
-  private dust: (P & { vx: number; vy: number; age: number })[] = [];
-  private now = performance.now(); private seen = performance.now(); private scrolled = 0; private surveyed = -1e9; private looked = -1e9; private lost = 0; private clicks = 0; private project = false;
+  private dust: (P & { vx: number; vy: number; age: number; /** Something that drifts instead of dust: a flake or a sign. */ text?: string; lives?: number })[] = [];
+  private now = performance.now(); private seen = performance.now(); private scrolled = 0; private surveyed = -1e9; private looked = -1e9; private lost = 0; private clicks = 0; private project = 0; private subject = "";
   private raf = 0; private timer = 0;
 
   constructor(private readonly layer: HTMLElement) {
@@ -51,7 +56,9 @@ class Life {
     on(window, "keydown", () => this.wake()); on(window, "scroll", () => { this.scrolled = performance.now(); this.wake(); }); on(window, "resize", () => { this.surveyed = -1e9; this.fit(); });
     // Lets the tests ask for one behaviour by name.
     on(layer, "act", (e: CustomEvent<string>) => { if (!this.away && !this.busy) this.begin(e.detail); });
-    this.watch = new MutationObserver((list) => { this.surveyed = -1e9; if (list.some(({ attributeName }) => attributeName === "data-on")) this.project = true; this.notice(list); });
+    // Chosen before they came: everything but the first row, which is open from the start.
+    if (document.querySelector(".project-row[data-on]") && !document.querySelector(".project-row")?.matches("[data-on]")) this.project = performance.now();
+    this.watch = new MutationObserver((list) => { this.surveyed = -1e9; if (list.some(({ attributeName }) => attributeName === "data-on")) this.project = performance.now(); this.notice(list); });
     this.listen(on);
     this.watch.observe(document.querySelector("#content") ?? document.body, { subtree: true, childList: true, attributeFilter: ["data-on", "data-state", "aria-invalid", "hidden", "open"] });
     const slug = location.pathname.match(/^\/projects\/([\w-]+)/)?.[1], title = slug && document.querySelector("h1")?.textContent;
@@ -89,15 +96,15 @@ class Life {
     if (this.lost > .6) { this.vanish(); return; }
     if (!this.busy) this.react();
     // An everyday move gives way to the guide's work once the page stands still.
-    if (this.now > this.dutyAt) { this.dutyAt = this.now + 500; const name = this.layer.dataset.act ?? ""; if (EVERYDAY.has(name) && this.spot && !this.busy && !this.moving && !this.asleep && !this.talk && !this.news && this.ago(name) > 2 && this.now - this.scrolled > 500) this.duty(); }
+    if (this.now > this.dutyAt) { this.dutyAt = this.now + 500; const name = this.layer.dataset.act ?? ""; const other = !!this.project && (name === "present" || name === "tell" || name === "news"); if ((other || EVERYDAY.has(name) && !this.talk) && this.spot && !this.busy && !this.moving && !this.asleep && !this.news && (this.project || this.ago(name) > 2) && this.now - this.scrolled > 500) this.duty(); }
     if (this.news && !this.busy && !this.asleep && !this.moving) { const { at, run } = this.news; this.news = null; if (this.now - at < 9000) this.begin("news", run()); }
     if (!this.act || this.act.next(dt).done) { this.act = null; this.busy = this.moving = false; this.choose(); }
     if (this.away) return;
     this.express();
-    const { want } = this.body, breath = Math.sin(this.now / (this.asleep ? 900 : 520)) * (this.asleep ? 1.2 : .6);
+    const { want } = this.body, breath = Math.sin(this.now / (this.asleep ? 900 : 520)) * (this.still ? 0 : this.asleep ? 1.2 : .6);
     if (this.body.planted) this.feet.forEach((foot, i) => { want.feet[i].x = (foot.x - this.pos.x) / this.size; want.feet[i].y = foot.y / this.size; });
     // Nobody stands still: the weight moves from one leg to the other.
-    const sway = this.body.planted && !this.moving && !this.busy && !this.asleep ? Math.tanh(Math.sin(this.now / 1500) * 2.5) * 3 : 0, { tilt, nod } = want, says = this.talk && this.now < this.talk.from + this.talk.words.length * 80 ? Math.sin(this.now / 150) : 0;
+    const sway = this.body.planted && !this.moving && !this.busy && !this.asleep && !this.still ? Math.tanh(Math.sin(this.now / 1500) * 2.5) * 3 : 0, { tilt, nod } = want, says = this.talk && this.now < this.talk.from + this.talk.words.length * 80 ? Math.sin(this.now / 150) : 0;
     want.hip.x += sway; want.hip.y += breath + Math.abs(sway) * .5; want.tilt -= sway * .018; want.nod += says * .09;
     this.body.step(dt, { x: this.pos.x / this.size, y: this.pos.y / this.size + this.sink });
     want.hip.x -= sway; want.hip.y -= breath + Math.abs(sway) * .5; want.tilt = tilt; want.nod = nod;
@@ -150,7 +157,7 @@ class Life {
       chai: () => this.chai(), laptop: () => this.laptop(), inspect: () => this.inspect(), measure: () => this.measure(), paint: () => this.paint(), hammer: () => this.hammer(), sweep: () => this.sweep(), photo: () => this.photo(), lantern: () => this.lantern(),
       present: () => this.present(), guide: () => this.guide(), letter: () => this.letter(),
     };
-    const next = run ?? acts[name]?.(); if (!next) return;
+    const next = run ?? (Object.hasOwn(acts, name) ? acts[name]() : this.scene(name)); if (!next) return;
     this.act?.return(); this.busy = this.moving = this.asleep = false; this.body.prop = ""; this.gaze = null;
     this.act = next; this.layer.dataset.act = name; this.last.set(name, this.now);
   }
@@ -167,11 +174,15 @@ class Life {
   }
 
   private visible = (selector: string) => [...document.querySelectorAll(selector)].some((el) => { const box = el.getBoundingClientRect(); return box.height > 0 && box.top < innerHeight * .6 && box.bottom > innerHeight * .35; });
+  private met(a: Surface) { return this.last.has(`met:${slugOf(a.el.closest(".project-row"))}`); }
   /** The guide's work, before anything they do for themselves: the letter at Contact, the chosen project, then a word about this part of the page. */
   private duty() {
     const quiet = (this.now - this.spoke) / 1000, end = this.visible("#contact, .contact-form, .site-footer");
     if (end && !memory.told.includes("letter") && this.ago("letter") > 20 || end && this.ago("letter") > 90) { this.begin("letter"); return true; }
-    if (this.project && this.ago("present") > 5) { this.project = false; this.begin("present"); return true; }
+    // A moment on one name, so that passing over the list does not count as a choice.
+    if (this.project && this.now - this.project > 450) { const chosen = document.querySelector(".project-row[data-on]"); if (chosen && slugOf(chosen) !== this.subject) { this.begin("present"); return true; } this.project = 0; }
+    // Touch has no hovering: there they introduce the projects whose pictures are on screen, with a rest in between.
+    if (TOUCH() && this.ago("present") > 14 && this.all.some((a) => a.el.matches(".row-picture") && this.shown(a) && !this.met(a))) { this.begin("present"); return true; }
     const topic = quiet > 3.5 ? this.topic(this.visible) : null; if (topic) this.begin("tell", topic);
     return !!topic;
   }
@@ -196,7 +207,7 @@ class Life {
 
   // Coming and going ------------------------------------------------------------------------------------
 
-  private vanish() { this.hush(); this.act?.return(); this.act = null; this.spot = null; this.away = true; this.busy = this.air = this.asleep = false; this.lost = 0; this.sink = 0; this.clip = ""; this.canvas.hidden = true; this.surveyed = -1e9; this.layer.dataset.act = "away"; }
+  private vanish() { this.hush(); this.dust = []; this.act?.return(); this.act = null; this.spot = null; this.away = true; this.busy = this.air = this.asleep = false; this.lost = 0; this.sink = 0; this.clip = ""; this.canvas.hidden = true; this.surveyed = -1e9; this.layer.dataset.act = "away"; }
 
   private arrive() {
     if (document.hidden || this.now - this.scrolled < 350) return;
@@ -241,14 +252,14 @@ class Life {
   }
 
   /** Climbs up from behind the edge he will stand on. */
-  private *rise(): Act { this.busy = true; this.sink = 100; this.clip = "edge"; this.canvas.hidden = false; try { yield* this.behind(68, .5); this.feel("curious", .7); yield* this.glance(any(.8, 1.6)); yield* this.behind(0, .55); } finally { this.sink = 0; this.clip = ""; } this.body.drop(60); this.busy = false; yield* this.wave(); yield* this.greet(); }
+  private *rise(): Act { this.busy = true; this.sink = 100; this.clip = "edge"; this.canvas.hidden = false; try { yield* this.behind(68, .5); this.feel("curious", .7); yield* this.glance(this.project ? .3 : any(.8, 1.6)); yield* this.behind(0, .55); } finally { this.sink = 0; this.clip = ""; } this.body.drop(60); this.busy = false; if (!this.project) yield* this.wave(); yield* this.greet(); }
   /** Slides down a rope from the navigation bar. */
   private *slide(): Act {
     this.busy = this.air = true; const top = scrollY + 64, end = this.pos.y, rope = this.rope(top, end); this.canvas.hidden = false; this.body.planted = false;
     try {
       yield* this.tween(Math.max(.7, (end - top) / 260), (t) => { const swing = Math.sin(t * 9) * (1 - t); this.pos.y = mix(top + 20, end, t * t * .4 + t * .6); this.pose({ turn: .3, lean: swing * .12, hands: [{ x: 1, y: -22 }, { x: -1, y: -13 }], feet: [{ x: 2, y: -7 }, { x: -2, y: -2 }] }); });
     } finally { rope.remove(); this.air = false; this.pos.y = this.spot?.surface.y ?? end; this.ground(); }
-    this.body.drop(140); this.puff(5); this.feel("joy", .4); this.pose(); yield* this.wait(.4); this.busy = false; yield* this.wave(); yield* this.greet();
+    this.body.drop(140); this.puff(5); this.feel("joy", .4); this.pose(); yield* this.wait(.4); this.busy = false; if (!this.project) yield* this.wave(); yield* this.greet();
   }
 
   // Moving ----------------------------------------------------------------------------------------------
@@ -449,17 +460,61 @@ class Life {
 
   /** Shows the picture of the chosen project, says one thing about it, then where the full story is. */
   private *present(): Act {
-    const card = this.all.find((a) => a.kind === "picture" && this.shown(a) && a.el.matches(".row-picture, .study-cover *")); if (!card) { yield* this.around(); return; }
-    yield* this.go(card); if (this.spot?.surface.el !== card.el) return; yield* this.settle(); this.feel("joy", .5); this.body.prop = "pointer";
-    const row = card.el.closest(".project-row"), slug = (row?.querySelector("h4")?.id ?? location.pathname).replace(/^project-|^.*\//g, ""), k = this.size;
+    this.project = 0; this.dust = this.dust.filter(({ text }) => !text); this.surveyed = -1e9; this.look();
+    // On the picture if its edge can be reached. If not, they show it from where they are.
+    const cards = this.all.filter((a) => a.kind === "picture" && this.shown(a) && a.el.matches(".row-picture, .study-cover *")), fresh = cards.filter((a) => !this.met(a)), card = fresh.find((a) => a.el === this.spot?.surface.el) ?? fresh[0] ?? cards[0]; if (card) yield* this.go(card);
+    const here = this.spot?.surface.el, row = (here?.matches(".row-picture") ? here.closest(".project-row") : null) ?? document.querySelector(".project-row[data-on]"), slug = this.subject = row ? slugOf(row) : slugOf(null), k = this.size; if (!slug) { yield* this.around(); return; } this.last.set(`met:${slug}`, this.now);
+    const picture = (row ?? document).querySelector(row ? ".row-picture" : ".study-cover")?.getBoundingClientRect(); if (ABOUT[slug]) yield* this.room(ABOUT[slug]); yield* this.settle(); this.feel("joy", .5); this.body.prop = "pointer";
     const show = (to: P) => { const side = to.x > this.pos.x ? 1 : -1; this.gaze = to; this.body.aim = { x: (to.x - this.pos.x) / k, y: (to.y - this.pos.y) / k }; this.pose({ turn: side * .5, lean: side * .1, hands: side > 0 ? [{ x: -10, y: 20 }, { x: 20, y: 12 }] : [{ x: -20, y: 12 }, { x: 10, y: 20 }] }); };
     try {
-      for (let n = 0; n < 2; n++) { const { x0, x1, y } = this.spot!.surface; show({ x: mix(x0, x1, any(.2, .8)), y: y + any(60, 160) }); yield* this.wait(.5); if (!n && ABOUT[slug]) yield* this.speak(ABOUT[slug], { key: `about:${slug}` }); else yield* this.wait(.7); this.gaze = null; this.body.want.turn = 0; yield* this.wait(.5); }
+      const scene = this.ago(`scene:${slug}`) > 90 ? this.scene(slug) : null;
+      for (let n = 0; n < (scene ? 1 : 2); n++) { if (picture?.width) show({ x: picture.left + picture.width * any(.2, .8), y: picture.top + scrollY + clamp(any(.2, .5) * picture.height, 60, 180) }); yield* this.wait(.5); if (!n && ABOUT[slug]) yield* this.speak(ABOUT[slug], { key: `about:${slug}` }); else yield* this.wait(.7); this.gaze = null; this.body.want.turn = 0; yield* this.wait(.3); }
+      if (scene) { this.last.set(`scene:${slug}`, this.now); this.body.prop = ""; this.layer.dataset.scene = slug; yield* scene; delete this.layer.dataset.scene; yield* this.settle(); this.body.prop = "pointer"; }
       const link = row?.querySelector(".links a"), box = link?.getBoundingClientRect();
       if (box?.width && box.bottom < innerHeight && !memory.told.includes("study")) { show({ x: box.left + box.width / 2, y: box.top + scrollY }); yield* this.wait(.3); yield* this.speak("study"); }
-    } finally { this.body.prop = ""; this.gaze = null; }
+    } finally { delete this.layer.dataset.scene; this.body.prop = ""; this.gaze = null; }
     this.pose();
   }
+  /** A short play about the project they stand on. Not every project has one. */
+  private scene(slug: string): Act | null {
+    const scenes: Record<string, () => Act> = {
+      snowdesk: () => this.snow(), openflow: () => this.dictate(), "mivi-official-website": () => this.dance(), "sculpt-verse": () => this.statue(), "forest-life": () => this.brink(), "3d-animal-world": () => this.feed(), "mood-clock": () => this.drift(),
+      "pro-shoot": () => this.photo(), "apex-design-system": () => this.measure(), "apex-admin-panels": () => this.inspect(), "interview-coach": () => this.interview(),
+    };
+    return Object.hasOwn(scenes, slug) ? scenes[slug]() : null;
+  }
+  /** Snow falls on them and nowhere else. */
+  private *snow(): Act {
+    let next = 0, at = this.now; const fall = () => { const dt = (this.now - at) / 1000; at = this.now; if ((next -= dt) < 0) { next = .09; this.dust.push({ x: any(-46, 46), y: -150, vx: any(-7, 7), vy: any(44, 66), age: 0, text: "*", lives: 2.7 }); } };
+    try {
+      yield* this.tween(1.4, () => { fall(); this.gaze = { x: this.pos.x, y: this.pos.y - 200 }; this.pose({ nod: -.4, hands: [{ x: -12, y: 20 }, { x: 16, y: -4 }] }); });
+      this.feel("surprise", .6); yield* this.tween(2.8, () => { fall(); this.gaze = null; this.pose({ hip: { x: Math.sin(this.now / 24) * .9, y: -STAND + 5 }, lean: .08, tilt: .05, hands: [{ x: 7, y: 6 }, { x: -7, y: 9 }] }); });
+      yield* this.tween(.7, () => this.pose({ tilt: Math.sin(this.now / 38) * .22, lean: 0 })); this.feel("joy", .6);
+    } finally { this.gaze = null; }
+  }
+  /** Speaks into a microphone, and letters come out. */
+  private *dictate(): Act {
+    yield* this.take("mic"); let next = .2;
+    try { for (let t = 0, i = 0; t < 2.6;) { const dt = yield; t += dt; this.pose({ turn: .35, lean: .04, nod: Math.sin(t * 9) * .15, hands: [{ x: -14 - Math.sin(t * 5) * 4, y: 8 }, { x: 9, y: -7 }] }); this.chatter = this.now + 120; if ((next -= dt) < 0) { next = .7; this.dust.push({ x: 36, y: -78, vx: 14, vy: -24, age: 0, text: ["hello", "one", "two", "three"][i++ % 4], lives: 1.6 }); } } } finally { this.body.prop = ""; }
+    this.feel("joy", .5);
+  }
+  private *dance(): Act {
+    yield* this.take("phones"); let next = 0;
+    try { for (let t = 0; t < 4;) { const dt = yield; t += dt; const beat = Math.sin(t * Math.PI * 2), half = Math.sin(t * Math.PI); this.feel("joy", .05); this.pose({ hip: { x: half * 5, y: -STAND + 3 + Math.abs(beat) * 4 }, lean: -half * .12, tilt: half * .2, nod: Math.abs(beat) * .3, turn: half * .3, hands: [{ x: -15, y: half > 0 ? -12 : 8 }, { x: 15, y: half > 0 ? 8 : -12 }] }); if ((next -= dt) < 0) { next = .55; this.dust.push({ x: any(-26, 26), y: -96, vx: any(-8, 8), vy: -24, age: 0, text: pick(["♪", "♫"]), lives: 1.4 }); } } } finally { this.body.prop = ""; }
+  }
+  /** Stands like a sculpture, until a blink gives it away. */
+  private *statue(): Act { this.still = true; try { this.mood.joy = 0; this.pose({ hip: { x: -3, y: -STAND - 1 }, lean: -.08, turn: .55, nod: -.25, hands: [{ x: -13, y: 15 }, { x: 15, y: -21 }] }); yield* this.wait(2.6); } finally { this.still = false; } this.feel("joy", .9); this.body.drop(-60); yield* this.wait(.5); }
+  /** Goes to the end of the edge and looks down. */
+  private *brink(): Act {
+    const { span } = this.spot!, right = span[1] - this.pos.x < this.pos.x - span[0], side = right ? 1 : -1; yield* this.walk(right ? span[1] : span[0]);
+    try { this.gaze = { x: this.pos.x + side * 30, y: this.pos.y + 160 }; this.pose({ hip: { x: -side * 5, y: -STAND + 8 }, lean: side * .45, turn: side * .7, nod: .5, hands: [{ x: -19, y: -4 }, { x: 19, y: -4 }] }); yield* this.wait(1.2); this.feel("nervous", .9); this.feel("surprise", .7); yield* this.tween(.7, (t) => this.pose({ hip: { x: side * Math.sin(t * 16) * 3, y: -STAND + 4 }, lean: side * Math.sin(t * 16) * .25, hands: [{ x: -20, y: -8 + Math.sin(t * 22) * 9 }, { x: 20, y: -8 - Math.sin(t * 22) * 9 }] })); } finally { this.gaze = null; }
+    yield* this.walk(clamp(this.pos.x - side * 46, span[0], span[1]));
+  }
+  /** Kneels and holds something out to an animal. */
+  private *feed(): Act { const { span } = this.spot!, side = span[1] - this.pos.x > this.pos.x - span[0] ? 1 : -1; try { this.gaze = { x: this.pos.x + side * 46, y: this.pos.y - 6 }; this.pose({ hip: { x: -side * 4, y: -STAND + 17 }, lean: side * .32, turn: side * .7, nod: .3, hands: side > 0 ? [{ x: -4, y: 19 }, { x: 21, y: 9 }] : [{ x: -21, y: 9 }, { x: 4, y: 19 }] }); this.feel("joy", .5); yield* this.wait(1); for (let i = 0; i < 3; i++) { this.dust.push({ x: side * 34, y: -24, vx: any(4, 12), vy: -18, age: 0, text: "♥", lives: 1.1 }); yield* this.wait(.5); } } finally { this.gaze = null; } }
+  /** Moves a little to one side and back, as the clock does to protect the screen. */
+  private *drift(): Act { const from = this.pos.x, { span } = this.spot!; this.feel("tired", .3); for (const to of [from + 14, from - 14, from]) { yield* this.walk(clamp(to, span[0], span[1])); yield* this.wait(.5); } }
+  private *interview(): Act { this.feel("nervous", .5); this.pose({ hip: { x: 0, y: -STAND - 2 }, hands: [{ x: -4, y: 21 }, { x: 4, y: 21 }] }); yield* this.glance(1.2); this.pose({ hip: { x: 0, y: -STAND - 2 }, tilt: .05, hands: [{ x: -8, y: 20 }, { x: 4, y: -2 }] }); yield* this.wait(.7); this.pose({ hip: { x: 0, y: -STAND - 2 }, nod: .25, hands: [{ x: -4, y: 21 }, { x: 4, y: 21 }] }); yield* this.wait(.4); this.feel("joy", .6); }
   private *guide(): Act { yield* this.read(2.5); this.tell("skills"); this.feel("joy", .8); this.pose({ hands: [{ x: -9, y: 24 }, { x: 14, y: -22 }] }); this.say("!"); yield* this.wait(.9); yield* this.read(3); }
   /** The end of the story: the letter arrives where it is written. */
   private *letter(): Act {
@@ -522,13 +577,15 @@ class Life {
     talk.box.style.transform = `translate(${(this.pos.x + talk.x).toFixed(1)}px, ${(this.pos.y + talk.y).toFixed(1)}px)`;
   }
 
+  /** A greeting stops when the visitor chooses a project. */
+  private *line(line: Line): Act { if (this.project || !this.tell(line)) return; while (this.talk && !this.project && this.now < this.talk.until - 250) yield; }
   /** First words after coming in. */
   private *greet(): Act {
     const home = !!document.querySelector("#index"), hour = new Date().getHours();
     if (home && !memory.last && !memory.told.includes("arrive")) {
-      yield* this.speak("arrive"); yield* this.take("envelope"); try { this.pose({ turn: .3, hands: [{ x: -9, y: 22 }, { x: 18, y: -4 }] }); this.gaze = { x: this.pos.x + 40, y: this.pos.y - 70 }; yield* this.wait(.4); this.gaze = null; yield* this.speak("quest"); yield* this.wait(.3); } finally { this.body.prop = ""; this.gaze = null; } this.pose();
-    } else if (!home && !memory.told.length) yield* this.speak("hello");
-    if (hour >= 23 || hour < 5) yield* this.speak("late");
+      yield* this.line("arrive"); yield* this.take("envelope"); try { this.pose({ turn: .3, hands: [{ x: -9, y: 22 }, { x: 18, y: -4 }] }); this.gaze = { x: this.pos.x + 40, y: this.pos.y - 70 }; yield* this.wait(.4); this.gaze = null; yield* this.line("quest"); yield* this.wait(.3); } finally { this.body.prop = ""; this.gaze = null; } this.pose();
+    } else if (!home && !memory.told.length) yield* this.line("hello");
+    if (hour >= 23 || hour < 5) yield* this.line("late");
   }
 
   /** What there is to say about the part of the page on screen. Each of these is said once. */
@@ -542,7 +599,7 @@ class Life {
     const found = list.find(([selector, line, , words]) => !told(line) && visible(selector) && !(words && !Object.values(words)[0]));
     if (found) return this.show(found[1], found[2], found[3]);
     if (visible("#index") && memory.last && !told(`again:${memory.last}`)) { const title = memory.last; return this.show("again", ".row-name", { title }, "", `again:${title}`); }
-    if (visible("#index") && !told("choose") && !told("chooseTouch") && this.now - this.seen > 2500) return this.show(matchMedia("(hover: hover)").matches ? "choose" : "chooseTouch", ".row-name");
+    if (visible("#index") && !told("choose") && !told("chooseTouch") && this.now - this.seen > 2500) return this.show(TOUCH() ? "chooseTouch" : "choose", ".row-name");
     return null;
   }
   /** Turns to a thing on the page, shows it with the hand and says something about it. */
@@ -696,6 +753,8 @@ class Life {
     face.curve = .2 + m.joy * .8 - m.nervous * .8 - m.bored * .25 - m.confused * .4; face.happy = m.joy > .72 && m.focus < .45 ? 1 : 0; face.open = clamp(1 + m.surprise * .35 - m.bored * .3 - m.tired * .4 - m.focus * .12, .3, 1.35); face.brow = m.surprise + m.curious * .4 + m.nervous * .5 - m.focus * .25 - m.bored * .2; face.skew = m.curious * .7 + m.confused; face.mouth = m.surprise > .35 ? m.surprise : 0;
     // Eyes never rest on one point for long.
     if (this.now > this.glanceAt) { this.glanceAt = this.now + any(350, 1700); this.stray = { x: any(-.22, .22), y: any(-.16, .16) }; } face.gaze.x = clamp(face.gaze.x + this.stray.x, -1, 1); face.gaze.y = clamp(face.gaze.y + this.stray.y, -1, 1);
+    if (this.still) face.gaze.x = face.gaze.y = 0;
+    if (this.now < this.chatter) face.mouth = .2 + Math.abs(Math.sin(this.now / 75)) * .45;
     if (this.talk && this.now > this.talk.from && this.now < this.talk.from + this.talk.words.length * 80 + 150) face.mouth = .2 + Math.abs(Math.sin(this.now / 75)) * .45;
     if (this.yawning) { face.mouth = 1; face.open = .1; face.brow = .6; } if (this.asleep) { face.open = .06; face.happy = 0; face.mouth = .14; face.curve = .1; face.brow = 0; }
   }
@@ -711,7 +770,9 @@ class Life {
     c.save(); if (this.clip) { c.beginPath(); if (this.clip === "edge") c.rect(-120, -195, 240, 195); else c.rect(-28, -102, 56, 102); c.clip(); }
     c.translate(0, this.sink); this.body.draw(c, { x: this.pos.x / k, y: this.pos.y / k + this.sink }); c.restore();
     this.voice();
-    this.dust = this.dust.filter((p) => (p.age += dt) < .6); for (const p of this.dust) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .94; c.globalAlpha = (1 - p.age / .6) * .5; c.fillStyle = "#8d877b"; c.beginPath(); c.arc(p.x, p.y, 2 + p.age * 9, 0, 7); c.fill(); } c.globalAlpha = 1;
+    this.dust = this.dust.filter((p) => (p.age += dt) < (p.lives ?? .6)); for (const p of this.dust) { p.x += p.vx * dt; p.y += p.vy * dt;
+      if (p.text) { p.x += Math.sin(p.age * 3 + p.vx) * 9 * dt; c.globalAlpha = clamp(p.age * 5) * clamp((p.lives! - p.age) * 2); c.font = "700 14px system-ui, sans-serif"; c.textAlign = "center"; c.lineWidth = 3.5; c.lineJoin = "round"; c.strokeStyle = "#fbfaf6"; c.fillStyle = p.text === "*" ? "#5b93b5" : "#171815"; if (p.text === "*") { c.beginPath(); c.arc(p.x, p.y, 2.2, 0, 7); c.stroke(); c.fill(); } else { c.strokeText(p.text, p.x, p.y); c.fillText(p.text, p.x, p.y); } continue; }
+      p.vx *= .94; c.globalAlpha = (1 - p.age / .6) * .5; c.fillStyle = "#8d877b"; c.beginPath(); c.arc(p.x, p.y, 2 + p.age * 9, 0, 7); c.fill(); } c.globalAlpha = 1;
     const age = (this.now - this.signAt) / 1000; if (this.sign && age < 1.5) { const { head } = this.body.at, slow = this.sign === "z"; c.globalAlpha = clamp((1.5 - age) * 2); c.font = `700 ${slow ? 13 : 19}px system-ui, sans-serif`; c.textAlign = "center"; c.lineWidth = 4.5; c.lineJoin = "round"; c.strokeStyle = "#fbfaf7"; c.fillStyle = "#d34722"; const x = head.x + 17 + (slow ? age * 7 : 0), y = head.y + this.sink - 13 - (slow ? age * 15 : Math.min(1, age * 7) * 5); c.strokeText(this.sign, x, y); c.fillText(this.sign, x, y); c.globalAlpha = 1; }
   }
 }
