@@ -3,7 +3,7 @@ import { TALL } from "./body";
 /** What the stickman knows about the page: which edges carry him, and where he would stand in front of words. All in page pixels. */
 export type Kind = "floor" | "picture" | "button" | "sign" | "heading";
 export type Surface = { el: Element; kind: Kind; y: number; x0: number; x1: number; /** Parts of the edge where nothing to read or press is behind him. */ free: [number, number][] };
-type Box = { el: Element; l: number; t: number; r: number; b: number };
+export type Box = { el: Element; l: number; t: number; r: number; b: number };
 
 const EDGES: readonly [selector: string, kind: Kind, edge: "top" | "bottom"][] = [
   [".block-head", "floor", "bottom"], [".lab, .contact, .site-footer", "floor", "top"], [".timeline > li, .study-body > section, .facts > div, .resume-skills li", "floor", "top"],
@@ -33,7 +33,7 @@ export function edgeOf(el: Element, kind: Kind): { y: number; x0: number; x1: nu
 }
 
 /** Reads the page again. Called after it changed, not while he moves. */
-export function survey(size: number): Surface[] {
+export function survey(size: number): { surfaces: Surface[]; words: Box[] } {
   const root = document.querySelector(".site")!, words: Box[] = [], off = { x: scrollX, y: scrollY }, half = 15 * size, tall = (TALL + 6) * size;
   const mine = (el: Element) => !el.closest(".drive, .site-header") && visible(el);
   // Every piece of text, whatever element holds it.
@@ -59,7 +59,7 @@ export function survey(size: number): Surface[] {
     }
     if (free.length) found.push({ el, kind, ...edge, free });
   }
-  return found;
+  return { surfaces: found, words };
 }
 
 export type Spot = { surface: Surface; x: number; span: [number, number] };

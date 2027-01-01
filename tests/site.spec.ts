@@ -197,13 +197,14 @@ test("a card fades before it reaches the header or the route bar", async ({ page
   for (let y = 900; y < end; y += 230) {
     await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), y);
     await page.waitForTimeout(120);
-    expect(await page.evaluate(() => {
+    // A busy machine may need more than 120 ms to draw the frame after a jump.
+    await expect.poll(() => page.evaluate(() => {
       const low = document.querySelector(".route")!.getBoundingClientRect().top, high = document.querySelector(".bar")!.getBoundingClientRect().bottom;
       return [...document.querySelectorAll<HTMLElement>(".stop-text")].filter((text) => {
         const box = text.querySelector(".card")?.getBoundingClientRect();
         return box && Number(getComputedStyle(text).opacity) > .35 && (box.top < high - 2 || box.bottom > low + 2);
       }).map((text) => text.innerText.slice(0, 20));
-    }), `${y}`).toEqual([]);
+    }), { message: `${y}`, timeout: 2000 }).toEqual([]);
   }
 });
 

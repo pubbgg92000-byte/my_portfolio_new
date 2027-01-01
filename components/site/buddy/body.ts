@@ -30,7 +30,7 @@ export function reach(a: P, b: P, one: number, two: number, bend: number): [join
 /** What the body is asked to do. Lengths are from the point on the ground under it, y upwards is negative; hands count from the shoulders. */
 export type Pose = { hip: P; lean: number; turn: number; tilt: number; nod: number; hands: [P, P]; feet: [P, P] };
 export type Face = { brow: number; skew: number; open: number; curve: number; mouth: number; happy: number; gaze: P };
-export type Prop = "" | "book" | "pointer" | "envelope" | "wrench" | "bag";
+export type Prop = "" | "book" | "pointer" | "envelope" | "wrench" | "bag" | "chai" | "laptop" | "lens" | "tape" | "brush" | "hammer" | "broom" | "camera" | "lantern";
 export const rest = (): Pose => ({ hip: { x: 0, y: -STAND }, lean: 0, turn: 0, tilt: 0, nod: 0, hands: [{ x: -9, y: 25 }, { x: 9, y: 25 }], feet: [{ x: -6, y: 0 }, { x: 6, y: 0 }] });
 export const calm = (): Face => ({ brow: 0, skew: 0, open: 1, curve: .25, mouth: 0, happy: 0, gaze: { x: 0, y: 0 } });
 
@@ -46,6 +46,14 @@ export class Body {
   private readonly s = { hx: new Spring(0), hy: new Spring(-STAND), lean: new Spring(0), turn: new Spring(0), tilt: new Spring(0), nod: new Spring(0), hand: [0, 1].map(() => [new Spring(0), new Spring(25)]), foot: [0, 1].map(() => [new Spring(0), new Spring(0)]) };
   private readonly f = calm();
   private blink = 2;
+  /** The head turns before the body does, and the two hairs follow the head. */
+  private readonly lead = new Spring(0);
+  private readonly hair = new Spring(0);
+  private was = { x: 0, y: 0 };
+  /** Runs with time: steam, flicker, typing light. */
+  private clock = 0;
+  /** Strength of a camera flash, 1 when it fires. */
+  flash = 0;
   private scarf: (P & { px: number; py: number })[] = [];
 
   /** A push from outside, such as a landing: the knees take it. */
@@ -61,6 +69,9 @@ export class Body {
     for (const key of ["brow", "skew", "open", "curve", "mouth", "happy"] as const) f[key] = mix(f[key], face[key], k);
     f.gaze.x = mix(f.gaze.x, face.gaze.x, quick); f.gaze.y = mix(f.gaze.y, face.gaze.y, quick);
     if ((this.blink -= dt) < -.13) this.blink = Math.random() < .18 ? .12 : 1.6 + Math.random() * 3.6;
+    this.clock += dt; this.flash = Math.max(0, this.flash - dt * 4);
+    const turned = this.lead.x; this.lead.to(want.turn, dt, 300, .85); if (Math.abs(this.lead.x - turned) > dt * 2.4 && this.blink > .3) this.blink = .02;
+    const hx = world.x + this.at.head.x, hy = world.y + this.at.head.y; this.hair.to(clamp((this.was.x - hx) / dt * .004 + (hy - this.was.y) / dt * .0025, -1.1, 1.1), dt, 160, .28); this.was = { x: hx, y: hy };
     // Scarf: a short chain with weight, in page coordinates, so it lags behind every move.
     const n = { x: world.x + this.at.shoulder.x, y: world.y + this.at.shoulder.y };
     if (!this.scarf.length || Math.hypot(this.scarf[0].x - n.x, this.scarf[0].y - n.y) > 90) this.scarf = Array.from({ length: 5 }, (_, i) => ({ x: n.x, y: n.y + i * 5, px: n.x, py: n.y + i * 5 }));
@@ -95,15 +106,16 @@ export class Body {
     line(legs[1 - far], 5, INK); line(shoes[1 - far], 5.6, INK);
     if (scarf.length) { c.lineWidth = 6; c.strokeStyle = RED_DEEP; c.beginPath(); c.moveTo(scarf[0].x, scarf[0].y - 1); for (const p of scarf) c.lineTo(p.x, p.y); c.stroke(); }
     line([{ x: chest.x - 5, y: chest.y - 1 }, { x: chest.x + 5, y: chest.y - 1 }], 6.4, RED);
-    this.look(c, head, way, turn);
+    this.look(c, head, way, clamp(this.lead.x, -1, 1));
     this.hold(c, arms, chest, side);
     line(arms[1 - far], 4.6, INK);
-    if (this.prop === "book") line(arms[far], 4.6, INK);
+    if (["book", "camera", "laptop"].includes(this.prop)) line(arms[far], 4.6, INK);
   }
 
   private look(c: CanvasRenderingContext2D, head: P, angle: number, turn: number) {
     const f = this.f, nod = this.s.nod.x * 4, shut = this.blink < 0 ? .08 : 1, open = clamp(f.open * shut, .06, 1.35);
     c.save(); c.translate(head.x, head.y); c.rotate(angle * .8);
+    for (const [w, color] of [[6.5, PAPER], [2.4, INK]] as const) { c.lineWidth = w; c.strokeStyle = color; c.beginPath(); for (const k of [-1, 1]) { const lean = this.hair.x * 8 + k * 2.6 - turn * 2; c.moveTo(k * 1.4 - turn, -HEAD + 1); c.quadraticCurveTo(k * 1.6 - turn, -HEAD - 4, lean, -HEAD - 7 + k * .8); } c.stroke(); }
     c.fillStyle = PAPER; c.strokeStyle = INK; c.lineWidth = 3.6; c.beginPath(); c.arc(0, 0, HEAD, 0, 7); c.fill(); c.stroke();
     c.beginPath(); c.arc(0, 0, HEAD - 1.5, 0, 7); c.clip();
     for (const k of [-1, 1]) {
@@ -142,6 +154,31 @@ export class Body {
       c.translate(near.x + side * 5, near.y - 4); c.rotate(side * -.12); c.fillStyle = "#fff"; c.beginPath(); c.rect(-13, -9, 26, 18); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-13, -9); c.lineTo(0, 2); c.lineTo(13, -9); c.stroke(); c.fillStyle = RED; c.beginPath(); c.arc(0, 2, 2.6, 0, 7); c.fill();
     } else if (this.prop === "wrench") {
       c.translate(near.x, near.y); c.rotate(side * -.5); for (const [w, color] of [[8, PAPER], [4, "#6b7075"]] as const) { c.lineWidth = w; c.strokeStyle = color; c.beginPath(); c.moveTo(0, 4); c.lineTo(0, -12); c.stroke(); c.beginPath(); c.arc(0, -16, 4, 2.2, 7.2); c.stroke(); }
+    } else if (this.prop === "chai") {
+      c.translate(near.x + side * 3, near.y - 5); c.beginPath(); c.moveTo(-5, -7); c.lineTo(5, -7); c.lineTo(3.8, 6); c.lineTo(-3.8, 6); c.closePath(); c.fillStyle = PAPER; c.lineWidth = 5; c.strokeStyle = PAPER; c.stroke(); c.fill(); c.lineWidth = 1.6; c.strokeStyle = INK;
+      c.save(); c.clip(); c.fillStyle = "#b8763a"; c.fillRect(-6, -4, 12, 12); c.restore(); c.stroke();
+      c.strokeStyle = "#a59c8d"; c.lineWidth = 1.5; for (const k of [-2, 2]) { c.beginPath(); for (let y = 0; y <= 10; y += 2) c.lineTo(k + Math.sin(this.clock * 4 + y * .6 + k) * 1.5, -10 - y); c.globalAlpha = .7; c.stroke(); } c.globalAlpha = 1;
+    } else if (this.prop === "laptop") {
+      c.translate(mid.x + side * 3, mid.y + 1); c.scale(1.25, 1.25); c.lineWidth = 1.8; c.fillStyle = "#c9ccc8"; c.beginPath(); c.roundRect?.(-11, 0, 22, 4, 1.5); c.fill(); c.stroke(); c.fillStyle = "#2b3034"; c.beginPath(); c.moveTo(side * 9, 0); c.lineTo(side * 15, -15); c.lineTo(side * 18, -15); c.lineTo(side * 12, 1); c.closePath(); c.fill(); c.stroke();
+      c.globalAlpha = .28 + Math.sin(this.clock * 9) * .05; c.fillStyle = "#8fd0f0"; c.beginPath(); c.moveTo(side * 9, -1); c.lineTo(side * 14, -14); c.lineTo(-side * 8, -24); c.lineTo(-side * 6, -4); c.closePath(); c.fill(); c.globalAlpha = 1;
+    } else if (this.prop === "lens") {
+      const o = { x: near.x + side * 9, y: near.y - 1 }; for (const [w, color] of [[7, PAPER], [3, INK]] as const) { c.lineWidth = w; c.strokeStyle = color; c.beginPath(); c.moveTo(near.x, near.y); c.lineTo(o.x, o.y); c.stroke(); c.beginPath(); c.arc(o.x + side * 7, o.y, 8, 0, 7); c.stroke(); }
+      c.fillStyle = "rgb(160 210 235 / .45)"; c.beginPath(); c.arc(o.x + side * 7, o.y, 7, 0, 7); c.fill(); c.lineWidth = 1.6; c.strokeStyle = "#fff"; c.beginPath(); c.arc(o.x + side * 7, o.y, 4.6, 3.5, 4.7); c.stroke();
+    } else if (this.prop === "tape") {
+      c.lineWidth = 5; c.strokeStyle = INK; c.beginPath(); c.moveTo(near.x, near.y); c.lineTo(this.aim.x, this.aim.y); c.stroke(); c.lineWidth = 3.4; c.strokeStyle = "#f2c230"; c.stroke();
+      c.lineWidth = 2; c.strokeStyle = INK; c.fillStyle = "#f2c230"; c.beginPath(); c.arc(near.x, near.y - 1, 6, 0, 7); c.fill(); c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(near.x, near.y - 1, 2, 0, 7); c.fill();
+    } else if (this.prop === "brush" || this.prop === "broom" || this.prop === "hammer") {
+      const d = Math.hypot(this.aim.x - near.x, this.aim.y - near.y) || 1, ux = (this.aim.x - near.x) / d, uy = (this.aim.y - near.y) / d, long = this.prop === "broom" ? 30 : this.prop === "hammer" ? 15 : 13, back = this.prop === "broom" ? 20 : 4, tip = { x: near.x + ux * long, y: near.y + uy * long };
+      for (const [w, color] of [[7, PAPER], [3, "#8a6a3d"]] as const) { c.lineWidth = w; c.strokeStyle = color; c.beginPath(); c.moveTo(near.x - ux * back, near.y - uy * back); c.lineTo(tip.x, tip.y); c.stroke(); }
+      c.translate(tip.x, tip.y); c.rotate(Math.atan2(uy, ux)); c.lineWidth = 1.8; c.strokeStyle = INK; c.beginPath();
+      if (this.prop === "hammer") { c.fillStyle = "#6b7075"; c.rect(-4, -11, 9, 22); } else if (this.prop === "brush") { c.fillStyle = RED; c.moveTo(-1, -3.5); c.lineTo(8, -3); c.lineTo(11, 0); c.lineTo(8, 3); c.lineTo(-1, 3.5); c.closePath(); } else { c.fillStyle = "#d9b25f"; c.moveTo(-3, -3); c.lineTo(10, -8); c.lineTo(10, 8); c.lineTo(-3, 3); c.closePath(); }
+      c.fill(); c.stroke();
+    } else if (this.prop === "camera") {
+      c.translate(mid.x, mid.y + 2); c.fillStyle = "#2b3034"; c.strokeStyle = PAPER; c.lineWidth = 5; c.beginPath(); c.rect(-10, -7, 20, 14); c.stroke(); c.fill(); c.fillStyle = RED; c.fillRect(4, -10, 5, 3); c.lineWidth = 2; c.strokeStyle = "#c9ccc8"; c.fillStyle = "#7fb4cf"; c.beginPath(); c.arc(0, 0, 4.6, 0, 7); c.fill(); c.stroke();
+      if (this.flash > 0) { c.globalAlpha = this.flash; c.fillStyle = "#fff"; c.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, q = i % 2 ? 9 : 34; c.lineTo(6 + Math.cos(a) * q, -9 + Math.sin(a) * q); } c.fill(); c.globalAlpha = 1; }
+    } else if (this.prop === "lantern") {
+      const x = near.x + side * 2, y = near.y + 11, glow = c.createRadialGradient(x, y, 2, x, y, 46 + Math.sin(this.clock * 7) * 2); glow.addColorStop(0, "rgb(255 205 120 / .6)"); glow.addColorStop(1, "rgb(255 190 90 / 0)"); c.fillStyle = glow; c.beginPath(); c.arc(x, y, 50, 0, 7); c.fill();
+      c.lineWidth = 1.8; c.strokeStyle = PAPER; c.beginPath(); c.arc(x, y - 7, 5, Math.PI, 0); c.stroke(); c.fillStyle = "#ffd98a"; c.beginPath(); c.rect(x - 5, y - 6, 10, 12); c.fill(); c.strokeStyle = INK; c.stroke();
     } else if (this.prop === "bag") { c.restore(); this.bag(c, { x: chest.x + side * 13, y: Math.min(-11, mid.y + 6) }, 0, 0); return; }
     c.restore();
   }

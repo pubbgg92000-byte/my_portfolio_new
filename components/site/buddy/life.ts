@@ -1,5 +1,6 @@
-import { Body, calm, clamp, mix, rest, smooth, STAND, TALL, type P } from "./body";
-import { edgeOf, routes, survey, type Spot, type Surface } from "./world";
+import { Body, calm, clamp, mix, rest, smooth, STAND, TALL, type P, type Prop } from "./body";
+import { ABOUT, fill, memory, remember, type Line } from "./story";
+import { edgeOf, routes, survey, type Box, type Spot, type Surface } from "./world";
 
 /** Feelings fade on their own. Together they drive the face, the posture, the pace and what he does next. */
 const FADE = { joy: 6, surprise: .9, curious: 5, bored: 30, tired: 40, nervous: 4, focus: 3, confused: 3 };
@@ -13,6 +14,9 @@ let visits = 0;
 
 export function start(layer: HTMLElement) { const life = new Life(layer); return () => life.stop(); }
 
+/** What they do for themselves, and can leave at any moment. */
+const EVERYDAY = new Set(["stroll", "hop", "sit", "around", "stretch", "yawn", "scratch", "read", "bag", "watch", "peek", "lean", "follow", "chai", "laptop", "inspect", "measure", "paint", "hammer", "sweep", "photo", "lantern"]);
+
 class Life {
   private readonly canvas = document.createElement("canvas");
   private readonly c = this.canvas.getContext("2d")!;
@@ -24,6 +28,11 @@ class Life {
   private readonly cursor = { x: 0, y: 0, speed: 0, at: -1e9, near: false };
   private readonly last = new Map<string, number>();
   private all: Surface[] = [];
+  private words: Box[] = [];
+  /** Something the visitor just did, waiting for an answer. */
+  private news: { at: number; run: () => Act } | null = null;
+  private talk: { box: HTMLElement; words: HTMLElement[]; from: number; until: number; w: number; h: number; checked: number; x: number; y: number } | null = null;
+  private spoke = -1e9; private dutyAt = 0; private glanceAt = 0; private stray: P = { x: 0, y: 0 }; private hiddenAt = 0; private asked = new Map<string, number>(); private counted = ""; private wide = innerWidth;
   private spot: Spot | null = null;
   private pos: P = { x: 0, y: 0 };
   private feet: [P, P] = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
@@ -42,12 +51,15 @@ class Life {
     on(window, "keydown", () => this.wake()); on(window, "scroll", () => { this.scrolled = performance.now(); this.wake(); }); on(window, "resize", () => { this.surveyed = -1e9; this.fit(); });
     // Lets the tests ask for one behaviour by name.
     on(layer, "act", (e: CustomEvent<string>) => { if (!this.away && !this.busy) this.begin(e.detail); });
-    this.watch = new MutationObserver((list) => { this.surveyed = -1e9; if (list.some(({ attributeName }) => attributeName === "data-on")) this.project = true; });
-    this.watch.observe(document.querySelector("#content") ?? document.body, { subtree: true, childList: true, attributeFilter: ["data-on", "hidden", "open"] });
+    this.watch = new MutationObserver((list) => { this.surveyed = -1e9; if (list.some(({ attributeName }) => attributeName === "data-on")) this.project = true; this.notice(list); });
+    this.listen(on);
+    this.watch.observe(document.querySelector("#content") ?? document.body, { subtree: true, childList: true, attributeFilter: ["data-on", "data-state", "aria-invalid", "hidden", "open"] });
+    const slug = location.pathname.match(/^\/projects\/([\w-]+)/)?.[1], title = slug && document.querySelector("h1")?.textContent;
+    if (title) { memory.last = title; if (!memory.read.includes(title)) memory.read.push(title); remember(); }
     this.loop();
   }
 
-  stop() { this.off.abort(); this.watch.disconnect(); cancelAnimationFrame(this.raf); clearTimeout(this.timer); this.act?.return(); this.layer.replaceChildren(); delete this.layer.dataset.act; }
+  stop() { this.asked.forEach((timer) => clearTimeout(timer)); this.off.abort(); this.watch.disconnect(); cancelAnimationFrame(this.raf); clearTimeout(this.timer); this.act?.return(); this.layer.replaceChildren(); delete this.layer.dataset.act; }
 
   /** Smaller on phones. Whole pixels in the canvas, so drawing and page agree exactly. */
   private fit() {
@@ -72,21 +84,29 @@ class Life {
     if (!this.air) this.hold();
     if (this.away) return;
     const above = this.pos.y - scrollY;
-    this.lost = above < 40 || above > innerHeight + 110 ? this.lost + dt : 0;
+    // With the head under the header there is nothing left to see but legs.
+    this.lost = above < (!this.air && this.now - this.scrolled > 400 ? 66 + TALL * this.size * .6 : 40) || above > innerHeight + 110 ? this.lost + dt : 0;
     if (this.lost > .6) { this.vanish(); return; }
     if (!this.busy) this.react();
+    // An everyday move gives way to the guide's work once the page stands still.
+    if (this.now > this.dutyAt) { this.dutyAt = this.now + 500; const name = this.layer.dataset.act ?? ""; if (EVERYDAY.has(name) && this.spot && !this.busy && !this.moving && !this.asleep && !this.talk && !this.news && this.ago(name) > 2 && this.now - this.scrolled > 500) this.duty(); }
+    if (this.news && !this.busy && !this.asleep && !this.moving) { const { at, run } = this.news; this.news = null; if (this.now - at < 9000) this.begin("news", run()); }
     if (!this.act || this.act.next(dt).done) { this.act = null; this.busy = this.moving = false; this.choose(); }
     if (this.away) return;
     this.express();
     const { want } = this.body, breath = Math.sin(this.now / (this.asleep ? 900 : 520)) * (this.asleep ? 1.2 : .6);
     if (this.body.planted) this.feet.forEach((foot, i) => { want.feet[i].x = (foot.x - this.pos.x) / this.size; want.feet[i].y = foot.y / this.size; });
-    want.hip.y += breath; this.body.step(dt, { x: this.pos.x / this.size, y: this.pos.y / this.size + this.sink }); want.hip.y -= breath;
+    // Nobody stands still: the weight moves from one leg to the other.
+    const sway = this.body.planted && !this.moving && !this.busy && !this.asleep ? Math.tanh(Math.sin(this.now / 1500) * 2.5) * 3 : 0, { tilt, nod } = want, says = this.talk && this.now < this.talk.from + this.talk.words.length * 80 ? Math.sin(this.now / 150) : 0;
+    want.hip.x += sway; want.hip.y += breath + Math.abs(sway) * .5; want.tilt -= sway * .018; want.nod += says * .09;
+    this.body.step(dt, { x: this.pos.x / this.size, y: this.pos.y / this.size + this.sink });
+    want.hip.x -= sway; want.hip.y -= breath + Math.abs(sway) * .5; want.tilt = tilt; want.nod = nod;
     this.draw(dt);
   }
 
   // The page under him -----------------------------------------------------------------------------------
 
-  private look() { if (this.now - this.surveyed > 900) { this.all = survey(this.size); this.surveyed = this.looked = this.now; this.refind(); } }
+  private look() { if (this.now - this.surveyed > 900) { ({ surfaces: this.all, words: this.words } = survey(this.size)); this.surveyed = this.looked = this.now; this.refind(); } }
   private shown(s: Surface) { const y = s.y - scrollY; return y - TALL * this.size > 66 && y < innerHeight - 6; }
   /** After a new reading of the page, points to the same edge in it. */
   private refind() {
@@ -122,9 +142,12 @@ class Life {
   private wake() { this.seen = this.now; if (this.asleep && !this.busy) { this.asleep = false; this.begin("wake"); } else if (!this.busy && this.layer.dataset.act === "sleep") this.begin("around"); }
 
   private begin(name: string, run?: Act) {
+    // A new thing to do ends the old sentence, after a moment to read its last words.
+    if (this.talk) this.talk.until = Math.min(this.talk.until, this.now + 500);
     const acts: Record<string, () => Act> = {
       fall: () => this.fall(), wake: () => this.waking(), wave: () => this.wave(), startle: () => this.startle(), grab: () => this.grab(), poke: () => this.poke(), sulk: () => this.peek(2.5), sleep: () => this.sleep(),
       stroll: () => this.stroll(), sit: () => this.sit(), around: () => this.around(), stretch: () => this.stretch(), yawn: () => this.yawn(), scratch: () => this.scratch(), read: () => this.read(), bag: () => this.bag(), watch: () => this.watchVisitor(), hop: () => this.explore(), peek: () => this.peek(any(1.5, 3)), hang: () => this.hang(), lean: () => this.leanOn(), follow: () => this.follow(), haul: () => this.haul(), repair: () => this.repair(),
+      chai: () => this.chai(), laptop: () => this.laptop(), inspect: () => this.inspect(), measure: () => this.measure(), paint: () => this.paint(), hammer: () => this.hammer(), sweep: () => this.sweep(), photo: () => this.photo(), lantern: () => this.lantern(),
       present: () => this.present(), guide: () => this.guide(), letter: () => this.letter(),
     };
     const next = run ?? acts[name]?.(); if (!next) return;
@@ -143,20 +166,29 @@ class Life {
     cursor.speed *= .9;
   }
 
+  private visible = (selector: string) => [...document.querySelectorAll(selector)].some((el) => { const box = el.getBoundingClientRect(); return box.height > 0 && box.top < innerHeight * .6 && box.bottom > innerHeight * .35; });
+  /** The guide's work, before anything they do for themselves: the letter at Contact, the chosen project, then a word about this part of the page. */
+  private duty() {
+    const quiet = (this.now - this.spoke) / 1000, end = this.visible("#contact, .contact-form, .site-footer");
+    if (end && !memory.told.includes("letter") && this.ago("letter") > 20 || end && this.ago("letter") > 90) { this.begin("letter"); return true; }
+    if (this.project && this.ago("present") > 5) { this.project = false; this.begin("present"); return true; }
+    const topic = quiet > 3.5 ? this.topic(this.visible) : null; if (topic) this.begin("tell", topic);
+    return !!topic;
+  }
   private choose() {
     this.look(); const { spot, mood } = this; if (!spot) { this.vanish(); return; }
     if (this.gap(spot.span) > 6) { this.begin("stroll"); return; }
-    const visible = (selector: string) => { const box = document.querySelector(selector)?.getBoundingClientRect(); return !!box && box.top < innerHeight * .6 && box.bottom > innerHeight * .35; };
-    if (this.project && this.ago("present") > 5) { this.project = false; this.begin("present"); return; }
-    if (visible("#contact, .contact-form") && this.ago("letter") > 40) { this.begin("letter"); return; }
-    if (visible("#skills, .resume-skills") && this.ago("guide") > 40) { this.begin("guide"); return; }
+    const { visible } = this;
+    if (this.duty()) return;
+    if (visible("#skills, .resume-skills") && this.ago("guide") > 60) { this.begin("guide"); return; }
     if (visible(".study-cover") && this.ago("present") > 45) { this.begin("present"); return; }
     if ((this.now - this.seen) / 1000 > SLEEPY) { this.begin("sleep"); return; }
     const { kind, el } = spot.surface, wide = spot.span[1] - spot.span[0], tall = el.getBoundingClientRect().height, beside = spot.span[0] > spot.surface.x0 + 20 || spot.span[1] < spot.surface.x1 - 20;
     const near = this.now - this.cursor.at < 3000 && Math.abs(this.cursor.x - this.pos.x) < 320 && Math.abs(this.cursor.y + scrollY - this.pos.y) < 200;
     const options: [string, number][] = [
       ["stroll", wide > 60 ? 3 + mood.bored * 3 : 0], ["hop", 3 + mood.bored * 4 + mood.joy * 2], ["sit", kind === "button" || kind === "sign" ? 0 : 2.4 + mood.tired * 4], ["around", 1.6 + mood.curious * 2], ["stretch", .9 + mood.tired], ["yawn", .3 + mood.tired * 3 + mood.bored], ["scratch", .8 + mood.confused * 3],
-      ["read", 1.4], ["bag", kind === "button" ? 0 : 1.3 + mood.curious], ["watch", 1.5], ["peek", kind === "picture" || kind === "heading" ? 1.6 + mood.nervous * 5 : 0], ["hang", kind === "picture" && tall > 130 * this.size ? 1.3 + mood.joy * 2 : 0], ["lean", beside && kind === "floor" ? 1.8 : 0], ["follow", near && wide > 60 ? 4 : 0], ["haul", kind === "picture" && this.now - this.seen > 4000 ? 1.3 + mood.joy : 0], ["repair", kind === "picture" && wide > 80 ? 1.6 : 0],
+      ["read", 1.4], ["bag", kind === "button" ? 0 : 1.3 + mood.curious], ["watch", 1.5], ["peek", kind === "picture" || kind === "heading" ? 1.6 + mood.nervous * 5 : 0], ["hang", kind === "picture" && tall > 130 * this.size ? 1.3 + mood.joy * 2 : 0], ["lean", beside && kind === "floor" ? 1.8 : 0], ["follow", near && wide > 60 ? 4 : 0], ["haul", kind === "picture" && this.now - this.seen > 4000 ? 1.3 + mood.joy : 0], ["repair", kind === "picture" && wide > 80 ? 1.2 : 0],
+      ["chai", 1.5 + mood.tired * 2], ["laptop", kind === "floor" || kind === "picture" ? 1.3 : 0], ["inspect", wide > 60 && kind !== "button" ? 1.6 + mood.curious : 0], ["measure", wide > 120 && kind === "picture" ? 1.5 : 0], ["paint", wide > 90 && kind !== "button" ? 1.2 : 0], ["hammer", kind !== "button" ? 1.1 : 0], ["sweep", wide > 90 ? 1.2 : 0], ["photo", 1], ["lantern", wide > 60 && this.dark() ? 3 : 0],
     ];
     const weights = options.map(([name, w]) => w * clamp(this.ago(name) / 30, .03, 1)); let roll = Math.random() * weights.reduce((a, b) => a + b, 0);
     this.begin(options[Math.max(0, weights.findIndex((w) => (roll -= w) <= 0))][0]);
@@ -164,7 +196,7 @@ class Life {
 
   // Coming and going ------------------------------------------------------------------------------------
 
-  private vanish() { this.act?.return(); this.act = null; this.spot = null; this.away = true; this.busy = this.air = this.asleep = false; this.lost = 0; this.sink = 0; this.clip = ""; this.canvas.hidden = true; this.surveyed = -1e9; this.layer.dataset.act = "away"; }
+  private vanish() { this.hush(); this.act?.return(); this.act = null; this.spot = null; this.away = true; this.busy = this.air = this.asleep = false; this.lost = 0; this.sink = 0; this.clip = ""; this.canvas.hidden = true; this.surveyed = -1e9; this.layer.dataset.act = "away"; }
 
   private arrive() {
     if (document.hidden || this.now - this.scrolled < 350) return;
@@ -205,17 +237,18 @@ class Life {
       this.pose(); this.gaze = { x: this.pos.x - side * 60, y: this.pos.y - 300 }; yield* this.wait(.6); this.gaze = null;
       this.busy = false; yield* this.wave();
     } finally { for (const door of doors) door.remove(); this.sink = 0; this.clip = ""; this.canvas.hidden = false; }
+    yield* this.greet();
   }
 
   /** Climbs up from behind the edge he will stand on. */
-  private *rise(): Act { this.busy = true; this.sink = 100; this.clip = "edge"; this.canvas.hidden = false; try { yield* this.behind(68, .5); this.feel("curious", .7); yield* this.glance(any(.8, 1.6)); yield* this.behind(0, .55); } finally { this.sink = 0; this.clip = ""; } this.body.drop(60); this.busy = false; yield* this.wave(); }
+  private *rise(): Act { this.busy = true; this.sink = 100; this.clip = "edge"; this.canvas.hidden = false; try { yield* this.behind(68, .5); this.feel("curious", .7); yield* this.glance(any(.8, 1.6)); yield* this.behind(0, .55); } finally { this.sink = 0; this.clip = ""; } this.body.drop(60); this.busy = false; yield* this.wave(); yield* this.greet(); }
   /** Slides down a rope from the navigation bar. */
   private *slide(): Act {
     this.busy = this.air = true; const top = scrollY + 64, end = this.pos.y, rope = this.rope(top, end); this.canvas.hidden = false; this.body.planted = false;
     try {
       yield* this.tween(Math.max(.7, (end - top) / 260), (t) => { const swing = Math.sin(t * 9) * (1 - t); this.pos.y = mix(top + 20, end, t * t * .4 + t * .6); this.pose({ turn: .3, lean: swing * .12, hands: [{ x: 1, y: -22 }, { x: -1, y: -13 }], feet: [{ x: 2, y: -7 }, { x: -2, y: -2 }] }); });
     } finally { rope.remove(); this.air = false; this.pos.y = this.spot?.surface.y ?? end; this.ground(); }
-    this.body.drop(140); this.puff(5); this.feel("joy", .4); this.pose(); yield* this.wait(.4); this.busy = false; yield* this.wave();
+    this.body.drop(140); this.puff(5); this.feel("joy", .4); this.pose(); yield* this.wait(.4); this.busy = false; yield* this.wave(); yield* this.greet();
   }
 
   // Moving ----------------------------------------------------------------------------------------------
@@ -231,6 +264,8 @@ class Life {
     if (Math.abs(to - pos.x) < 4) { yield* this.settle(); return; }
     const narrow = !run && (spot.surface.kind === "button" || spot.surface.kind === "heading"), dir = Math.sign(to - pos.x), stride = (run ? 74 : narrow ? 28 : 42) * k, stance = run ? .4 : .6;
     const top = (run ? 235 : narrow ? 46 : 84) * k * (1 + this.mood.joy * .25 - this.mood.tired * .4), from = [feet[0].x, feet[1].x], swing = [false, false];
+    // First the eyes, then a small move the other way, then the step.
+    if (!run && !this.busy && Math.abs(to - pos.x) > 40) { this.gaze ??= { x: to, y: pos.y - 30 }; this.pose({ hip: { x: -dir * 2, y: -STAND + 4 }, lean: -dir * .09, turn: dir * .6 }); yield* this.wait(.17); this.gaze = null; }
     let phase = dir > 0 === feet[0].x < feet[1].x ? stance : stance + .5, v = 0; this.moving = true;
     try {
       while (dir * (to - pos.x) > .6) {
@@ -296,7 +331,7 @@ class Life {
     const side = below?.free.reduce((a, b) => this.gap(b) < this.gap(a) ? b : a), to = side ? clamp(pos.x, side[0], side[1]) : pos.x; let v = 0; const flail = () => { const w = this.now / 45; this.pose({ hip: { x: 0, y: -STAND }, lean: Math.sin(w / 3) * .2, hands: [{ x: -18, y: -14 + Math.sin(w) * 8 }, { x: 18, y: -14 - Math.sin(w) * 8 }], feet: [{ x: -9, y: -6 + Math.sin(w) * 6 }, { x: 9, y: -6 - Math.sin(w) * 6 }] }); };
     while (pos.y < (below?.y ?? scrollY + innerHeight + 160)) { const dt = yield; v += g * dt; pos.y += v * dt; pos.x += (to - pos.x) * Math.min(1, dt * 9); flail(); }
     if (!below) { this.lost = 9; this.air = false; yield* this.wait(1); return; }
-    const span = below.free.reduce((a, b) => this.gap(b) < this.gap(a) ? b : a); this.land({ surface: below, x: clamp(pos.x, span[0], span[1]), span }, v); this.feel("confused", .8); yield* this.wait(.5); this.busy = false; yield* this.scratch();
+    const span = below.free.reduce((a, b) => this.gap(b) < this.gap(a) ? b : a); this.land({ surface: below, x: clamp(pos.x, span[0], span[1]), span }, v); this.feel("confused", .8); yield* this.wait(.5); this.busy = false; yield* this.speak("floor", { again: 20 }); yield* this.scratch();
   }
 
   /** Goes to an edge over the others, or ducks away and comes out there. */
@@ -322,12 +357,12 @@ class Life {
     const to = pick(close.length && Math.random() < .85 ? close : others); if (!to) { yield* this.stroll(); return; }
     this.feel("curious", .5); this.gaze = { x: clamp(this.pos.x, to.x0, to.x1), y: to.y }; yield* this.wait(.5); this.gaze = null; yield* this.go(to); yield* this.wait(.4);
   }
-  private *sit(s = any(4, 9)): Act {
+  private *sit(s = any(4, 9), stay: () => boolean = () => true): Act {
     const way = Math.random() < .5 ? -1 : 1, edge = this.spot!.surface.kind !== "floor", deep = this.spot!.surface.kind === "picture" ? 30 : 17; yield* this.settle();
     yield* this.tween(.4, (t) => this.pose({ hip: { x: 0, y: mix(-STAND, -12, smooth(t)) }, lean: Math.sin(t * 3) * .2, hands: [{ x: -14, y: 20 }, { x: 14, y: 20 }] }));
     try {
       this.body.planted = false; const pace = any(1.6, 3);
-      for (let t = 0; t < s; t += yield) { const a = Math.sin(t * pace) * 5, b = Math.sin(t * pace + 1.9) * 5; this.pose(edge ? { hip: { x: 0, y: -3 }, lean: Math.sin(t * .6) * .05, hands: [{ x: -13, y: 24 }, { x: 13, y: 24 }], feet: [{ x: -6 + a, y: deep - Math.abs(a) * .4 }, { x: 6 + b, y: deep - Math.abs(b) * .4 }] } : { hip: { x: -6 * way, y: -4 }, turn: way * .6, lean: way * -.22, hands: [{ x: way * -12, y: 22 }, { x: way * (-9 + a * .2), y: 22 }], feet: [{ x: way * 24, y: 0 }, { x: way * (13 + a * .2), y: 0 }] }); }
+      for (let t = 0; t < s && stay(); t += yield) { const a = Math.sin(t * pace) * 5, b = Math.sin(t * pace + 1.9) * 5; this.pose(edge ? { hip: { x: 0, y: -3 }, lean: Math.sin(t * .6) * .05, hands: [{ x: -13, y: 24 }, { x: 13, y: 24 }], feet: [{ x: -6 + a, y: deep - Math.abs(a) * .4 }, { x: 6 + b, y: deep - Math.abs(b) * .4 }] } : { hip: { x: -6 * way, y: -4 }, turn: way * .6, lean: way * -.22, hands: [{ x: way * -12, y: 22 }, { x: way * (-9 + a * .2), y: 22 }], feet: [{ x: way * 24, y: 0 }, { x: way * (13 + a * .2), y: 0 }] }); }
       yield* this.tween(.3, (t) => this.pose({ hip: { x: 0, y: mix(-4, -STAND + 8, smooth(t)) }, lean: .25 * (1 - t), feet: [{ x: -6, y: 0 }, { x: 6, y: 0 }] }));
     } finally { this.ground(); }
     this.pose(); yield* this.wait(.2);
@@ -370,7 +405,7 @@ class Life {
     grip(15, 0); this.feel("focus", .9); yield* this.wait(.5);
     const pull = el.animate({ translate: ["0 0", "0 -3px", "0 -2px", "0 -8px", "0 -7px", "0 -9px"] }, { duration: 1500, easing: "ease-in-out", fill: "forwards" });
     try { yield* this.tween(1.5, (t) => { grip(15 - t * 5 + Math.sin(t * 60) * .7, t * .7); this.body.want.hip.x = -side * (7 + t * 5); }); } finally { pull.cancel(); }
-    const drop = el.animate({ translate: ["0 -9px", "0 2px", "0 -1px", "0 0"] }, { duration: 300, easing: "ease-in" }); this.feel("surprise", 1); this.say("!"); this.puff(6); this.body.drop(-150);
+    const drop = el.animate({ translate: ["0 -9px", "0 2px", "0 -1px", "0 0"] }, { duration: 300, easing: "ease-in" }); this.feel("surprise", 1); this.puff(6); this.body.drop(-150); this.tell("heavy");
     this.pose({ lean: -side * .35, turn: side * .6, hands: [{ x: -18, y: -10 }, { x: 18, y: -12 }] }); yield* this.wait(.45); drop.cancel();
     this.feel("confused", .5); this.pose({ hip: { x: 0, y: -STAND + 9 }, lean: side * .35, hands: [{ x: -9, y: 18 }, { x: 9, y: 18 }] }); yield* this.wait(.9); this.pose(); yield* this.wait(.2);
   }
@@ -380,7 +415,7 @@ class Life {
     try {
       const { span } = this.spot!, right = span[1] - this.pos.x > this.pos.x - span[0], side = right ? 1 : -1; yield* this.walk(right ? span[1] - 12 : span[0] + 12);
       this.feel("focus", .9); for (let n = 0; n < 3; n++) { yield* this.tween(.55, (t) => this.pose({ hip: { x: -side * 4, y: -STAND + 17 }, lean: side * .5, turn: side * .75, nod: .5, hands: side > 0 ? [{ x: 6, y: 20 }, { x: 15 + t * 5, y: 17 + t * 5 }] : [{ x: -15 - t * 5, y: 17 + t * 5 }, { x: -6, y: 20 }] })); this.feel("focus", .3); if (n === 2) this.nudge(this.spot!.surface, 1); yield* this.wait(.22); }
-      this.mood.focus = 0; this.feel("joy", .9); this.pose({ turn: side * .3, hands: side > 0 ? [{ x: -13, y: 14 }, { x: 15, y: -8 }] : [{ x: -15, y: -8 }, { x: 13, y: 14 }] }); yield* this.wait(1.1);
+      this.mood.focus = 0; this.feel("joy", .9); this.pose({ turn: side * .3, hands: side > 0 ? [{ x: -13, y: 14 }, { x: 15, y: -8 }] : [{ x: -15, y: -8 }, { x: 13, y: 14 }] }); this.tell("fixed"); yield* this.wait(1.4);
     } finally { this.body.prop = ""; }
     this.pose();
   }
@@ -400,7 +435,7 @@ class Life {
   private *poke(): Act {
     this.ground(); this.clicks++;
     if (this.clicks % 4 === 0) { this.feel("nervous", 1); yield* this.peek(2); return; }
-    this.feel("surprise", .5); this.feel("joy", 1); this.say("♥"); this.pose({ hip: { x: 0, y: -STAND + 12 } }); yield* this.wait(.16); this.busy = this.air = true; this.body.planted = false; const y = this.pos.y, turns = Math.random() < .5;
+    this.feel("surprise", .5); this.feel("joy", 1); if (!this.tell((["poke1", "poke2", "poke3"] as const)[(this.clicks - 1) % 3], { again: 12 })) this.say("♥"); this.pose({ hip: { x: 0, y: -STAND + 12 } }); yield* this.wait(.16); this.busy = this.air = true; this.body.planted = false; const y = this.pos.y, turns = Math.random() < .5;
     try { yield* this.tween(.5, (t) => { this.pos.y = y - Math.sin(t * Math.PI) * 30 * this.size; this.pose({ turn: turns ? Math.sin(t * Math.PI * 2) : 0, hands: [{ x: -17, y: -20 }, { x: 17, y: -20 }], feet: [{ x: -10, y: -8 }, { x: 10, y: -8 }] }); }); } finally { this.busy = this.air = false; this.pos.y = y; this.ground(); }
     this.body.drop(150); this.pose({ hip: { x: 0, y: -STAND + 8 } }); yield* this.wait(.2); this.pose(); yield* this.wait(.4);
   }
@@ -408,23 +443,240 @@ class Life {
     yield* this.yawn(); yield* this.tween(.7, (t) => this.pose({ hip: { x: 0, y: mix(-STAND, -5, smooth(t)) }, hands: [{ x: -14, y: 20 }, { x: 14, y: 20 }] })); this.asleep = true; this.body.planted = false; this.layer.dataset.act = "asleep";
     try { for (let t = 0; ; t += yield) { if (t % 2.4 < .03) this.say("z"); this.pose({ hip: { x: 0, y: -4 }, lean: .1, tilt: .3, nod: .8, hands: [{ x: -6, y: 20 }, { x: 8, y: 20 }], turn: .6, feet: [{ x: 25, y: 0 }, { x: 15, y: 0 }] }); } } finally { this.asleep = false; this.ground(); }
   }
-  private *waking(): Act { this.feel("surprise", .8); this.mood.tired = this.mood.bored = 0; this.say("!"); this.pose({ hip: { x: 0, y: -STAND - 1 } }); yield* this.wait(.5); yield* this.stretch(); yield* this.wave(); }
+  private *waking(): Act { this.feel("surprise", .8); this.mood.tired = this.mood.bored = 0; this.say("!"); this.pose({ hip: { x: 0, y: -STAND - 1 } }); yield* this.wait(.5); this.tell("awake"); yield* this.stretch(); yield* this.wave(); }
 
   // What the page is about --------------------------------------------------------------------------------
 
-  /** Shows the picture of the chosen project. */
+  /** Shows the picture of the chosen project, says one thing about it, then where the full story is. */
   private *present(): Act {
-    const card = this.all.find((s) => s.kind === "picture" && this.shown(s) && s.el.matches(".row-picture, .study-cover *")); if (!card) { yield* this.around(); return; }
-    yield* this.go(card); if (this.spot?.surface.el !== card.el) return; yield* this.settle(); this.feel("joy", .6); this.body.prop = "pointer"; const box = () => this.spot!.surface, k = this.size;
-    try { for (let n = 0; n < 3; n++) { const to = { x: mix(box().x0, box().x1, any(.2, .8)), y: box().y + any(60, 160) }, side = to.x > this.pos.x ? 1 : -1; this.gaze = to; this.body.aim = { x: (to.x - this.pos.x) / k, y: (to.y - this.pos.y) / k }; this.pose({ turn: side * .5, lean: side * .1, hands: side > 0 ? [{ x: -10, y: 20 }, { x: 20, y: 12 }] : [{ x: -20, y: 12 }, { x: 10, y: 20 }] }); yield* this.wait(any(.9, 1.4)); this.gaze = null; this.body.want.turn = 0; yield* this.wait(.6); } } finally { this.body.prop = ""; this.gaze = null; }
+    const card = this.all.find((a) => a.kind === "picture" && this.shown(a) && a.el.matches(".row-picture, .study-cover *")); if (!card) { yield* this.around(); return; }
+    yield* this.go(card); if (this.spot?.surface.el !== card.el) return; yield* this.settle(); this.feel("joy", .5); this.body.prop = "pointer";
+    const row = card.el.closest(".project-row"), slug = (row?.querySelector("h4")?.id ?? location.pathname).replace(/^project-|^.*\//g, ""), k = this.size;
+    const show = (to: P) => { const side = to.x > this.pos.x ? 1 : -1; this.gaze = to; this.body.aim = { x: (to.x - this.pos.x) / k, y: (to.y - this.pos.y) / k }; this.pose({ turn: side * .5, lean: side * .1, hands: side > 0 ? [{ x: -10, y: 20 }, { x: 20, y: 12 }] : [{ x: -20, y: 12 }, { x: 10, y: 20 }] }); };
+    try {
+      for (let n = 0; n < 2; n++) { const { x0, x1, y } = this.spot!.surface; show({ x: mix(x0, x1, any(.2, .8)), y: y + any(60, 160) }); yield* this.wait(.5); if (!n && ABOUT[slug]) yield* this.speak(ABOUT[slug], { key: `about:${slug}` }); else yield* this.wait(.7); this.gaze = null; this.body.want.turn = 0; yield* this.wait(.5); }
+      const link = row?.querySelector(".links a"), box = link?.getBoundingClientRect();
+      if (box?.width && box.bottom < innerHeight && !memory.told.includes("study")) { show({ x: box.left + box.width / 2, y: box.top + scrollY }); yield* this.wait(.3); yield* this.speak("study"); }
+    } finally { this.body.prop = ""; this.gaze = null; }
     this.pose();
   }
-  private *guide(): Act { yield* this.read(3.5); this.feel("joy", .8); this.pose({ hands: [{ x: -9, y: 24 }, { x: 14, y: -22 }] }); this.say("!"); yield* this.wait(.9); yield* this.read(3); }
+  private *guide(): Act { yield* this.read(2.5); this.tell("skills"); this.feel("joy", .8); this.pose({ hands: [{ x: -9, y: 24 }, { x: 14, y: -22 }] }); this.say("!"); yield* this.wait(.9); yield* this.read(3); }
+  /** The end of the story: the letter arrives where it is written. */
   private *letter(): Act {
-    const to = this.all.find((s) => this.shown(s) && (s.el.matches("#contact") || s.el.closest("#contact, .contact-form"))); if (to) yield* this.go(to); yield* this.settle(); this.body.prop = "envelope"; this.feel("joy", .9);
-    try { yield* this.tween(2.4, (t) => this.pose({ turn: .35, lean: .1, hands: [{ x: -9, y: 22 }, { x: 20 + Math.sin(t * 12) * 2, y: -2 + Math.sin(t * 24) * 3 }] })); this.gaze = { x: this.pos.x, y: this.pos.y - 80 * this.size }; yield* this.wait(1); const { span } = this.spot!; this.gaze = null; this.body.want.hands[1] = { x: 14, y: 6 }; yield* this.wait(.3); if (span[1] - span[0] > 80) yield* this.walk(any(span[0], span[1])); this.pose({ turn: .3, hands: [{ x: -9, y: 22 }, { x: 19, y: 0 }] }); yield* this.wait(1.6); } finally { this.body.prop = ""; this.gaze = null; }
+    const to = this.all.find((a) => this.shown(a) && (a.el.matches("#contact") || a.el.closest("#contact, .contact-form"))); if (to) yield* this.go(to); yield* this.room(fill("letter")); yield* this.settle(); yield* this.take("envelope"); this.feel("joy", .9);
+    const button = document.querySelector("#contact .button-key, .contact-form button[type=submit]");
+    try {
+      const offer = () => this.pose({ turn: .35, lean: .1, hands: [{ x: -9, y: 22 }, { x: 20, y: -2 + Math.sin(this.now / 130) * 2 }] });
+      offer(); if (!(yield* this.during(this.speak("letter"), offer))) yield* this.tween(1.6, offer);
+      if (button) { this.pointAt(button); yield* this.wait(.4); if (document.querySelector("#contact")) yield* this.speak("ways"); yield* this.wait(.4); this.gaze = null; }
+      if (!memory.delivered && document.querySelector("#contact")) {
+        // Puts it down and steps back from it.
+        const k = this.size; this.pose({ hip: { x: 0, y: -STAND + 15 }, lean: .45, turn: .6, hands: [{ x: 6, y: 20 }, { x: 15, y: 20 }] }); yield* this.wait(.45); this.body.prop = ""; const left = this.thing("buddy-letter", this.pos.x + 19 * k, this.pos.y);
+        try { this.pose({ hip: { x: 0, y: -STAND - 2 }, hands: [{ x: -14, y: -22 }, { x: 14, y: -22 }] }); this.feel("joy", 1); this.body.drop(-120); memory.delivered = true; remember(); yield* this.speak("delivered"); yield* this.wait(1.2); } finally { left.animate({ opacity: [1, 0] }, { duration: 400 }).finished.then(() => left.remove(), () => left.remove()); }
+      }
+    } finally { this.body.prop = ""; this.gaze = null; }
     this.pose();
   }
+
+  // Words -------------------------------------------------------------------------------------------------
+
+  /** Says a line of the story, or a given sentence, if there is a free place for it beside the head. A line is said once; `again` allows it after so many seconds. */
+  private tell(line: Line | (string & {}), { words = {}, key = line, again = 0 }: { words?: Record<string, string | number>; key?: string; again?: number } = {}) {
+    if (this.away || this.sink || (again ? this.ago(`say:${key}`) < again : memory.told.includes(key))) return false;
+    const text = key === line || Object.keys(words).length || again ? fill(line as Line, words) : line, box = document.createElement("div"); box.className = "buddy-say"; const before = this.talk;
+    const spans = text.split(" ").map((word) => { const span = document.createElement("span"); span.textContent = `${word} `; box.append(span); return span; }); this.layer.append(box);
+    // As wide as its longest line, no wider.
+    box.style.width = `${Math.ceil(Math.max(...spans.map((span) => span.offsetLeft + span.offsetWidth)) + 15)}px`;
+    this.talk = { box, words: spans, from: this.now, until: this.now + 1300 + spans.length * 80 + text.length * 48, w: box.offsetWidth, h: box.offsetHeight, checked: this.now, x: 0, y: 0 };
+    if (!this.seat()) { box.remove(); this.talk = before; return false; }
+    before?.box.remove();    this.spoke = this.now; this.last.set(`say:${key}`, this.now); if (!again) { memory.told.push(key); remember(); } return true;
+  }
+  private *speak(line: Line | (string & {}), options?: Parameters<Life["tell"]>[1]): Act<boolean> { if (!this.tell(line, options)) return false; while (this.talk && this.now < this.talk.until - 250) yield; return true; }
+  private hush() { this.talk?.box.remove(); this.talk = null; }
+  /** Looks for a place where the words hide nothing: above the head first, then beside it. */
+  private seat() {
+    const { talk, size: k } = this; if (!talk) return false; const { w, h } = talk, head = { x: this.pos.x + this.body.at.head.x * k, y: this.pos.y + Math.min(-60, this.body.at.head.y) * k }, place = this.clear(w, h, head); if (!place) return false;
+    talk.x = place.l - this.pos.x; talk.y = place.t - this.pos.y; talk.box.style.setProperty("--tail", `${clamp((head.x - place.l) / w, .12, .88) * 100}%`); talk.box.dataset.at = place.at; return true;
+  }
+  private clear(w: number, h: number, head: P) {
+    const k = this.size, wide = document.documentElement.clientWidth;
+    for (const [x, y] of [[-w / 2, -h - 27 * k], [-w * .15, -h - 27 * k], [-w * .85, -h - 27 * k], [24 * k, -h * .6], [-w - 24 * k, -h * .6]]) {
+      const l = clamp(head.x + x, 8, Math.max(8, wide - w - 8)), t = head.y + y; if (y > -h && Math.abs(l - head.x - x) > 4) continue;
+      if (t - scrollY < 76 || t + h - scrollY > innerHeight || this.words.some((a) => a.r > l - 4 && a.l < l + w + 4 && a.b > t - 2 && a.t < t + h + 2)) continue;
+      return { l, t, at: y > -h ? (x > 0 ? "right" : "left") : "top" };
+    }
+    return null;
+  }
+  /** Goes to the nearest place on screen where there is room to say this, if there is none here. */
+  private *room(text: string): Act {
+    const k = this.size, most = Math.min(230, innerWidth * .56), w = Math.min(most, text.length * 7.6 + 28), h = Math.ceil((text.length * 7.6) / (most - 30)) * 20 + 20, free = (x: number, y: number) => !!this.clear(w, h, { x, y: y - 84 * k }); if (free(this.pos.x, this.pos.y)) return;
+    const far = (a: Surface) => Math.hypot(clamp(this.pos.x, a.x0, a.x1) - this.pos.x, a.y - this.pos.y);
+    for (const a of this.all.filter((a) => this.shown(a)).sort((a, b) => far(a) - far(b)).slice(0, 14)) for (const [l, r] of a.free) for (const x of [clamp(this.pos.x, l, r), (l + r) / 2, l, r]) if (free(x, a.y)) { yield* this.go(a, x); return; }
+  }
+  private voice() {
+    const { talk } = this; if (!talk) return;
+    if (this.now > talk.until) { this.hush(); return; }
+    // He walks on while he talks: the words move to another free place, or stop.
+    if (this.now - talk.checked > 220) { talk.checked = this.now; if (!this.seat()) { this.hush(); return; } }
+    talk.words.forEach((word, i) => { const shown = this.now >= talk.from + i * 80 ? "1" : "0"; if (word.style.opacity !== shown) word.style.opacity = shown; });
+    talk.box.style.transform = `translate(${(this.pos.x + talk.x).toFixed(1)}px, ${(this.pos.y + talk.y).toFixed(1)}px)`;
+  }
+
+  /** First words after coming in. */
+  private *greet(): Act {
+    const home = !!document.querySelector("#index"), hour = new Date().getHours();
+    if (home && !memory.last && !memory.told.includes("arrive")) {
+      yield* this.speak("arrive"); yield* this.take("envelope"); try { this.pose({ turn: .3, hands: [{ x: -9, y: 22 }, { x: 18, y: -4 }] }); this.gaze = { x: this.pos.x + 40, y: this.pos.y - 70 }; yield* this.wait(.4); this.gaze = null; yield* this.speak("quest"); yield* this.wait(.3); } finally { this.body.prop = ""; this.gaze = null; } this.pose();
+    } else if (!home && !memory.told.length) yield* this.speak("hello");
+    if (hour >= 23 || hour < 5) yield* this.speak("late");
+  }
+
+  /** What there is to say about the part of the page on screen. Each of these is said once. */
+  private topic(visible: (selector: string) => boolean): Act | null {
+    const told = (key: string) => memory.told.includes(key) || this.ago(`try:${key}`) < 30, text = (selector: string) => document.querySelector(selector)?.firstChild?.textContent?.trim() ?? "", next = [...document.querySelectorAll(".study-next a")].find((a) => a.textContent?.startsWith("Next"))?.querySelector("strong")?.textContent;
+    const list: [selector: string, line: Line, at: string, words?: Record<string, string>][] = [
+      ["#lab", "lab", "#lab h2"], [".clip", "play", ".clip button"], ["#about", "about", "#about > img"], ["#github", "repo", "#github li a", { name: text("#github li a") }],
+      [".study-head", "head", ".study-head dl"], [".study-pictures", "bigger", ".study-pictures button"], [".study-next", "next", ".study-next a:last-child", { title: next ?? "" }], [".timeline", "journey", ".timeline"], [".resume-skills", "skills", ".resume-skills"],
+    ];
+    if (location.pathname === "/resume" && visible("h1") && !told("resume")) return this.show("resume", ".button");
+    const found = list.find(([selector, line, , words]) => !told(line) && visible(selector) && !(words && !Object.values(words)[0]));
+    if (found) return this.show(found[1], found[2], found[3]);
+    if (visible("#index") && memory.last && !told(`again:${memory.last}`)) { const title = memory.last; return this.show("again", ".row-name", { title }, "", `again:${title}`); }
+    if (visible("#index") && !told("choose") && !told("chooseTouch") && this.now - this.seen > 2500) return this.show(matchMedia("(hover: hover)").matches ? "choose" : "chooseTouch", ".row-name");
+    return null;
+  }
+  /** Turns to a thing on the page, shows it with the hand and says something about it. */
+  private *show(line: Line, selector: string, words?: Record<string, string | number>, prop: Prop = "", key: string = line): Act {
+    this.last.set(`try:${key}`, this.now); yield* this.room(fill(line, words ?? {}));
+    // Room for the hand too.
+    const [a, b] = this.spot?.span ?? [0, 0], x = clamp(this.pos.x, a + 30, b - 30); if (b - a > 64 && Math.abs(x - this.pos.x) > 6) yield* this.walk(x);
+    yield* this.settle(); const el = [...document.querySelectorAll(selector)].find((item) => { const box = item.getBoundingClientRect(); return box.width > 0 && box.bottom > 70 && box.top < innerHeight; });
+    this.body.prop = prop; this.feel("curious", .5);
+    try { if (el) { this.pointAt(el); yield* this.wait(.45); } if (yield* this.speak(line, { key, words, ...(prop ? { again: 4 } : {}) })) this.gaze = null; yield* this.wait(.4); } finally { this.body.prop = ""; this.gaze = null; }
+    this.pose();
+  }
+  private pointAt(el: Element) {
+    const box = el.getBoundingClientRect(), k = this.size, to = { x: clamp(this.pos.x, box.left, box.right), y: clamp(this.pos.y, box.top + scrollY, box.bottom + scrollY) }; if (Math.abs(to.x - this.pos.x) < 4 && Math.abs(to.y - this.pos.y) < 20) to.x = box.left + box.width / 2;
+    const dx = to.x - this.pos.x, dy = to.y - (this.pos.y - 62 * k), d = Math.hypot(dx, dy) || 1, side = dx < 0 ? -1 : 1, hand = { x: dx / d * 27, y: dy / d * 27 }; this.gaze = to;
+    this.pose({ turn: side * .55, lean: side * .1, hands: side > 0 ? [{ x: -11, y: 19 }, hand] : [hand, { x: 11, y: 19 }] });
+  }
+
+  // What the visitor does ----------------------------------------------------------------------------------
+
+  private hear(run: () => Act) { this.news = { at: performance.now(), run }; }
+  private listen(on: (target: EventTarget, name: string, run: (event: never) => void) => void) {
+    const counter = () => document.querySelector(".index-count")?.textContent ?? ""; this.counted = counter();
+    const count = () => {
+      const now = counter(); if (now === this.counted) return; this.counted = now;
+      const [n, all] = now.match(/\d+/g) ?? [], shown = document.querySelectorAll(".project-row").length, title = document.querySelector(".project-row h4")?.textContent ?? "";
+      if (!n && shown) return; const line: Line = !shown ? "none" : shown === 1 ? "one" : all ? "found" : "all"; this.hear(() => this.show(line, line === "none" ? ".index-search input" : ".row-name", { n: n ?? 0, title }, "lens"));
+    };
+    const soon = (job: string, run: () => void, ms: number) => { clearTimeout(this.asked.get(job)); this.asked.set(job, window.setTimeout(run, ms)); };
+    on(document, "input", ({ target }: Event) => { if ((target as Element).closest(".index-search")) soon("count", count, 650); });
+    on(document, "click", ({ target }: Event) => {
+      const item = target as Element;
+      if (item.closest(".index-filters button, .index-count button, .index-search button")) soon("count", count, 400);
+      else if (item.closest("#contact button, .contact-page button")) { const button = item.closest("button")!; soon("copy", () => { if (button.textContent === "Email copied") this.hear(() => this.show("copied", "#contact .button:last-child")); }, 250); }
+    });
+    on(document, "focusin", ({ target }: Event) => { const form = (target as Element).closest(".contact-form"); if (form && !memory.told.includes("form") && !form.querySelector("[aria-invalid=true]")) this.hear(() => this.show("form", ".contact-form :focus")); });
+    on(document, "visibilitychange", () => { if (document.hidden) this.hiddenAt = performance.now(); else if (this.hiddenAt && performance.now() - this.hiddenAt > 45000) this.hear(() => this.speakAlone("back", 60)); });
+    on(window, "resize", () => soon("size", () => { if (Math.abs(innerWidth - this.wide) > 60) { this.wide = innerWidth; this.hear(() => this.speakAlone("walls", 45)); } }, 700));
+  }
+  private notice(list: readonly MutationRecord[]) {
+    for (const { attributeName, target } of list) {
+      const el = target as HTMLElement;
+      if (attributeName === "aria-invalid" && el.getAttribute("aria-invalid") === "true") { const name = (el as HTMLInputElement).labels?.[0]?.textContent?.trim(); if (name) this.hear(() => this.show("missing", ".contact-form [aria-invalid]", { name }, "", `missing:${name}`)); return; }
+      if (attributeName === "data-state" && el.dataset.state === "playing") { this.hear(() => this.cinema(el)); return; }
+    }
+    if (document.querySelector(".form-status.success") && !memory.told.includes("sent")) this.hear(() => this.show("sent", ".form-status.success"));
+  }
+  private *speakAlone(line: Line, again: number): Act { yield* this.settle(); this.feel("curious", .4); yield* this.speak(line, { again }); }
+  /** A film is running: sits down with tea and watches it to the end. */
+  private *cinema(film: HTMLElement): Act {
+    const seat = this.all.find((a) => this.shown(a) && (a.el === film || a.el.contains(film))); if (seat) yield* this.go(seat); yield* this.settle(); this.tell("watching"); yield* this.take("chai");
+    try { yield* this.sit(12, () => { const box = film.getBoundingClientRect(); this.gaze = { x: box.left + box.width / 2, y: box.top + scrollY + box.height / 2 }; return film.dataset.state === "playing"; }); } finally { this.body.prop = ""; this.gaze = null; } this.feel("joy", .6);
+  }
+
+  // Tools --------------------------------------------------------------------------------------------------
+
+  private dark() { return !!this.spot?.surface.el.closest(".lab, .contact, .site-footer"); }
+  /** Runs a behaviour and something else with it in every frame. */
+  private *during<T>(act: Act<T>, each: (dt: number) => void): Act<T> { let dt = 0; try { for (;;) { const step = act.next(dt); if (step.done) return step.value; each(dt); dt = yield; } } finally { act.return(undefined as T); } }
+  /** Reaches over the shoulder into the bag and comes back with a tool. */
+  private *take(prop: Prop): Act { this.pose({ lean: -.08, tilt: .1, turn: .35, hands: [{ x: -9, y: 22 }, { x: -6, y: -6 }] }); this.feel("curious", .3); yield* this.wait(.32); this.body.prop = prop; this.pose({ turn: .35, hands: [{ x: -9, y: 22 }, { x: 15, y: 6 }] }); yield* this.wait(.3); }
+  private *chai(): Act {
+    yield* this.settle(); yield* this.take("chai"); this.tell("chai");
+    try { for (let n = 0; n < 3; n++) { this.pose({ turn: .25, hands: [{ x: -10, y: 21 }, { x: 13, y: 9 }] }); yield* this.glance(any(.8, 1.6)); this.pose({ turn: .25, tilt: -.1, nod: -.35, hands: [{ x: -10, y: 21 }, { x: 5, y: -10 }] }); this.feel("joy", .35); yield* this.wait(1); } } finally { this.body.prop = ""; this.gaze = null; }
+    this.mood.tired *= .4; this.feel("joy", .5); this.pose(); yield* this.wait(.4);
+  }
+  private *laptop(): Act {
+    yield* this.settle(); yield* this.take("laptop"); const way = 1;
+    yield* this.tween(.4, (t) => this.pose({ hip: { x: -3 * t, y: mix(-STAND, -9, smooth(t)) }, turn: way * .6, hands: [{ x: 8, y: 16 }, { x: 13, y: 16 }] }));
+    try {
+      this.body.planted = false; this.feel("focus", 1);
+      for (let t = 0, s = any(5, 9); t < s; t += yield) {
+        const think = t % 3.4 > 2.5; if (!think) this.feel("focus", .01); this.gaze = think ? { x: this.pos.x + 90, y: this.pos.y - 170 } : { x: this.pos.x + 24, y: this.pos.y - 22 };
+        this.pose({ hip: { x: -6, y: -4 }, turn: way * .6, lean: think ? -.06 : .12, nod: think ? -.3 : .5, hands: [{ x: 9 + (think ? 0 : Math.sin(t * 31) * 1.3), y: 15 + (think ? 0 : Math.cos(t * 37)) }, { x: 14 + (think ? 0 : Math.sin(t * 27 + 2) * 1.3), y: 15 + (think ? 0 : Math.cos(t * 33 + 1)) }], feet: [{ x: 25, y: 0 }, { x: 15, y: 0 }] });
+      }
+      this.feel("joy", .7); yield* this.tween(.35, (t) => this.pose({ hip: { x: 0, y: mix(-4, -STAND + 8, smooth(t)) }, lean: .25 * (1 - t), turn: .3, hands: [{ x: 6, y: 14 }, { x: 12, y: 14 }] }));
+    } finally { this.body.prop = ""; this.gaze = null; this.ground(); }
+    this.pose();
+  }
+  /** Bends over the edge with a magnifier. If something is wrong there, it gets a hammer. */
+  private *inspect(): Act {
+    yield* this.settle(); yield* this.take("lens"); this.feel("curious", 1); this.tell("check", { again: 120 });
+    try {
+      for (let n = 0; n < 2; n++) { const { span } = this.spot!, to = clamp(this.pos.x + any(-70, 70), span[0], span[1]), side = to < this.pos.x ? -1 : 1; yield* this.walk(to); this.gaze = { x: this.pos.x + side * 24, y: this.pos.y }; this.pose({ hip: { x: -side * 6, y: -STAND + 13 }, lean: side * .6, turn: side * .8, nod: .4, hands: side > 0 ? [{ x: -4, y: 20 }, { x: 14, y: 17 }] : [{ x: -14, y: 17 }, { x: 4, y: 20 }] }); this.feel("curious", .5); yield* this.wait(any(.9, 1.5)); this.gaze = null; }
+      this.pose({ turn: .2, hands: [{ x: -9, y: 22 }, { x: 14, y: 4 }] }); yield* this.wait(.3);
+    } finally { this.body.prop = ""; this.gaze = null; }
+    if (Math.random() < .55) yield* this.hammer(); else { this.feel("joy", .5); yield* this.speak("fine", { again: 90 }); }
+    this.pose();
+  }
+  private *hammer(): Act {
+    yield* this.settle(); yield* this.take("hammer"); const side = this.pos.x - this.spot!.span[0] > this.spot!.span[1] - this.pos.x ? -1 : 1, hands = (x: number, y: number): [P, P] => side > 0 ? [{ x: 2, y: 21 }, { x, y }] : [{ x: -x, y }, { x: -2, y: 21 }]; this.feel("focus", 1);
+    try {
+      for (let n = 0; n < 4; n++) {
+        this.gaze = { x: this.pos.x + side * 22 * this.size, y: this.pos.y }; this.body.aim = { x: side * 2, y: -120 }; this.pose({ hip: { x: -side * 4, y: -STAND + 9 }, lean: side * .1, turn: side * .8, hands: hands(7, -20) }); yield* this.wait(n ? .26 : .5);
+        this.body.aim = { x: side * 34, y: 2 }; this.pose({ hip: { x: -side * 3, y: -STAND + 16 }, lean: side * .55, turn: side * .8, nod: .4, hands: hands(15, 17) }); yield* this.wait(.11); this.nudge(this.spot!.surface, 1); this.sparks(side * 24); this.body.drop(40); this.feel("focus", .4); yield* this.wait(.2);
+      }
+      this.gaze = null; this.mood.focus = 0; this.feel("joy", .9); this.body.aim = { x: side * 30, y: -90 }; this.pose({ turn: side * .2, lean: -side * .08, hands: hands(14, 2) }); this.tell("fixed"); yield* this.wait(1.3);
+    } finally { this.body.prop = ""; this.gaze = null; }
+    this.pose();
+  }
+  /** Measures the real width of what they stand on, with a tape along its edge. */
+  private *measure(): Act {
+    const { span } = this.spot!, right = this.pos.x - span[0] < span[1] - this.pos.x, from = right ? span[0] : span[1], to = right ? Math.min(span[1], from + 330) : Math.max(span[0], from - 330); yield* this.walk(from); yield* this.take("tape"); this.body.aim = { x: right ? 12 : -12, y: -40 };
+    const tape = this.thing("buddy-tape", from, this.pos.y), side = right ? 1 : -1; tape.style.transformOrigin = right ? "left" : "right"; if (!right) tape.style.translate = "-100% 0"; tape.style.width = `${Math.abs(to - from)}px`; tape.style.transform = "scaleX(0)";
+    try {
+      this.feel("focus", .8); yield* this.during(this.walk(to), () => { this.body.aim = { x: side * 16, y: -46 }; tape.style.transform = `scaleX(${clamp(Math.abs(this.pos.x - from) / Math.abs(to - from))})`; tape.style.top = `${this.pos.y}px`; });
+      this.gaze = { x: this.pos.x - side * 60, y: this.pos.y }; this.pose({ hip: { x: 0, y: -STAND + 10 }, lean: -side * .35, turn: -side * .7, hands: [{ x: -14, y: 19 }, { x: 14, y: 19 }] }); yield* this.wait(.7); this.gaze = null; this.pose({ turn: -side * .1, hands: [{ x: -10, y: 18 }, { x: 13, y: 6 }] });
+      yield* this.speak("width", { again: 60, words: { n: Math.round(Math.abs(to - from)) } });
+      tape.animate({ transform: [tape.style.transform, "scaleX(0)"] }, { duration: 190, easing: "ease-in", fill: "forwards" }); yield* this.wait(.19); this.feel("surprise", .8); this.body.drop(-110); yield* this.wait(.5);
+    } finally { tape.remove(); this.body.prop = ""; this.gaze = null; }
+    this.pose();
+  }
+  /** Walks with a tool at the edge, as far as the free part goes, at most `far` pixels. */
+  private *along(far: number, each: (dt: number, side: number, from: number) => void): Act { const { span } = this.spot!, from = this.pos.x, side = span[1] - from > from - span[0] ? 1 : -1; this.body.aim = { x: side * 24, y: 2 }; yield* this.during(this.walk(from + side * Math.min(far, side > 0 ? span[1] - from : from - span[0])), (dt) => { this.body.aim = { x: side * 24, y: 2 }; each(dt, side, from); }); }
+  /** Paints the edge. The colour dries and is gone again. */
+  private *paint(): Act {
+    yield* this.settle(); yield* this.take("brush"); const line = this.thing("buddy-paint", this.pos.x, this.pos.y); this.feel("focus", .6);
+    try { yield* this.along(190, (_, side, from) => { const now = this.pos.x + side * 20 * this.size; line.style.left = `${Math.min(from, now)}px`; line.style.top = `${this.pos.y}px`; line.style.width = `${Math.abs(now - from)}px`; }); this.feel("joy", .9); this.gaze = { x: this.pos.x - 60, y: this.pos.y }; this.body.aim = { x: 20, y: -100 }; this.pose({ turn: -.4, lean: .06, hands: [{ x: -12, y: 14 }, { x: 14, y: 4 }] }); yield* this.wait(1.4); } finally { this.body.prop = ""; this.gaze = null; line.animate({ opacity: [1, 0] }, { duration: 1600 }).finished.then(() => line.remove(), () => line.remove()); }
+    this.pose();
+  }
+  private *sweep(): Act {
+    yield* this.settle(); yield* this.take("broom"); this.tell("tidy"); let next = 0;
+    try { yield* this.along(210, (dt, side) => { this.body.aim.x = side * (22 + Math.sin(this.now / 110) * 7); if ((next -= dt) < 0) { next = .24; this.dust.push({ x: side * 30, y: -2, vx: side * any(30, 80), vy: any(-30, -8), age: 0 }); } }); this.feel("joy", .4); this.body.aim = { x: 10, y: 6 }; this.pose({ lean: -.06, hands: [{ x: -10, y: 20 }, { x: 13, y: 4 }] }); yield* this.wait(.9); } finally { this.body.prop = ""; }
+    this.pose();
+  }
+  /** Takes a picture of the visitor. Nothing is recorded: it is a drawing with a flash. */
+  private *photo(): Act {
+    yield* this.settle(); yield* this.take("camera"); this.tell("smile");
+    try { this.pose({ hip: { x: 0, y: -STAND + 4 }, hands: [{ x: -8, y: -7 }, { x: 8, y: -7 }] }); this.feel("focus", .6); yield* this.wait(1.1); this.body.flash = 1; this.body.drop(25); yield* this.wait(.5); this.gaze = { x: this.pos.x, y: this.pos.y - 40 }; this.pose({ nod: .6, hands: [{ x: -7, y: 13 }, { x: 7, y: 13 }] }); yield* this.wait(.8); this.feel("joy", .9); this.gaze = null; this.pose({ tilt: .12, hands: [{ x: -7, y: 14 }, { x: 7, y: 14 }] }); yield* this.wait(1); } finally { this.body.prop = ""; this.gaze = null; }
+    this.pose();
+  }
+  /** On the dark parts of the page: a walk with a light. */
+  private *lantern(): Act { yield* this.settle(); yield* this.take("lantern"); this.tell("dark"); try { for (let n = 0; n < 2; n++) { const { span } = this.spot!; yield* this.walk(any(span[0], span[1])); this.pose({ turn: .3, hands: [{ x: -9, y: 22 }, { x: 16, y: -4 }] }); yield* this.glance(1.4); } } finally { this.body.prop = ""; } this.pose(); }
+  private sparks(x: number) { for (let i = 0; i < 5; i++) this.dust.push({ x, y: -3, vx: any(-90, 90), vy: any(-130, -40), age: .25 }); }
 
   // Visitor ---------------------------------------------------------------------------------------------
 
@@ -442,6 +694,9 @@ class Life {
     const calmFace = calm(); Object.assign(face, calmFace); face.gaze = { x: clamp(dx / d * 1.1, -1, 1), y: clamp(dy / d * 1.1, -1, 1) };
     if (!this.moving && !this.busy && !want.turn) want.turn = 0; if (!this.moving && to && Math.abs(want.turn) < .05) want.turn = clamp(dx / 260, -.75, .75); else if (!this.moving && this.gaze) want.turn = mix(want.turn, clamp(dx / 200, -.9, .9), .5);
     face.curve = .2 + m.joy * .8 - m.nervous * .8 - m.bored * .25 - m.confused * .4; face.happy = m.joy > .72 && m.focus < .45 ? 1 : 0; face.open = clamp(1 + m.surprise * .35 - m.bored * .3 - m.tired * .4 - m.focus * .12, .3, 1.35); face.brow = m.surprise + m.curious * .4 + m.nervous * .5 - m.focus * .25 - m.bored * .2; face.skew = m.curious * .7 + m.confused; face.mouth = m.surprise > .35 ? m.surprise : 0;
+    // Eyes never rest on one point for long.
+    if (this.now > this.glanceAt) { this.glanceAt = this.now + any(350, 1700); this.stray = { x: any(-.22, .22), y: any(-.16, .16) }; } face.gaze.x = clamp(face.gaze.x + this.stray.x, -1, 1); face.gaze.y = clamp(face.gaze.y + this.stray.y, -1, 1);
+    if (this.talk && this.now > this.talk.from && this.now < this.talk.from + this.talk.words.length * 80 + 150) face.mouth = .2 + Math.abs(Math.sin(this.now / 75)) * .45;
     if (this.yawning) { face.mouth = 1; face.open = .1; face.brow = .6; } if (this.asleep) { face.open = .06; face.happy = 0; face.mouth = .14; face.curve = .1; face.brow = 0; }
   }
 
@@ -455,6 +710,7 @@ class Life {
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, w, h); c.setTransform(scale, 0, 0, scale, ox * scale, oy * scale);
     c.save(); if (this.clip) { c.beginPath(); if (this.clip === "edge") c.rect(-120, -195, 240, 195); else c.rect(-28, -102, 56, 102); c.clip(); }
     c.translate(0, this.sink); this.body.draw(c, { x: this.pos.x / k, y: this.pos.y / k + this.sink }); c.restore();
+    this.voice();
     this.dust = this.dust.filter((p) => (p.age += dt) < .6); for (const p of this.dust) { p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= .94; c.globalAlpha = (1 - p.age / .6) * .5; c.fillStyle = "#8d877b"; c.beginPath(); c.arc(p.x, p.y, 2 + p.age * 9, 0, 7); c.fill(); } c.globalAlpha = 1;
     const age = (this.now - this.signAt) / 1000; if (this.sign && age < 1.5) { const { head } = this.body.at, slow = this.sign === "z"; c.globalAlpha = clamp((1.5 - age) * 2); c.font = `700 ${slow ? 13 : 19}px system-ui, sans-serif`; c.textAlign = "center"; c.lineWidth = 4.5; c.lineJoin = "round"; c.strokeStyle = "#fbfaf7"; c.fillStyle = "#d34722"; const x = head.x + 17 + (slow ? age * 7 : 0), y = head.y + this.sink - 13 - (slow ? age * 15 : Math.min(1, age * 7) * 5); c.strokeText(this.sign, x, y); c.fillText(this.sign, x, y); c.globalAlpha = 1; }
   }

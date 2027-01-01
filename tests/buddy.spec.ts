@@ -63,3 +63,44 @@ test("he does not come when the visitor asked for less motion", async ({ page })
   await expect(page.locator(".buddy canvas")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /stickman/ })).toHaveCount(0);
 });
+
+/** Words of the page under the speech bubble, now. */
+const hidden = (page: Page) => page.evaluate(() => {
+  const box = document.querySelector(".buddy-say")?.getBoundingClientRect(), words: string[] = []; if (!box) return words;
+  const walker = document.createTreeWalker(document.querySelector("#content")!, NodeFilter.SHOW_TEXT);
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    const el = node.parentElement!; if (!node.nodeValue!.trim() || el.closest(".buddy, .drive, .sr-only, script, style") || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const range = document.createRange(); range.selectNodeContents(node);
+    for (const r of range.getClientRects()) if (r.width > 2 && r.right > box.left + 1 && r.left < box.right - 1 && r.bottom > box.top + 2 && r.top < box.bottom - 2) words.push(node.nodeValue!.trim());
+  }
+  return words;
+});
+
+test("he says what the search found, beside the words of the page", async ({ page }) => {
+  test.setTimeout(60_000);
+  // A damaged memory must not stop him.
+  await page.addInitScript(() => { if (!sessionStorage.getItem("stickman-story")) sessionStorage.setItem("stickman-story", '{"told":null}'); });
+  await page.goto("/"); await toProjects(page);
+  const say = page.locator(".buddy-say");
+  await expect(say).toContainText("Thanks for the ride.", { timeout: 20_000 });
+  expect(await hidden(page)).toEqual([]);
+  await page.locator(".index-search input").fill("zzzz");
+  await expect(say).toContainText("Nothing by that name.", { timeout: 20_000 });
+  expect(await hidden(page)).toEqual([]);
+  // The opening lines belong to the first visit in a tab.
+  await page.reload(); await toProjects(page); await expect(figure(page)).toBeVisible();
+  for (let i = 0; i < 12; i++) { expect((await say.allTextContents()).join()).not.toContain("Thanks for the ride."); await page.waitForTimeout(500); }
+});
+
+test("every tool can be used and is put away again", async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/"); await toProjects(page); await expect(figure(page)).toBeVisible();
+  for (const act of ["chai", "laptop", "inspect", "hammer", "measure", "paint", "sweep", "photo", "lantern"]) {
+    await expect(async () => { await layer(page).evaluate((el, detail) => el.dispatchEvent(new CustomEvent("act", { detail })), act); await expect(layer(page)).toHaveAttribute("data-act", act, { timeout: 100 }); }).toPass({ timeout: 20_000 });
+    await page.waitForTimeout(1600);
+  }
+  await layer(page).evaluate((el) => el.dispatchEvent(new CustomEvent("act", { detail: "around" })));
+  await expect(page.locator(".buddy-tape, .buddy-paint")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

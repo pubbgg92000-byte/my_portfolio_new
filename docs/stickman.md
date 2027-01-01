@@ -10,8 +10,9 @@ the visitor. They are decoration: hidden from assistive technology, never take a
 | `components/site/buddy/body.ts` | Skeleton, springs, two-bone inverse kinematics for arms and legs, face, scarf, things in the hands, drawing |
 | `components/site/buddy/world.ts` | Reads the page: edges that carry weight, the free parts of each edge, and the way from one edge to another |
 | `components/site/buddy/life.ts` | Feelings, decisions, behaviours, walking, jumping, climbing, the door, reactions to the visitor |
+| `components/site/buddy/story.ts` | Everything they say, and what they remember in this tab |
 | `components/site/buddy/buddy.tsx` | React mount, loading after the page is ready, and the footer button |
-| `tests/buddy.spec.ts` | Entry, never resting on words or controls, the footer button, reduced motion |
+| `tests/buddy.spec.ts` | Entry, never resting on words or controls, speech, tools, the footer button, reduced motion |
 
 ## Why no library
 
@@ -29,14 +30,51 @@ Each behaviour is a generator that runs a little per frame and can be stopped at
 
 1. The edge is gone: fall to the next one below.
 2. The visitor: fast pointer, pointer close by, click or tap.
-3. The page: pointer for a project, book for skills, envelope for contact.
+3. What the visitor just did, and the page: see the next two sections.
 4. Nobody has moved for 45 seconds: sleep. Any input wakes them.
-5. Otherwise an everyday behaviours. Weights follow their feelings, and a recent one is unlikely to repeat.
+5. Otherwise an everyday behaviour or a tool. Weights follow their feelings, and a recent one is unlikely to repeat.
 
 Feelings (joy, surprise, curiosity, boredom, tiredness, nervousness, focus, confusion) fade with time. They change the face, the pace,
 the posture and the weights above.
 
+## The story
+
+They have come along on the drive and carry one letter. It belongs at Contact, at the end of the page. On the way they point at each part once
+and say one thing about it: a remark per project, where the case study is, the lab, the newest repository on GitHub. At Contact they
+put the letter down. It is empty, because the visitor writes it. After a case study they remember its name.
+
+`story.ts` holds every line. Each one is said once per tab (`sessionStorage`, key `stickman-story`), except the answers below.
+Lines state only what the page shows. Names and numbers are read from the page when they are said.
+
+## What they answer
+
+| Event on the page | Answer |
+| --- | --- |
+| Search or filter | The number of matches, the one title, or that nothing matches |
+| Email copied | That it can be pasted now |
+| A field of the contact form | Holds the envelope; points at a field with an error; says when the message is sent |
+| A clip plays | Sits down with chai and watches until it stops |
+| Window resized, tab opened again, edge gone, picture pulled | One short line |
+
+## Tools
+
+Pointer, book, envelope, rope, chai, laptop, magnifier, hammer, tape measure, brush, broom, camera and lantern. They say how
+many pixels of the edge they really measured. Paint dries and disappears. The camera is a drawing and records nothing. The lantern is for the
+dark parts of the page. All of them come out of the bag and go back in.
+
+## Movement
+
+Borrowed as ideas from the twelve principles of animation and from desktop pets. Nothing was copied.
+
+- Anticipation: eyes first, then a small move the other way, then the step.
+- Overlap: the head turns before the body; scarf, bag and hair follow.
+- Moving hold: when they stand, the weight shifts between the legs and the eyes wander.
+- Staging: for a line they turn to the thing, show it with the hand, speak, and then let go.
+
 ## Rules that keep the page usable
+
+- Speech goes only where it hides no words, inside the window and below the header. If there is no room where they stand, they walk to
+  a place that has it. If there is none on screen, they say nothing.
 
 - An edge is free only where no words or controls are behind the standing figure. Jumps, climbs and falls may pass in front of words; they do not stop there.
 - On the home page they wait until the drive is over. The first entry is always the door when there is room for one.
