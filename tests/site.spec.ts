@@ -360,6 +360,30 @@ test("turning a phone and back keeps the reader at the same place", async ({ pag
   for (const wide of [true, false]) { await turn(wide); await expect(page.getByRole("heading", { name: "Staffly", exact: true }).first()).toBeInViewport(); }
 });
 
+test("turning a tablet keeps the stop and the project in view", async ({ page }) => {
+  const tall = { width: 820, height: 1180 }, flat = { width: 1180, height: 820 };
+  await page.setViewportSize(tall);
+  await page.goto("/");
+  await live(page);
+  await stopAt(page, FIRST_BOARD + 3);
+  await expect(page.locator(".route-now")).toContainText("Mivi");
+  await page.waitForTimeout(300);
+  for (const size of [flat, tall]) { await page.setViewportSize(size); await page.waitForTimeout(900); await expect(page.locator(".route-now")).toContainText("Mivi"); }
+  const project = page.locator("#index").getByRole("heading", { name: "NexaDesk" });
+  await project.evaluate((item) => scrollTo({ top: item.getBoundingClientRect().top + scrollY - 300, behavior: "instant" }));
+  await page.waitForTimeout(300);
+  for (const size of [flat, tall]) { await page.setViewportSize(size); await page.waitForTimeout(900); await expect(project).toBeInViewport(); }
+});
+
+test("tabbing out of the open menu closes it", async ({ page }) => {
+  await page.setViewportSize({ width: 720, height: 450 });
+  await page.goto("/resume");
+  await page.getByRole("button", { name: "Menu" }).click();
+  await page.locator(".menu a, .menu button").last().focus();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-expanded", "false");
+});
+
 test("Forward opens a case study at its top", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#projects");

@@ -63,10 +63,13 @@ export function SiteHeader({ home }: { home: boolean }) {
     const onWide = () => { if (wide.matches) setOpen(false); };
     addEventListener("keydown", close);
     addEventListener("pointerdown", close);
+    // Tabbing past the last entry leaves the menu: the page behind it must be visible again.
+    addEventListener("focusin", close);
     wide.addEventListener("change", onWide);
     return () => {
       removeEventListener("keydown", close);
       removeEventListener("pointerdown", close);
+      removeEventListener("focusin", close);
       wide.removeEventListener("change", onWide);
     };
   }, [open]);
