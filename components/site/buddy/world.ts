@@ -1,14 +1,14 @@
 import { TALL } from "./body";
 
 /** What the stickman knows about the page: which edges carry him, and where he would stand in front of words. All in page pixels. */
-export type Kind = "floor" | "picture" | "button" | "sign" | "heading";
+export type Kind = "floor" | "picture" | "button" | "sign" | "heading" | "stage";
 export type Surface = { el: Element; kind: Kind; y: number; x0: number; x1: number; /** Parts of the edge where nothing to read or press is behind him. */ free: [number, number][] };
 export type Box = { el: Element; l: number; t: number; r: number; b: number };
 
 const EDGES: readonly [selector: string, kind: Kind, edge: "top" | "bottom"][] = [
   [".block-head", "floor", "bottom"], [".lab, .contact, .site-footer", "floor", "top"], [".timeline > li, .study-body > section, .facts > div, .resume-skills li", "floor", "top"],
   [".row-picture, .clip, .about > img, .inner-view, .study-cover img, .study-pictures img", "picture", "top"],
-  [".button", "button", "top"], [".index-group h3", "sign", "top"], ["h1, h2, .contact-name", "heading", "top"],
+  [".button, .project-row[data-on] .row-name", "button", "top"], [".index-group h3", "sign", "top"], ["h1, h2, .contact-name", "heading", "top"],
 ];
 const CONTROLS = "button, input, textarea, .button";
 const visible = (el: Element) => typeof el.checkVisibility !== "function" || el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
@@ -28,12 +28,12 @@ export function edgeOf(el: Element, kind: Kind): { y: number; x0: number; x1: nu
   if (!el.isConnected) return null;
   const box = kind === "heading" ? lines(el)[0] : el.getBoundingClientRect();
   if (!box || box.width < 8) return null;
-  const y = kind === "heading" ? box.top + parseFloat(getComputedStyle(el).fontSize) * .19 : el.matches(".block-head") ? box.bottom : box.top;
+  const y = kind === "heading" ? box.top + parseFloat(getComputedStyle(el).fontSize) * .19 : kind === "stage" || el.matches(".block-head") ? box.bottom : box.top;
   return { y: y + scrollY, x0: box.left + scrollX, x1: box.right + scrollX };
 }
 
-/** Reads the page again. Called after it changed, not while he moves. */
-export function survey(size: number): { surfaces: Surface[]; words: Box[] } {
+/** Reads the page again. Called after it changed, not while he moves. `staged` adds the place in front of the chosen project's picture. */
+export function survey(size: number, staged = false): { surfaces: Surface[]; words: Box[] } {
   const root = document.querySelector(".site")!, words: Box[] = [], off = { x: scrollX, y: scrollY }, half = 15 * size, tall = (TALL + 6) * size;
   const mine = (el: Element) => !el.closest(".drive, .site-header") && visible(el);
   // Every piece of text, whatever element holds it.
@@ -45,10 +45,10 @@ export function survey(size: number): { surfaces: Surface[]; words: Box[] } {
   }
   for (const el of root.querySelectorAll(CONTROLS)) if (mine(el)) { const { left, top, right, bottom } = el.getBoundingClientRect(); words.push({ el, l: left + off.x, t: top + off.y, r: right + off.x, b: bottom + off.y }); }
   const found: Surface[] = [], wide = document.documentElement.clientWidth;
-  for (const [selector, kind] of EDGES) for (const el of root.querySelectorAll(selector)) {
-    if (!mine(el) || el.closest("nav")) continue;
+  const read = (el: Element, kind: Kind) => {
+    if (!mine(el) || el.closest("nav")) return;
     const edge = edgeOf(el, kind);
-    if (!edge || edge.x1 - edge.x0 < 40 * size) continue;
+    if (!edge || edge.x1 - edge.x0 < 40 * size) return;
     const near = words.filter(({ el: word, t, b }) => !(kind === "heading" && el.contains(word)) && b > edge.y - tall && t < edge.y - 3), free: [number, number][] = [], from = Math.max(edge.x0 + 7, half + 4), to = Math.min(edge.x1 - 7, wide - half - 4);
     const peaks = kind === "heading" ? tops(el) : null;
     let start = NaN;
@@ -58,7 +58,11 @@ export function survey(size: number): { surfaces: Surface[]; words: Box[] } {
       if ((!open || x + 4 > to) && !Number.isNaN(start)) { const end = open ? x : x - 4; if (end - start >= 10) free.push([start, end]); start = NaN; }
     }
     if (free.length) found.push({ el, kind, ...edge, free });
-  }
+  };
+  for (const [selector, kind] of EDGES) for (const el of root.querySelectorAll(selector)) read(el, kind);
+  // Nothing on screen carries them: in front of the project's picture then, like a speaker in front of a slide.
+  if (!found.some(({ y }) => y - off.y - TALL * size > 66 && y - off.y < innerHeight - 6)) staged = true;
+  if (staged) for (const el of root.querySelectorAll(".project-row[data-on] .row-picture")) read(el, "stage");
   return { surfaces: found, words };
 }
 

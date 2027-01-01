@@ -96,7 +96,7 @@ test("every tool and project scene runs, and the tools are put away again", asyn
   test.setTimeout(120_000);
   const errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/"); await toProjects(page); await expect(figure(page)).toBeVisible();
-  for (const act of ["chai", "laptop", "inspect", "hammer", "measure", "paint", "sweep", "photo", "lantern", "snowdesk", "openflow", "mivi-official-website", "sculpt-verse", "forest-life", "3d-animal-world", "mood-clock", "interview-coach"]) {
+  for (const act of ["chai", "laptop", "inspect", "hammer", "measure", "paint", "sweep", "photo", "lantern", "snowdesk", "openflow", "mivi-official-website", "sculpt-verse", "forest-life", "3d-animal-world", "mood-clock", "interview-coach", "meals-sdk-monorepo", "staffly", "nexadesk", "studioflow"]) {
     await expect(async () => { await layer(page).evaluate((el, detail) => el.dispatchEvent(new CustomEvent("act", { detail })), act); await expect(layer(page)).toHaveAttribute("data-act", act, { timeout: 100 }); }).toPass({ timeout: 20_000 });
     await page.waitForTimeout(1300);
   }

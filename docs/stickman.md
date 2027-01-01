@@ -64,11 +64,13 @@ dark parts of the page. All of them come out of the bag and go back in.
 
 ## Scenes
 
-They answer a project as soon as it is chosen: a remark, then for most projects a short scene, on the picture if its edge can be
-reached and otherwise from where they stand. On touch screens they introduce the projects whose pictures are on screen. The scenes: snow for SnowDesk, a microphone and floating words for OpenFlow,
+They answer a project as soon as it is chosen: a remark, then a short scene (not the same one twice within 90 seconds), on the picture if its edge can be
+reached and otherwise in front of it. On touch screens they introduce the projects whose pictures are on screen. The scenes: snow for SnowDesk, a microphone and floating words for OpenFlow,
 headphones and a dance for Mivi, a statue for Sculpt Verse, a look over the edge for Forest Life, food for the animals, a slow drift
-for Mood Clock, an interview pose for Interview Coach. Pro Shoot, the Apex design system and the Apex admin panels use the camera, the
-tape and the magnifier. After a remark, the same scene waits 90 seconds before it plays again. `scene()` in `life.ts` maps a project slug to its scene, and the
+for Mood Clock, an interview pose for Interview Coach, a bowl that
+changes colour with the brand for Meals, a card held to a reader for Staffly, four things in the air for NexaDesk, and a picture kept back
+until there is a yes for StudioFlow. Pro Shoot, the Apex design system and the Apex admin panels use the camera, the
+tape and the magnifier. `scene()` in `life.ts` maps a project slug to its scene, and the
 slug also works as the name of an act in the console.
 
 ## Movement
@@ -86,6 +88,8 @@ Borrowed as ideas from the twelve principles of animation and from desktop pets.
   a place that has it. If there is none on screen, they say nothing.
 
 - An edge is free only where no words or controls are behind the standing figure. Jumps, climbs and falls may pass in front of words; they do not stop there.
+- Only while they present a project, or when nothing else on screen carries them, they stand in front of the lower rim of its picture, like a
+  speaker in front of a slide. Afterwards they leave the picture free.
 - On the home page they wait until the drive is over. The first entry is always the door when there is room for one.
 - When their part of the page leaves the screen they are gone, and come back in the new part.
 - Landing, hauling and repairing move a picture by at most 9 pixels for a moment. Hauling waits until the visitor is still.

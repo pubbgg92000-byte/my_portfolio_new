@@ -46,7 +46,7 @@ class Life {
   private sink = 0; private clip: "" | "edge" | "door" = "";
   private gaze: P | null = null; private sign = ""; private signAt = 0;
   private dust: (P & { vx: number; vy: number; age: number; /** Something that drifts instead of dust: a flake or a sign. */ text?: string; lives?: number })[] = [];
-  private now = performance.now(); private seen = performance.now(); private scrolled = 0; private surveyed = -1e9; private looked = -1e9; private lost = 0; private clicks = 0; private project = 0; private subject = "";
+  private now = performance.now(); private seen = performance.now(); private scrolled = 0; private surveyed = -1e9; private looked = -1e9; private lost = 0; private clicks = 0; private project = 0; private subject = ""; private staged = false;
   private raf = 0; private timer = 0;
 
   constructor(private readonly layer: HTMLElement) {
@@ -79,7 +79,7 @@ class Life {
 
   private loop = () => {
     const now = performance.now(), dt = clamp((now - this.now) / 1000, .001, .05); this.now = now;
-    if (this.away) { this.arrive(); if (this.away) { this.timer = window.setTimeout(this.loop, 300); return; } }
+    if (this.away) { this.arrive(); if (this.away) { this.timer = window.setTimeout(this.loop, 120); return; } }
     // Decoration must never leave a broken figure on the page.
     try { this.frame(dt); } catch (error) { this.stop(); throw error; }
     this.raf = requestAnimationFrame(this.loop);
@@ -93,7 +93,7 @@ class Life {
     const above = this.pos.y - scrollY;
     // With the head under the header there is nothing left to see but legs.
     this.lost = above < (!this.air && this.now - this.scrolled > 400 ? 66 + TALL * this.size * .6 : 40) || above > innerHeight + 110 ? this.lost + dt : 0;
-    if (this.lost > .6) { this.vanish(); return; }
+    if (this.lost > .3) { this.vanish(); return; }
     if (!this.busy) this.react();
     // An everyday move gives way to the guide's work once the page stands still.
     if (this.now > this.dutyAt) { this.dutyAt = this.now + 500; const name = this.layer.dataset.act ?? ""; const other = !!this.project && (name === "present" || name === "tell" || name === "news"); if ((other || EVERYDAY.has(name) && !this.talk) && this.spot && !this.busy && !this.moving && !this.asleep && !this.news && (this.project || this.ago(name) > 2) && this.now - this.scrolled > 500) this.duty(); }
@@ -113,7 +113,7 @@ class Life {
 
   // The page under him -----------------------------------------------------------------------------------
 
-  private look() { if (this.now - this.surveyed > 900) { ({ surfaces: this.all, words: this.words } = survey(this.size)); this.surveyed = this.looked = this.now; this.refind(); } }
+  private look() { if (this.now - this.surveyed > 900) { ({ surfaces: this.all, words: this.words } = survey(this.size, this.staged)); this.surveyed = this.looked = this.now; this.refind(); } }
   private shown(s: Surface) { const y = s.y - scrollY; return y - TALL * this.size > 66 && y < innerHeight - 6; }
   /** After a new reading of the page, points to the same edge in it. */
   private refind() {
@@ -158,7 +158,7 @@ class Life {
       present: () => this.present(), guide: () => this.guide(), letter: () => this.letter(),
     };
     const next = run ?? (Object.hasOwn(acts, name) ? acts[name]() : this.scene(name)); if (!next) return;
-    this.act?.return(); this.busy = this.moving = this.asleep = false; this.body.prop = ""; this.gaze = null;
+    this.act?.return(); this.busy = this.moving = this.asleep = this.staged = false; this.body.prop = ""; this.gaze = null;
     this.act = next; this.layer.dataset.act = name; this.last.set(name, this.now);
   }
   private ago(name: string) { return (this.now - (this.last.get(name) ?? -1e9)) / 1000; }
@@ -168,7 +168,7 @@ class Life {
     const { cursor, spot } = this; if (!spot || this.asleep) return;
     const dx = cursor.x - this.pos.x, dy = cursor.y + scrollY - (this.pos.y - 48 * this.size), far = Math.hypot(dx, dy * .8), fresh = this.now - cursor.at < 250;
     if (fresh && far < 90 * this.size && cursor.speed > 1500 && this.ago("startle") > 4) this.begin("startle");
-    else if (far < 46 * this.size && this.now - cursor.at < 2500) { if (!cursor.near) { cursor.near = true; this.begin(this.ago("wave") > 12 ? "wave" : this.ago("grab") > 6 ? "grab" : "around"); } }
+    else if (far < 46 * this.size && this.now - cursor.at < 2500 && this.layer.dataset.act !== "present") { if (!cursor.near) { cursor.near = true; this.begin(this.ago("wave") > 12 ? "wave" : this.ago("grab") > 6 ? "grab" : "around"); } }
     else if (far > 90 * this.size) cursor.near = false;
     cursor.speed *= .9;
   }
@@ -180,7 +180,7 @@ class Life {
     const quiet = (this.now - this.spoke) / 1000, end = this.visible("#contact, .contact-form, .site-footer");
     if (end && !memory.told.includes("letter") && this.ago("letter") > 20 || end && this.ago("letter") > 90) { this.begin("letter"); return true; }
     // A moment on one name, so that passing over the list does not count as a choice.
-    if (this.project && this.now - this.project > 450) { const chosen = document.querySelector(".project-row[data-on]"); if (chosen && slugOf(chosen) !== this.subject) { this.begin("present"); return true; } this.project = 0; }
+    if (this.project && this.now - this.project > 450) { const chosen = document.querySelector(".project-row[data-on]"); if (!memory.told.includes("choose")) { memory.told.push("choose"); remember(); } if (chosen && slugOf(chosen) !== this.subject) { this.begin("present"); return true; } this.project = 0; }
     // Touch has no hovering: there they introduce the projects whose pictures are on screen, with a rest in between.
     if (TOUCH() && this.ago("present") > 14 && this.all.some((a) => a.el.matches(".row-picture") && this.shown(a) && !this.met(a))) { this.begin("present"); return true; }
     const topic = quiet > 3.5 ? this.topic(this.visible) : null; if (topic) this.begin("tell", topic);
@@ -188,6 +188,8 @@ class Life {
   }
   private choose() {
     this.look(); const { spot, mood } = this; if (!spot) { this.vanish(); return; }
+    // The row they stood on is no longer the chosen one, or a better edge has come on screen.
+    if (!this.all.includes(spot.surface) && this.ago("move") > 3) { const near = this.all.filter((a) => this.shown(a)).sort((a, b) => Math.abs(a.y - this.pos.y) - Math.abs(b.y - this.pos.y))[0]; if (near) { this.begin("move", this.go(near)); return; } }
     if (this.gap(spot.span) > 6) { this.begin("stroll"); return; }
     const { visible } = this;
     if (this.duty()) return;
@@ -210,12 +212,12 @@ class Life {
   private vanish() { this.hush(); this.dust = []; this.act?.return(); this.act = null; this.spot = null; this.away = true; this.busy = this.air = this.asleep = false; this.lost = 0; this.sink = 0; this.clip = ""; this.canvas.hidden = true; this.surveyed = -1e9; this.layer.dataset.act = "away"; }
 
   private arrive() {
-    if (document.hidden || this.now - this.scrolled < 350) return;
+    if (document.hidden || this.now - this.scrolled < 250) return;
     const first = document.querySelector("#index"); if (first && first.getBoundingClientRect().top > innerHeight * .7) return;
     // Nothing fitted here a moment ago: look again only after the page changed, or now and then.
     if (this.surveyed > this.scrolled && this.now - this.surveyed < 5000) return;
     this.look(); const seen = this.all.filter((s) => this.shown(s)), room = (s: Surface) => s.free.filter(([a, b]) => b - a > 100 * this.size);
-    const solid = seen.filter((s) => s.kind !== "button" && s.kind !== "sign" && room(s).length), floors = solid.filter(({ kind }) => kind === "floor"), doors = floors.length ? floors : visits ? [] : solid, behind = seen.filter(({ kind }) => kind === "picture" || kind === "heading");
+    const solid = seen.filter((s) => s.kind !== "button" && s.kind !== "sign" && room(s).length), floors = solid.filter(({ kind }) => kind === "floor"), doors = floors.length ? floors : visits ? [] : solid, behind = seen.filter(({ kind }) => kind === "picture" || kind === "heading" || kind === "stage");
     const useDoor = doors.length && (!visits || !behind.length || Math.random() < .15), surface = useDoor ? doors[0] : pick(behind.length ? behind : seen);
     if (!surface) return;
     const span = useDoor ? room(surface).reduce((a, b) => b[1] - b[0] > a[1] - a[0] ? b : a) : pick(surface.free), x = useDoor ? mix(span[0], span[1], .5) : any(span[0], span[1]);
@@ -238,15 +240,15 @@ class Life {
       for (const door of doors) door.animate([{ transform: `translate(-50%, calc(-100% - ${Math.min(700, this.pos.y - scrollY + 140)}px)) rotate(${side * 5}deg)`, easing: "cubic-bezier(.5,0,.9,.6)" }, { transform: "translate(-50%,-100%) scale(1.08,.9)", offset: .62 }, { transform: "translate(-50%,-103%) scale(.97,1.04) rotate(-1deg)", offset: .8 }, { transform: "translate(-50%,-100%)" }], { duration: 900 });
       yield* this.wait(.55); this.puff(10); yield* this.wait(.4);
       this.sink = 0; this.canvas.hidden = false; this.pose({ turn: side * .7 });
-      leaf.animate({ translate: ["0", "1.5px", "-1.5px", "1px", "0"] }, { duration: 280 }); yield* this.wait(.45);
+      leaf.animate({ translate: ["0", "1.5px", "-1.5px", "1px", "0"] }, { duration: 280 }); yield* this.wait(.3);
       open(38, 500); this.feel("curious", .9); this.pose({ turn: side * .8, lean: side * .2, hip: { x: side * 7, y: -STAND + 4 }, tilt: side * .15 });
-      yield* this.wait(.4); this.gaze = { x: this.pos.x + side * 300, y: this.pos.y - 40 }; yield* this.wait(.5); this.gaze = { x: this.pos.x - side * 300, y: this.pos.y + 60 }; yield* this.wait(.5); this.gaze = null;
+      yield* this.wait(.35); this.gaze = { x: this.pos.x + side * 300, y: this.pos.y - 40 }; yield* this.wait(.4); if (!this.project) { this.gaze = { x: this.pos.x - side * 300, y: this.pos.y + 60 }; yield* this.wait(.4); } this.gaze = null;
       open(112, 420); this.pose({ turn: side * .6, hands: [{ x: side * 16, y: 6 }, { x: side * 22, y: 4 }] }); this.feel("joy", .8);
       yield* this.wait(.3); doors[1].classList.add("open"); this.clip = ""; yield* this.walk(this.pos.x + side * 58 * k);
       this.pose({ turn: -side * .9, lean: -side * .1, hands: [{ x: -side * 20, y: 6 }, { x: -side * 24, y: 8 }] }); yield* this.wait(.25); open(0, 260); yield* this.wait(.3); this.puff(4);
       for (const door of doors) door.animate({ transform: ["translate(-50%,-100%)", "translate(-50%,-94%) scale(1.05,.94)", `translate(-50%, calc(-100% - 760px))`], opacity: [1, 1, 0] }, { duration: 620, easing: "ease-in", fill: "forwards" });
-      this.pose(); this.gaze = { x: this.pos.x - side * 60, y: this.pos.y - 300 }; yield* this.wait(.6); this.gaze = null;
-      this.busy = false; yield* this.wave();
+      this.pose(); this.gaze = { x: this.pos.x - side * 60, y: this.pos.y - 300 }; yield* this.wait(.4); this.gaze = null;
+      this.busy = false; if (!this.project) yield* this.wave();
     } finally { for (const door of doors) door.remove(); this.sink = 0; this.clip = ""; this.canvas.hidden = false; }
     yield* this.greet();
   }
@@ -460,10 +462,11 @@ class Life {
 
   /** Shows the picture of the chosen project, says one thing about it, then where the full story is. */
   private *present(): Act {
-    this.project = 0; this.dust = this.dust.filter(({ text }) => !text); this.surveyed = -1e9; this.look();
-    // On the picture if its edge can be reached. If not, they show it from where they are.
-    const cards = this.all.filter((a) => a.kind === "picture" && this.shown(a) && a.el.matches(".row-picture, .study-cover *")), fresh = cards.filter((a) => !this.met(a)), card = fresh.find((a) => a.el === this.spot?.surface.el) ?? fresh[0] ?? cards[0]; if (card) yield* this.go(card);
-    const here = this.spot?.surface.el, row = (here?.matches(".row-picture") ? here.closest(".project-row") : null) ?? document.querySelector(".project-row[data-on]"), slug = this.subject = row ? slugOf(row) : slugOf(null), k = this.size; if (!slug) { yield* this.around(); return; } this.last.set(`met:${slug}`, this.now);
+    this.project = 0; this.staged = !TOUCH(); this.dust = this.dust.filter(({ text }) => !text); this.surveyed = -1e9; this.look();
+    // On the picture if its edge can be reached, else in front of it, else from the chosen row or from where they are.
+    const cards = this.all.filter((a) => (a.kind === "picture" || a.kind === "stage") && this.shown(a) && a.el.matches(".row-picture, .study-cover *")), fresh = cards.filter((a) => !this.met(a)), card = fresh.find((a) => a.el === this.spot?.surface.el) ?? fresh[0] ?? cards[0]; if (card) yield* this.go(card);
+    else { const own = this.all.find((a) => a.el.matches(".row-name") && this.shown(a)); if (own && own.el !== this.spot?.surface.el) yield* this.go(own); }
+    const row = card?.el.closest(".project-row") ?? document.querySelector(".project-row[data-on]"), slug = this.subject = row ? slugOf(row) : slugOf(null), k = this.size; if (!slug) { yield* this.around(); return; } this.last.set(`met:${slug}`, this.now);
     const picture = (row ?? document).querySelector(row ? ".row-picture" : ".study-cover")?.getBoundingClientRect(); if (ABOUT[slug]) yield* this.room(ABOUT[slug]); yield* this.settle(); this.feel("joy", .5); this.body.prop = "pointer";
     const show = (to: P) => { const side = to.x > this.pos.x ? 1 : -1; this.gaze = to; this.body.aim = { x: (to.x - this.pos.x) / k, y: (to.y - this.pos.y) / k }; this.pose({ turn: side * .5, lean: side * .1, hands: side > 0 ? [{ x: -10, y: 20 }, { x: 20, y: 12 }] : [{ x: -20, y: 12 }, { x: 10, y: 20 }] }); };
     try {
@@ -480,6 +483,7 @@ class Life {
     const scenes: Record<string, () => Act> = {
       snowdesk: () => this.snow(), openflow: () => this.dictate(), "mivi-official-website": () => this.dance(), "sculpt-verse": () => this.statue(), "forest-life": () => this.brink(), "3d-animal-world": () => this.feed(), "mood-clock": () => this.drift(),
       "pro-shoot": () => this.photo(), "apex-design-system": () => this.measure(), "apex-admin-panels": () => this.inspect(), "interview-coach": () => this.interview(),
+      "meals-sdk-monorepo": () => this.serve(), staffly: () => this.clockIn(), nexadesk: () => this.juggle(), studioflow: () => this.approve(),
     };
     return Object.hasOwn(scenes, slug) ? scenes[slug]() : null;
   }
@@ -514,6 +518,20 @@ class Life {
   private *feed(): Act { const { span } = this.spot!, side = span[1] - this.pos.x > this.pos.x - span[0] ? 1 : -1; try { this.gaze = { x: this.pos.x + side * 46, y: this.pos.y - 6 }; this.pose({ hip: { x: -side * 4, y: -STAND + 17 }, lean: side * .32, turn: side * .7, nod: .3, hands: side > 0 ? [{ x: -4, y: 19 }, { x: 21, y: 9 }] : [{ x: -21, y: 9 }, { x: 4, y: 19 }] }); this.feel("joy", .5); yield* this.wait(1); for (let i = 0; i < 3; i++) { this.dust.push({ x: side * 34, y: -24, vx: any(4, 12), vy: -18, age: 0, text: "♥", lives: 1.1 }); yield* this.wait(.5); } } finally { this.gaze = null; } }
   /** Moves a little to one side and back, as the clock does to protect the screen. */
   private *drift(): Act { const from = this.pos.x, { span } = this.spot!; this.feel("tired", .3); for (const to of [from + 14, from - 14, from]) { yield* this.walk(clamp(to, span[0], span[1])); yield* this.wait(.5); } }
+  /** One bowl for several brands: it changes colour while they carry it. */
+  private *serve(): Act { yield* this.take("bowl"); try { yield* this.tween(3.4, (t) => this.pose({ hip: { x: Math.sin(t * 14) * 2, y: -STAND + 3 }, tilt: Math.sin(t * 14) * .08, hands: [{ x: -8, y: 8 - smooth(t * 4) * 4 }, { x: 8, y: 8 - smooth(t * 4) * 4 }] })); this.feel("joy", .6); yield* this.wait(.4); } finally { this.body.prop = ""; } }
+  /** Holds a card up to the reader and is checked in. */
+  private *clockIn(): Act {
+    yield* this.take("card"); try { this.pose({ turn: .5, lean: .14, hands: [{ x: -10, y: 21 }, { x: 23, y: -4 }] }); this.feel("focus", .5); yield* this.wait(.7); this.dust.push({ x: 40, y: -84, vx: 2, vy: -14, age: 0, text: "✓", lives: 1.6 }); this.feel("joy", .7); this.body.drop(-40); yield* this.wait(.7); } finally { this.body.prop = ""; }
+    this.pose({ turn: .1, hip: { x: 0, y: -STAND - 2 }, hands: [{ x: -9, y: 23 }, { x: 9, y: -17 }] }); yield* this.wait(.8);
+  }
+  /** Orders, tasks, staff and bills, all in the air. */
+  private *juggle(): Act { this.body.prop = "items"; try { this.feel("focus", .5); yield* this.tween(4.2, (t) => { const beat = t * 4.2 * .62 * 8 * Math.PI; this.gaze = { x: this.pos.x, y: this.pos.y - 190 }; this.pose({ hip: { x: Math.sin(beat / 4) * 2, y: -STAND + 4 }, nod: -.3, hands: [{ x: -15, y: 7 + Math.sin(beat) * 3 }, { x: 15, y: 7 - Math.sin(beat) * 3 }] }); }); this.feel("joy", .7); } finally { this.body.prop = ""; this.gaze = null; } }
+  /** Keeps the picture back until there is a yes. */
+  private *approve(): Act {
+    yield* this.tween(1.5, (t) => this.pose({ turn: Math.sin(t * 17) * .6, lean: -.04, hands: [{ x: -5, y: 19 }, { x: 5, y: 19 }] })); this.gaze = { x: this.pos.x + 60, y: this.pos.y - 160 }; this.pose({ turn: .3, hands: [{ x: -5, y: 19 }, { x: 5, y: 19 }] }); yield* this.wait(.6);
+    try { this.dust.push({ x: 22, y: -98, vx: 2, vy: -14, age: 0, text: "✓", lives: 1.5 }); this.feel("joy", .9); yield* this.wait(.5); this.gaze = null; this.body.prop = "card"; this.pose({ turn: .25, hands: [{ x: -12, y: 15 }, { x: 19, y: -12 }] }); yield* this.wait(1.6); } finally { this.body.prop = ""; this.gaze = null; }
+  }
   private *interview(): Act { this.feel("nervous", .5); this.pose({ hip: { x: 0, y: -STAND - 2 }, hands: [{ x: -4, y: 21 }, { x: 4, y: 21 }] }); yield* this.glance(1.2); this.pose({ hip: { x: 0, y: -STAND - 2 }, tilt: .05, hands: [{ x: -8, y: 20 }, { x: 4, y: -2 }] }); yield* this.wait(.7); this.pose({ hip: { x: 0, y: -STAND - 2 }, nod: .25, hands: [{ x: -4, y: 21 }, { x: 4, y: 21 }] }); yield* this.wait(.4); this.feel("joy", .6); }
   private *guide(): Act { yield* this.read(2.5); this.tell("skills"); this.feel("joy", .8); this.pose({ hands: [{ x: -9, y: 24 }, { x: 14, y: -22 }] }); this.say("!"); yield* this.wait(.9); yield* this.read(3); }
   /** The end of the story: the letter arrives where it is written. */

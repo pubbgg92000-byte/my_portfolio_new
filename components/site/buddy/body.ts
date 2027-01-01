@@ -30,7 +30,7 @@ export function reach(a: P, b: P, one: number, two: number, bend: number): [join
 /** What the body is asked to do. Lengths are from the point on the ground under it, y upwards is negative; hands count from the shoulders. */
 export type Pose = { hip: P; lean: number; turn: number; tilt: number; nod: number; hands: [P, P]; feet: [P, P] };
 export type Face = { brow: number; skew: number; open: number; curve: number; mouth: number; happy: number; gaze: P };
-export type Prop = "" | "book" | "pointer" | "envelope" | "wrench" | "bag" | "chai" | "laptop" | "lens" | "tape" | "brush" | "hammer" | "broom" | "camera" | "lantern" | "mic" | "phones";
+export type Prop = "" | "book" | "pointer" | "envelope" | "wrench" | "bag" | "chai" | "laptop" | "lens" | "tape" | "brush" | "hammer" | "broom" | "camera" | "lantern" | "mic" | "phones" | "bowl" | "card" | "items";
 export const rest = (): Pose => ({ hip: { x: 0, y: -STAND }, lean: 0, turn: 0, tilt: 0, nod: 0, hands: [{ x: -9, y: 25 }, { x: 9, y: 25 }], feet: [{ x: -6, y: 0 }, { x: 6, y: 0 }] });
 export const calm = (): Face => ({ brow: 0, skew: 0, open: 1, curve: .25, mouth: 0, happy: 0, gaze: { x: 0, y: 0 } });
 
@@ -109,7 +109,7 @@ export class Body {
     this.look(c, head, way, clamp(this.lead.x, -1, 1));
     this.hold(c, arms, chest, side);
     line(arms[1 - far], 4.6, INK);
-    if (["book", "camera", "laptop"].includes(this.prop)) line(arms[far], 4.6, INK);
+    if (["book", "camera", "laptop", "bowl"].includes(this.prop)) line(arms[far], 4.6, INK);
   }
 
   private look(c: CanvasRenderingContext2D, head: P, angle: number, turn: number) {
@@ -182,6 +182,14 @@ export class Body {
       if (this.flash > 0) { c.globalAlpha = this.flash; c.fillStyle = "#fff"; c.beginPath(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, q = i % 2 ? 9 : 34; c.lineTo(6 + Math.cos(a) * q, -9 + Math.sin(a) * q); } c.fill(); c.globalAlpha = 1; }
     } else if (this.prop === "mic") {
       c.translate(near.x, near.y); c.rotate(-side * .45); for (const [w, color] of [[8, PAPER], [4, INK]] as const) { c.lineWidth = w; c.strokeStyle = color; c.beginPath(); c.moveTo(0, 6); c.lineTo(0, -7); c.stroke(); } c.fillStyle = "#c9ccc8"; c.strokeStyle = INK; c.lineWidth = 2; c.beginPath(); c.arc(0, -11, 5.4, 0, 7); c.fill(); c.stroke();
+    } else if (this.prop === "bowl") {
+      // Same bowl, another colour for each brand.
+      c.translate(mid.x, mid.y - 3); c.fillStyle = ["#07553d", RED, "#e0a92e", "#2f6f93"][Math.floor(this.clock * 1.4) % 4]; c.strokeStyle = PAPER; c.lineWidth = 6; c.beginPath(); c.moveTo(-13, -3); c.lineTo(13, -3); c.quadraticCurveTo(11, 9, 0, 9); c.quadraticCurveTo(-11, 9, -13, -3); c.closePath(); c.stroke(); c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke();
+      c.fillStyle = "#7fae5a"; for (const x of [-7, 0, 7]) { c.beginPath(); c.arc(x, -5, 4, Math.PI, 0); c.fill(); c.stroke(); }
+    } else if (this.prop === "card") {
+      c.translate(near.x + side * 6, near.y - 6); c.rotate(side * .08); c.fillStyle = "#fff"; c.strokeStyle = PAPER; c.lineWidth = 5; c.beginPath(); c.rect(-10, -13, 20, 26); c.stroke(); c.fill(); c.strokeStyle = INK; c.lineWidth = 2; c.stroke(); c.fillStyle = RED; c.fillRect(-6, -9, 12, 9); c.lineWidth = 1.6; c.beginPath(); c.moveTo(-6, 4); c.lineTo(6, 4); c.moveTo(-6, 8); c.lineTo(3, 8); c.stroke();
+    } else if (this.prop === "items") {
+      for (let i = 0; i < 4; i++) { const t = (this.clock * .62 + i / 4) % 1, x = mix(l.x, r.x, t), y = mix(l.y, r.y, t) - 9 - Math.sin(t * Math.PI) * 52; c.save(); c.translate(x, y); c.rotate(this.clock * 3 + i); c.fillStyle = [RED, "#07553d", "#e0a92e", "#2f6f93"][i]; c.strokeStyle = PAPER; c.lineWidth = 5; c.beginPath(); if (i % 2) c.arc(0, 0, 5.5, 0, 7); else c.rect(-5, -5, 10, 10); c.stroke(); c.fill(); c.strokeStyle = INK; c.lineWidth = 1.8; c.stroke(); c.restore(); }
     } else if (this.prop === "lantern") {
       const x = near.x + side * 2, y = near.y + 11, glow = c.createRadialGradient(x, y, 2, x, y, 46 + Math.sin(this.clock * 7) * 2); glow.addColorStop(0, "rgb(255 205 120 / .6)"); glow.addColorStop(1, "rgb(255 190 90 / 0)"); c.fillStyle = glow; c.beginPath(); c.arc(x, y, 50, 0, 7); c.fill();
       c.lineWidth = 1.8; c.strokeStyle = PAPER; c.beginPath(); c.arc(x, y - 7, 5, Math.PI, 0); c.stroke(); c.fillStyle = "#ffd98a"; c.beginPath(); c.rect(x - 5, y - 6, 10, 12); c.fill(); c.strokeStyle = INK; c.stroke();
