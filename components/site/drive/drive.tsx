@@ -116,7 +116,7 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
       // Reading `matches` in a frame can swallow the change event, so the frame acts on it as well.
       if (scene && !wanted.matches) off();
       if (!scene || !seen || document.hidden || !wanted.matches) { last = 0; return; }
-      const gap = last ? now2 - last : 16, seconds = Math.min(gap, 100) / 1000; last = now2;
+      const gap = last ? now2 - last : 16, seconds = Math.min(gap, 400) / 1000; last = now2;
       if (auto) {
         const { hold } = journey(goal), i = Math.round(goal);
         // Slow enough to read a card: about eight seconds at a hoarding, a little less at the shorter stops.
@@ -135,10 +135,12 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
       const next = journey(at).z; speed += (clamp((next - z) / Math.max(seconds, .001), -34, 34) - speed) * ease(8); z = next;
       lean.x += (pointer.x - lean.x) * ease(3); lean.y += (pointer.y - lean.y) * ease(3);
       words(); day();
-      scene.draw({ at, seconds, time: now2 / 1000, speed: speed + (entry < 1 ? 9 * (1 - entry) : 0), pointer: lean, pictures, entry, into });
-      // Slow machines first lose pixels, then the reflections, then the glow.
-      if (gap > 24 && gap < 250) slow++; else if (slow > 0) slow -= .5;
-      if (slow > 40) { slow = 0; if (cap > 1.05 && devicePixelRatio > 1) cap = Math.max(1, cap - .35); else if (tier > 0) { tier = tier === 2 ? 1 : 0; scene.tier(tier); } else if (cap > .7) cap -= .15; measure(); }
+      scene.draw({ at, seconds: Math.min(seconds, .1), time: now2 / 1000, speed: speed + (entry < 1 ? 9 * (1 - entry) : 0), pointer: lean, pictures, entry, into });
+      // Slow machines first lose pixels, then the reflections, then the glow. Where five frames a second are still too many, the page
+      // shows its plain version, with pictures, at the same stop.
+      // Very slow frames count more, so that help comes after seconds; a single long pause is only an interruption.
+      if (gap > 24 && gap < 1500) slow += gap > 180 ? 12 : gap > 90 ? 5 : 1; else if (slow > 0) slow -= .5;
+      if (slow > 40) { slow = 0; if (cap > 1.05 && devicePixelRatio > 1) cap = Math.max(1, cap - .35); else if (tier > 0) { tier = tier === 2 ? 1 : 0; scene.tier(tier); } else if (cap > .7) cap -= .15; else if (gap > 180) { lost(); return; } measure(); }
       frame = requestAnimationFrame(draw);
     };
     const wake = () => { if (!frame && scene && seen && wanted.matches) frame = requestAnimationFrame(draw); };

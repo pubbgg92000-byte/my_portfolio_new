@@ -43,7 +43,7 @@ Turning a phone or tablet, or resizing the window, changes the length of the pag
 - The smaller pages show a still of the same city: the `view` of `InnerPage`.
 - The road's bend is written twice, in `route.ts` and at the top of `light.ts`. Change both.
 - Three.js arrives after the page has loaded. Until then the opening picture is there, taken from the same scene.
-- A slow device first gets fewer pixels, then no reflections, then no glow. Phones start without reflections. It draws only while the
+- A slow device first gets fewer pixels, then no reflections, then no glow. Where even that stays under about five frames a second, it gets the plain page at the same stop. Phones start without reflections. It draws only while the
   drive is on screen.
 - Reduced motion, no WebGL, no script, data saver, or a window that is too low (under 600 px, or 480 px where it is taller than wide): each stop is a plain section with its own pictures. The same condition is written in `site.css` and `drive.tsx`.
 - Stops that are out of view stay in the keyboard and screen reader order. Focus drives to them.

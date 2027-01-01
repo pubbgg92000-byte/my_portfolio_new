@@ -322,6 +322,12 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 .repos li span:last-child { color: var(--muted); font-size: 15px; }
 .repos p a { min-height: 0; }
 
+/* The search box on phones: no Escape key there, and small print large enough to read. Only on these pages, not in the 3D world. */
+@media (max-width: 780px) {
+  body:has(.site) .command-palette :is(small, .command-palette-group) { font-size: 14px; }
+}
+@media (hover: none) { body:has(.site) .command-palette kbd { display: none; } }
+
 /* The stickman: one layer over the page that never takes a click. His door, rope and ladder are plain elements. */
 .site { position: relative; }
 .buddy { position: absolute; z-index: 30; inset: 0; overflow: clip; pointer-events: none; }
@@ -368,7 +374,7 @@ body:has(.site) { background: #f4f2ed; color: #171815; }
 .site-footer p { min-height: 44px; display: flex; align-items: center; }
 .site-footer nav { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
 .site-footer nav a { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; }
-.site-footer .footer-credit { flex-basis: 100%; min-height: 0; font-size: 14px; } .footer-credit a { text-decoration: underline; text-underline-offset: 3px; }
+.site-footer .footer-credit { flex-basis: 100%; min-height: 0; font-size: 14px; } .footer-credit a { display: inline-block; padding-block: 7px; text-decoration: underline; text-underline-offset: 3px; }
 .site-footer button { min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .site-footer :is(a, button):hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
 

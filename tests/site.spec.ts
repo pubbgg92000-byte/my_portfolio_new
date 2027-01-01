@@ -336,6 +336,19 @@ test("the play button starts again from the beginning at the end of the road", a
   await expect(play).toHaveAttribute("aria-pressed", "false");
 });
 
+test("a machine that is too slow for the drive gets the plain page at the same stop", async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await live(page);
+  await stopAt(page, FIRST_BOARD + 4);
+  await expect(page.locator(".route-now")).toContainText("Staffly");
+  // From here every frame takes a quarter of a second.
+  await page.evaluate(() => { window.requestAnimationFrame = (run) => window.setTimeout(() => run(performance.now()), 250); });
+  await expect(page.locator(".drive")).toHaveAttribute("data-drive", "none", { timeout: 40_000 });
+  await expect(page.getByRole("heading", { name: "Staffly", exact: true }).first()).toBeInViewport();
+});
+
 test("turning motion off in the middle keeps the same stop in view", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
@@ -505,6 +518,8 @@ test("a picture that does not arrive is replaced by a labelled cover", async ({ 
 
 test("pictures of a case study open large, step with the arrow keys and close with Escape", async ({ page }) => {
   await page.goto("/projects/staffly");
+  const shown = await page.locator(".study img").evaluateAll((images) => images.map((image) => image.getAttribute("src")));
+  expect(new Set(shown).size, "no picture twice").toBe(shown.length);
   const first = page.getByRole("button", { name: /^Enlarge picture/ }).first(), viewer = page.getByRole("dialog", { name: "Staffly screenshots" });
   await until(() => first.click(), () => expect(viewer).toBeVisible({ timeout: 800 }));
   await page.keyboard.press("ArrowRight");

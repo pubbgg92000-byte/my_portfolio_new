@@ -33,7 +33,6 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
   if (!project) notFound();
 
   const { title, category, kind, summary, role, teamContext, status, year, stack, cover, assets, overview, problem, contributions, decisions, limits, links } = project;
-  const pictures = [...(cover ? [cover] : []), ...assets];
   const before = catalog[at - 1], after = catalog[at + 1];
   const demo = demoFor(slug);
 
@@ -81,10 +80,10 @@ export default async function ProjectPage({ params }: ProjectPageProps) {
           ) : null}
         </div>
 
-        {pictures.length > 1 ? (
+        {assets.length ? (
           <section className="study-pictures" aria-labelledby="pictures">
-            <h2 id="pictures">Pictures</h2>
-            <ProjectGallery images={pictures} title={title} />
+            <h2 id="pictures">{assets.length > 1 ? "More pictures" : "One more picture"}</h2>
+            <ProjectGallery images={assets} title={title} />
           </section>
         ) : null}
 

@@ -157,7 +157,7 @@ const EXTRAS: readonly Extra[] = [
       { title: "Features are granted, then chosen", text: "The owner allows a capability, the client switches it on, and the server checks both." },
     ],
     limits: ["The live address opens a sign-in page. There is no public demo account.", "The picture is a cover, not a screenshot of the workspace."],
-    cover: shot(`${X}nexadesk-v1.webp`, 1200, 675, "NexaDesk cover with the line: One platform. Every service business.", "Project cover.", "cover"),
+    cover: shot(`${X}nexadesk-v1.webp`, 1200, 675, "NexaDesk cover with the line: One platform. Every service business.", "Cover artwork, not a screenshot.", "cover"),
     keywords: "saas billing multi tenant whatsapp",
   },
   {
@@ -231,7 +231,7 @@ const EXTRAS: readonly Extra[] = [
       "One shortcut to hide everything, and a battery saver in Low Power Mode.",
     ],
     decisions: [{ title: "Click-through by default", text: "Typing and clicks always reach the app underneath. Holding Command makes the figures draggable." }],
-    limits: ["Needs macOS 14 or newer.", "No screenshot is published here yet, so the cover is typographic."],
+    limits: ["Needs macOS 14 or newer."],
     keywords: "swift native mac wallpaper",
   },
   {
@@ -250,7 +250,7 @@ const EXTRAS: readonly Extra[] = [
       { title: "It never answers, it only rewrites", text: "The cleanup step may fix what was said but not reply to it. If the model is slow or fails, local rules take over." },
       { title: "Keys live in the Keychain", text: "API keys are never written to settings files or logs. There is no account and no analytics." },
     ],
-    limits: ["Needs macOS 14 or newer and a local build.", "With a cloud key, recordings go to that provider.", "An independent project, not affiliated with Wispr AI.", "No screenshot is published here yet, so the cover is typographic."],
+    limits: ["Needs macOS 14 or newer and a local build.", "With a cloud key, recordings go to that provider.", "An independent project, not affiliated with Wispr AI."],
     keywords: "swift native mac speech whisper voice",
   },
   {
@@ -271,7 +271,7 @@ const EXTRAS: readonly Extra[] = [
   {
     slug: "sculpt-verse", category: "creative", kind: "Sculpture studio website", featured: true,
     summary: "A website for made-to-order sculptures, from first idea to installation.",
-    role: "Design and frontend development", teamContext: "Independent project", status: "Demo online",
+    role: "Design and frontend development", teamContext: "Independent project", status: "In development, demo online",
     stack: ["Next.js", "React", "TypeScript", "GSAP", "Three.js"],
     overview: "A website for custom sculptures and garden features. It shows the finished pieces first, then explains how one is planned, made and installed.",
     problem: "A made-to-order sculpture is a slow and unusual purchase. Visitors need to see the craft and understand the steps before they ask for a quote.",
