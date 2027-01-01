@@ -20,7 +20,7 @@ export const metadata = pageMetadata({
 
 export default function ResumePage() {
   return (
-    <InnerPage title="Résumé" intro="Mangalarapu Arvind, software developer. The PDF has the full version." view="gantry">
+    <InnerPage title="Résumé" intro="Mangalarapu Arvind, software developer. The PDF has the full version." view="gantry" next={[{ why: "The long version", title: "My journey", href: "/journey" }, { why: "Get in touch", title: "Contact", href: "/contact" }]}>
       <p className="hero-actions">
         <a className="button button-key" href={profile.resumeUrl} target="_blank" rel="noreferrer">Open PDF<span className="sr-only"> (opens in new tab)</span></a>
         <a className="button" href={profile.resumeUrl} download>Download</a>

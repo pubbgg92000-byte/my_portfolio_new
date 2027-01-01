@@ -71,7 +71,7 @@ export const beginnings = {
 /** Name of the chapter and of the stop, for the bar under the drive. The hoardings add their own names. */
 export const chapters = { start: ["Beginnings", "Start"], pylon: ["Beginnings", "Mechanical engineering"], shop: ["Beginnings", "The grocery"], skills: ["Learning", "The web"], today: ["Today", "Daylight"], team: "With teams", own: "My own products" } as const;
 
-export type JourneyStep = { period: string; title: string; place: string; text?: string; skills: readonly string[] };
+export type JourneyStep = { period: string; title: string; place: string; text?: string; skills: readonly string[]; /** Case studies of the projects named in the text. */ projects?: readonly string[] };
 
 export const journey: readonly JourneyStep[] = [
   { period: "2017", title: "Mechanical Engineering", place: "Diploma, St. Mary's Group of Institutions", skills: ["Engineering fundamentals", "Analytical thinking"] },
@@ -80,7 +80,7 @@ export const journey: readonly JourneyStep[] = [
   { period: "Early 2024", title: "Into software", place: "Independent learning", text: "HTML and CSS first, then JavaScript, Svelte and Git, by building small websites.", skills: ["HTML", "CSS", "JavaScript", "Svelte", "Git"] },
   { period: "2024–2025", title: "Frontend developer", place: "Startup product team", text: "Subscription and admin workflows turned into responsive screens, and shared components that other screens could use.", skills: ["Svelte", "Tailwind CSS", "REST APIs", "Component systems"] },
   { period: "2025", title: "AI-supported engineering", place: "Independent experiments", text: "Prompts, agents and automation as everyday development tools, with tests to check the result.", skills: ["Prompt engineering", "Agents", "n8n", "Playwright"] },
-  { period: "2026", title: "Frontend and product building", place: "Independent work", text: "Complete products from interface to database: Staffly, NexaDesk, StudioFlow and native Mac tools.", skills: ["Next.js", "NestJS", "Three.js", "Swift"] },
+  { period: "2026", title: "Frontend and product building", place: "Independent work", text: "Complete products from interface to database: Staffly, NexaDesk, StudioFlow and native Mac tools.", skills: ["Next.js", "NestJS", "Three.js", "Swift"], projects: ["staffly", "nexadesk", "studioflow", "snowdesk", "openflow"] },
 ];
 
 /** The four-step version for the home page. */

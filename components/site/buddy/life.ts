@@ -97,7 +97,7 @@ class Life {
     if (!this.busy) this.react();
     // An everyday move gives way to the guide's work once the page stands still.
     if (this.now > this.dutyAt) { this.dutyAt = this.now + 500; const name = this.layer.dataset.act ?? ""; const other = !!this.project && (name === "present" || name === "tell" || name === "news"); if ((other || EVERYDAY.has(name) && !this.talk) && this.spot && !this.busy && !this.moving && !this.asleep && !this.news && (this.project || this.ago(name) > 2) && this.now - this.scrolled > 500) this.duty(); }
-    if (this.news && !this.busy && !this.asleep && !this.moving) { const { at, run } = this.news; this.news = null; if (this.now - at < 9000) this.begin("news", run()); }
+    if (this.news && !this.busy && !this.asleep && !this.moving) { const { at, run } = this.news; this.news = null; if (this.now - at < 13000) this.begin("news", run()); }
     if (!this.act || this.act.next(dt).done) { this.act = null; this.busy = this.moving = false; this.choose(); }
     if (this.away) return;
     this.express();
@@ -614,7 +614,7 @@ class Life {
     const status = [...document.querySelectorAll(".study-head dt")].find((term) => term.textContent === "Status")?.nextElementSibling?.textContent;
     const list: [selector: string, line: Line, at: string, words?: Record<string, string>][] = [
       ["#lab", "lab", "#lab h2"], [".clip", "play", ".clip button"], ["#about", "about", "#about > img"], ["#github", "repo", "#github li a", { name: text("#github li a") }],
-      [".study-head", "head", ".study-head dl > div:nth-child(4)", { status: status?.trim() ?? "" }], ["#choices", "choices", "#choices + * h3", { title: text("#choices + * h3") }], ["#limits", "limits", "#limits"], [".study-pictures", "bigger", ".study-pictures button"], [".study-next", "next", ".study-next a:last-child", { title: next ?? "" }], [".timeline", "journey", ".timeline"], [".resume-skills", "skills", ".resume-skills"],
+      [".study-head", "head", ".study-head dl > div:nth-child(4)", { status: status?.trim() ?? "" }], ["#choices", "choices", "#choices + * h3", { title: text("#choices + * h3") }], ["#limits", "limits", "#limits"], [".study-pictures", "bigger", ".study-pictures button"], [".study-next", "next", ".study-next a:last-child", { title: next ?? "" }], [".journey-steps > li:nth-child(3)", "shop", ".journey-steps > li:nth-child(3) h2"], [".journey-steps", "journey", ".journey-steps h2"], [".courses", "courses", ".courses h2", { n: String(document.querySelectorAll(".courses li").length || "") }], [".now", "now", ".now a", { title: text(".now a") }], [".resume-skills", "skills", ".resume-skills"],
     ];
     if (location.pathname === "/resume" && visible("h1") && !told("resume")) return this.show("resume", ".button");
     const found = list.find(([selector, line, , words]) => !told(line) && visible(selector) && !(words && !Object.values(words)[0]));

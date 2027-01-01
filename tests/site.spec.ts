@@ -544,3 +544,22 @@ test("a large monitor gets a larger page, and the large picture still fills the 
   const box = await page.locator(".gallery-lightbox").boundingBox();
   expect([Math.round(box!.width), Math.round(box!.height)]).toEqual([2560, 1440]);
 });
+
+test("the smaller pages lead on, and the journey links the work it names", async ({ page }) => {
+  for (const [path, ...titles] of [["/journey", "All projects", "Résumé"], ["/certifications", "All projects", "Current focus"], ["/focus", "All projects", "Contact"], ["/resume", "My journey", "Contact"]]) {
+    await page.goto(path);
+    await expect(page.getByRole("navigation", { name: "Where to go next" }).locator("strong"), path).toHaveText(titles);
+  }
+  await page.goto("/journey");
+  await page.locator(".journey-steps").getByRole("link", { name: "NexaDesk" }).click();
+  await expect(page).toHaveURL(/\/projects\/nexadesk$/);
+});
+
+test("in the search box Tab never lands on a result, so typing keeps working", async ({ page }) => {
+  await page.goto("/journey");
+  await page.keyboard.press("ControlOrMeta+k");
+  const field = page.getByRole("combobox", { name: "Jump to a project, page or action" });
+  await expect(field).toBeFocused();
+  await page.keyboard.press("Tab");
+  expect(await page.evaluate(() => document.activeElement?.getAttribute("role"))).not.toBe("option");
+});

@@ -6,7 +6,7 @@ export type Surface = { el: Element; kind: Kind; y: number; x0: number; x1: numb
 export type Box = { el: Element; l: number; t: number; r: number; b: number };
 
 const EDGES: readonly [selector: string, kind: Kind, edge: "top" | "bottom"][] = [
-  [".block-head", "floor", "bottom"], [".lab, .contact, .site-footer", "floor", "top"], [".timeline > li, .study-body > section, .facts > div, .resume-skills li", "floor", "top"],
+  [".block-head", "floor", "bottom"], [".lab, .contact, .site-footer", "floor", "top"], [".timeline > li, .study-body > section, .facts > div, .resume-skills li, .courses, .study-next", "floor", "top"],
   [".row-picture, .clip, .about > img, .inner-view, .study-cover img, .study-pictures img", "picture", "top"],
   [".button, .project-row[data-on] .row-name", "button", "top"], [".index-group h3", "sign", "top"], ["h1, h2, .contact-name", "heading", "top"],
 ];

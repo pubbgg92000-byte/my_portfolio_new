@@ -35,7 +35,7 @@ test("contact form rejects an empty submission", async ({ page }) => {
 
 test("command palette opens with the keyboard and navigates", async ({ page }) => {
   await page.goto("/resume");
-  const input = page.getByRole("combobox", { name: /search pages/i });
+  const input = page.getByRole("combobox", { name: /jump to a project/i });
   // The shortcut listener is attached after hydration, so retry until the dialog opens.
   await expect(async () => {
     await page.keyboard.press("ControlOrMeta+k");
@@ -178,9 +178,9 @@ test("the home page links the 3D world only when the switch is on, and search al
   await expect(page.locator('main a[href="/3d"]')).toHaveCount(site.linkWorld ? 1 : 0);
   await expect(async () => {
     await page.keyboard.press("ControlOrMeta+k");
-    await expect(page.getByRole("combobox", { name: /search pages/i })).toBeVisible({ timeout: 1000 });
+    await expect(page.getByRole("combobox", { name: /jump to a project/i })).toBeVisible({ timeout: 1000 });
   }).toPass({ timeout: 15_000 });
-  await page.getByRole("combobox", { name: /search pages/i }).fill("3D interactive");
+  await page.getByRole("combobox", { name: /jump to a project/i }).fill("3D interactive");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/3d$/);
 });

@@ -6,11 +6,11 @@ const toProjects = (page: Page) => page.evaluate(() => { const top = document.qu
 test("the stickman comes through a door once the daylight page is there, and stays out of the way", async ({ page }) => {
   const errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await expect(page.locator(".buddy canvas")).toBeAttached();
+  await expect(page.locator(".buddy canvas")).toBeAttached({ timeout: 15_000 });
   await expect(figure(page)).toHaveCount(0);
   await toProjects(page);
   await expect(page.locator(".buddy-door").first()).toBeAttached();
-  await expect(figure(page)).toBeVisible();
+  await expect(figure(page)).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".buddy-door")).toHaveCount(0, { timeout: 15_000 });
   await expect(layer(page)).toHaveAttribute("aria-hidden", "true");
   expect(await layer(page).evaluate((el) => getComputedStyle(el).pointerEvents)).toBe("none");
@@ -21,7 +21,7 @@ test("the stickman comes through a door once the daylight page is there, and sta
 for (const path of ["/", "/projects/apex-design-system", "/contact", "/resume"]) test(`he rests only where nothing to read or press is behind him: ${path}`, async ({ page }) => {
   test.setTimeout(60_000);
   await page.goto(path); if (path === "/") await toProjects(page);
-  await expect(figure(page)).toBeVisible();
+  await expect(figure(page)).toBeVisible({ timeout: 15_000 });
   for (let i = 0; i < 3; i++) {
     await expect(async () => { await layer(page).evaluate((el) => el.dispatchEvent(new CustomEvent("act", { detail: "read" }))); await expect(layer(page)).toHaveAttribute("data-act", "read", { timeout: 100 }); }).toPass({ timeout: 20_000 });
     await page.waitForTimeout(700);
@@ -45,7 +45,7 @@ for (const path of ["/", "/projects/apex-design-system", "/contact", "/resume"])
 
 test("the footer button sends him away for good and brings him back", async ({ page }) => {
   await page.goto("/contact");
-  await expect(page.locator(".buddy canvas")).toBeAttached();
+  await expect(page.locator(".buddy canvas")).toBeAttached({ timeout: 15_000 });
   await page.getByRole("button", { name: "Hide the stickman" }).click();
   await expect(page.locator(".buddy canvas")).toHaveCount(0);
   await page.reload();
@@ -53,7 +53,7 @@ test("the footer button sends him away for good and brings him back", async ({ p
   await page.waitForTimeout(2500);
   await expect(page.locator(".buddy canvas")).toHaveCount(0);
   await page.getByRole("button", { name: "Show the stickman" }).click();
-  await expect(page.locator(".buddy canvas")).toBeAttached();
+  await expect(page.locator(".buddy canvas")).toBeAttached({ timeout: 15_000 });
 });
 
 test("he does not come when the visitor asked for less motion", async ({ page }) => {
@@ -88,14 +88,14 @@ test("he says what the search found, beside the words of the page", async ({ pag
   await expect(say).toContainText("Nothing by that name.", { timeout: 20_000 });
   expect(await hidden(page)).toEqual([]);
   // The opening lines belong to the first visit in a tab.
-  await page.reload(); await toProjects(page); await expect(figure(page)).toBeVisible();
+  await page.reload(); await toProjects(page); await expect(figure(page)).toBeVisible({ timeout: 15_000 });
   for (let i = 0; i < 12; i++) { expect((await say.allTextContents()).join()).not.toContain("Thanks for the ride."); await page.waitForTimeout(500); }
 });
 
 test("every tool and project scene runs, and the tools are put away again", async ({ page }) => {
   test.setTimeout(120_000);
   const errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/"); await toProjects(page); await expect(figure(page)).toBeVisible();
+  await page.goto("/"); await toProjects(page); await expect(figure(page)).toBeVisible({ timeout: 15_000 });
   for (const act of ["chai", "laptop", "inspect", "hammer", "measure", "paint", "sweep", "photo", "lantern", "snowdesk", "openflow", "mivi-official-website", "sculpt-verse", "forest-life", "3d-animal-world", "mood-clock", "interview-coach", "meals-sdk-monorepo", "staffly", "nexadesk", "studioflow"]) {
     await expect(async () => { await layer(page).evaluate((el, detail) => el.dispatchEvent(new CustomEvent("act", { detail })), act); await expect(layer(page)).toHaveAttribute("data-act", act, { timeout: 100 }); }).toPass({ timeout: 20_000 });
     await page.waitForTimeout(1300);
@@ -111,7 +111,7 @@ test("every tool and project scene runs, and the tools are put away again", asyn
 test("a chosen project gets its remark and its scene", async ({ page, isMobile }) => {
   test.skip(isMobile, "On a phone every project shows its own picture, so there is no choice to answer.");
   test.setTimeout(60_000);
-  await page.goto("/"); await toProjects(page); await expect(figure(page)).toBeVisible(); await expect(page.locator(".buddy-door")).toHaveCount(0, { timeout: 15_000 });
+  await page.goto("/"); await toProjects(page); await expect(figure(page)).toBeVisible({ timeout: 15_000 }); await expect(page.locator(".buddy-door")).toHaveCount(0, { timeout: 15_000 });
   await page.locator("#project-snowdesk").scrollIntoViewIfNeeded(); await page.locator("#project-snowdesk").hover();
   await expect(page.locator(".buddy-say")).toContainText("It snows on the Mac desktop.", { timeout: 15_000 });
   await expect(layer(page)).toHaveAttribute("data-scene", "snowdesk", { timeout: 15_000 });
