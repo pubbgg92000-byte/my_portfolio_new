@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { casePath } from "../content/projects/catalog-types";
 import { catalog } from "../content/projects/catalog";
+import { hasGraphics } from "../components/site/drive/graphics";
 import { FIRST_BOARD, STOPS } from "../components/site/drive/route";
 import { hoardings, skills } from "../content/site";
 import { experiments, projects } from "../content/projects/projects";
@@ -134,7 +135,11 @@ test("the header names the section on screen, and Back returns to the one before
   await expect(nav.locator("[aria-current]")).toHaveText("About");
 });
 
-const live = (page: Page) => expect(page.locator(".drive")).toHaveAttribute("data-drive", "live", { timeout: 20_000 });
+/** GitHub's machines have no graphics card and get the plain page. Anywhere else a drive that does not start is a failure. */
+const live = async (page: Page) => {
+  test.skip(!!process.env.CI && !await page.evaluate(hasGraphics), "The drive needs a graphics card.");
+  await expect(page.locator(".drive")).toHaveAttribute("data-drive", "live", { timeout: 20_000 });
+};
 /** Puts a stop squarely in view. */
 const stopAt = (page: Page, i: number) => page.locator("[data-stop]").nth(i).evaluate((item) => scrollTo({ top: item.getBoundingClientRect().top + scrollY + (item.clientHeight - innerHeight) * .1, behavior: "instant" }));
 
@@ -350,6 +355,19 @@ test("a machine that is too slow for the drive gets the plain page at the same s
   await expect(page.getByRole("heading", { name: "Staffly", exact: true }).first()).toBeInViewport();
 });
 
+test("a machine without a graphics card gets the plain page at once", async ({ page }) => {
+  const errors: string[] = []; page.on("pageerror", (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    const ask = WebGL2RenderingContext.prototype.getParameter;
+    WebGL2RenderingContext.prototype.getParameter = function (name) { return name === 0x9246 || name === this.RENDERER ? "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero)), SwiftShader driver)" : ask.call(this, name); };
+  });
+  await page.goto("/");
+  await expect(page.locator(".drive")).toHaveAttribute("data-drive", "none");
+  const staffly = page.getByRole("heading", { name: "Staffly", exact: true }).first();
+  await staffly.scrollIntoViewIfNeeded(); await expect(staffly).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("turning motion off in the middle keeps the same stop in view", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
@@ -427,6 +445,7 @@ test("repeated visits leave no old page in memory", async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
+  await live(page);
   const session = await page.context().newCDPSession(page), seen: number[] = [];
   // No element handles here: a handle would keep the old page itself.
   const running = () => expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>(".drive")?.dataset.drive), { timeout: 20_000 }).toBe("live");
