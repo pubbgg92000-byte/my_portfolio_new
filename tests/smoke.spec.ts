@@ -1,25 +1,17 @@
 import { expect, test } from "@playwright/test";
 import { projects } from "../content/projects/projects";
-import { PLACES } from "../components/world/layout";
+import { catalog } from "../content/projects/catalog";
+import { site } from "../content/site";
 import { needsGraphicsCard } from "./webgl";
 
-test("home renders hero, header and projects", async ({ page }) => {
+test("home says who, what and where to go before any script runs", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText(/building/i);
-  await expect(page.locator("header.main-nav")).toBeVisible();
-  await expect(page.locator(".project-row").first()).toBeVisible();
-});
-
-test("the hero's first frame, last frame and video are in place", async ({ page, request }) => {
-  await page.goto("/");
-  const first = await page.locator(".hero-poster").getAttribute("src") ?? "";
-  const video = await page.locator(".hero-figure video").getAttribute("src") ?? "";
-  // A preload left on an older frame would download a second large image for nothing.
-  const preloads = await page.locator("link[rel=preload][as=image][fetchpriority=high]").evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-  expect([...new Set(preloads)]).toEqual([first]);
-  for (const file of [first, first.replace("000000", "000149"), video]) {
-    expect((await request.head(file)).status(), file).toBe(200);
-  }
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/engineering in\smotion/i);
+  await expect(page.locator(".hero-who")).toHaveText(/Arvind M\s*Frontend Developer & Product Builder/);
+  await expect(page.locator(".stop-start .button-key")).toHaveAttribute("href", "#projects");
+  await expect(page.locator(".stop-start").getByRole("link", { name: /view résumé/i })).toHaveAttribute("href", "/resume.pdf");
+  await expect(page.locator(".site-header")).toBeVisible();
+  await expect(page.locator(".project-row")).toHaveCount(catalog.length);
 });
 
 test("project page shows details and pagination", async ({ page }) => {
@@ -43,7 +35,7 @@ test("contact form rejects an empty submission", async ({ page }) => {
 
 test("command palette opens with the keyboard and navigates", async ({ page }) => {
   await page.goto("/resume");
-  const input = page.getByRole("combobox", { name: /search pages/i });
+  const input = page.getByRole("combobox", { name: /jump to a project/i });
   // The shortcut listener is attached after hydration, so retry until the dialog opens.
   await expect(async () => {
     await page.keyboard.press("ControlOrMeta+k");
@@ -55,14 +47,6 @@ test("command palette opens with the keyboard and navigates", async ({ page }) =
   await expect(page).toHaveURL(/\/projects\/staffly/);
 });
 
-test("project filters narrow the list", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: /^professional/i }).click();
-  await expect(page.locator(".project-row")).toHaveCount(4);
-  await page.getByRole("button", { name: /^all/i }).click();
-  await expect(page.locator(".project-row")).toHaveCount(7);
-});
-
 test("open graph image renders for a project", async ({ request }) => {
   const response = await request.get("/projects/staffly/opengraph-image");
   expect(response.status()).toBe(200);
@@ -71,8 +55,8 @@ test("open graph image renders for a project", async ({ request }) => {
 
 const SHARED_PAGES = [
   ...["/3d", "/3d/walk"].map((path) => ({ path, image: "/images/3d/share-card" })),
-  ...["/contact", "/resume", "/journey", "/focus", "/certifications"].map((path) => ({ path, image: "/og-image-v3.png" })),
-  ...projects.map(({ slug }) => ({ path: `/projects/${slug}`, image: `/projects/${slug}/opengraph-image` })),
+  ...["/contact", "/resume", "/journey", "/focus", "/certifications"].map((path) => ({ path, image: "/og-image-v5.png" })),
+  ...catalog.map(({ slug }) => ({ path: `/projects/${slug}`, image: `/projects/${slug}/opengraph-image` })),
 ];
 
 test("every page has its own search and link preview details", async ({ request }) => {
@@ -189,14 +173,14 @@ test("the plain page leads into the 3D world, also with reduced motion", async (
   await expect(page).toHaveURL(/\/3d$/);
 });
 
-test("the home page shows the 3D world, and each picture opens it at a real place", async ({ page, request }) => {
+test("the home page links the 3D world only when the switch is on, and search always finds it", async ({ page }) => {
   await page.goto("/");
-  const world = page.locator("#world");
-  await expect(world.getByRole("link", { name: "Enter the 3D world" })).toHaveAttribute("href", "/3d");
-  const links = await world.locator('a[href*="place="]').evaluateAll((all) => all.map((a) => new URL((a as HTMLAnchorElement).href).searchParams.get("place")));
-  expect(links).toHaveLength(4);
-  for (const id of links) expect(PLACES.map((place) => place.id), id ?? "").toContain(id);
-  for (const file of ["/videos/world-v1.mp4", "/videos/world-phone-v1.mp4", "/images/3d/world-film-v1.webp", "/images/3d/opening-v1.webp", "/images/3d/opening-winter-v1.webp"]) expect((await request.get(file)).status(), file).toBe(200);
-  await world.scrollIntoViewIfNeeded();
-  await world.getByRole("button", { name: /(Pause|Play) the film/ }).click();
+  await expect(page.locator('main a[href="/3d"]')).toHaveCount(site.linkWorld ? 1 : 0);
+  await expect(async () => {
+    await page.keyboard.press("ControlOrMeta+k");
+    await expect(page.getByRole("combobox", { name: /jump to a project/i })).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await page.getByRole("combobox", { name: /jump to a project/i }).fill("3D interactive");
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/3d$/);
 });

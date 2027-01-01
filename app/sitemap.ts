@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { projects } from "@/content/projects/projects";
+import { catalog } from "@/content/projects/catalog";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "https://arvind-dev.in";
 
@@ -13,7 +13,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: route === "" ? 1 : 0.7,
   }));
 
-  const projectRoutes = projects.map((project) => ({
+  const projectRoutes = catalog.map((project) => ({
     url: `${siteUrl}/projects/${project.slug}`,
     lastModified: new Date(),
     changeFrequency: "monthly" as const,

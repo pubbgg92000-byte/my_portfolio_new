@@ -31,3 +31,6 @@ playwright-report/
 
 # Raw 3D sources (large); optimized copies live in public/models/world
 assets-src/
+
+# Python
+__pycache__/

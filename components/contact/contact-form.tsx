@@ -3,15 +3,20 @@
 import { useActionState, useEffect, useId, useRef } from "react";
 import { CheckCircle2, Loader2, Send, TriangleAlert } from "lucide-react";
 import { sendContactMessage, type ContactState } from "@/app/actions/contact";
+import { profile, profileEmailUrl } from "@/content/profile";
+import { contactMistakes } from "@/lib/contact-check";
 import { safeAction } from "@/lib/safe-action";
 
 const initialState: ContactState = { status: "idle" };
 
-const send = safeAction<ContactState>(sendContactMessage, (formData) => ({
+const deliver = safeAction<ContactState>(sendContactMessage, (formData) => ({
   status: "error",
   message: "Your message did not get through. Check your connection and try again, or email me directly.",
   values: { name: String(formData.get("name") ?? ""), email: String(formData.get("email") ?? ""), message: String(formData.get("message") ?? "") },
 }));
+
+/** On the server this stays the plain action, so the form also works without JavaScript. */
+const send: typeof deliver = typeof window === "undefined" ? deliver : async (previous, formData) => contactMistakes(formData) ?? deliver(previous, formData);
 
 export function ContactForm({ heading: Heading = "h3" }: { heading?: "h2" | "h3" }) {
   // React 19: pending flips while the server action runs, and the form
@@ -24,7 +29,14 @@ export function ContactForm({ heading: Heading = "h3" }: { heading?: "h2" | "h3"
 
   // The button was disabled while sending, which dropped the focus.
   useEffect(() => {
+    if (state.status === "idle") return;
     if (state.fieldErrors) form.current?.querySelector<HTMLElement>("[aria-invalid]")?.focus();
+    else {
+      const answer = form.current?.querySelector<HTMLElement>(".form-status");
+      if (document.activeElement === document.body) (state.status === "error" ? form.current?.querySelector<HTMLElement>("[type=submit]") : answer)?.focus({ preventScroll: true });
+      // On a phone the answer is just below the screen.
+      answer?.scrollIntoView({ block: "nearest" });
+    }
   }, [state]);
 
   return (
@@ -41,6 +53,8 @@ export function ContactForm({ heading: Heading = "h3" }: { heading?: "h2" | "h3"
             name="name"
             type="text"
             autoComplete="name"
+            autoCapitalize="words"
+            enterKeyHint="next"
             required
             maxLength={80}
             defaultValue={values.name}
@@ -57,6 +71,9 @@ export function ContactForm({ heading: Heading = "h3" }: { heading?: "h2" | "h3"
             name="email"
             type="email"
             autoComplete="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            enterKeyHint="next"
             required
             maxLength={120}
             defaultValue={values.email}
@@ -89,14 +106,14 @@ export function ContactForm({ heading: Heading = "h3" }: { heading?: "h2" | "h3"
       </div>
 
       <div className="contact-form-footer">
-        <button type="submit" className="hero-button primary" disabled={pending}>
+        <button type="submit" className="button button-key" disabled={pending}>
           {pending
             ? <><Loader2 className="spin" aria-hidden="true" />Sending…</>
             : <>Send message<Send aria-hidden="true" /></>}
         </button>
-        <p id={`${id}-status`} className={`form-status ${state.status}`} role="status" aria-live="polite">
+        <p id={`${id}-status`} className={`form-status ${state.status}`} role="status" aria-live="polite" tabIndex={-1}>
           {state.status === "success" ? <><CheckCircle2 aria-hidden="true" />{state.message}</> : null}
-          {state.status === "error" ? <><TriangleAlert aria-hidden="true" />{state.message}</> : null}
+          {state.status === "error" ? <><TriangleAlert aria-hidden="true" /><span>{state.message}{state.fieldErrors ? null : <> <a href={profileEmailUrl}>{profile.email}</a></>}</span></> : null}
         </p>
       </div>
     </form>

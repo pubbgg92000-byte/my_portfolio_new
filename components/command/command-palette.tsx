@@ -116,7 +116,7 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
               ref={inputRef}
               type="text"
               role="combobox"
-              aria-label="Search pages, projects and actions"
+              aria-label="Jump to a project, page or action"
               aria-expanded="true"
               aria-controls={listId}
               aria-activedescendant={results[activeIndex] ? `${listId}-${results[activeIndex].id}` : undefined}
@@ -147,6 +147,8 @@ export function CommandPalette({ items }: { items: PaletteItem[] }) {
                   <button
                     type="button"
                     role="option"
+                    // The arrow keys move through the results, so typing always reaches the field.
+                    tabIndex={-1}
                     id={`${listId}-${item.id}`}
                     aria-selected={index === activeIndex}
                     className={index === activeIndex ? "active" : undefined}

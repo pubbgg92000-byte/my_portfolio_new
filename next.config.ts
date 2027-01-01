@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: true,
   // Silence the multi-lockfile root warning; this folder is the app root.
   outputFileTracingRoot: process.cwd(),
+  // The list of projects is part of the home page. A visitor who shortens a project address still finds it.
+  async redirects() {
+    return [{ source: "/projects", destination: "/#index", permanent: false }];
+  },
   async headers() {
     return [
       {

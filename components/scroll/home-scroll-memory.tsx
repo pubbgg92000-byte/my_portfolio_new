@@ -58,7 +58,7 @@ export function HomeScrollMemory() {
     };
 
     restorePosition();
-    // Layout can shift while the hero pins and frames load; re-apply a few times
+    // Layout can shift while fonts and pictures load; re-apply a few times
     // unless the user has already taken control.
     restoreTimers.push(
       window.setTimeout(restorePosition, 100),
@@ -67,8 +67,14 @@ export function HomeScrollMemory() {
       window.setTimeout(restorePosition, 1200),
     );
 
-    const onHeroReady = () => restorePosition();
-    window.addEventListener("heroFramesReady", onHeroReady);
+    // Back and Forward between sections of this page: with manual restoration the browser leaves the scroll to us.
+    const onHop = () => {
+      if (window.location.pathname !== "/") return;
+      const target = document.getElementById(decodeURIComponent(window.location.hash.slice(1)));
+      if (target) target.scrollIntoView({ block: "start", behavior: "instant" });
+      else window.scrollTo({ top: 0, behavior: "instant" });
+    };
+    window.addEventListener("popstate", onHop);
     USER_INPUT_EVENTS.forEach((event) =>
       window.addEventListener(event, stopRestoring, { passive: true, once: true }),
     );
@@ -88,9 +94,13 @@ export function HomeScrollMemory() {
 
     return () => {
       // The address changes a moment later.
-      window.setTimeout(() => { leftHome = window.location.pathname !== "/"; });
+      window.setTimeout(() => {
+        leftHome = window.location.pathname !== "/";
+        // Other pages leave their scroll position to the browser, or Forward opens them as far down as this one was.
+        if (leftHome && "scrollRestoration" in window.history) window.history.scrollRestoration = "auto";
+      });
       restoreTimers.forEach(window.clearTimeout);
-      window.removeEventListener("heroFramesReady", onHeroReady);
+      window.removeEventListener("popstate", onHop);
       USER_INPUT_EVENTS.forEach((event) => window.removeEventListener(event, stopRestoring));
       window.removeEventListener("scroll", save);
       window.removeEventListener("pagehide", save);
