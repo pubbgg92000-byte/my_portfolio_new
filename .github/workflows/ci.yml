@@ -12,7 +12,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
     env:
       NEXT_TELEMETRY_DISABLED: 1
     steps:
@@ -37,12 +37,6 @@ jobs:
           # Lets the GitHub activity section fetch with a higher rate limit on shared runners.
           GITHUB_TOKEN: ${{ github.token }}
 
-      - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
-
-      - name: Smoke tests
-        run: npm test
-
       - name: Start server for Lighthouse
         run: |
           npx next start -p 3999 &
@@ -53,9 +47,41 @@ jobs:
         env:
           LH_RUNS: 2
 
+  # One machine needs longer than its limit for all of them, so each takes a part.
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        run: npm run build
+        env:
+          # Lets the GitHub activity section fetch with a higher rate limit on shared runners.
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+
+      - name: Smoke tests
+        run: npm test -- --shard=${{ matrix.part }}/3
+
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.part }}
           path: playwright-report
           retention-days: 7
