@@ -3,6 +3,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ArrowDown, Pause, Play } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { hasGraphics } from "./graphics";
 import { clamp, FIRST_BOARD, journey, smooth, STOPS } from "./route";
 import type { DriveScene, Picture } from "./scene";
 
@@ -149,6 +150,7 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
 
     const start = async () => {
       if (starting || !wanted.matches || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) { if (!starting) off(); return; }
+      if (!hasGraphics()) { off(); return; }
       starting = true;
       try {
         const { createScene } = await import("./scene");

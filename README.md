@@ -71,7 +71,9 @@ currently have seven slots each. See [AGENTS.md](AGENTS.md) for the related chec
 
 Run the production build before the browser tests. Playwright starts the built
 app on port 3999 and runs desktop and Pixel 7 profiles. Local tests use installed
-Google Chrome. [CI](.github/workflows/ci.yml) installs Chromium.
+Google Chrome. [CI](.github/workflows/ci.yml) installs Chromium. Its machines
+have no graphics card, so the home page is tested there without the drive and
+the tests of the drive are skipped. Run those locally.
 
 ```sh
 npm run typecheck
