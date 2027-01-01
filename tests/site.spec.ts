@@ -384,6 +384,17 @@ test("tabbing out of the open menu closes it", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Menu" })).toHaveAttribute("aria-expanded", "false");
 });
 
+test("the picture of every smaller page is there, and a case study cover has no empty bars", async ({ page }) => {
+  for (const path of ["/resume", "/journey", "/focus", "/certifications", "/contact"]) {
+    await page.goto(path);
+    const view = page.locator(".inner-view img");
+    if (await view.count()) await expect.poll(() => view.evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0), path).toBe(true);
+  }
+  await page.goto("/projects/mivi-official-website");
+  const cover = page.locator(".study-cover > img");
+  await expect.poll(() => cover.evaluate((image: HTMLImageElement) => image.naturalWidth > 0 && Math.abs(image.clientWidth / image.clientHeight - image.naturalWidth / image.naturalHeight) < .03)).toBe(true);
+});
+
 test("Forward opens a case study at its top", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/#projects");

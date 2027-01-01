@@ -165,11 +165,14 @@ export async function buildCity(light: Light, sets: readonly (readonly Picture[]
   rope.computeBoundingSphere(); world.add(rope);
   await breathe();
 
+  /** Just before an overhead sign: nothing tall or bright may stand in front of its words. */
+  const beforeSign = (z: number, from: number) => GANTRIES.some((sign) => sign.z - z > 0 && sign.z - z < from);
+
   // Lamps
   for (let z = -98; z < CITY_END; z += LAMP_GAP) for (const side of [1, -1]) {
     const foot = near(z, side * (z < BRIDGE_END ? 8.3 : 8)), head = near(z, side * 6.6);
-    // One lamp less where the headline stands, and none in front of a hoarding
-    if ((z === 42 && side > 0) || (z > BRIDGE_END && !seen(z, side))) continue;
+    // One lamp less where the headline stands, and none in front of a hoarding or an overhead sign
+    if (beforeSign(z, 24) || (z === 42 && side > 0) || (z > BRIDGE_END && !seen(z, side))) continue;
     lampSpots.push([head.x, 7.35, head.z, 3.4, 1, .6, .26]);
     props.push({ ...foot, y: 0, w: .16, h: 7.6, d: .16, color: 0x3a4045 }, { ...near(z, side * 7.4), y: 7.5, w: 1.9, h: .09, d: .09, color: 0x3a4045 }, { ...head, y: 7.35, w: .8, h: .12, d: .3, color: 0x202427 }, { ...foot, y: 0, w: .4, h: .7, d: .4, color: 0x2a2e31 });
   }
@@ -254,7 +257,7 @@ export async function buildCity(light: Light, sets: readonly (readonly Picture[]
     ball.computeVertexNormals(); return ball.translate(x, y, z);
   }));
   const trees: { x: number; z: number; s: number; y: number }[] = [];
-  for (const side of [1, -1]) for (let z = 272; z < CITY_END + 20; z += 14) { if (!seen(z, side) || r() < .3) continue; const at = near(z + 7 + r() * 3, side * (9.4 + r())); trees.push({ x: at.x, z: at.z, s: 1.7 + r() * 1, y: 4.3 + r() * 1.2 }); }
+  for (const side of [1, -1]) for (let z = 272; z < CITY_END + 20; z += 14) { if (!seen(z, side) || r() < .3) continue; const at = near(z + 7 + r() * 3, side * (9.4 + r())); const young = beforeSign(at.z, 36) ? .5 : 1; trees.push({ x: at.x, z: at.z, s: (1.7 + r() * 1) * young, y: (4.3 + r() * 1.2) * young }); }
   for (let i = 0; i < 90; i++) { const z = CITY_END - 10 + r() * 450, side = r() < .5 ? 1 : -1, [x, at] = onRoad(z, side * (17 + r() ** 1.5 * 170)); trees.push({ x, z: at, s: 2 + r() * 2.4, y: 3.6 + r() * 1.6 }); }
   const crown = new InstancedMesh(leaves, solid(light, { rough: 1 }), trees.length);
   trees.forEach(({ x, y, z, s }, i) => { dummy.position.set(x, y + s * .4, z); dummy.rotation.set(0, r() * 6.3, 0); dummy.scale.set(s, s, s); dummy.updateMatrix(); crown.setMatrixAt(i, dummy.matrix); crown.setColorAt(i, tone.setHSL(.24 + r() * .07, .3, .13 + r() * .06)); props.push({ x, y: 0, z, w: .24, h: y, d: .24, color: 0x4a3a2c }); });

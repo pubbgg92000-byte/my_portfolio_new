@@ -6,13 +6,14 @@ import { execFileSync } from "node:child_process";
 const { chromium } = createRequire(import.meta.url)("@playwright/test");
 const site = process.argv[2] ?? "http://localhost:3000", out = "public/images/site/";
 const browser = await chromium.launch({ channel: "chrome", args: ["--use-angle=metal", "--enable-gpu"] });
+// The drive does not start below 600 px of height, so the low, wide views are taken large and made smaller.
 // name, width, height, scale, widths, view ("entry" or camera x,y,z, look-at x,y,z, lens), stop whose light and traffic it has
 const shots = [
   ["drive-open-v1", 1440, 810, 2, [1920, 1200], "entry", 0], ["drive-open-tall-v1", 430, 932, 2, [860], "entry", 0],
   ["drive-lake-v1", 1440, 900, 2, [1920, 1200], "86,-6.2,-74,24,17,120,46", 0], ["drive-lake-tall-v1", 430, 932, 2, [860], "70,-6.2,-50,-4,13,120,66", 0],
-  ["view-bridge-v1", 1600, 485, 1.2, [1920, 960], "0,8,34,0,17,150,40", 1], ["view-street-v1", 1600, 485, 1.2, [1920, 960], "-3,4.4,250,7,6.4,300,38", 2],
-  ["view-gantry-v1", 1600, 485, 1.2, [1920, 960], "23,4.6,352,26,7,384,34", 3], ["view-morning-v1", 1600, 485, 1.2, [1920, 960], "-4,5,1185,3,6,1260,34", 11],
-  ["view-shore-v1", 1600, 485, 1.2, [1920, 960], "92,-4.5,-88,20,15,120,33", 0],
+  ["view-bridge-v1", 1984, 601, 1, [1920, 960], "0,8,34,0,17,150,40", 1], ["view-street-v1", 1984, 601, 1, [1920, 960], "-3,4.4,250,7,6.4,300,38", 2],
+  ["view-gantry-v2", 1984, 601, 1, [1920, 960], "23,4.6,352,26,7,384,34", 3], ["view-morning-v1", 1984, 601, 1, [1920, 960], "-4,5,1185,3,6,1260,34", 11],
+  ["view-shore-v1", 1984, 601, 1, [1920, 960], "92,-4.5,-88,20,15,120,33", 0],
 ].filter(([name]) => !process.argv[3] || name.includes(process.argv[3]));
 for (const [name, width, height, scale, widths, view, stop] of shots) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: scale }), png = `${process.env.TMPDIR ?? "/tmp"}/${name}.png`;
