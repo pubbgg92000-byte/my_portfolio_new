@@ -7,7 +7,7 @@ import { clamp, FIRST_BOARD, journey, smooth, STOPS } from "./route";
 import type { DriveScene, Picture } from "./scene";
 
 /** Same condition as in site.css: motion is welcome and there is room for a picture beside or above the words. */
-const LIVE = "(min-height: 480px) and (prefers-reduced-motion: no-preference) and (scripting: enabled)";
+const LIVE = "((min-height: 600px) or ((min-height: 480px) and (max-aspect-ratio: 95/100))) and (prefers-reduced-motion: no-preference) and (scripting: enabled)";
 const PLAY = "drive:play", SEEN = "drive:seen", ENTRY = 4.2;
 
 /** Starts the drive without scrolling. Without the live scene it is a plain link to the work. */
@@ -31,7 +31,17 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
     const line = drive.querySelector<HTMLElement>(".route-line")!, marks = [...drive.querySelectorAll<HTMLAnchorElement>(".route a")], playing = drive.querySelector<HTMLButtonElement>(".route-play")!;
     const chapter = drive.querySelector<HTMLElement>(".chapter")!, wipe = drive.querySelector<HTMLElement>(".wipe")!, now = drive.querySelector<HTMLElement>(".route-now")!;
     const plain = () => { texts.forEach((text) => { text.style.cssText = ""; text.removeAttribute("data-away"); }); };
-    const off = () => { drive.dataset.drive = "none"; plain(); };
+    /** Lower edge of the drive on screen, as long as it was live. */
+    let edge = 0;
+    /** The plain page is shorter: whoever is on the drive stays at the same stop. The styles have changed already when this runs. */
+    const off = () => {
+      const from = drive.dataset.drive === "live" && current > 0 && edge > innerHeight * .4 ? sections[current] : null;
+      drive.dataset.drive = "none"; plain();
+      const hold = () => scrollTo({ top: from!.getBoundingClientRect().top + scrollY - 70, behavior: "instant" });
+      // For half a second, because the sections above settle into their plain height over several frames.
+      const until = performance.now() + 500, again = () => { hold(); if (!gone && performance.now() < until) requestAnimationFrame(again); };
+      if (from) again();
+    };
     let scene: DriveScene | null = null, starting = false, gone = false, seen = true;
     let frame = 0, last = 0, at = 0, goal = 0, z = STOPS[0].z, speed = 0, slow = 0, cap = 1.5, tier: 0 | 1 | 2 = innerWidth < 861 ? 1 : 2, current = -1, auto = 0, autoAt = 0, entry = 1, cutting = 0, legend = -1;
     const into = { board: 0, t: 0, going: "" };
@@ -53,12 +63,20 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
       for (let i = 0; i < pins.length - 1; i++) { const a = restAt(i), b = restAt(i + 1); if (y < b) return i + clamp((y - a) / (b - a)); }
       return pins.length - 1;
     };
-    const day = () => { if (header) header.toggleAttribute("data-day", drive.getBoundingClientRect().bottom < 70); };
+    const day = () => {
+      const { bottom } = drive.getBoundingClientRect();
+      if (wanted.matches) edge = bottom;
+      header?.toggleAttribute("data-day", bottom < 70);
+      // The route bar leaves before the page in daylight slides over it.
+      drive.toggleAttribute("data-leaving", bottom < innerHeight + 50);
+    };
 
     const words = () => {
       const { hold, stop } = journey(at);
       texts.forEach((text, i) => {
-        const near = i === stop, shown = near ? smooth(.25, .85, hold) : 0, way = at - i;
+        // A card that its section is carrying out of place is gone before it touches the header or the route bar.
+        const { top, room } = pins[i], slip = Math.max(i ? top - scrollY : 0, scrollY - top - room, 0) / view.h;
+        const near = i === stop, shown = near ? smooth(.25, .85, hold) * (1 - smooth(0, .09, slip)) : 0, way = at - i;
         text.style.opacity = shown > .995 ? "" : String(shown);
         text.style.transform = shown > .995 ? "" : `translate3d(0, ${(1 - shown) * (way < 0 ? 46 : -46)}px, 0)`;
         // Out of sight, but still there for the keyboard and for screen readers: focus drives to its stop.
@@ -88,7 +106,11 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
     };
 
     const stopAuto = () => { if (!auto) return; auto = 0; playing.setAttribute("aria-pressed", "false"); };
-    const startAuto = () => { auto = 1; autoAt = scrollY; playing.setAttribute("aria-pressed", "true"); wake(); };
+    const startAuto = () => {
+      // At the end of the road it starts again from the beginning.
+      if (target() > STOPS.length - 1.05) scrollTo({ top: 0, behavior: "instant" });
+      auto = 1; autoAt = scrollY; goal = target(); playing.setAttribute("aria-pressed", "true"); wake();
+    };
     const draw = (now2: number) => {
       frame = 0;
       // Reading `matches` in a frame can swallow the change event, so the frame acts on it as well.
@@ -161,7 +183,7 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
     };
     // Tabbing reaches words of a stop that is not in view yet: drive there.
     const onFocus = (event: FocusEvent) => { const i = sections.findIndex((item) => item.contains(event.target as Node)); if (drive.dataset.drive === "live" && i >= 0 && Math.abs(target() - i) > .3 && (event.target as HTMLElement).matches(":focus-visible")) go(i); };
-    const onKey = (event: KeyboardEvent) => { if (!(event.target as HTMLElement).closest?.(".route-play, [data-drive] .button-key")) stopAuto(); };
+    const onKey = (event: KeyboardEvent) => { const pressing = [" ", "Enter"].includes(event.key) && (event.target as HTMLElement).closest?.(".route-play, [data-drive] .button-key"); if (!pressing) stopAuto(); };
     const inView = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; if (seen) wake(); else stopAuto(); });
     const resized = new ResizeObserver(() => { measure(); wake(); });
     const changed = () => { if (wanted.matches) { if (scene) { drive.dataset.drive = "live"; measure(); wake(); } else ready(); } else off(); };
@@ -175,7 +197,7 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
       wanted.removeEventListener("change", changed); surface.removeEventListener("webglcontextlost", lost); drive.removeEventListener("click", onClick); drive.removeEventListener("focusin", onFocus);
       removeEventListener("scroll", day); removeEventListener("pointermove", onPointer); removeEventListener("keydown", onKey);
       removeEventListener("wheel", stopAuto); removeEventListener("touchstart", stopAuto); removeEventListener(PLAY, startAuto);
-      document.removeEventListener("visibilitychange", wake); scene?.dispose(); plain(); delete drive.dataset.drive; header?.removeAttribute("data-day"); drive.removeAttribute("data-into"); drive.removeAttribute("data-entry");
+      document.removeEventListener("visibilitychange", wake); scene?.dispose(); plain(); delete drive.dataset.drive; header?.removeAttribute("data-day"); drive.removeAttribute("data-into"); drive.removeAttribute("data-entry"); drive.removeAttribute("data-leaving");
     };
   }, []);
 
@@ -190,13 +212,16 @@ export function Drive({ sets, stops, children }: { sets: readonly (readonly Pict
         <div className="drive-scrim" aria-hidden="true" />
         <p className="chapter" aria-hidden="true" />
         <div className="wipe" aria-hidden="true" />
+      </div></div>
+      {children}
+      {/* After the stops, so the keyboard meets the words first. */}
+      <div className="drive-track"><div className="drive-view drive-bar">
         <nav className="route" aria-label="Stops on the drive">
           <button type="button" className="route-play" aria-pressed="false"><Play aria-hidden="true" /><Pause aria-hidden="true" /><span className="sr-only">Drive by itself</span></button>
           <p className="route-now" aria-hidden="true"><span>{stops[0].chapter}</span><strong>{stops[0].label}</strong></p>
           <div><span className="route-line" aria-hidden="true" /><ol>{stops.map(({ label }, i) => <li key={label} style={{ left: `${i / (stops.length - 1) * 100}%` }}><a href={i < FIRST_BOARD ? "#home" : i === stops.length - 1 ? "#index" : "#projects"}><span>{label}</span></a></li>)}</ol></div>
         </nav>
       </div></div>
-      {children}
     </div>
   );
 }

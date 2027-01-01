@@ -11,7 +11,7 @@ import { SiteShell, siteViewport } from "@/components/site/site-shell";
 import { Drive, DriveButton } from "@/components/site/drive/drive";
 import { Shot } from "@/components/site/shot";
 import { HomeScrollMemory } from "@/components/scroll/home-scroll-memory";
-import { beginnings, chapters, hoardings, site, skills } from "@/content/site";
+import { beginnings, chapters, hoardings, site, skills, groups } from "@/content/site";
 import { catalog } from "@/content/projects/catalog";
 import { casePath, CATEGORY_LABEL } from "@/content/projects/catalog-types";
 import { profile, profileEmailUrl } from "@/content/profile";
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
 
 /** Only what the list shows crosses to the browser, plus one string of searchable words. */
 const indexItems: IndexItem[] = catalog.map(({ slug, title: name, category, kind, summary, role, status, year, stack, cover, links, keywords }) => ({
-  slug, title: name, category, kind, summary, role, status, year, stack, cover, links,
+  slug, title: name, category, kind, summary, role, year, stack, cover, links,
   words: [name, CATEGORY_LABEL[category], kind, summary, role, stack.join(" "), keywords].join(" ").toLowerCase(),
 }));
 
@@ -62,6 +62,7 @@ export default function Home() {
               <a className="button" href={profile.resumeUrl} target="_blank" rel="noreferrer">View résumé<span className="sr-only"> (PDF, opens in new tab)</span></a>
             </p>
             <p className="hero-links">
+              <a href="#index">All projects</a>
               <a href={profile.socials.github} target="_blank" rel="noreferrer">GitHub<span className="sr-only"> (opens in new tab)</span></a>
               <a href={profile.socials.linkedin} target="_blank" rel="noreferrer">LinkedIn<span className="sr-only"> (opens in new tab)</span></a>
               <a href={profileEmailUrl}>Email</a>
@@ -116,9 +117,9 @@ export default function Home() {
       <section id="index" className="block wrap sheet" aria-labelledby="index-title">
         <header className="block-head">
           <h2 id="index-title">All projects</h2>
-          <p>Every project on this site, with its role, status, stack and links.</p>
+          <p>Pick one to see what it does and how it was made.</p>
         </header>
-        <ProjectIndex items={indexItems} />
+        <ProjectIndex items={indexItems} groups={groups} />
       </section>
 
       <section id="lab" className="lab" aria-labelledby="lab-title">

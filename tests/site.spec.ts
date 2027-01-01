@@ -56,8 +56,8 @@ test("filters and search narrow the list, the address remembers, and there is a 
   await page.goto("/");
   await expect(rows(page)).toHaveCount(15);
   const filter = (name: RegExp) => page.getByRole("group", { name: "Filter projects" }).getByRole("button", { name });
-  await until(() => filter(/^professional/i).click(), () => expect(rows(page)).toHaveCount(4, { timeout: 800 }));
-  await expect(filter(/^professional/i)).toBeFocused();
+  await until(() => filter(/^with teams/i).click(), () => expect(rows(page)).toHaveCount(4, { timeout: 800 }));
+  await expect(filter(/^with teams/i)).toBeFocused();
   await expect(page).toHaveURL(/type=professional/);
   await filter(/^creative/i).click();
   await expect(rows(page)).toHaveCount(3);
@@ -76,6 +76,29 @@ test("filters and search narrow the list, the address remembers, and there is a 
   await page.goto("/?type=independent&find=swift#index");
   await expect(rows(page)).toHaveCount(2);
   await expect(search).toHaveValue("swift");
+});
+
+test("one hoarding shows the project that is pointed at or focused", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#index", { waitUntil: "networkidle" });
+  const shown = page.locator(".project-row[data-on]"), name = (text: string) => page.locator(".row-name", { hasText: text });
+  await expect(shown).toHaveCount(1);
+  await expect(shown).toContainText("Meals SDK");
+  await until(() => name("OpenFlow").hover(), () => expect(shown.locator("h4")).toHaveText("OpenFlow", { timeout: 800 }));
+  await expect(shown.locator(".row-detail")).toHaveCSS("opacity", "1");
+  await expect(shown.locator(".row-summary")).toBeInViewport();
+  await name("Staffly").getByRole("link").focus();
+  await expect(shown.locator("h4")).toHaveText("Staffly");
+  await page.keyboard.press("Tab");
+  await expect(shown.locator(".links a").first()).toBeFocused();
+  // A filter leaves no empty hoarding behind.
+  await page.getByRole("button", { name: /^creative/i }).click();
+  await expect(shown.locator("h4")).toHaveText("Sculpt Verse");
+  // The way back from a case study lands on its project.
+  await page.goto("/projects/snowdesk");
+  await page.getByRole("link", { name: "All projects" }).first().click();
+  await expect(shown.locator("h4")).toHaveText("SnowDesk");
+  await expect(shown.locator("h4")).toBeInViewport();
 });
 
 test("the menu on a phone closes by choice, Escape and a touch outside, and gives the focus back", async ({ page }) => {
@@ -115,7 +138,7 @@ const live = (page: Page) => expect(page.locator(".drive")).toHaveAttribute("dat
 /** Puts a stop squarely in view. */
 const stopAt = (page: Page, i: number) => page.locator("[data-stop]").nth(i).evaluate((item) => scrollTo({ top: item.getBoundingClientRect().top + scrollY + (item.clientHeight - innerHeight) * .1, behavior: "instant" }));
 
-for (const [width, height] of [[1440, 900], [390, 844]]) {
+for (const [width, height] of [[1440, 900], [1024, 600], [390, 844], [360, 640]]) {
   test(`the drive stops at every project at ${width} px, with readable words and nothing covered`, async ({ page }) => {
     test.slow(); // twelve stops, and each waits for the car to arrive
     await page.setViewportSize({ width, height });
@@ -130,6 +153,8 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
       const [first, last] = await text.evaluate((item) => { const shown = [...item.children].filter((child) => child.getClientRects().length); return [shown[0].getBoundingClientRect().top, shown.at(-1)!.getBoundingClientRect().bottom]; });
       expect(first, `stop ${i}`).toBeGreaterThan(width > 860 ? 60 : 52);
       expect(last, `stop ${i}`).toBeLessThan(height - 50);
+      const menu = (await page.locator(".bar").boundingBox())!, end = (await page.locator(".bar-end").boundingBox())!;
+      expect(menu.x + menu.width - end.x - end.width).toBeGreaterThan(10);
     }
   });
 }
@@ -145,6 +170,41 @@ test("a hoarding turns to the picture that is asked for, by scrolling and by cho
   await expect(on).toHaveText("The same flows, a second brand");
   await stop.getByRole("button", { name: "And a third, from client settings" }).click();
   await expect(on).toHaveText("And a third, from client settings");
+});
+
+for (const [width, height] of [[1440, 900], [390, 844]]) {
+  test(`a tap anywhere on a picture bar shows that picture at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/");
+    await live(page);
+    await stopAt(page, FIRST_BOARD);
+    const card = page.locator("#projects .stop-text"), buttons = page.locator("#projects [data-picture]");
+    await expect.poll(() => card.evaluate((item) => Number(getComputedStyle(item).opacity))).toBe(1);
+    for (const i of [1, 3, 0, 2]) for (const part of [.1, .5, .9]) {
+      const box = (await buttons.nth(i).boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height * part);
+      await expect(buttons.nth(i)).toHaveAttribute("aria-pressed", "true");
+    }
+  });
+}
+
+test("a card fades before it reaches the header or the route bar", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  await live(page);
+  const end = await page.locator("#index").evaluate((item) => item.getBoundingClientRect().top + scrollY - innerHeight);
+  for (let y = 900; y < end; y += 230) {
+    await page.evaluate((top) => scrollTo({ top, behavior: "instant" }), y);
+    await page.waitForTimeout(120);
+    expect(await page.evaluate(() => {
+      const low = document.querySelector(".route")!.getBoundingClientRect().top, high = document.querySelector(".bar")!.getBoundingClientRect().bottom;
+      return [...document.querySelectorAll<HTMLElement>(".stop-text")].filter((text) => {
+        const box = text.querySelector(".card")?.getBoundingClientRect();
+        return box && Number(getComputedStyle(text).opacity) > .35 && (box.top < high - 2 || box.bottom > low + 2);
+      }).map((text) => text.innerText.slice(0, 20));
+    }), `${y}`).toEqual([]);
+  }
 });
 
 test("it drives by itself when asked, and any scroll takes the wheel back", async ({ page }) => {
@@ -253,9 +313,71 @@ for (const [name, setup] of Object.entries({
     }
     await page.evaluate(() => scrollTo(0, 0));
     await page.getByRole("link", { name: "See the work" }).click();
-    await expect(page.getByRole("heading", { name: "With teams" })).toBeInViewport();
+    await expect(page.locator(".drive").getByRole("heading", { name: "With teams" })).toBeInViewport();
   });
 }
+
+test("the play button starts again from the beginning at the end of the road", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await live(page);
+  await page.locator("[data-stop]").last().evaluate((item) => scrollTo({ top: item.getBoundingClientRect().top + scrollY + (item.clientHeight - innerHeight) * .55, behavior: "instant" }));
+  await expect(page.locator(".route-now")).toContainText("Today");
+  await page.waitForTimeout(600);
+  const play = page.locator(".route-play");
+  await play.click();
+  await expect.poll(() => page.evaluate(() => scrollY)).toBeLessThan(2000);
+  await page.waitForTimeout(400);
+  await expect(play).toHaveAttribute("aria-pressed", "true");
+  // Any other key takes the wheel back, even while the button has the focus.
+  await page.keyboard.press("ArrowDown");
+  await expect(play).toHaveAttribute("aria-pressed", "false");
+});
+
+test("turning motion off in the middle keeps the same stop in view", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/");
+  await live(page);
+  await stopAt(page, FIRST_BOARD + 4);
+  await expect(page.locator(".route-now")).toContainText("Staffly");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".drive")).toHaveAttribute("data-drive", "none");
+  await expect(page.getByRole("heading", { name: "Staffly", exact: true }).first()).toBeInViewport();
+});
+
+test("Forward opens a case study at its top", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/#projects");
+  await live(page);
+  await page.locator("#projects").getByRole("link", { name: /Case study/ }).click();
+  await expect(page).toHaveURL(/meals-sdk-monorepo$/);
+  await page.goBack();
+  await live(page);
+  await page.goForward();
+  await expect(page).toHaveURL(/meals-sdk-monorepo$/);
+  await page.waitForTimeout(800);
+  expect(await page.evaluate(() => scrollY)).toBeLessThan(60);
+});
+
+test("repeated visits leave no old page in memory", async ({ page }) => {
+  test.slow();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const session = await page.context().newCDPSession(page), seen: number[] = [];
+  // No element handles here: a handle would keep the old page itself.
+  const running = () => expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>(".drive")?.dataset.drive), { timeout: 20_000 }).toBe("live");
+  for (let visit = 0; visit < 4; visit++) {
+    await running();
+    await page.evaluate(() => { document.querySelector<HTMLElement>('.site-footer a[href="/resume"]')!.click(); });
+    await page.waitForURL(/resume/);
+    await page.waitForTimeout(600);
+    for (let i = 0; i < 3; i++) await session.send("HeapProfiler.collectGarbage");
+    seen.push((await session.send("Memory.getDOMCounters")).nodes);
+    await page.evaluate(() => { history.back(); });
+    await page.waitForURL((url) => url.pathname === "/");
+  }
+  expect(seen[3] - seen[1], seen.join(" ")).toBeLessThan(600);
+});
 
 test("leaving and returning gives the graphics context back", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -292,7 +414,7 @@ test("a phone reaches the contact section in one tap from the header", async ({ 
 
 test("a case study opens from its picture, by click and by keyboard, and Back returns", async ({ page }) => {
   await page.goto("/#index", { waitUntil: "networkidle" });
-  const link = page.locator(".project-row h3").getByRole("link", { name: "StudioFlow" });
+  const link = page.locator(".project-row h4").getByRole("link", { name: "StudioFlow" });
   await link.scrollIntoViewIfNeeded();
   await link.click();
   await expect(page).toHaveURL(/\/projects\/studioflow$/);

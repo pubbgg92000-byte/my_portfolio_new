@@ -114,7 +114,7 @@ const EXTRAS: readonly Extra[] = [
   },
   {
     slug: "staffly", category: "independent", kind: "HR platform", featured: true,
-    summary: "HR software with an admin portal and an employee portal: people, attendance, leave and documents.",
+    summary: "HR software with two portals: admins manage people, leave and documents, and employees check in and ask for time off.",
     role: "Design and full-stack development", teamContext: "Independent project", status: "In development, demo online",
     stack: ["Next.js", "React", "TypeScript", "NestJS", "Prisma", "PostgreSQL"],
     overview: "Staffly is a multi-tenant HR platform. Administrators manage people and policies in one portal. Employees check in, ask for leave and read documents in another.",
@@ -179,7 +179,7 @@ const EXTRAS: readonly Extra[] = [
   },
   {
     slug: "studioflow", category: "independent", kind: "Studio workflow app", featured: true, year: "2026",
-    summary: "Runs one editing studio: work goes out by private link and each update is approved before the customer sees it.",
+    summary: "Keeps an editing studio in order: editors report from a private link, and an admin approves each update before the customer sees it.",
     role: "Design and full-stack development", teamContext: "Independent project", status: "Code public, no hosted demo",
     stack: ["SvelteKit", "TypeScript", "Cloudflare Workers", "D1 and R2", "WhatsApp API"],
     overview: "StudioFlow follows a job through an editing studio. An admin assigns the work, the editor reports progress from a private link, and the customer sees only what has been approved.",

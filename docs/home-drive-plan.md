@@ -54,6 +54,16 @@ and only with facts that are already in `content/`.
 - The smaller pages open with a view of the same city, so they belong together.
 - No client quotes: there are none on record, and none are made up.
 
+## Third pass: the project list, and what three testers found
+
+A phone user, a first-time visitor and a bug reviewer (agents in real Chrome) tested the page on 1 January 2027.
+
+- **Project list.** It was fifteen long rows. Now the names stand beside one hoarding that shows the project that is pointed
+  at or focused, in the groups of the drive: With teams, My own products, Creative pieces. On a phone they are cards.
+- Picture bars answer a tap anywhere on them. Cards fade before they touch the header or the route bar, and fit low windows.
+- "Drive me through" starts again at the end. Forward opens a case study at its top. Turning motion off keeps the stop.
+- A visit no longer stays in memory: three.js held every old renderer through a table that all renderers share.
+
 ## Rules it has to keep
 
 - Every word and link is ordinary HTML. The scene is decoration and is hidden from screen readers.

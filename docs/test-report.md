@@ -21,6 +21,10 @@ Second pass: chapters, paper cards, entry, cuts, small pages.
 Not tested: real phones, Safari and Firefox with the new scene, a screen reader, weak graphics chips. The frame rates come from
 one fast Mac.
 
+Third pass: 2D and drive tests 147 of 148 passed on a busy machine; the last one, and two others, then passed four times in a
+row. axe 0 violations. Seven visits in a row keep the page at 620 DOM nodes (before: about 2,000 more with each visit). In
+three profiled drives two had no frame over 45 ms; in the third the page sat idle while other programs used the processor.
+
 First pass, commit `8a23328`: full suite 836 passed, 314 skipped by design, 0 failed; desktop and phone sizes averaged 56 to 60
 frames a second. The report below is about the version before the drive.
 

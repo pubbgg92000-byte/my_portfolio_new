@@ -1,4 +1,5 @@
 import { profile } from "./profile";
+import type { Category } from "./projects/catalog-types";
 
 /** Words and lists for the 2D site. Project content lives in `projects/catalog.ts`. */
 export const site = {
@@ -112,3 +113,11 @@ export const building = [
   { slug: "nexadesk", text: "Operations and billing for service businesses" },
   { slug: "openflow", text: "Voice dictation for the Mac" },
 ] as const;
+
+/** The groups of the full project list, named like the chapters of the drive. `short` is the filter. */
+export type ProjectGroup = { id: Category; name: string; short: string; note: string };
+export const groups: readonly ProjectGroup[] = [
+  { id: "professional", name: "With teams", short: "With teams", note: "Client and company work, 2024–2025" },
+  { id: "independent", name: "My own products", short: "My own", note: "Designed and built by me in 2026" },
+  { id: "creative", name: "Creative pieces", short: "Creative", note: "Places to look at and wander through" },
+];

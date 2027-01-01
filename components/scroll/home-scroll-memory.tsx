@@ -94,7 +94,11 @@ export function HomeScrollMemory() {
 
     return () => {
       // The address changes a moment later.
-      window.setTimeout(() => { leftHome = window.location.pathname !== "/"; });
+      window.setTimeout(() => {
+        leftHome = window.location.pathname !== "/";
+        // Other pages leave their scroll position to the browser, or Forward opens them as far down as this one was.
+        if (leftHome && "scrollRestoration" in window.history) window.history.scrollRestoration = "auto";
+      });
       restoreTimers.forEach(window.clearTimeout);
       window.removeEventListener("popstate", onHop);
       USER_INPUT_EVENTS.forEach((event) => window.removeEventListener(event, stopRestoring));

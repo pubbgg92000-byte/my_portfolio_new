@@ -42,7 +42,7 @@ function flatten(model: Object3D, paint: number) {
 
 export async function createScene(canvas: HTMLCanvasElement, sets: readonly (readonly Picture[])[]): Promise<DriveScene> {
   const renderer = new WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false });
-  renderer.toneMapping = NeutralToneMapping; renderer.info.autoReset = false;
+  renderer.toneMapping = NeutralToneMapping; renderer.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; renderer.info.autoReset = false;
   const scene = new Scene(), camera = new PerspectiveCamera(38, 1.6, .3, 3200), light = createLight(), fog = new FogExp2(0x223344, .0026);
   scene.fog = fog; camera.layers.enable(1);
   const back = new Mesh(new SphereGeometry(1, 24, 16), dome(light)); back.frustumCulled = false; back.renderOrder = -1; scene.add(back);
@@ -222,9 +222,14 @@ export async function createScene(canvas: HTMLCanvasElement, sets: readonly (rea
       renderer.setRenderTarget(target);
       const parts = [...scene.children, ...world.children].filter((part) => part !== world);
       for (const part of parts) { await renderer.compileAsync(part, camera, scene); await breathe(); }
+      // The first use of a shader asks the graphics process for its inputs and waits. Better now than in the middle of the drive.
+      for (const program of renderer.info.programs ?? []) { (program as unknown as { getUniforms(): unknown; getAttributes(): unknown }).getUniforms(); (program as unknown as { getAttributes(): unknown }).getAttributes(); await breathe(); }
       renderer.setRenderTarget(null);
     },
     dispose() {
+      // three.js shares one lighting table between all renderers and never lets go of a renderer that used it. Freeing the
+      // table does, and the next renderer uploads it again. Without this every visit keeps its whole page in memory.
+      for (const m of [plain, ...lampsOn]) (renderer.properties.get(m) as { uniforms?: { dfgLUT?: { value?: { dispose(): void } | null } } }).uniforms?.dfgLUT?.value?.dispose();
       scene.traverse((node) => { if (node instanceof Mesh || node instanceof Points) { node.geometry.dispose(); for (const m of [node.material].flat()) m.dispose(); } if ("isInstancedMesh" in node) (node as unknown as { dispose(): void }).dispose(); });
       for (const { plane } of [road, lake]) plane.dispose();
       for (const { target: room } of rooms) room.dispose();
